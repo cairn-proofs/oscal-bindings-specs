@@ -38,8 +38,10 @@ it (see [Verify a release](#verify-a-release)).
 
 1. `openspec/`: the capability specs (`specs/`), the changes (`changes/`), the config, the identifier ledger
    `spec-ids.yaml`, and the requirement index `requirements.json`. `npm run requirements:write` generates the index
-   from the main specs. It lists the identifier, capability, and title of each requirement. `traceability.schema.json`
-   is the JSON Schema of the traceability record that each binding keeps (see
+   from the main specs. It lists the identifier, capability, and title of each requirement of a capability that a
+   binding implements. The ledger says, for each capability, if a binding or the contract store implements it
+   (`implemented-by`). The archive holds the specs of the capabilities that a binding implements, and no other spec.
+   `traceability.schema.json` is the JSON Schema of the traceability record that each binding keeps (see
    [binding-surface](openspec/specs/binding-surface/spec.md)).
    The requirements of each spec are in reading order, not in identifier order. A reader finds a requirement by its
    identifier with search or `openspec/requirements.json`.
@@ -59,7 +61,8 @@ it (see [Verify a release](#verify-a-release)).
 5. `corpus/<release>/`: the conformance corpus.
 6. `docs/`: shared documents that the specs cite, such as
    [canonical JSON for conformance comparison](docs/canonical-json.md). It also holds the
-   [README sticker for bindings](docs/sticker.md).
+   [README sticker for bindings](docs/sticker.md): one badge that shows the pin, the share of requirements that the binding
+   implements, and the share of corpus cases that it passes.
 7. `scripts/`: the contract store tooling.
 
 ## Use the contract store
@@ -83,15 +86,18 @@ against. `git -C <path> describe --tags` shows that version. The tag holds the s
 of that release. Check out a different tag when you have a reason, for example the next release when you plan a pin
 move. After a pin move, check out the new tag.
 
-The archive holds `templates/binding/`: an OpenSpec config, an empty identifier ledger, an empty traceability record,
-the binding checker, a pre-commit hook, and an agent guide (`AGENTS.md`) that states how a binding relates to the
-contract store. The hook verifies the pinned archive by its `sha256`, and runs the binding
-checker and `openspec validate --all --strict` on the staged files before each commit. So a binding finds a bad
-identifier, citation or record entry before it commits it. `templates/binding/README.md` gives the install steps.
+The archive holds `templates/binding/`: an OpenSpec config, an empty identifier ledger, an empty traceability record
+of format 2, the binding checker, a pre-commit hook, and an agent guide (`AGENTS.md`) that states how a binding relates
+to the contract store. The pin of a binding is in `pin` of its record. The hook reads it there, verifies the pinned
+archive by its `sha256`, and runs the binding checker and `openspec validate --all --strict` on the staged files before
+each commit. So a binding finds a bad identifier, citation, status or record entry before it commits it. To move the
+pin, a binding edits `pin` and runs the install script of the new archive. `templates/binding/README.md` gives the install steps.
 
 To get an issue when a newer release is published, a binding calls the reusable workflow
-[`pin-move-check.yml`](.github/workflows/pin-move-check.yml) on a schedule and passes the version that it pins. The
-workflow opens one issue, "Move the spec pin to v<version>", in the binding's tracker. It runs with the binding's own
+[`pin-move-check.yml`](.github/workflows/pin-move-check.yml) on a schedule. The workflow reads `pin.sha256` of the
+record through the API and compares it with the `SHA256SUMS` of the latest release, so a pin move does not change the
+call. A binding whose record has no pin (format 1) passes the version in `pinned-version` instead. The workflow opens
+one issue, "Move the spec pin to v<version>", in the binding's tracker. It runs with the binding's own
 `GITHUB_TOKEN` and needs no secret. The header of the workflow file shows the caller.
 
 ## Known implementations
@@ -154,7 +160,9 @@ wall time of a parallel run.
     no entry in `openspec/scenario-checks.yaml`. `npm run coverage:faults` runs the corpus against faulty evaluators and
     lists the cases that detect each fault. A fault that no case detects fails the run. See
     [CONTRIBUTING.md](CONTRIBUTING.md#change-a-requirement).
-14. `openspec validate --all --strict`.
+14. `npm run shipped:check` and its self-test. It fails when a Markdown or JSON file of the archive cites a requirement
+    of a capability that the contract store implements, or links to or names the path of its spec.
+15. `openspec validate --all --strict`.
 
 To change a canonical name, edit `manifest/<release>/overrides.json`, run `npm run names:write`, and commit both
 files.

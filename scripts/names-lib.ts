@@ -468,7 +468,7 @@ export function derive(input: DeriveInput): DeriveResult {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Validation (STO-019, GEN-001, STO-021, STO-022)
+// Validation (GEN-004, GEN-001, STO-021, STO-022)
 
 const cache = new Map<string, ValidateFunction>();
 function validatorFor(file: string): ValidateFunction {
@@ -497,7 +497,7 @@ const SUPPORTED_FORMATS: readonly unknown[] = [1];
 /**
  * Checks a manifest against its JSON Schema and against the rules that a JSON Schema cannot express. `schemaBytes`
  * are the bytes of the complete schema that the consumer uses, and `release` is its OSCAL release. The format version
- * is the first check (STO-020, GEN-003).
+ * is the first check (GEN-003, GEN-004).
  */
 export function validateManifest(
   data: unknown,

@@ -1,12 +1,15 @@
 name: Pin-move check
-# Reusable workflow for a binding. The caller passes the contract store version that it pins. When the latest published release
-# of the contract store is a different version, the workflow opens one issue in the calling repository, "Move the spec pin to
-# v<version>". When an issue with that title exists, open or closed, it does nothing. The issue is an umbrella for the
-# pin move. It does not replace the issues that each contract change opens in the binding.
+# Reusable workflow for a binding. It reads `pin.sha256` from the traceability record of the binding, through the API
+# with the caller's token, and compares it with the SHA256SUMS that each release of the contract store publishes. When
+# the pinned archive is not the archive of the latest published release, the workflow opens one issue in the calling
+# repository, "Move the spec pin to v<version>". The release whose SHA256SUMS lists the pinned hash gives the pinned
+# version for the issue text. When an issue with that title exists, open or closed, it does nothing. The issue is an
+# umbrella for the pin move. It does not replace the issues that each contract change opens in the binding.
 #
-# It runs with the caller's GITHUB_TOKEN. The contract store is public, so the caller needs no secret. The contract
-# store reads nothing from the binding: the caller supplies its pin (STO-003). Call it from a scheduled workflow, and
-# pin the ref to a full commit SHA:
+# It runs as a job of the caller, with the caller's GITHUB_TOKEN. It checks out nothing and downloads no archive. The
+# contract store is public, so the caller needs no secret. The contract store itself reads nothing from the binding
+# (STO-003): the job of the binding reads the record of the binding. A binding whose record has no pin (format 1) passes
+# the version in `pinned-version` instead. Call it from a scheduled workflow, and pin the ref to a full commit SHA:
 #
 #   on:
 #     schedule:
@@ -18,15 +21,21 @@ name: Pin-move check
 #   jobs:
 #     pin-move-check:
 #       uses: cairn-proofs/oscal-bindings-specs/.github/workflows/pin-move-check.yml@<commit-sha>
-#       with:
-#         pinned-version: "0.7.0+oscal.1.2.3"
+#       # with:
+#       #   record: openspec/traceability.json   # the default
 on:
   workflow_call:
     inputs:
-      pinned-version:
-        description: "The contract store version that the binding pins, without the v prefix, for example 0.7.0+oscal.1.2.3."
-        required: true
+      record:
+        description: "The path of the traceability record in the calling repository. Its pin.sha256 identifies the pinned archive."
+        required: false
         type: string
+        default: openspec/traceability.json
+      pinned-version:
+        description: "Only for a binding whose record has no pin (format 1): the version that it pins, without the v prefix, for example 0.7.0+oscal.1.2.3. When set, the workflow reads no file of the binding."
+        required: false
+        type: string
+        default: ""
 permissions:
   contents: read
   issues: write
@@ -42,40 +51,89 @@ jobs:
       - name: Open a pin-move issue when a newer release exists
         env:
           GH_TOKEN: ${{ github.token }}
-          PINNED: ${{ inputs.pinned-version }}
+          PINNED_INPUT: ${{ inputs.pinned-version }}
+          RECORD: ${{ inputs.record }}
           STORE: cairn-proofs/oscal-bindings-specs
         run: |
           set -euo pipefail
-          if ! printf '%s' "$PINNED" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+\+oscal\.[0-9]+(\.[0-9]+)*$'; then
-            echo "::error::pinned-version '$PINNED' is not a contract store version, for example 0.7.0+oscal.1.2.3."
-            exit 1
-          fi
+          fail() { echo "::error::$*"; exit 1; }
+          sums_of() { gh release download "$1" --repo "$STORE" --pattern SHA256SUMS --output -; }
           # The latest release excludes drafts and prereleases.
           tag="$(gh release view --repo "$STORE" --json tagName --jq .tagName)"
           url="$(gh release view "$tag" --repo "$STORE" --json url --jq .url)"
-          if [ "$tag" = "v$PINNED" ]; then
-            echo "The pin $PINNED is the latest release."
-            exit 0
-          fi
+          sums="$(sums_of "$tag")"
           title="Move the spec pin to $tag"
-          # A list, not a search: the search index can lag behind an issue that was just opened.
-          existing="$(gh issue list --repo "$GITHUB_REPOSITORY" --state all --limit 5000 --json number,title \
-            | jq -r --arg t "$title" '[.[] | select(.title == $t) | .number] | first // empty')"
-          if [ -n "$existing" ]; then
-            echo "Issue #$existing already tracks $tag."
-            exit 0
+          # Stops the run when an issue with the title exists, open or closed. A list, not a search: the search index
+          # can lag behind an issue that was just opened.
+          stop_if_tracked() {
+            local existing
+            existing="$(gh issue list --repo "$GITHUB_REPOSITORY" --state all --limit 5000 --json number,title \
+              | jq -r --arg t "$title" '[.[] | select(.title == $t) | .number] | first // empty')"
+            if [ -n "$existing" ]; then
+              echo "Issue #$existing already tracks $tag."
+              exit 0
+            fi
+          }
+
+          # pinned: the text that names the pin in the issue. after: the version whose later release notes apply.
+          if [ -n "$PINNED_INPUT" ]; then
+            if ! printf '%s' "$PINNED_INPUT" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+\+oscal\.[0-9]+(\.[0-9]+)*$'; then
+              fail "pinned-version '$PINNED_INPUT' is not a contract store version, for example 0.7.0+oscal.1.2.3."
+            fi
+            if [ "$tag" = "v$PINNED_INPUT" ]; then
+              echo "The pin $PINNED_INPUT is the latest release."
+              exit 0
+            fi
+            stop_if_tracked
+            pinned="\`$PINNED_INPUT\`"
+            after="$PINNED_INPUT"
+          else
+            # The record at the commit of the run, through the API: no checkout.
+            record="$(gh api -H "Accept: application/vnd.github.raw+json" "repos/$GITHUB_REPOSITORY/contents/$RECORD?ref=$GITHUB_SHA")" ||
+              fail "cannot read the record $RECORD at $GITHUB_SHA. Set the input record, or pass pinned-version for a record of format 1."
+            sha="$(printf '%s' "$record" | jq -r '.pin.sha256? // empty' 2>/dev/null || true)"
+            printf '%s' "$sha" | grep -Eq '^[0-9a-f]{64}$' ||
+              fail "the record $RECORD has no pin.sha256. Pass pinned-version for a record of format 1."
+            if printf '%s\n' "$sums" | grep -q "^$sha "; then
+              echo "The pin $sha is the archive of the latest release, $tag."
+              exit 0
+            fi
+            # Before the search, so that a run for a tracked pin downloads nothing more.
+            stop_if_tracked
+            # The release whose SHA256SUMS lists the pinned hash. Its file name holds the version. A failed list or
+            # download fails the run: the issue must not say that no release publishes the hash when a lookup failed.
+            tags="$(gh release list --repo "$STORE" --exclude-drafts --limit 1000 --json tagName --jq '.[].tagName')" ||
+              fail "cannot list the releases of $STORE."
+            after=""
+            for t in $tags; do
+              s="$(sums_of "$t")" || fail "cannot read SHA256SUMS of the release $t."
+              line="$(printf '%s\n' "$s" | grep "^$sha " || true)"
+              if [ -n "$line" ]; then
+                after="$(printf '%s' "$line" | sed -E 's/^[0-9a-f]+ +\*?oscal-bindings-specs-(.+)\.tar\.gz$/\1/')"
+                break
+              fi
+            done
+            if [ -n "$after" ]; then
+              pinned="\`$after\`"
+            else
+              pinned="the archive with the sha256 \`$sha\`, which no published release of the contract store lists in its SHA256SUMS"
+            fi
           fi
-          sums="$(gh release download "$tag" --repo "$STORE" --pattern SHA256SUMS --output -)"
+
           # The backticks in the issue text are Markdown, not command substitutions.
           # shellcheck disable=SC2016
           {
-            printf 'The contract store published [%s](%s). This repository pins `%s`.\n\n' "$tag" "$url" "$PINNED"
+            printf 'The contract store published [%s](%s). This repository pins %s.\n\n' "$tag" "$url" "$pinned"
             printf 'Pin the archive by its sha256:\n\n```\n%s\n```\n\n' "$sums"
             printf 'Verify the archive before you move the pin: '
             printf 'https://github.com/%s#verify-a-release\n\n' "$STORE"
             printf 'To plan the move, check out %s in the contract store clone that OpenSpec reads: ' "$tag"
             printf '`git -C <clone> fetch --tags && git -C <clone> checkout %s`\n\n' "$tag"
-            printf 'Read the release notes of each release after `%s`, up to %s. ' "$PINNED" "$tag"
+            if [ -n "$after" ]; then
+              printf 'Read the release notes of each release after `%s`, up to %s. ' "$after" "$tag"
+            else
+              printf 'Read the release notes of each release up to %s. ' "$tag"
+            fi
             printf 'Their upgrade notes state what a binding must change. A contract change can also have its own '
             printf 'issue in this tracker. This issue tracks the pin move.\n'
           } > body.md

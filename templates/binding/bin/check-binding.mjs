@@ -14383,7 +14383,7 @@ function parseSpec(file, text) {
   return { headings, bad };
 }
 var isRetired = (ledger, id) => !!ledger && (ledger.retired.has(id) || ledger.retired.has(id.split(".")[0]));
-function parseLedger(text, failures) {
+function parseLedger(text, failures, contractStore = false) {
   if (text === void 0) {
     failures.push(`[ledger] ${LEDGER} does not exist.`);
     return void 0;
@@ -14405,7 +14405,18 @@ function parseLedger(text, failures) {
       failures.push(`[ledger] ${LEDGER}: prefix entry "${prefix}" needs a capability and a positive integer next.`);
       continue;
     }
-    ledger.prefixes.set(prefix, { capability: entry.capability, next: entry.next });
+    const implementedBy = entry["implemented-by"];
+    if (contractStore && implementedBy !== "binding" && implementedBy !== "contract-store") {
+      failures.push(
+        `[ledger] ${LEDGER}: prefix entry "${prefix}" needs implemented-by with the value binding or contract-store.`
+      );
+      continue;
+    }
+    ledger.prefixes.set(prefix, {
+      capability: entry.capability,
+      next: entry.next,
+      implementedBy: implementedBy === "binding" || implementedBy === "contract-store" ? implementedBy : void 0
+    });
   }
   if (!Array.isArray(data.retired)) {
     failures.push(`[ledger] ${LEDGER} has no retired list.`);
@@ -14430,7 +14441,7 @@ function parseLedger(text, failures) {
 // scripts/check-spec-ids.ts
 function storeSpecs(files, failures) {
   const ledgerFailures = [];
-  const ledger = parseLedger(files[LEDGER], ledgerFailures);
+  const ledger = parseLedger(files[LEDGER], ledgerFailures, true);
   failures.push(...ledgerFailures.map((f) => f.replace(/^\[ledger\] /, "[store] ")));
   if (!ledger) return void 0;
   const live = /* @__PURE__ */ new Set();
@@ -14459,7 +14470,7 @@ function checkSpecIds(files, base, store) {
       );
     }
   }
-  const ledger = parseLedger(files[LEDGER], failures);
+  const ledger = parseLedger(files[LEDGER], failures, store === void 0);
   if (ledger && store) {
     for (const prefix of ledger.prefixes.keys()) {
       if (store.ledger.prefixes.has(prefix)) {
@@ -14545,7 +14556,9 @@ function checkSpecIds(files, base, store) {
             failures.push(`[citation] ${file}:${lineNo}: citation [${cited}] is neither live nor retired.`);
           }
         } else if (store?.ledger.prefixes.has(prefix)) {
-          if (!store.live.has(key) && !isRetired(store.ledger, key)) {
+          if (store.ledger.prefixes.get(prefix).implementedBy !== "binding") {
+            failures.push(`[citation] ${file}:${lineNo}: citation [${cited}] names a requirement that the contract store implements.`);
+          } else if (!store.live.has(key) && !isRetired(store.ledger, key)) {
             failures.push(`[citation] ${file}:${lineNo}: citation [${cited}] is neither live nor retired in the contract store.`);
           }
         }
@@ -14635,9 +14648,11 @@ Text.
   WID:
     capability: widget-parsing
     next: 7
+    implemented-by: binding
   OUT:
     capability: widget-output
     next: 2
+    implemented-by: binding
 ${extra}retired: ${retired}
 `;
   const fixture = () => {
@@ -14720,6 +14735,24 @@ ${extra}retired: ${retired}
   );
   scenario("ledger: Prefix entry", () => {
   }, null);
+  scenario(
+    "STO-061.01 a prefix entry without implemented-by fails and names the prefix",
+    (f) => f.files[LEDGER] = f.files[LEDGER].replace("    next: 2\n    implemented-by: binding\n", "    next: 2\n"),
+    { rule: "ledger", needle: 'prefix entry "OUT" needs implemented-by' }
+  );
+  scenario(
+    "STO-061.02 a new capability without implemented-by fails",
+    (f) => {
+      f.files["openspec/specs/widget-rules/spec.md"] = spec("widget-rules", req("RWD-001", "Rule", ["RWD-001.01 Example"]));
+      f.files[LEDGER] = ledger("  RWD:\n    capability: widget-rules\n    next: 2\n");
+    },
+    { rule: "ledger", needle: 'prefix entry "RWD" needs implemented-by' }
+  );
+  scenario(
+    "STO-061: a value other than binding or contract-store fails",
+    (f) => f.files[LEDGER] = f.files[LEDGER].replace("implemented-by: binding", "implemented-by: both"),
+    { rule: "ledger", needle: 'prefix entry "WID" needs implemented-by' }
+  );
   scenario("ledger: Missing ledger", (f) => delete f.files[LEDGER], { rule: "ledger", needle: "does not exist" });
   scenario(
     "prefix: Wrong prefix",
@@ -14768,7 +14801,7 @@ ${extra}retired: ${retired}
       req("RWD-001", "Analysis", ["RWD-001.01 Example"]) + req("RWD-002", "Key count", ["RWD-002.01 Example"])
     );
     f.files[LEDGER] = ledger(
-      "  RWD:\n    capability: widget-rules\n    next: 3\n",
+      "  RWD:\n    capability: widget-rules\n    next: 3\n    implemented-by: binding\n",
       `
   - { id: WID-004, reason: moved, replaced_by: ${target} }`
     );
@@ -14918,6 +14951,16 @@ ${extra}retired: []
     (files) => files[API] += req("PYB-002", "Too far", ["PYB-002.01 Example"]),
     { rule: "next", needle: '"PYB-002 Too far"' }
   );
+  bindingScenario(
+    "STO-056.05 a citation of the requirement STO-053, which the contract store implements, fails",
+    (files) => files[API] = files[API].replace("Text.", "Wraps [STO-053]."),
+    { rule: "citation", needle: "citation [STO-053] names a requirement that the contract store implements" }
+  );
+  bindingScenario(
+    "STO-056: a citation of a retired identifier of a contract store capability fails",
+    (files) => files[API] = files[API].replace("Text.", "Wraps [MDL-004]."),
+    { rule: "citation", needle: "citation [MDL-004] names a requirement that the contract store implements" }
+  );
   {
     const dir = fs2.mkdtempSync(path2.join(os.tmpdir(), "spec-ids-"));
     try {
@@ -14956,8 +14999,25 @@ import path3 from "node:path";
 var RECORD = "openspec/traceability.json";
 var RECORD_SCHEMA = "openspec/traceability.schema.json";
 var INDEX = "openspec/requirements.json";
-function checkRecord(record, schema, index, files, contractStorePrefixes) {
+var share = (part, whole, none) => whole === 0 ? none : Math.floor(part * 100 / whole);
+function badgeText(record, version) {
+  const statuses = Object.values(record.requirements);
+  const implemented = statuses.filter((status) => status === "implemented").length;
+  let text = `${version} | ${share(implemented, statuses.length, 0)}% implemented`;
+  if (record.corpus) {
+    const { cases, failed, expected } = record.corpus;
+    text += ` | ${share(cases - failed.length - expected.length, cases - expected.length, 100)}% pass`;
+    if (expected.length > 0) text += ` (${expected.length} expected failures)`;
+  }
+  return text;
+}
+function checkRecord(record, schema, index, files, contractStorePrefixes, corpusCases2, version) {
   const failures = [];
+  if (record?.format === 1) {
+    return [
+      "[record-format] the record has format 1, and this spec artifact reads format 2. Run templates/binding/bin/install.sh of this spec artifact once, with --archive and --sha256 of the archive: it moves the record to format 2 and keeps its operations."
+    ];
+  }
   const validate = new import_ajv.Ajv({ allErrors: true, strict: true }).compile(schema);
   if (!validate(record)) {
     for (const error of validate.errors ?? []) {
@@ -14966,6 +15026,7 @@ function checkRecord(record, schema, index, files, contractStorePrefixes) {
     return failures;
   }
   const entries = record.operations;
+  const data = record;
   const indexed = new Set(index.requirements.map((r) => r.id));
   for (const entry of entries) {
     for (const id of entry.requirements ?? []) {
@@ -14995,27 +15056,81 @@ function checkRecord(record, schema, index, files, contractStorePrefixes) {
   for (const [name, count] of seen) {
     if (count > 1) failures.push(`[record-duplicate] operation ${name} is in ${count} entries.`);
   }
+  for (const id of indexed) {
+    if (data.requirements[id] === void 0) failures.push(`[record-requirements] ${id} has no status in requirements.`);
+  }
+  for (const id of Object.keys(data.requirements)) {
+    if (!indexed.has(id)) failures.push(`[record-requirements] ${id} has a status, and it is not in the requirement index of the contract store.`);
+  }
+  for (const entry of entries) {
+    for (const id of entry.requirements ?? []) {
+      if (data.requirements[id] === "not-implemented") {
+        failures.push(`[record-requirements] ${entry.name} cites ${id}, and its status is not-implemented.`);
+      }
+    }
+  }
+  if (data.corpus) {
+    const cases = new Set(corpusCases2);
+    if (data.corpus.cases !== cases.size) {
+      failures.push(`[record-corpus] corpus.cases is ${data.corpus.cases}, and the pinned corpus has ${cases.size} cases.`);
+    }
+    for (const member of ["failed", "expected"]) {
+      for (const id of data.corpus[member]) {
+        if (!cases.has(id)) failures.push(`[record-corpus] corpus.${member} holds ${id}, which is not a case of the pinned corpus.`);
+      }
+    }
+    for (const id of data.corpus.failed) {
+      if (data.corpus.expected.includes(id)) failures.push(`[record-corpus] ${id} is in corpus.failed and in corpus.expected.`);
+    }
+  }
+  const badge = badgeText(data, version);
+  if (record.badge !== badge) {
+    failures.push(`[record-badge] badge is "${record.badge}", and it must be "${badge}". Run the binding checker with --write.`);
+  }
   return failures;
 }
 function selfTest2() {
   const schema = JSON.parse(fs3.readFileSync(RECORD_SCHEMA, "utf8"));
   const index = JSON.parse(fs3.readFileSync(INDEX, "utf8"));
-  const contractStorePrefixes = new Set(index.requirements.map((r) => r.id.split("-")[0]));
+  const store = storeSpecs(readRepository(process.cwd(), [LEDGER]), []);
+  const contractStorePrefixes = new Set(store.ledger.prefixes.keys());
   const files = {
     "openspec/specs/python-api/spec.md": "# python-api Specification\n\n## Purpose\nTest.\n\n## Requirements\n\n### Requirement: PYB-001 Parse with a callback\n\nText.\n\n#### Scenario: PYB-001.01 Callback gets the result\n\n- **WHEN** x\n- **THEN** y\n"
   };
-  const record = (...operations) => ({ format: 1, operations });
+  const cases = ["a", "b", "c", "d"];
+  const version = "0.11.0+oscal.1.2.3";
+  const statuses = (overrides = {}) => ({
+    ...Object.fromEntries(index.requirements.map((r) => [r.id, "implemented"])),
+    ...overrides
+  });
+  const make = (operations, extra = {}, requirements = statuses()) => {
+    const record2 = {
+      format: 2,
+      pin: { archive: "vendor/specs.tar.gz", sha256: "a".repeat(64) },
+      operations,
+      requirements,
+      ...extra
+    };
+    record2.badge = badgeText(record2, version);
+    return record2;
+  };
+  const record = (...operations) => make(operations);
   const valid = record(
     { name: "parse_oscal", requirements: ["PRS-001"] },
     { name: "parse_with_callback", "binding-local": "PYB-001" }
   );
   let failed = 0;
   const scenario = (name, data, expect) => {
-    const out = checkRecord(data, schema, index, files, contractStorePrefixes);
+    const out = checkRecord(data, schema, index, files, contractStorePrefixes, cases, version);
     const ok = expect === null ? out.length === 0 : out.some((line) => line.startsWith(`[${expect.rule}]`) && line.includes(expect.needle));
     if (!ok) failed++;
     console.log(`${ok ? "PASS" : "FAIL"}  ${name}${ok ? "" : `
       ${JSON.stringify(out)}`}`);
+  };
+  const check = (name, ok, detail) => {
+    if (!ok) failed++;
+    console.log(`${ok ? "PASS" : "FAIL"}  ${name}${ok ? "" : `
+      ${JSON.stringify(detail)}`}`);
   };
   console.log("## traceability record");
   scenario(
@@ -15028,10 +15143,15 @@ function selfTest2() {
     rule: "record-contract",
     needle: "MDL-004"
   });
-  scenario("SRF-004.02 the retired requirement MDL-004 does not resolve in the index", retired, {
+  scenario("SRF-004.02 the retired requirement YML-011 does not resolve in the index", record({ name: "read_yaml", requirements: ["YML-011"] }), {
     rule: "record-contract",
-    needle: "MDL-004 is not in the requirement index"
+    needle: "YML-011 is not in the requirement index"
   });
+  scenario(
+    "SRF-004.03 the requirement STO-053, which the contract store implements, does not resolve in the index",
+    record({ name: "f", requirements: ["STO-053"] }),
+    { rule: "record-contract", needle: "STO-053 is not in the requirement index" }
+  );
   scenario(
     "STO-057.03 the binding-local identifier PYB-009 with no heading fails",
     record({ name: "f", "binding-local": "PYB-009" }),
@@ -15050,6 +15170,106 @@ function selfTest2() {
     { rule: "record-local", needle: "PRS-101 uses a prefix of the contract store" }
   );
   scenario("record-schema: an empty record passes", record(), null);
+  console.log("\n## requirement statuses");
+  {
+    const all = checkRecord(valid, schema, index, files, contractStorePrefixes, cases, version);
+    const [first, ...others] = index.requirements.map((r) => r.id);
+    const fewer = make([], {}, Object.fromEntries(others.map((id) => [id, "implemented"])));
+    const short = checkRecord(fewer, schema, index, files, contractStorePrefixes, cases, version);
+    check(
+      "SRF-016.01 the record holds one status for each requirement of the index",
+      Object.keys(valid.requirements).length === index.requirements.length && all.length === 0 && short.some((f) => f.includes(`${first} has no status`)),
+      { all, short }
+    );
+  }
+  scenario("a record with every status passes", valid, null);
+  scenario("a record of format 1 gets one failure that names the install script", { format: 1, operations: [] }, { rule: "record-format", needle: "install.sh" });
+  {
+    const { "PRS-001": _dropped, ...rest } = statuses();
+    scenario("STO-064.04 a missing status fails and names PRS-001", make([], {}, rest), {
+      rule: "record-requirements",
+      needle: "PRS-001 has no status"
+    });
+  }
+  scenario("SRF-016.02 a status for STO-053, which the index does not hold, fails", make([], {}, statuses({ "STO-053": "implemented" })), {
+    rule: "record-requirements",
+    needle: "STO-053 has a status"
+  });
+  scenario(
+    "SRF-016.03 a cited requirement with the status not-implemented fails",
+    make([{ name: "parse_oscal", requirements: ["PRS-001"] }], {}, statuses({ "PRS-001": "not-implemented" })),
+    { rule: "record-requirements", needle: "parse_oscal cites PRS-001" }
+  );
+  console.log("\n## corpus result");
+  const corpus = (value) => make([], { corpus: value });
+  scenario("a corpus result of the pinned corpus passes", corpus({ cases: 4, failed: ["a"], expected: ["b"] }), null);
+  scenario("SRF-019.01 a count of another corpus fails", corpus({ cases: 3, failed: [], expected: [] }), {
+    rule: "record-corpus",
+    needle: "corpus.cases is 3"
+  });
+  scenario("STO-064.02 a count of another corpus fails and names corpus.cases", corpus({ cases: 5, failed: [], expected: [] }), {
+    rule: "record-corpus",
+    needle: "corpus.cases"
+  });
+  scenario("SRF-019.02 an identifier that is not a case fails", corpus({ cases: 4, failed: ["z"], expected: [] }), {
+    rule: "record-corpus",
+    needle: "corpus.failed holds z"
+  });
+  scenario("STO-064.03 an identifier that is not a case fails and names it", corpus({ cases: 4, failed: [], expected: ["z"] }), {
+    rule: "record-corpus",
+    needle: "corpus.expected holds z"
+  });
+  scenario("SRF-019.03 a case in failed and in expected fails", corpus({ cases: 4, failed: ["a"], expected: ["a"] }), {
+    rule: "record-corpus",
+    needle: "a is in corpus.failed and in corpus.expected"
+  });
+  console.log("\n## badge");
+  const synthetic = (implemented, total, corpusResult) => ({
+    requirements: Object.fromEntries(
+      Array.from({ length: total }, (_, i) => [`PRS-${String(i + 1).padStart(3, "0")}`, i < implemented ? "implemented" : "not-implemented"])
+    ),
+    corpus: corpusResult
+  });
+  const badgeOf = (data) => badgeText(data, "0.8.0+oscal.1.2.3");
+  const failing = (n) => Array.from({ length: n }, (_, i) => `f${i}`);
+  check(
+    "SRF-017.01 a badge with both shares",
+    badgeOf(synthetic(90, 100, { cases: 200, failed: failing(2), expected: [] })) === "0.8.0+oscal.1.2.3 | 90% implemented | 99% pass",
+    badgeOf(synthetic(90, 100, { cases: 200, failed: failing(2), expected: [] }))
+  );
+  check("SRF-017.02 a badge without a corpus result ends after implemented", badgeOf(synthetic(90, 100)) === "0.8.0+oscal.1.2.3 | 90% implemented", badgeOf(synthetic(90, 100)));
+  check(
+    "SRF-017.03 expected failures leave the pass share and stay visible",
+    badgeOf(synthetic(100, 100, { cases: 200, failed: [], expected: failing(4) })).endsWith(" | 100% pass (4 expected failures)"),
+    badgeOf(synthetic(100, 100, { cases: 200, failed: [], expected: failing(4) }))
+  );
+  {
+    const implemented = badgeOf(synthetic(199, 200));
+    const pass = badgeOf(synthetic(200, 200, { cases: 200, failed: failing(1), expected: [] }));
+    check(
+      "SRF-017.04 a share rounds down",
+      implemented.includes("| 99% implemented") && !implemented.includes("100%") && pass.endsWith("| 99% pass"),
+      { implemented, pass }
+    );
+  }
+  check("SRF-017.05 a record with no status has the implemented share 0", badgeOf(synthetic(0, 0)) === "0.8.0+oscal.1.2.3 | 0% implemented", badgeOf(synthetic(0, 0)));
+  check(
+    "the pass share is 100 when every case is expected",
+    badgeOf(synthetic(1, 1, { cases: 2, failed: [], expected: failing(2) })).includes("| 100% pass (2 expected failures)"),
+    badgeOf(synthetic(1, 1, { cases: 2, failed: [], expected: failing(2) }))
+  );
+  {
+    const out = checkRecord(valid, schema, index, files, contractStorePrefixes, cases, "0.12.0+oscal.1.2.3");
+    check(
+      "the badge holds VERSION of the pinned spec artifact, so a badge of another version fails",
+      out.length === 1 && out[0].startsWith("[record-badge]") && out[0].includes('must be "0.12.0+oscal.1.2.3 |'),
+      out
+    );
+  }
+  scenario("STO-064.01 a stale badge fails and names badge", { ...valid, badge: "0.11.0+oscal.1.2.3 | 1% implemented" }, {
+    rule: "record-badge",
+    needle: "badge is"
+  });
   console.log(failed ? `
 ${failed} FAILED` : "\nall traceability record scenarios pass");
   return failed ? 1 : 0;
@@ -15061,7 +15281,30 @@ if (process.argv[1] !== void 0 && path3.basename(process.argv[1]) === "traceabil
 }
 
 // scripts/binding-check.ts
-var USAGE = "usage: node check-binding.mjs --contract-store <dir> [--record <path>]";
+var USAGE = "usage: node check-binding.mjs --contract-store <dir> [--record <path>] [--write [--results <file>]]";
+var MEMBERS = ["format", "pin", "operations", "requirements", "corpus", "badge"];
+function storeVersion(store) {
+  return fs4.existsSync(path4.join(store, "VERSION")) ? fs4.readFileSync(path4.join(store, "VERSION"), "utf8").trim() : "";
+}
+function corpusCases(store, version) {
+  const release = /\+oscal\.(.+)$/.exec(version)?.[1];
+  const file = release === void 0 ? void 0 : path4.join(store, "corpus", release, "cases.json");
+  if (file === void 0 || !fs4.existsSync(file)) return void 0;
+  try {
+    const ids = JSON.parse(fs4.readFileSync(file, "utf8")).cases.map((c) => c.id);
+    return ids.every((id) => typeof id === "string") ? ids : void 0;
+  } catch {
+    return void 0;
+  }
+}
+function derive(record, cases, version, results) {
+  const next = { ...record };
+  if (results) next.corpus = { cases: cases.length, failed: results.failed, expected: results.expected };
+  next.badge = badgeText(next, version);
+  const known = MEMBERS.filter((m) => m in next);
+  const other = Object.keys(next).filter((m) => !MEMBERS.includes(m));
+  return Object.fromEntries([...known, ...other].map((m) => [m, next[m]]));
+}
 function main(argv, cwd) {
   const option = (name) => {
     const at = argv.indexOf(name);
@@ -15072,11 +15315,42 @@ function main(argv, cwd) {
     console.error(USAGE);
     return 2;
   }
-  const store = path4.resolve(cwd, storeDir);
-  const missing = [LEDGER, "openspec/specs", INDEX, RECORD_SCHEMA].filter((p) => !fs4.existsSync(path4.join(store, p)));
-  if (missing.length) {
-    console.error(`${store} is not an extracted spec artifact. It has no ${missing.join(", ")}.`);
+  const write = argv.includes("--write");
+  const resultsPath = option("--results");
+  if (argv.includes("--results") && (resultsPath === void 0 || !write)) {
+    console.error(USAGE);
     return 2;
+  }
+  const store = path4.resolve(cwd, storeDir);
+  const missing = [LEDGER, "openspec/specs", INDEX, RECORD_SCHEMA, "VERSION"].filter((p) => !fs4.existsSync(path4.join(store, p)));
+  const version = storeVersion(store);
+  const cases = missing.length === 0 ? corpusCases(store, version) : void 0;
+  if (missing.length || cases === void 0) {
+    console.error(`${store} is not an extracted spec artifact. It has no ${missing.length ? missing.join(", ") : "corpus of the version in VERSION"}.`);
+    return 2;
+  }
+  let results;
+  if (resultsPath !== void 0) {
+    try {
+      const data = JSON.parse(fs4.readFileSync(path4.resolve(cwd, resultsPath), "utf8"));
+      const strings = (v) => Array.isArray(v) && v.every((x) => typeof x === "string");
+      if (!strings(data?.failed) || !strings(data?.expected)) throw new Error("it needs the arrays failed and expected of case identifiers");
+      for (const member of ["failed", "expected"]) {
+        const ids = data[member];
+        if (ids.some((id) => id === "")) throw new Error(`${member} holds an empty identifier`);
+        const twice = ids.find((id, i) => ids.indexOf(id) !== i);
+        if (twice !== void 0) throw new Error(`${member} holds ${twice} more than once`);
+        const known = new Set(cases);
+        const unknown = ids.find((id) => !known.has(id));
+        if (unknown !== void 0) throw new Error(`${member} holds ${unknown}, which is not a case of the pinned corpus`);
+      }
+      const both = data.failed.find((id) => data.expected.includes(id));
+      if (both !== void 0) throw new Error(`${both} is in failed and in expected`);
+      results = { failed: data.failed, expected: data.expected };
+    } catch (error) {
+      console.error(`${resultsPath} is not a corpus result: ${error.message}`);
+      return 2;
+    }
   }
   const failures = [];
   const storeFiles = readRepository(store, [LEDGER]);
@@ -15098,7 +15372,19 @@ function main(argv, cwd) {
       if (record !== void 0) {
         const schema = JSON.parse(fs4.readFileSync(path4.join(store, RECORD_SCHEMA), "utf8"));
         const index = JSON.parse(fs4.readFileSync(path4.join(store, INDEX), "utf8"));
-        failures.push(...checkRecord(record, schema, index, files, new Set(pinned.ledger.prefixes.keys())));
+        const prefixes = new Set(pinned.ledger.prefixes.keys());
+        if (write && record !== null && typeof record === "object" && !Array.isArray(record)) {
+          const shaped = { ...record, badge: "x" };
+          if (results) shaped.corpus = { cases: cases.length, failed: results.failed, expected: results.expected };
+          const shape = checkRecord(shaped, schema, index, files, prefixes, cases, version).filter((f) => /^\[record-(schema|format)\]/.test(f));
+          if (shape.length === 0) {
+            record = derive(record, cases, version, results);
+            fs4.writeFileSync(recordFile, `${JSON.stringify(record, null, 2)}
+`);
+            console.log(`wrote ${recordPath}`);
+          }
+        }
+        failures.push(...checkRecord(record, schema, index, files, prefixes, cases, version));
       }
     }
   }

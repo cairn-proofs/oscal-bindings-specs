@@ -49,6 +49,15 @@ rules:
       scenario takes the number after the highest live or retired scenario of its requirement. Change the ledger
       only in the commit that syncs or archives the change into the main specs.
     - >-
+      A new capability sets `implemented-by` in `openspec/spec-ids.yaml`. The value `binding` means that a binding
+      implements the requirements of the capability. Each binding then gives each of them a status, and the badge
+      counts them ([SRF-016], [SRF-017]). The value `contract-store` means that the contract store implements them.
+      Then the requirement index does not hold them, and no record of a binding can cite them ([SRF-004]).
+    - >-
+      A spec of a capability that a binding implements does not depend on a requirement of a capability that the
+      contract store implements. It does not cite one, and it does not use a term or a rule that only such a
+      requirement defines. It states the rule, or it names the shipped file that holds the data.
+    - >-
       Never reuse an identifier. Cite a requirement as `[PREFIX-NNN]` and a scenario as `[PREFIX-NNN.MM]`.
       `npm run spec-ids` checks the identifier rules on the main specs.
     - >-

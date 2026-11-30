@@ -71,7 +71,7 @@ export function checkQueries(constraints: Constraint[], entries: Entry[], units:
       const queries = "document" in u.form ? e.context.document : e.context.elements[u.form.element];
       const refContexts = u.nodes.filter((n) => n.def === c.def && n.kind !== "doc");
       if (queries === undefined) {
-        // CNS-009: an allowed-values entry can lack the element context queries of a type.
+        // STO-068: an allowed-values entry can lack the element context queries of a type.
         if (c.kind !== "allowed-values" && refContexts.length) report.add(`${at}: no context queries for ${JSON.stringify(u.form)}, and the element holds context nodes`, u.name);
         continue;
       }

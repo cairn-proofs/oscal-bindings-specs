@@ -16,9 +16,9 @@ by-design:
   ERR-011.01: Each binding sets and documents its own limit, so no store script can observe the rule.
   ERR-011.02: Each binding sets and documents its own limit, so no store script can observe the rule.
   ERR-012.02: A file permission cannot be stored in the corpus.
-  STO-038.02: The rule applies to the generation of types by a binding, which no store script can observe.
-  STO-042.01: The rule applies to the generation of types by a binding, which no store script can observe.
-  STO-042.02: The rule applies to the generation of types by a binding, which no store script can observe.
+  GEN-005.01: The rule applies to the generation of types by a binding, which no store script can observe.
+  GEN-005.02: The rule applies to the generation of types by a binding, which no store script can observe.
+  GEN-005.03: The rule applies to the generation of types by a binding, which no store script can observe.
   GEN-001.01: The rule applies to a consumer of the manifest, which no store script can observe.
   GEN-002.01: The rule applies to a consumer of the manifest, which no store script can observe.
   PRS-007.02: The rule applies to the regex engine of a binding, which no store script can observe.
@@ -49,10 +49,8 @@ by-design:
   SRF-003.05: The rule applies to the process of a binding repository, which no store script can observe.
   SRF-005.01: The rule applies to the process of a binding repository, which no store script can observe.
   SRF-005.02: The rule applies to the process of a binding repository, which no store script can observe.
-  SRF-009.01: The rule applies to the process of a binding repository, which no store script can observe.
-  SRF-009.02: The rule applies to the process of a binding repository, which no store script can observe.
-  SRF-009.03: The rule applies to the process of a binding repository, which no store script can observe.
-  SRF-009.04: The rule applies to the process of a binding repository, which no store script can observe.
+  SRF-018.01: The rule applies to the process of a binding repository, which no store script can observe.
+  SRF-018.02: The rule applies to the process of a binding repository, which no store script can observe.
   VER-001.01: The rule applies to the process of a binding repository, which no store script can observe.
   VER-001.02: The rule applies to the process of a binding repository, which no store script can observe.
   VER-002.01: The rule applies to the process of a binding repository, which no store script can observe.

@@ -1,17 +1,45 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://github.com/cairn-proofs/oscal-bindings-specs/openspec/traceability.schema.json",
-  "title": "OSCAL binding traceability record, format 1",
-  "description": "The requirement that covers each public operation of one binding. See openspec/specs/binding-surface.",
+  "title": "OSCAL binding traceability record, format 2",
+  "description": "The pin, the operations, the status of each requirement, the badge text and the corpus result of one binding. See openspec/specs/binding-surface.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["format", "operations"],
+  "required": ["format", "pin", "operations", "requirements", "badge"],
   "properties": {
-    "format": { "const": 1 },
-    "operations": { "type": "array", "items": { "$ref": "#/definitions/entry" } }
+    "format": { "const": 2 },
+    "pin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["archive", "sha256"],
+      "properties": {
+        "archive": { "type": "string", "minLength": 1 },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
+    "operations": { "type": "array", "items": { "$ref": "#/definitions/entry" } },
+    "requirements": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[A-Z]{2,5}-[0-9]{3}$": { "enum": ["implemented", "not-implemented"] }
+      }
+    },
+    "badge": { "type": "string", "minLength": 1 },
+    "corpus": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cases", "failed", "expected"],
+      "properties": {
+        "cases": { "type": "integer", "minimum": 0 },
+        "failed": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/definitions/case-id" } },
+        "expected": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/definitions/case-id" } }
+      }
+    }
   },
   "definitions": {
     "requirement-id": { "type": "string", "pattern": "^[A-Z]{2,5}-[0-9]{3}$" },
+    "case-id": { "type": "string", "minLength": 1 },
     "name": { "type": "string", "pattern": "^\\S+$" },
     "entry": {
       "oneOf": [

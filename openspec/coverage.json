@@ -277,19 +277,6 @@
     {
       "capability": "constraint-validation",
       "corpus": [
-        "element/property-name-of-parent-entry"
-      ],
-      "id": "CNS-009.01",
-      "self-test": [
-        {
-          "script": "scripts/constraints.ts",
-          "test": "CNS-009.01: the property entry has no element context queries for the type property"
-        }
-      ]
-    },
-    {
-      "capability": "constraint-validation",
-      "corpus": [
         "parse/constraint/oscal-back-matter-resource-prop-published-datatype",
         "parse/constraint/oscal-check-hash-length-SHA2-3-224",
         "parse/constraint/oscal-check-hash-length-SHA2-3-256",
@@ -607,6 +594,13 @@
           "test": "CNS-018.02: a hash element with a short value fails the entry of its algorithm"
         }
       ]
+    },
+    {
+      "capability": "constraint-validation",
+      "corpus": [
+        "element/property-name-of-parent-entry"
+      ],
+      "id": "CNS-018.03"
     },
     {
       "capability": "constraint-validation",
@@ -1134,6 +1128,16 @@
       ]
     },
     {
+      "capability": "generated-models",
+      "id": "GEN-001.03",
+      "self-test": [
+        {
+          "script": "scripts/names.ts",
+          "test": "GEN-001.03 a manifest of another schema is rejected"
+        }
+      ]
+    },
+    {
       "by-design": "The rule applies to a consumer of the manifest, which no store script can observe.",
       "capability": "generated-models",
       "id": "GEN-002.01"
@@ -1155,6 +1159,109 @@
         {
           "script": "scripts/names.ts",
           "test": "GEN-003.02 format 2 and an unknown member give one failure and no json-schema failure"
+        }
+      ]
+    },
+    {
+      "capability": "generated-models",
+      "id": "GEN-004.01",
+      "self-test": [
+        {
+          "script": "scripts/names.ts",
+          "test": "GEN-004.01 a name with - fails"
+        },
+        {
+          "script": "scripts/names.ts",
+          "test": "GEN-004.01 a name with a quote fails"
+        },
+        {
+          "script": "scripts/names.ts",
+          "test": "GEN-004.01 a name with a space fails"
+        }
+      ]
+    },
+    {
+      "capability": "generated-models",
+      "id": "GEN-004.02",
+      "self-test": [
+        {
+          "script": "scripts/names.ts",
+          "test": "GEN-004.02 duplicate name is invalid"
+        }
+      ]
+    },
+    {
+      "capability": "generated-models",
+      "id": "GEN-004.03",
+      "self-test": [
+        {
+          "script": "scripts/names.ts",
+          "test": "GEN-004.03 a name with a final newline fails"
+        }
+      ]
+    },
+    {
+      "capability": "generated-models",
+      "id": "GEN-004.04",
+      "self-test": [
+        {
+          "script": "scripts/names.ts",
+          "test": "GEN-004.04 reference to a missing entry is invalid"
+        }
+      ]
+    },
+    {
+      "capability": "generated-models",
+      "id": "GEN-004.05",
+      "self-test": [
+        {
+          "script": "scripts/names.ts",
+          "test": "GEN-004.05 a manifest that is not an object, or has no format member, gives one manifest failure"
+        }
+      ]
+    },
+    {
+      "by-design": "The rule applies to the generation of types by a binding, which no store script can observe.",
+      "capability": "generated-models",
+      "id": "GEN-005.01"
+    },
+    {
+      "by-design": "The rule applies to the generation of types by a binding, which no store script can observe.",
+      "capability": "generated-models",
+      "id": "GEN-005.02"
+    },
+    {
+      "by-design": "The rule applies to the generation of types by a binding, which no store script can observe.",
+      "capability": "generated-models",
+      "id": "GEN-005.03"
+    },
+    {
+      "capability": "generated-models",
+      "id": "GEN-005.04",
+      "self-test": [
+        {
+          "script": "scripts/names.ts",
+          "test": "GEN-005.04 a site with the escape ~1 resolves to the key with /, and ~0 to the key with ~"
+        }
+      ]
+    },
+    {
+      "capability": "generated-models",
+      "id": "GEN-006.01",
+      "self-test": [
+        {
+          "script": "scripts/names.ts",
+          "test": "GEN-006.01 a scalar wrapper has no object entry and no name, so a binding generates no wrapper object"
+        }
+      ]
+    },
+    {
+      "capability": "generated-models",
+      "id": "GEN-006.02",
+      "self-test": [
+        {
+          "script": "scripts/names.ts",
+          "test": "GEN-006.02 the document union and a single-or-many type keep their entries"
         }
       ]
     },
@@ -2324,7 +2431,17 @@
       "self-test": [
         {
           "script": "scripts/traceability.ts",
-          "test": "SRF-004.02 the retired requirement MDL-004 does not resolve in the index"
+          "test": "SRF-004.02 the retired requirement YML-011 does not resolve in the index"
+        }
+      ]
+    },
+    {
+      "capability": "binding-surface",
+      "id": "SRF-004.03",
+      "self-test": [
+        {
+          "script": "scripts/traceability.ts",
+          "test": "SRF-004.03 the requirement STO-053, which the contract store implements, does not resolve in the index"
         }
       ]
     },
@@ -2337,46 +2454,6 @@
       "by-design": "The rule applies to the process of a binding repository, which no store script can observe.",
       "capability": "binding-surface",
       "id": "SRF-005.02"
-    },
-    {
-      "capability": "binding-surface",
-      "id": "SRF-008.01",
-      "self-test": [
-        {
-          "script": "scripts/build-archive.ts",
-          "test": "SRF-008.01 the spec artifact holds the sticker file"
-        }
-      ]
-    },
-    {
-      "capability": "binding-surface",
-      "id": "SRF-008.02",
-      "self-test": [
-        {
-          "script": "scripts/build-archive.ts",
-          "test": "SRF-008.02 the sticker file holds the version badge and the status badge"
-        }
-      ]
-    },
-    {
-      "by-design": "The rule applies to the process of a binding repository, which no store script can observe.",
-      "capability": "binding-surface",
-      "id": "SRF-009.01"
-    },
-    {
-      "by-design": "The rule applies to the process of a binding repository, which no store script can observe.",
-      "capability": "binding-surface",
-      "id": "SRF-009.02"
-    },
-    {
-      "by-design": "The rule applies to the process of a binding repository, which no store script can observe.",
-      "capability": "binding-surface",
-      "id": "SRF-009.03"
-    },
-    {
-      "by-design": "The rule applies to the process of a binding repository, which no store script can observe.",
-      "capability": "binding-surface",
-      "id": "SRF-009.04"
     },
     {
       "capability": "binding-surface",
@@ -2395,6 +2472,146 @@
         {
           "script": "scripts/check-spec-ids.ts",
           "test": "SRF-010.02 the binding prefix PYB, which the contract store does not hold, passes"
+        }
+      ]
+    },
+    {
+      "capability": "binding-surface",
+      "id": "SRF-015.01",
+      "self-test": [
+        {
+          "script": "scripts/requirements.ts",
+          "test": "SRF-015.01: Record without a pin is invalid"
+        }
+      ]
+    },
+    {
+      "capability": "binding-surface",
+      "id": "SRF-015.02",
+      "self-test": [
+        {
+          "script": "scripts/requirements.ts",
+          "test": "SRF-015.02: Record without a corpus result is valid"
+        }
+      ]
+    },
+    {
+      "capability": "binding-surface",
+      "id": "SRF-016.01",
+      "self-test": [
+        {
+          "script": "scripts/traceability.ts",
+          "test": "SRF-016.01 the record holds one status for each requirement of the index"
+        }
+      ]
+    },
+    {
+      "capability": "binding-surface",
+      "id": "SRF-016.02",
+      "self-test": [
+        {
+          "script": "scripts/traceability.ts",
+          "test": "SRF-016.02 a status for STO-053, which the index does not hold, fails"
+        }
+      ]
+    },
+    {
+      "capability": "binding-surface",
+      "id": "SRF-016.03",
+      "self-test": [
+        {
+          "script": "scripts/traceability.ts",
+          "test": "SRF-016.03 a cited requirement with the status not-implemented fails"
+        }
+      ]
+    },
+    {
+      "capability": "binding-surface",
+      "id": "SRF-017.01",
+      "self-test": [
+        {
+          "script": "scripts/traceability.ts",
+          "test": "SRF-017.01 a badge with both shares"
+        }
+      ]
+    },
+    {
+      "capability": "binding-surface",
+      "id": "SRF-017.02",
+      "self-test": [
+        {
+          "script": "scripts/traceability.ts",
+          "test": "SRF-017.02 a badge without a corpus result ends after implemented"
+        }
+      ]
+    },
+    {
+      "capability": "binding-surface",
+      "id": "SRF-017.03",
+      "self-test": [
+        {
+          "script": "scripts/traceability.ts",
+          "test": "SRF-017.03 expected failures leave the pass share and stay visible"
+        }
+      ]
+    },
+    {
+      "capability": "binding-surface",
+      "id": "SRF-017.04",
+      "self-test": [
+        {
+          "script": "scripts/traceability.ts",
+          "test": "SRF-017.04 a share rounds down"
+        }
+      ]
+    },
+    {
+      "capability": "binding-surface",
+      "id": "SRF-017.05",
+      "self-test": [
+        {
+          "script": "scripts/traceability.ts",
+          "test": "SRF-017.05 a record with no status has the implemented share 0"
+        }
+      ]
+    },
+    {
+      "by-design": "The rule applies to the process of a binding repository, which no store script can observe.",
+      "capability": "binding-surface",
+      "id": "SRF-018.01"
+    },
+    {
+      "by-design": "The rule applies to the process of a binding repository, which no store script can observe.",
+      "capability": "binding-surface",
+      "id": "SRF-018.02"
+    },
+    {
+      "capability": "binding-surface",
+      "id": "SRF-019.01",
+      "self-test": [
+        {
+          "script": "scripts/traceability.ts",
+          "test": "SRF-019.01 a count of another corpus fails"
+        }
+      ]
+    },
+    {
+      "capability": "binding-surface",
+      "id": "SRF-019.02",
+      "self-test": [
+        {
+          "script": "scripts/traceability.ts",
+          "test": "SRF-019.02 an identifier that is not a case fails"
+        }
+      ]
+    },
+    {
+      "capability": "binding-surface",
+      "id": "SRF-019.03",
+      "self-test": [
+        {
+          "script": "scripts/traceability.ts",
+          "test": "SRF-019.03 a case in failed and in expected fails"
         }
       ]
     },
@@ -2813,7 +3030,7 @@
       "self-test": [
         {
           "script": "scripts/names.ts",
-          "test": "STO-016.03 schema hash mismatch is detected"
+          "test": "STO-016.03 a names.json with the hash of another schema fails the contract store check"
         }
       ]
     },
@@ -2879,59 +3096,11 @@
     },
     {
       "capability": "contract-store",
-      "id": "STO-019.01",
-      "self-test": [
-        {
-          "script": "scripts/names.ts",
-          "test": "STO-019.01 a name with - fails"
-        },
-        {
-          "script": "scripts/names.ts",
-          "test": "STO-019.01 a name with a quote fails"
-        },
-        {
-          "script": "scripts/names.ts",
-          "test": "STO-019.01 a name with a space fails"
-        }
-      ]
-    },
-    {
-      "capability": "contract-store",
-      "id": "STO-019.02",
-      "self-test": [
-        {
-          "script": "scripts/names.ts",
-          "test": "STO-019.02 duplicate name is invalid"
-        }
-      ]
-    },
-    {
-      "capability": "contract-store",
-      "id": "STO-019.03",
-      "self-test": [
-        {
-          "script": "scripts/names.ts",
-          "test": "STO-019.03 a name with a final newline fails"
-        }
-      ]
-    },
-    {
-      "capability": "contract-store",
-      "id": "STO-019.04",
-      "self-test": [
-        {
-          "script": "scripts/names.ts",
-          "test": "STO-019.04 reference to a missing entry is invalid"
-        }
-      ]
-    },
-    {
-      "capability": "contract-store",
       "id": "STO-020.01",
       "self-test": [
         {
           "script": "scripts/names.ts",
-          "test": "STO-020.01 a manifest that is not an object, or has no format member, gives one manifest failure"
+          "test": "STO-020.01 a names.json that is not an object, or has no format member, fails the contract store check"
         }
       ]
     },
@@ -3276,11 +3445,6 @@
       ]
     },
     {
-      "by-design": "The rule applies to the generation of types by a binding, which no store script can observe.",
-      "capability": "contract-store",
-      "id": "STO-038.02"
-    },
-    {
       "capability": "contract-store",
       "id": "STO-038.03",
       "self-test": [
@@ -3363,16 +3527,6 @@
           "test": "STO-041.03 uncovered collisions are all reported"
         }
       ]
-    },
-    {
-      "by-design": "The rule applies to the generation of types by a binding, which no store script can observe.",
-      "capability": "contract-store",
-      "id": "STO-042.01"
-    },
-    {
-      "by-design": "The rule applies to the generation of types by a binding, which no store script can observe.",
-      "capability": "contract-store",
-      "id": "STO-042.02"
     },
     {
       "capability": "contract-store",
@@ -3511,26 +3665,6 @@
         {
           "script": "scripts/names.ts",
           "test": "STO-046.01 one-or-list property is a single-or-many type"
-        }
-      ]
-    },
-    {
-      "capability": "contract-store",
-      "id": "STO-047.01",
-      "self-test": [
-        {
-          "script": "scripts/names.ts",
-          "test": "STO-047.01 scalar wrapper has no object entry"
-        }
-      ]
-    },
-    {
-      "capability": "contract-store",
-      "id": "STO-047.02",
-      "self-test": [
-        {
-          "script": "scripts/names.ts",
-          "test": "STO-047.02 preserved wrappers stay wrappers"
         }
       ]
     },
@@ -3732,6 +3866,26 @@
     },
     {
       "capability": "contract-store",
+      "id": "STO-053.05",
+      "self-test": [
+        {
+          "script": "scripts/requirements.ts",
+          "test": "STO-053.05: Requirement that a binding implements has an entry"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-053.06",
+      "self-test": [
+        {
+          "script": "scripts/requirements.ts",
+          "test": "STO-053.06: Requirement that the contract store implements has no entry"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
       "id": "STO-054.01",
       "self-test": [
         {
@@ -3856,6 +4010,16 @@
     },
     {
       "capability": "contract-store",
+      "id": "STO-056.05",
+      "self-test": [
+        {
+          "script": "scripts/check-spec-ids.ts",
+          "test": "STO-056.05 a citation of the requirement STO-053, which the contract store implements, fails"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
       "id": "STO-057.01",
       "self-test": [
         {
@@ -3936,6 +4100,26 @@
     },
     {
       "capability": "contract-store",
+      "id": "STO-058.04",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-058.04 an entry that the contract store marks as its own stays out of the template"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-058.05",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-058.05 a mark that matches no entry fails and names the entry"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
       "id": "STO-059.01",
       "self-test": [
         {
@@ -3975,6 +4159,250 @@
         {
           "script": "scripts/constraints.ts",
           "test": "STO-060.02: the target queries of that entry select the nodes of the same document"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-061.01",
+      "self-test": [
+        {
+          "script": "scripts/check-spec-ids.ts",
+          "test": "STO-061.01 a prefix entry without implemented-by fails and names the prefix"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-061.02",
+      "self-test": [
+        {
+          "script": "scripts/check-spec-ids.ts",
+          "test": "STO-061.02 a new capability without implemented-by fails"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-062.01",
+      "self-test": [
+        {
+          "script": "scripts/build-archive.ts",
+          "test": "STO-062.01 the spec artifact holds the sticker file"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-062.02",
+      "self-test": [
+        {
+          "script": "scripts/build-archive.ts",
+          "test": "STO-062.02 the sticker file holds one badge that reads the record"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-063.01",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-063.01 write regenerates the badge, and the checker then reports no failure"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-063.02",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-063.02 results set the corpus member"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-063.03",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-063.03 write leaves pin, operations and requirements unchanged"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-064.01",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-064.01 the bundle fails a stale badge and names badge"
+        },
+        {
+          "script": "scripts/traceability.ts",
+          "test": "STO-064.01 a stale badge fails and names badge"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-064.02",
+      "self-test": [
+        {
+          "script": "scripts/traceability.ts",
+          "test": "STO-064.02 a count of another corpus fails and names corpus.cases"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-064.03",
+      "self-test": [
+        {
+          "script": "scripts/traceability.ts",
+          "test": "STO-064.03 an identifier that is not a case fails and names it"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-064.04",
+      "self-test": [
+        {
+          "script": "scripts/traceability.ts",
+          "test": "STO-064.04 a missing status fails and names PRS-001"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-065.01",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-065.01 a pin move edits the record only, and no other file holds the old pin"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-065.02",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-065.02 a first install writes a record that holds the pin"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-065.03",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-065.03 the install script refreshes the badge after a pin move"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-065.04",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-065.04 the install script moves a record of format 1 to format 2, and keeps its operations"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-065.05",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-065.05 the install script stores the archive path relative to the root, and fails for an archive outside the repository"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-066.01",
+      "self-test": [
+        {
+          "script": "scripts/build-archive.ts",
+          "test": "STO-066.01 the spec artifact holds the spec of each binding capability"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-066.02",
+      "self-test": [
+        {
+          "script": "scripts/build-archive.ts",
+          "test": "STO-066.02 the spec artifact holds no spec of a contract store capability"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-066.03",
+      "self-test": [
+        {
+          "script": "scripts/build-archive.ts",
+          "test": "STO-066.03 the build fails when the list lacks the spec of a new binding capability"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-067.01",
+      "self-test": [
+        {
+          "script": "scripts/check-shipped.ts",
+          "test": "STO-067.01 a binding spec that cites a requirement of the contract store fails and names the file"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-067.02",
+      "self-test": [
+        {
+          "script": "scripts/check-shipped.ts",
+          "test": "STO-067.02 a shipped document that links to the contract store spec fails and names the file"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-067.03",
+      "self-test": [
+        {
+          "script": "scripts/check-shipped.ts",
+          "test": "STO-067.03 a corpus case that lists a scenario of the contract store fails and names the file"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-067.04",
+      "self-test": [
+        {
+          "script": "scripts/check-shipped.ts",
+          "test": "STO-067.04 a JSON Schema that holds the path of the contract store spec fails and names the file"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-068.01",
+      "self-test": [
+        {
+          "script": "scripts/constraints.ts",
+          "test": "STO-068.01: the property entry has no element context queries for the type property"
         }
       ]
     },

@@ -28,12 +28,9 @@
 
 1. `docs/` has no index of which requirements cite each document.
 2. `scripts/` has no README. The header comment of each script is the reference. `components.md` gives the map.
-3. The active change `openspec/changes/one-badge-in-the-record/` proposes a traceability record format 2 and an
-   `implemented-by` value in the ledger. When it is archived, update `data_models.md` (record and ledger),
-   `interfaces.md` (sticker, `spec-pin.json`), and `AGENTS.md` if the boundary rules change.
-4. `.agents/summary/` is untracked. `.gitignore` ignores `.agents/reviews` and `.agents/tasks` only. Decide whether to
+3. `.agents/summary/` is untracked. `.gitignore` ignores `.agents/reviews` and `.agents/tasks` only. Decide whether to
    commit or ignore the summary.
-5. `tmp/` holds untracked scratch files and logs. It is ignored.
+4. `tmp/` holds untracked scratch files and logs. It is ignored.
 
 ## Language support
 

@@ -65,7 +65,7 @@ export interface ElementTarget {
 interface Inputs {
   partial: Set<string>;
   cannotFail: Set<Constraint>;
-  /** The element types for which an allowed-values constraint has element context queries (CNS-009). */
+  /** The element types for which an allowed-values constraint has element context queries (STO-068). */
   elementTypesOf: Map<Constraint, Set<string>>;
 }
 
@@ -313,7 +313,7 @@ export class Generator {
   }
 
   /**
-   * The element types for which each allowed-values constraint has element context queries (CNS-009): the element
+   * The element types for which each allowed-values constraint has element context queries (STO-068): the element
    * holds the context node of each constraint that can be in the applicable set of each target node. The check reads the
    * structure only, so a predicate never removes a constraint from a set.
    */

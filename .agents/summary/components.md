@@ -79,7 +79,7 @@ The graph shows the main imports, not every one.
 | `spec-ids.ts` | library | Parses headings and the ledger. `WID-002` and `WID-2` are one identifier |
 | `spec-markdown.ts` | library | Reads spec Markdown outside fenced code. Computes github-slugger anchors |
 | `requirements.ts` | `requirements:write`, `requirements:check`, `requirements:self-test` | Generates `openspec/requirements.json`. Self-test also checks the traceability schema on samples |
-| `traceability.ts` | `traceability:self-test` | Checks a binding's traceability record against its pinned store (STO-057) |
+| `traceability.ts` | `traceability:self-test` | Checks a binding's traceability record against its pinned store: contract identifiers, statuses, corpus result, badge text |
 | `binding-check.ts` | bundled by `templates:write` | The binding checker: specs, ledger and record of a binding against `--contract-store <dir>` |
 | `templates.ts` | `templates:write`, `templates:check`, `templates:self-test` | Generates the binding config (store config + `EDITS`, `ADDED_RULES`, `REFERENCE`), the bundle and the template README. Checks citations in the template `AGENTS.md` |
 | `version-lib.ts` | library | `VERSION` grammar and SemVer precedence |
@@ -112,7 +112,8 @@ The graph shows the main imports, not every one.
 | `coverage.ts` | `coverage:write`, `coverage:check`, `coverage:self-test` | Generates `openspec/coverage.json` and enforces scenario coverage rules |
 | `coverage-faults.ts` | `coverage:faults`, `coverage:faults:self-test` | Fault injection into the manifest evaluator. An undetected fault fails |
 | `check-binding-links.ts` | `binding-links:check`, `binding-links:self-test` | No links to individual binding issues or PRs (STO-003) |
-| `build-archive.ts` | `archive`, `archive:self-test` | Builds `dist/oscal-bindings-specs-<version>.tar.gz` and `dist/SHA256SUMS` |
+| `build-archive.ts` | `archive`, `archive:self-test` | Builds `dist/oscal-bindings-specs-<version>.tar.gz` and `dist/SHA256SUMS`. Fails when `CONTENTS` does not list exactly the specs of the capabilities that a binding implements |
+| `check-shipped.ts` | `shipped:check`, `shipped:self-test` | No Markdown or JSON file of the archive cites a requirement of a capability that the contract store implements, or names the path of its spec |
 | `check-parallel.ts` | `check:parallel`, `check:parallel:self-test` | Runs the `check` steps in a worker pool. CI uses it |
 | `verify-release.sh` | none | Verifies each published release against its tag |
 
