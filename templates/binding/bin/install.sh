@@ -191,7 +191,13 @@ node "$store/templates/binding/bin/check-binding.mjs" --contract-store "$store" 
   echo "The binding checker reported failures. Fix them before the first commit."
 
 echo
+# The command that refreshes badge after the statuses change: this script, with the same record and hooks directory.
+again="sh install.sh"
+[ "$record" = "openspec/traceability.json" ] || again="$again --record $record"
+[ "$hooks_dir" = ".githooks" ] || again="$again --hooks-dir $hooks_dir"
 echo "Next: add the prefixes of the binding to openspec/spec-ids.yaml, give a status to each requirement in $record,"
-echo "fill the section \"Binding notes\" of AGENTS.md, and commit. The hook runs the binding checker before each commit."
+echo "and fill the section \"Binding notes\" of AGENTS.md. A status changes the implemented share, so then run the"
+echo "script again to refresh badge, and commit: $again"
+echo "The hook runs the binding checker before each commit."
 echo "To plan against this release, check out its tag in the contract store clone that OpenSpec reads:"
 echo "  git -C <clone> checkout v$version"

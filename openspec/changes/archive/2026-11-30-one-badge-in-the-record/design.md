@@ -135,7 +135,8 @@ pinned artifact that they cover or that do not apply, each with a reason.
     capability then cannot miss the archive.
 27. **The record holds no version.** `pin.sha256` fixes the archive, and `VERSION` of the archive gives the version.
     The badge takes the version from there, so a pin move edits `archive` and `sha256` only, and a version in the
-    record cannot differ from the pinned archive.
+    record cannot differ from the pinned archive. The workflow `pin-move-check.yml` reads the version the same way, from
+    the archive that `pin` names in the checkout of the caller, so a pin move does not change the call either.
 
 ## Risks / Trade-offs
 

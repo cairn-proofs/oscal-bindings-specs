@@ -15013,6 +15013,11 @@ function badgeText(record, version) {
 }
 function checkRecord(record, schema, index, files, contractStorePrefixes, corpusCases2, version) {
   const failures = [];
+  if (record?.format === 1) {
+    return [
+      "[record-format] the record has format 1, and this spec artifact reads format 2. Run templates/binding/bin/install.sh of this spec artifact once, with --archive and --sha256 of the archive: it moves the record to format 2 and keeps its operations."
+    ];
+  }
   const validate = new import_ajv.Ajv({ allErrors: true, strict: true }).compile(schema);
   if (!validate(record)) {
     for (const error of validate.errors ?? []) {
@@ -15166,8 +15171,19 @@ function selfTest2() {
   );
   scenario("record-schema: an empty record passes", record(), null);
   console.log("\n## requirement statuses");
-  check("SRF-016.01 every requirement of the index has a status", Object.keys(valid.requirements).length === index.requirements.length, index.requirements.length);
+  {
+    const all = checkRecord(valid, schema, index, files, contractStorePrefixes, cases, version);
+    const [first, ...others] = index.requirements.map((r) => r.id);
+    const fewer = make([], {}, Object.fromEntries(others.map((id) => [id, "implemented"])));
+    const short = checkRecord(fewer, schema, index, files, contractStorePrefixes, cases, version);
+    check(
+      "SRF-016.01 the record holds one status for each requirement of the index",
+      Object.keys(valid.requirements).length === index.requirements.length && all.length === 0 && short.some((f) => f.includes(`${first} has no status`)),
+      { all, short }
+    );
+  }
   scenario("a record with every status passes", valid, null);
+  scenario("a record of format 1 gets one failure that names the install script", { format: 1, operations: [] }, { rule: "record-format", needle: "install.sh" });
   {
     const { "PRS-001": _dropped, ...rest } = statuses();
     scenario("STO-064.04 a missing status fails and names PRS-001", make([], {}, rest), {
@@ -15311,6 +15327,12 @@ function main(argv, cwd) {
       const data = JSON.parse(fs4.readFileSync(path4.resolve(cwd, resultsPath), "utf8"));
       const strings = (v) => Array.isArray(v) && v.every((x) => typeof x === "string");
       if (!strings(data?.failed) || !strings(data?.expected)) throw new Error("it needs the arrays failed and expected of case identifiers");
+      for (const member of ["failed", "expected"]) {
+        const ids = data[member];
+        if (ids.some((id) => id === "")) throw new Error(`${member} holds an empty identifier`);
+        const twice = ids.find((id, i) => ids.indexOf(id) !== i);
+        if (twice !== void 0) throw new Error(`${member} holds ${twice} more than once`);
+      }
       results = { failed: data.failed, expected: data.expected };
     } catch (error) {
       console.error(`${resultsPath} is not a corpus result: ${error.message}`);
@@ -15338,10 +15360,11 @@ function main(argv, cwd) {
         const schema = JSON.parse(fs4.readFileSync(path4.join(store, RECORD_SCHEMA), "utf8"));
         const index = JSON.parse(fs4.readFileSync(path4.join(store, INDEX), "utf8"));
         const prefixes = new Set(pinned.ledger.prefixes.keys());
-        if (write) {
-          const shape = checkRecord({ ...record, badge: "x" }, schema, index, files, prefixes, cases, version).filter((f) => f.startsWith("[record-schema]"));
+        if (write && record !== null && typeof record === "object" && !Array.isArray(record)) {
+          const candidate = derive(record, cases, version, results);
+          const shape = checkRecord(candidate, schema, index, files, prefixes, cases, version).filter((f) => /^\[record-(schema|format)\]/.test(f));
           if (shape.length === 0) {
-            record = derive(record, cases, version, results);
+            record = candidate;
             fs4.writeFileSync(recordFile, `${JSON.stringify(record, null, 2)}
 `);
             console.log(`wrote ${recordPath}`);

@@ -69,6 +69,14 @@ export function checkRecord(
 ): string[] {
   const failures: string[] = [];
 
+  // record-format: a record of format 1 gets one failure that names the way to format 2, not the schema errors.
+  if ((record as { format?: unknown } | null)?.format === 1) {
+    return [
+      "[record-format] the record has format 1, and this spec artifact reads format 2. Run templates/binding/bin/install.sh " +
+        "of this spec artifact once, with --archive and --sha256 of the archive: it moves the record to format 2 and keeps its operations.",
+    ];
+  }
+
   // record-schema: the record conforms to the JSON Schema of the contract store (STO-054). The other rules need its shape.
   const validate = new Ajv({ allErrors: true, strict: true }).compile(schema);
   if (!validate(record)) {
@@ -248,8 +256,20 @@ function selfTest(): number {
   scenario("record-schema: an empty record passes", record(), null);
 
   console.log("\n## requirement statuses");
-  check("SRF-016.01 every requirement of the index has a status", Object.keys(valid.requirements as object).length === index.requirements.length, index.requirements.length);
+  {
+    // SRF-016.01: a record passes with one status for each requirement of the index, and fails with one fewer.
+    const all = checkRecord(valid, schema, index, files, contractStorePrefixes, cases, version);
+    const [first, ...others] = index.requirements.map((r) => r.id);
+    const fewer = make([], {}, Object.fromEntries(others.map((id) => [id, "implemented"])));
+    const short = checkRecord(fewer, schema, index, files, contractStorePrefixes, cases, version);
+    check(
+      "SRF-016.01 the record holds one status for each requirement of the index",
+      Object.keys(valid.requirements as object).length === index.requirements.length && all.length === 0 && short.some((f) => f.includes(`${first} has no status`)),
+      { all, short },
+    );
+  }
   scenario("a record with every status passes", valid, null);
+  scenario("a record of format 1 gets one failure that names the install script", { format: 1, operations: [] }, { rule: "record-format", needle: "install.sh" });
   {
     const { "PRS-001": _dropped, ...rest } = statuses();
     scenario("STO-064.04 a missing status fails and names PRS-001", make([], {}, rest), {

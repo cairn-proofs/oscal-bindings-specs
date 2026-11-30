@@ -1236,19 +1236,34 @@
       "id": "GEN-005.03"
     },
     {
-      "by-design": "The rule applies to the generation of types by a binding, which no store script can observe.",
       "capability": "generated-models",
-      "id": "GEN-005.04"
+      "id": "GEN-005.04",
+      "self-test": [
+        {
+          "script": "scripts/names.ts",
+          "test": "GEN-005.04 a site with the escape ~1 resolves to the key with /, and ~0 to the key with ~"
+        }
+      ]
     },
     {
-      "by-design": "The rule applies to the generation of types by a binding, which no store script can observe.",
       "capability": "generated-models",
-      "id": "GEN-006.01"
+      "id": "GEN-006.01",
+      "self-test": [
+        {
+          "script": "scripts/names.ts",
+          "test": "GEN-006.01 a scalar wrapper has no object entry and no name, so a binding generates no wrapper object"
+        }
+      ]
     },
     {
-      "by-design": "The rule applies to the generation of types by a binding, which no store script can observe.",
       "capability": "generated-models",
-      "id": "GEN-006.02"
+      "id": "GEN-006.02",
+      "self-test": [
+        {
+          "script": "scripts/names.ts",
+          "test": "GEN-006.02 the document union and a single-or-many type keep their entries"
+        }
+      ]
     },
     {
       "capability": "document-parsing",
@@ -2486,7 +2501,7 @@
       "self-test": [
         {
           "script": "scripts/traceability.ts",
-          "test": "SRF-016.01 every requirement of the index has a status"
+          "test": "SRF-016.01 the record holds one status for each requirement of the index"
         }
       ]
     },

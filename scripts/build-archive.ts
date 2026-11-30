@@ -44,30 +44,33 @@ export const CONTENTS = [
   "templates",
 ];
 
-const SPEC_DIR = /^openspec\/specs(?:\/([^/]+))?$/;
+const SPEC_FILE = /^openspec\/specs\/(?:([^/]+)\/)?[^/]+/;
 
 /**
- * A failure for each difference between the spec paths in `contents` and the capabilities that the ledger text gives
- * `implemented-by` `binding` (STO-066). `contents` holds one path for each such capability, and no other spec path.
+ * A failure for each difference between the spec files of the archive and the capabilities that the ledger text gives
+ * `implemented-by` `binding` (STO-066). `paths` are the files of the archive, as `archivePaths` lists them, so each
+ * spelling of a CONTENTS entry gives the same result. The archive holds the spec of each such capability, and no other
+ * file under openspec/specs/.
  */
-export function checkSpecContents(contents: string[], ledgerText: string | undefined): string[] {
+export function checkSpecContents(paths: string[], ledgerText: string | undefined): string[] {
   const failures: string[] = [];
   const ledger = parseLedger(ledgerText, failures, true);
   if (!ledger) return failures;
   const wanted = new Set([...ledger.prefixes.values()].filter((p) => p.implementedBy === "binding").map((p) => p.capability));
   const listed = new Set<string>();
-  for (const entry of contents) {
-    const m = SPEC_DIR.exec(entry);
+  const other = new Set<string>();
+  for (const file of paths) {
+    const m = SPEC_FILE.exec(file);
     if (!m) continue;
-    if (m[1] === undefined || !wanted.has(m[1])) {
-      failures.push(`[contents] CONTENTS holds ${entry}, which is not the spec of a capability that a binding implements.`);
-    } else {
-      listed.add(m[1]);
-    }
+    if (m[1] !== undefined && wanted.has(m[1])) listed.add(m[1]);
+    else other.add(m[1] === undefined ? file : `openspec/specs/${m[1]}/`);
+  }
+  for (const entry of [...other].sort()) {
+    failures.push(`[contents] the archive holds ${entry}, which is not the spec of a capability that a binding implements. Fix CONTENTS.`);
   }
   for (const capability of [...wanted].sort()) {
     if (!listed.has(capability)) {
-      failures.push(`[contents] CONTENTS has no path openspec/specs/${capability} for the capability ${capability}, which a binding implements.`);
+      failures.push(`[contents] the archive has no openspec/specs/${capability}/ for the capability ${capability}, which a binding implements. Fix CONTENTS.`);
     }
   }
   return failures;
@@ -86,8 +89,8 @@ export function contentsOf(text: string): string[] {
  * The failures of the spec paths of a ref (STO-066). A ledger without `implemented-by` is from a release before STO-066,
  * which shipped every spec, so the check does not apply to it.
  */
-export function refSpecFailures(contents: string[], ledgerText: string): string[] {
-  return /^\s+implemented-by:/m.test(ledgerText) ? checkSpecContents(contents, ledgerText) : [];
+export function refSpecFailures(paths: string[], ledgerText: string): string[] {
+  return /^\s+implemented-by:/m.test(ledgerText) ? checkSpecContents(paths, ledgerText) : [];
 }
 
 const git = (...args: string[]) => execFileSync("git", args, { encoding: "utf8" });
@@ -105,7 +108,7 @@ function build(ref: string): void {
     console.error(`[contents] scripts/build-archive.ts at ${ref} holds no CONTENTS.`);
     process.exit(1);
   }
-  const mismatch = refSpecFailures(contents, git("show", `${ref}:${LEDGER}`));
+  const mismatch = refSpecFailures(archivePaths(ref, contents), git("show", `${ref}:${LEDGER}`));
   if (mismatch.length) {
     for (const failure of mismatch) console.error(failure);
     process.exit(1);
@@ -160,16 +163,16 @@ function selfTest(): number {
     (bindingSpecs.length > 0 && bindingSpecs.every((c) => inArchive.includes(`openspec/specs/${c}/spec.md`)) && inArchive.includes("openspec/specs/document-parsing/spec.md")) ||
     `the archive lacks a spec of ${bindingSpecs.join(", ")}`);
   test("STO-066.02 the spec artifact holds no spec of a contract store capability", () =>
-    !inArchive.some((p) => p.startsWith("openspec/specs/contract-store/")) && checkSpecContents(CONTENTS, ledgerText).length === 0);
+    !inArchive.some((p) => p.startsWith("openspec/specs/contract-store/")) && checkSpecContents(inArchive, ledgerText).length === 0);
   test("STO-066.03 the build fails when the list lacks the spec of a new binding capability", () => {
     const withNew = `${ledgerText.replace("\nretired:", "\n  NEW:\n    capability: new-capability\n    next: 1\n    implemented-by: binding\n\nretired:")}`;
-    const out = checkSpecContents(CONTENTS, withNew);
+    const out = checkSpecContents(inArchive, withNew);
     return (out.length === 1 && out[0].includes("new-capability")) || out.join("; ");
   });
-  test("STO-066: the build fails when the list holds the spec directory of the contract store, or all specs", () => {
-    const store = checkSpecContents([...CONTENTS, "openspec/specs/contract-store"], ledgerText);
-    const all = checkSpecContents([...CONTENTS, "openspec/specs"], ledgerText);
-    return (store.some((f) => f.includes("openspec/specs/contract-store")) && all.some((f) => f.includes("CONTENTS holds openspec/specs,"))) || `${store.join("; ")} ${all.join("; ")}`;
+  test("STO-066: the build fails for each spelling of a CONTENTS entry that ships the contract store spec", () => {
+    const spellings = ["openspec/specs/contract-store", "openspec/specs", "openspec/specs/", "openspec", "./openspec/specs/contract-store", "openspec/specs/contract-store/spec.md"];
+    const passed = spellings.filter((extra) => !checkSpecContents(archivePaths("HEAD", [...CONTENTS, extra]), ledgerText).some((f) => f.includes("openspec/specs/contract-store/")));
+    return passed.length === 0 || `no failure for ${passed.join(", ")}`;
   });
   test("the build reads CONTENTS as text, as verify-release.sh does", () => {
     const read = contentsOf(fs.readFileSync("scripts/build-archive.ts", "utf8"));
@@ -177,7 +180,8 @@ function selfTest(): number {
   });
   test("the build of a ref before STO-066 skips the spec path check, and the build of a later ref runs it", () => {
     const older = "prefixes:\n  PRS:\n    capability: document-parsing\n    next: 2\nretired: []\n";
-    return (refSpecFailures(["openspec/specs"], older).length === 0 && refSpecFailures(["openspec/specs"], ledgerText).length > 0) || "the gate is wrong";
+    const all = archivePaths("HEAD", ["openspec/specs"]);
+    return (refSpecFailures(all, older).length === 0 && refSpecFailures(all, ledgerText).length > 0) || "the gate is wrong";
   });
   test("STO-055.01 the archive holds each file of templates/binding/", () => {
     const files = git("ls-files", "templates/binding").split("\n").filter((f) => f.length > 0);

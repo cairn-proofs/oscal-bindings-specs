@@ -41,7 +41,8 @@ spec. Do not cite a requirement that the contract store implements.
 3. The traceability record, `openspec/traceability.json` by default, holds one entry for each public operation
    [SRF-003]. Each contract identifier in it is in the requirement index of the pinned archive [SRF-004].
 4. The record also holds `pin`, a status for each requirement in the index [SRF-016], the `badge` text [SRF-017], and
-   optionally the result of the corpus [SRF-019]. `pin` is the only place that holds the pin of this binding.
+   optionally the result of the corpus [SRF-019]. `pin` is the only place that holds the pin of this binding. The
+   workflow `pin-move-check.yml` reads the pinned version from the archive that `pin` names.
 5. This binding keeps its expected conformance failures in its own repository [VER-007].
 
 ## Where a change goes
@@ -54,10 +55,11 @@ spec. Do not cite a requirement that the contract store implements.
    cannot meet. Do not work around the contract in this binding.
 3. A binding-local operation that another binding also needs goes to the contract store issue tracker for promotion.
    When a pinned release defines it, follow [SRF-005].
-4. A pin move edits `pin` in the record, gives a status to each new requirement, and applies the requirements of
-   the new release. Then run `templates/binding/bin/install.sh` of the new spec artifact, with no argument. The script
-   updates `openspec/config.yaml`, this file above this section, and the pre-commit hook, and it refreshes `badge`.
-   Then check out the tag of the new release in the registered contract store clone.
+4. A pin move edits `archive` and `sha256` in `pin`. Then it runs `templates/binding/bin/install.sh` of the new spec
+   artifact, with no `--archive` and no `--sha256`, and with the same `--record` and `--hooks-dir` as the first
+   install. The script updates `openspec/config.yaml`, this file above this section, and the pre-commit hook. Then the
+   pin move gives a status to each new requirement, applies the requirements of the new release, and runs the script
+   again to refresh `badge`. Then check out the tag of the new release in the registered contract store clone.
 
 ## Checks before each commit
 

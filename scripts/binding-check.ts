@@ -86,6 +86,14 @@ export function main(argv: string[], cwd: string): number {
       const data = JSON.parse(fs.readFileSync(path.resolve(cwd, resultsPath), "utf8"));
       const strings = (v: unknown) => Array.isArray(v) && v.every((x) => typeof x === "string");
       if (!strings(data?.failed) || !strings(data?.expected)) throw new Error("it needs the arrays failed and expected of case identifiers");
+      // The record schema requires unique, non-empty identifiers in each array. A result that breaks that would make
+      // the written record invalid.
+      for (const member of ["failed", "expected"] as const) {
+        const ids: string[] = data[member];
+        if (ids.some((id) => id === "")) throw new Error(`${member} holds an empty identifier`);
+        const twice = ids.find((id, i) => ids.indexOf(id) !== i);
+        if (twice !== undefined) throw new Error(`${member} holds ${twice} more than once`);
+      }
       results = { failed: data.failed, expected: data.expected };
     } catch (error) {
       console.error(`${resultsPath} is not a corpus result: ${(error as Error).message}`);
@@ -115,11 +123,13 @@ export function main(argv: string[], cwd: string): number {
         const schema = JSON.parse(fs.readFileSync(path.join(store, RECORD_SCHEMA), "utf8"));
         const index = JSON.parse(fs.readFileSync(path.join(store, INDEX), "utf8"));
         const prefixes = new Set(pinned.ledger.prefixes.keys());
-        if (write) {
-          // The derived members need a record of the right shape. Without it, the check below names the failure.
-          const shape = checkRecord({ ...(record as object), badge: "x" }, schema, index, files, prefixes, cases, version).filter((f) => f.startsWith("[record-schema]"));
+        if (write && record !== null && typeof record === "object" && !Array.isArray(record)) {
+          // Derive first, so that a new corpus result replaces an old one before the shape check. Write only a record
+          // of the right shape. Without it, the check below names the failure, and the file stays as it was.
+          const candidate = derive(record as Record<string, unknown>, cases, version, results);
+          const shape = checkRecord(candidate, schema, index, files, prefixes, cases, version).filter((f) => /^\[record-(schema|format)\]/.test(f));
           if (shape.length === 0) {
-            record = derive(record as Record<string, unknown>, cases, version, results);
+            record = candidate;
             fs.writeFileSync(recordFile, `${JSON.stringify(record, null, 2)}\n`);
             console.log(`wrote ${recordPath}`);
           }

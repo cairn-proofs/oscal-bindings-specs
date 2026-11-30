@@ -181,9 +181,10 @@ function selfTest(): number {
     const root = JSON.parse('{"__proto__": {"x": true}, "constructor": {}}') as Json;
     return resolvePointer(root, "#/__proto__") !== undefined && resolvePointer(root, "#/constructor") !== undefined;
   });
-  test("pointer: ~0 and ~1 keys resolve as own keys", () => {
-    const root = JSON.parse('{"a~b": {}, "a/b": {}}') as Json;
-    return resolvePointer(root, "#/a~0b") !== undefined && resolvePointer(root, "#/a~1b") !== undefined;
+  test("GEN-005.04 a site with the escape ~1 resolves to the key with /, and ~0 to the key with ~", () => {
+    const root = JSON.parse('{"a~b": {"k": "tilde"}, "a/b": {"k": "slash"}}') as Json;
+    const at = (p: string) => (resolvePointer(root, p) as { k?: string } | undefined)?.k;
+    return (at("#/a~1b") === "slash" && at("#/a~0b") === "tilde") || `${at("#/a~1b")} ${at("#/a~0b")}`;
   });
   test("pointer: array index rules", () => {
     const root = JSON.parse('{"a": [{}, {}]}') as Json;
@@ -462,7 +463,12 @@ function selfTest(): number {
   });
   test("empty object definition is an object type", () => entryNamed(run(schemaOf({ "oscal-complete-oscal-control-common:include-all": obj({}) })), "IncludeAll")?.kind === "object");
   test("scalar definition has no entry", () => entryNamed(run(schemaOf({ "oscal-complete-oscal-metadata:remarks": str })), "Remarks") === undefined);
-  test("the document union and a single-or-many type have an entry", () => {
+  test("GEN-006.01 a scalar wrapper has no object entry and no name, so a binding generates no wrapper object", () => {
+    const uuidKey = "oscal-complete-oscal-metadata:uuid";
+    const r = run(schemaOf({ [uuidKey]: { type: "string", pattern: "^[0-9A-Fa-f]{8}$" } }));
+    return (r.manifest !== undefined && entryNamed(r, "Uuid") === undefined && nameAt(r, D(uuidKey)) === undefined) || JSON.stringify(r.failures);
+  });
+  test("GEN-006.02 the document union and a single-or-many type keep their entries", () => {
     const m = "oscal-complete-oscal-mapping:mapping-collection";
     const mp = "oscal-complete-oscal-mapping-common:mapping";
     const r = run(schemaOf({ [mp]: obj({ uuid: str }), [m]: obj({ mappings: { anyOf: [ref(mp), { type: "array", minItems: 1, items: ref(mp) }] } }) }));
