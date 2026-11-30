@@ -214,8 +214,8 @@ entries of the binding to \`openspec/config.yaml\` again.
 
 ## Move the pin
 
-The pin is in \`pin\` of the record, and in no other file. The workflow \`pin-move-check.yml\` reads the pinned
-version from the archive that \`pin\` names. To move the pin:
+The pin is in \`pin\` of the record, and in no other file. The workflow \`pin-move-check.yml\` compares
+\`pin.sha256\` with the hashes that each release publishes. To move the pin:
 
 1. Replace \`archive\` and \`sha256\` in \`pin\` with the values of the new spec artifact. The badge takes the
    version from \`VERSION\` of that archive, so the record holds no version.
@@ -224,11 +224,10 @@ version from the archive that \`pin\` names. To move the pin:
    The script does not store them. The checker names each new requirement that has no status.
 3. Give a status to each new requirement in the record, and run the install script again, so that \`badge\` counts
    the new statuses.
-4. If the binding passes \`pinned-version\` to \`pin-move-check.yml\`, because its archive is not in its repository,
-   set it to \`VERSION\` of the new archive.
 
 A binding with a record of format 1 has no \`pin\`. Run the install script of the new archive once with \`--archive\`
-and \`--sha256\`. It moves the record to format 2 and keeps its operations. Then follow steps 3 and 4.
+and \`--sha256\`. It moves the record to format 2 and keeps its operations. Then follow step 3. If the binding
+passes \`pinned-version\` to \`pin-move-check.yml\`, remove it: the workflow then reads \`pin.sha256\`.
 
 ## Plan against a release
 

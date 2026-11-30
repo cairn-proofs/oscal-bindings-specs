@@ -94,10 +94,10 @@ each commit. So a binding finds a bad identifier, citation, status or record ent
 pin, a binding edits `pin` and runs the install script of the new archive. `templates/binding/README.md` gives the install steps.
 
 To get an issue when a newer release is published, a binding calls the reusable workflow
-[`pin-move-check.yml`](.github/workflows/pin-move-check.yml) on a schedule. The workflow reads the pinned version from
-`VERSION` of the archive that `pin` of the record names, so a pin move does not change the call. A binding whose
-archive is not in its repository passes the version in `pinned-version` instead. The workflow opens one issue, "Move
-the spec pin to v<version>", in the binding's tracker. It runs with the binding's own
+[`pin-move-check.yml`](.github/workflows/pin-move-check.yml) on a schedule. The workflow reads `pin.sha256` of the
+record through the API and compares it with the `SHA256SUMS` of the latest release, so a pin move does not change the
+call. A binding whose record has no pin (format 1) passes the version in `pinned-version` instead. The workflow opens
+one issue, "Move the spec pin to v<version>", in the binding's tracker. It runs with the binding's own
 `GITHUB_TOKEN` and needs no secret. The header of the workflow file shows the caller.
 
 ## Known implementations

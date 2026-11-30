@@ -52,9 +52,9 @@ sequenceDiagram
 
 ## Reusable workflow
 
-`pin-move-check.yml` (`workflow_call`) checks out the caller, reads `pin` of the record (input `record`), verifies the
-archive by its sha256, and reads `VERSION` from it. The optional input `pinned-version` replaces that read for a binding
-whose archive is not in its repository. It compares the version with the latest published release and
+`pin-move-check.yml` (`workflow_call`) reads `pin.sha256` of the caller's record (input `record`) through the contents
+API, with no checkout, and compares it with the `SHA256SUMS` of the latest release. The release whose `SHA256SUMS` lists
+the hash gives the pinned version. The optional input `pinned-version` replaces the read for a record of format 1. It
 opens one issue in the caller's repository when they differ and no issue with that title exists. It needs
 `issues: write` and no secret. The caller pins the workflow by commit SHA.
 

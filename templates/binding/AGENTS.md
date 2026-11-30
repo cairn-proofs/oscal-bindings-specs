@@ -42,7 +42,7 @@ spec. Do not cite a requirement that the contract store implements.
    [SRF-003]. Each contract identifier in it is in the requirement index of the pinned archive [SRF-004].
 4. The record also holds `pin`, a status for each requirement in the index [SRF-016], the `badge` text [SRF-017], and
    optionally the result of the corpus [SRF-019]. `pin` is the only place that holds the pin of this binding. The
-   workflow `pin-move-check.yml` reads the pinned version from the archive that `pin` names.
+   workflow `pin-move-check.yml` compares `pin.sha256` with the hashes that each release publishes.
 5. This binding keeps its expected conformance failures in its own repository [VER-007].
 
 ## Where a change goes
