@@ -25,20 +25,30 @@ const USAGE = "usage: node check-binding.mjs --contract-store <dir> [--record <p
 /** The order of the members of a record that the checker writes. Other members follow in their own order. */
 const MEMBERS = ["format", "pin", "operations", "requirements", "corpus", "badge"];
 
-/** The case identifiers of the corpus of the pinned store: `corpus/<release>/cases.json`, the release of `VERSION`. */
-function corpusCases(store: string): string[] | undefined {
-  const version = fs.existsSync(path.join(store, "VERSION")) ? fs.readFileSync(path.join(store, "VERSION"), "utf8").trim() : "";
+/** The spec artifact version of the pinned store: the text of `VERSION`. The badge shows it (SRF-017). */
+function storeVersion(store: string): string {
+  return fs.existsSync(path.join(store, "VERSION")) ? fs.readFileSync(path.join(store, "VERSION"), "utf8").trim() : "";
+}
+
+/** The case identifiers of the corpus of the pinned store: `corpus/<release>/cases.json`, the release of `version`. */
+function corpusCases(store: string, version: string): string[] | undefined {
   const release = /\+oscal\.(.+)$/.exec(version)?.[1];
   const file = release === undefined ? undefined : path.join(store, "corpus", release, "cases.json");
   if (file === undefined || !fs.existsSync(file)) return undefined;
-  return (JSON.parse(fs.readFileSync(file, "utf8")) as { cases: Array<{ id: string }> }).cases.map((c) => c.id);
+  try {
+    const ids = (JSON.parse(fs.readFileSync(file, "utf8")) as { cases: Array<{ id: unknown }> }).cases.map((c) => c.id);
+    return ids.every((id) => typeof id === "string") ? (ids as string[]) : undefined;
+  } catch {
+    // A cases.json that is not JSON, or has no array of cases, is not the corpus of a spec artifact: a usage error.
+    return undefined;
+  }
 }
 
 /** `record` with `badge`, and with `corpus` when `results` is given, rewritten (STO-063). */
-function derive(record: Record<string, unknown>, cases: string[], results?: { failed: string[]; expected: string[] }) {
+function derive(record: Record<string, unknown>, cases: string[], version: string, results?: { failed: string[]; expected: string[] }) {
   const next: Record<string, unknown> = { ...record };
   if (results) next.corpus = { cases: cases.length, failed: results.failed, expected: results.expected };
-  next.badge = badgeText(next as unknown as BadgeRecord);
+  next.badge = badgeText(next as unknown as BadgeRecord, version);
   const known = MEMBERS.filter((m) => m in next);
   const other = Object.keys(next).filter((m) => !MEMBERS.includes(m));
   return Object.fromEntries([...known, ...other].map((m) => [m, next[m]]));
@@ -64,7 +74,8 @@ export function main(argv: string[], cwd: string): number {
   }
   const store = path.resolve(cwd, storeDir);
   const missing = [LEDGER, "openspec/specs", INDEX, RECORD_SCHEMA, "VERSION"].filter((p) => !fs.existsSync(path.join(store, p)));
-  const cases = missing.length === 0 ? corpusCases(store) : undefined;
+  const version = storeVersion(store);
+  const cases = missing.length === 0 ? corpusCases(store, version) : undefined;
   if (missing.length || cases === undefined) {
     console.error(`${store} is not an extracted spec artifact. It has no ${missing.length ? missing.join(", ") : "corpus of the version in VERSION"}.`);
     return 2;
@@ -106,14 +117,14 @@ export function main(argv: string[], cwd: string): number {
         const prefixes = new Set(pinned.ledger.prefixes.keys());
         if (write) {
           // The derived members need a record of the right shape. Without it, the check below names the failure.
-          const shape = checkRecord({ ...(record as object), badge: "x" }, schema, index, files, prefixes, cases).filter((f) => f.startsWith("[record-schema]"));
+          const shape = checkRecord({ ...(record as object), badge: "x" }, schema, index, files, prefixes, cases, version).filter((f) => f.startsWith("[record-schema]"));
           if (shape.length === 0) {
-            record = derive(record as Record<string, unknown>, cases, results);
+            record = derive(record as Record<string, unknown>, cases, version, results);
             fs.writeFileSync(recordFile, `${JSON.stringify(record, null, 2)}\n`);
             console.log(`wrote ${recordPath}`);
           }
         }
-        failures.push(...checkRecord(record, schema, index, files, prefixes, cases));
+        failures.push(...checkRecord(record, schema, index, files, prefixes, cases, version));
       }
     }
   }

@@ -20,6 +20,18 @@ command -v node >/dev/null 2>&1 || fail "node is not on the PATH."
 command -v openspec >/dev/null 2>&1 || fail "openspec is not on the PATH."
 
 top=$(git rev-parse --show-toplevel)
+# git show reads an index path relative to the root, so an absolute or ./ path of the record becomes such a path.
+case $RECORD in
+  /*)
+    record_dir=$(cd "$(dirname "$RECORD")" 2>/dev/null && pwd -P) || fail "the directory of the record $RECORD does not exist."
+    top_p=$(cd "$top" && pwd -P)
+    case $record_dir/ in
+      "$top_p"/*) RECORD="${record_dir#"$top_p"}/$(basename "$RECORD")"; RECORD=${RECORD#/} ;;
+      *) fail "the record $RECORD is outside the repository $top." ;;
+    esac
+    ;;
+esac
+while case $RECORD in ./*) true ;; *) false ;; esac; do RECORD=${RECORD#./}; done
 record=$(git show ":$RECORD" 2>/dev/null) || fail "the record $RECORD is not staged. Stage it, because it holds the pin."
 pin_field() {
   printf '%s' "$record" | node -e '

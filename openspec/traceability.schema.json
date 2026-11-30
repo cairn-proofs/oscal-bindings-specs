@@ -11,9 +11,8 @@
     "pin": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["version", "archive", "sha256"],
+      "required": ["archive", "sha256"],
       "properties": {
-        "version": { "type": "string", "minLength": 1 },
         "archive": { "type": "string", "minLength": 1 },
         "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
       }

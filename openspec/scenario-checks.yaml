@@ -54,8 +54,6 @@ by-design:
   SRF-005.02: The rule applies to the process of a binding repository, which no store script can observe.
   SRF-018.01: The rule applies to the process of a binding repository, which no store script can observe.
   SRF-018.02: The rule applies to the process of a binding repository, which no store script can observe.
-  SRF-018.03: The rule applies to the process of a binding repository, which no store script can observe.
-  SRF-018.04: The rule applies to the process of a binding repository, which no store script can observe.
   VER-001.01: The rule applies to the process of a binding repository, which no store script can observe.
   VER-001.02: The rule applies to the process of a binding repository, which no store script can observe.
   VER-002.01: The rule applies to the process of a binding repository, which no store script can observe.

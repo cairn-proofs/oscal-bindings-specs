@@ -21,6 +21,8 @@ import { CITATION, LEDGER, parseLedger } from "./spec-ids.js";
 /** Files that hold no text of the contract store: the NIST schema files and modules, and the OSCAL data of a corpus. */
 const NOT_STORE_TEXT = /^(?:schemas|metaschema)\/|^corpus\/[^/]+\/(?:documents|elements|expected)\//;
 const BARE_ID = /^([A-Z]{2,5})-\d+(?:\.\d+)?$/;
+/** The target of an inline Markdown link, or of a link reference definition. */
+const LINK_TARGET = /\]\(\s*<?([^)\s>]+)|^\s*\[[^\]]+\]:\s*<?(\S+?)>?(?:\s|$)/g;
 
 /** A failure for each citation, link or path in `files` that depends on a capability that the contract store implements. */
 export function checkShipped(files: Record<string, string>, ledgerText: string | undefined): string[] {
@@ -31,8 +33,11 @@ export function checkShipped(files: Record<string, string>, ledgerText: string |
   const prefixes = new Set(entries.map(([prefix]) => prefix));
   const capabilities = entries.map(([, e]) => e.capability);
 
-  /** The problems of one string. `bare` is true for a JSON string, where the whole string can be an identifier. */
-  const problems = (text: string, bare: boolean): string[] => {
+  /**
+   * The problems of one string of `file`. `bare` is true for a JSON string, where the whole string can be an
+   * identifier. A relative Markdown link resolves against the directory of `file`.
+   */
+  const problems = (file: string, text: string, bare: boolean): string[] => {
     const out: string[] = [];
     for (const [, cited] of text.matchAll(CITATION)) {
       if (prefixes.has(cited.split("-")[0])) out.push(`cites [${cited}], which the contract store implements`);
@@ -44,6 +49,18 @@ export function checkShipped(files: Record<string, string>, ledgerText: string |
         out.push(`names the path of the spec of the capability ${capability}, which the contract store implements`);
       }
     }
+    if (!bare) {
+      for (const m of text.matchAll(LINK_TARGET)) {
+        const target = (m[1] ?? m[2]).split("#")[0];
+        if (target === "" || /^[a-z][a-z0-9+.-]*:/i.test(target) || target.startsWith("/")) continue;
+        const resolved = path.posix.normalize(path.posix.join(path.posix.dirname(file), target));
+        for (const capability of capabilities) {
+          if (resolved === `openspec/specs/${capability}` || resolved.startsWith(`openspec/specs/${capability}/`)) {
+            out.push(`links to ${target}, the spec of the capability ${capability}, which the contract store implements`);
+          }
+        }
+      }
+    }
     return out;
   };
 
@@ -51,7 +68,7 @@ export function checkShipped(files: Record<string, string>, ledgerText: string |
     if (NOT_STORE_TEXT.test(file)) continue;
     if (file.endsWith(".md")) {
       text.split("\n").forEach((line, index) => {
-        for (const problem of problems(line, false)) failures.push(`[shipped] ${file}:${index + 1}: ${problem}.`);
+        for (const problem of problems(file, line, false)) failures.push(`[shipped] ${file}:${index + 1}: ${problem}.`);
       });
     } else if (file.endsWith(".json")) {
       let data: unknown;
@@ -62,7 +79,7 @@ export function checkShipped(files: Record<string, string>, ledgerText: string |
         continue;
       }
       const walk = (value: unknown) => {
-        if (typeof value === "string") for (const problem of problems(value, true)) failures.push(`[shipped] ${file}: ${problem}.`);
+        if (typeof value === "string") for (const problem of problems(file, value, true)) failures.push(`[shipped] ${file}: ${problem}.`);
         else if (Array.isArray(value)) value.forEach(walk);
         else if (value !== null && typeof value === "object") Object.values(value).forEach(walk);
       };
@@ -111,6 +128,15 @@ function selfTest(): number {
   scenario("a citation of a requirement that a binding implements passes", {
     [DP]: "The parse follows [PRS-001] and `[PRS-001.01]`. See openspec/specs/document-parsing/spec.md.\n",
     "corpus/1.2.3/cases.json": JSON.stringify({ cases: [{ id: "a", requirements: ["PRS-001.01"] }] }),
+  }, null);
+  scenario("a relative link from a sibling spec to the contract store spec fails and names the file", {
+    "openspec/specs/binding-surface/spec.md": "See [the store rules](../contract-store/spec.md).\n",
+  }, { file: "openspec/specs/binding-surface/spec.md" });
+  scenario("a link reference definition to the contract store spec fails and names the file", {
+    "openspec/specs/serialization/spec.md": "[rules]: ../contract-store/spec.md#x\n",
+  }, { file: "openspec/specs/serialization/spec.md" });
+  scenario("a relative link to the spec of a binding capability passes", {
+    "openspec/specs/binding-surface/spec.md": "See [parse](../document-parsing/spec.md) and [x](https://example.com/contract-store/spec.md).\n",
   }, null);
   scenario("the path of a longer capability name is not the path of the contract store spec", {
     "docs/a.md": "See openspec/specs/contract-store-extras/spec.md.\n",

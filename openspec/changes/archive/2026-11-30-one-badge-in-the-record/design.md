@@ -55,7 +55,8 @@ pinned artifact that they cover or that do not apply, each with a reason.
    case identifiers, and the badge shows the count when it is not zero. A failure that is not expected lowers the
    share.
 9. **No `source` member.** The binding would state it, so it proves nothing. A binding that runs the checker in its CI
-   proves the record, because the CI fails when the committed record differs from the result of the run.
+   keeps `badge` true to the other members, and `corpus` true to the pinned corpus. The checker does not run the corpus,
+   so `corpus` states the last run that the binding wrote (Non-Goal 2).
 10. **The checker writes the derived members.** `--write` rewrites `badge`. `--results <file>` also rewrites `corpus`
     from the failed and expected case identifiers. The file can come from any runner.
 11. **The hook and the install script read the pin from the record.** The script stays the one command for a pin
@@ -132,6 +133,9 @@ pinned artifact that they cover or that do not apply, each with a reason.
 26. **The archive lists the specs that it must hold.** `CONTENTS` stays a literal array, so the build compares its spec
     paths with the capabilities that the ledger marks `binding` and fails on a difference ([STO-066.03]). A new binding
     capability then cannot miss the archive.
+27. **The record holds no version.** `pin.sha256` fixes the archive, and `VERSION` of the archive gives the version.
+    The badge takes the version from there, so a pin move edits `archive` and `sha256` only, and a version in the
+    record cannot differ from the pinned archive.
 
 ## Risks / Trade-offs
 

@@ -30,7 +30,6 @@ interface Entry {
 
 /** The members of a record of format 2 that the badge reads (SRF-015). */
 export interface BadgeRecord {
-  pin: { version: string };
   requirements: Record<string, string>;
   corpus?: { cases: number; failed: string[]; expected: string[] };
 }
@@ -38,11 +37,14 @@ export interface BadgeRecord {
 /** Each share rounds down to a whole percent (SRF-017). */
 const share = (part: number, whole: number, none: number) => (whole === 0 ? none : Math.floor((part * 100) / whole));
 
-/** The text that `badge` holds for `record` (SRF-017). */
-export function badgeText(record: BadgeRecord): string {
+/**
+ * The text that `badge` holds for `record` (SRF-017). `version` is the text of `VERSION` in the pinned spec artifact. The
+ * record holds no copy of it, because `pin.sha256` already fixes the archive that holds it.
+ */
+export function badgeText(record: BadgeRecord, version: string): string {
   const statuses = Object.values(record.requirements);
   const implemented = statuses.filter((status) => status === "implemented").length;
-  let text = `${record.pin.version} | ${share(implemented, statuses.length, 0)}% implemented`;
+  let text = `${version} | ${share(implemented, statuses.length, 0)}% implemented`;
   if (record.corpus) {
     const { cases, failed, expected } = record.corpus;
     text += ` | ${share(cases - failed.length - expected.length, cases - expected.length, 100)}% pass`;
@@ -54,7 +56,7 @@ export function badgeText(record: BadgeRecord): string {
 /**
  * Checks `record` against the JSON Schema `schema` and the requirement index `index` of the contract store. `files` holds the
  * main specs of the binding. `contractStorePrefixes` holds the prefixes of the contract store ledger. `corpusCases` holds
- * the case identifiers of the pinned corpus.
+ * the case identifiers of the pinned corpus. `version` is the text of `VERSION` in the pinned spec artifact.
  */
 export function checkRecord(
   record: unknown,
@@ -63,6 +65,7 @@ export function checkRecord(
   files: Files,
   contractStorePrefixes: Set<string>,
   corpusCases: string[],
+  version: string,
 ): string[] {
   const failures: string[] = [];
 
@@ -146,7 +149,7 @@ export function checkRecord(
   }
 
   // record-badge: the committed badge is the text that the other members give (SRF-017). A write of the checker fixes it.
-  const badge = badgeText(data);
+  const badge = badgeText(data, version);
   if ((record as { badge: string }).badge !== badge) {
     failures.push(`[record-badge] badge is "${(record as { badge: string }).badge}", and it must be "${badge}". Run the binding checker with --write.`);
   }
@@ -175,12 +178,12 @@ function selfTest(): number {
   const make = (operations: unknown[], extra: Record<string, unknown> = {}, requirements: Record<string, unknown> = statuses()) => {
     const record: Record<string, unknown> = {
       format: 2,
-      pin: { version, archive: "vendor/specs.tar.gz", sha256: "a".repeat(64) },
+      pin: { archive: "vendor/specs.tar.gz", sha256: "a".repeat(64) },
       operations,
       requirements,
       ...extra,
     };
-    record.badge = badgeText(record as unknown as BadgeRecord);
+    record.badge = badgeText(record as unknown as BadgeRecord, version);
     return record;
   };
   const record = (...operations: unknown[]) => make(operations);
@@ -192,7 +195,7 @@ function selfTest(): number {
   let failed = 0;
   /** `expect` null: zero failures. Otherwise some failure starts with `[rule]` and contains `needle`. */
   const scenario = (name: string, data: unknown, expect: { rule: string; needle: string } | null) => {
-    const out = checkRecord(data, schema, index, files, contractStorePrefixes, cases);
+    const out = checkRecord(data, schema, index, files, contractStorePrefixes, cases, version);
     const ok =
       expect === null
         ? out.length === 0
@@ -290,31 +293,40 @@ function selfTest(): number {
 
   console.log("\n## badge");
   const synthetic = (implemented: number, total: number, corpusResult?: BadgeRecord["corpus"]): BadgeRecord => ({
-    pin: { version: "0.8.0+oscal.1.2.3" },
     requirements: Object.fromEntries(
       Array.from({ length: total }, (_, i) => [`PRS-${String(i + 1).padStart(3, "0")}`, i < implemented ? "implemented" : "not-implemented"]),
     ),
     corpus: corpusResult,
   });
+  const badgeOf = (data: BadgeRecord) => badgeText(data, "0.8.0+oscal.1.2.3");
   const failing = (n: number) => Array.from({ length: n }, (_, i) => `f${i}`);
   check(
     "SRF-017.01 a badge with both shares",
-    badgeText(synthetic(90, 100, { cases: 200, failed: failing(2), expected: [] })) === "0.8.0+oscal.1.2.3 | 90% implemented | 99% pass",
-    badgeText(synthetic(90, 100, { cases: 200, failed: failing(2), expected: [] })),
+    badgeOf(synthetic(90, 100, { cases: 200, failed: failing(2), expected: [] })) === "0.8.0+oscal.1.2.3 | 90% implemented | 99% pass",
+    badgeOf(synthetic(90, 100, { cases: 200, failed: failing(2), expected: [] })),
   );
-  check("SRF-017.02 a badge without a corpus result ends after implemented", badgeText(synthetic(90, 100)) === "0.8.0+oscal.1.2.3 | 90% implemented", badgeText(synthetic(90, 100)));
+  check("SRF-017.02 a badge without a corpus result ends after implemented", badgeOf(synthetic(90, 100)) === "0.8.0+oscal.1.2.3 | 90% implemented", badgeOf(synthetic(90, 100)));
   check(
     "SRF-017.03 expected failures leave the pass share and stay visible",
-    badgeText(synthetic(100, 100, { cases: 200, failed: [], expected: failing(4) })).endsWith(" | 100% pass (4 expected failures)"),
-    badgeText(synthetic(100, 100, { cases: 200, failed: [], expected: failing(4) })),
+    badgeOf(synthetic(100, 100, { cases: 200, failed: [], expected: failing(4) })).endsWith(" | 100% pass (4 expected failures)"),
+    badgeOf(synthetic(100, 100, { cases: 200, failed: [], expected: failing(4) })),
   );
-  check("SRF-017.04 a share rounds down", badgeText(synthetic(99, 100)).includes("| 99% implemented") && !badgeText(synthetic(99, 100)).includes("100%"), badgeText(synthetic(99, 100)));
-  check("SRF-017.05 a record with no status has the implemented share 0", badgeText(synthetic(0, 0)) === "0.8.0+oscal.1.2.3 | 0% implemented", badgeText(synthetic(0, 0)));
+  check("SRF-017.04 a share rounds down", badgeOf(synthetic(99, 100)).includes("| 99% implemented") && !badgeOf(synthetic(99, 100)).includes("100%"), badgeOf(synthetic(99, 100)));
+  check("SRF-017.05 a record with no status has the implemented share 0", badgeOf(synthetic(0, 0)) === "0.8.0+oscal.1.2.3 | 0% implemented", badgeOf(synthetic(0, 0)));
   check(
     "the pass share is 100 when every case is expected",
-    badgeText(synthetic(1, 1, { cases: 2, failed: [], expected: failing(2) })).includes("| 100% pass (2 expected failures)"),
-    badgeText(synthetic(1, 1, { cases: 2, failed: [], expected: failing(2) })),
+    badgeOf(synthetic(1, 1, { cases: 2, failed: [], expected: failing(2) })).includes("| 100% pass (2 expected failures)"),
+    badgeOf(synthetic(1, 1, { cases: 2, failed: [], expected: failing(2) })),
   );
+  {
+    // The badge takes the version of the pinned spec artifact, so a record that a pin move left behind fails.
+    const out = checkRecord(valid, schema, index, files, contractStorePrefixes, cases, "0.12.0+oscal.1.2.3");
+    check(
+      "the badge holds VERSION of the pinned spec artifact, so a badge of another version fails",
+      out.length === 1 && out[0].startsWith("[record-badge]") && out[0].includes('must be "0.12.0+oscal.1.2.3 |'),
+      out,
+    );
+  }
   scenario("STO-064.01 a stale badge fails and names badge", { ...valid, badge: "0.11.0+oscal.1.2.3 | 1% implemented" }, {
     rule: "record-badge",
     needle: "badge is",

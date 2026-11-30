@@ -5,7 +5,7 @@
  * directory named for the artifact version.
  *
  *   npm run archive              build from HEAD into dist/
- *   npm run archive -- <ref>     build from <ref>, for example a release tag
+ *   npm run archive -- <ref>     build from <ref>, for example a release tag, with the CONTENTS of that ref
  *   npm run archive:self-test    run the scenarios of the contents on HEAD
  */
 import { execFileSync } from "node:child_process";
@@ -73,6 +73,23 @@ export function checkSpecContents(contents: string[], ledgerText: string | undef
   return failures;
 }
 
+/**
+ * The quoted strings of `export const CONTENTS = [...]` in the text of a build-archive.ts, as scripts/verify-release.sh
+ * reads them. The text is read, not run, so a ref of an older release gives the list of that release.
+ */
+export function contentsOf(text: string): string[] {
+  const block = /^export const CONTENTS = \[[\s\S]*?\];/m.exec(text)?.[0] ?? "";
+  return [...block.matchAll(/"([^"]*)"/g)].map((m) => m[1]);
+}
+
+/**
+ * The failures of the spec paths of a ref (STO-066). A ledger without `implemented-by` is from a release before STO-066,
+ * which shipped every spec, so the check does not apply to it.
+ */
+export function refSpecFailures(contents: string[], ledgerText: string): string[] {
+  return /^\s+implemented-by:/m.test(ledgerText) ? checkSpecContents(contents, ledgerText) : [];
+}
+
 const git = (...args: string[]) => execFileSync("git", args, { encoding: "utf8" });
 
 /** The paths of the archive that `git archive` builds from `ref` for `contents`, as the archive lists them without the prefix. */
@@ -83,7 +100,12 @@ export function archivePaths(ref: string, contents: string[]): string[] {
 }
 
 function build(ref: string): void {
-  const mismatch = checkSpecContents(CONTENTS, git("show", `${ref}:${LEDGER}`));
+  const contents = contentsOf(git("show", `${ref}:scripts/build-archive.ts`));
+  if (contents.length === 0) {
+    console.error(`[contents] scripts/build-archive.ts at ${ref} holds no CONTENTS.`);
+    process.exit(1);
+  }
+  const mismatch = refSpecFailures(contents, git("show", `${ref}:${LEDGER}`));
   if (mismatch.length) {
     for (const failure of mismatch) console.error(failure);
     process.exit(1);
@@ -93,7 +115,7 @@ function build(ref: string): void {
   fs.mkdirSync("dist", { recursive: true });
   const archive = `dist/${name}.tar.gz`;
   // git archive sets each file time to the commit time, so the same ref and git version give the same bytes.
-  git("archive", "--format=tar.gz", `--prefix=${name}/`, "-o", archive, ref, "--", ...CONTENTS);
+  git("archive", "--format=tar.gz", `--prefix=${name}/`, "-o", archive, ref, "--", ...contents);
   const digest = createHash("sha256").update(fs.readFileSync(archive)).digest("hex");
   fs.writeFileSync("dist/SHA256SUMS", `${digest}  ${name}.tar.gz\n`);
   console.log(`${digest}  ${archive}`);
@@ -148,6 +170,14 @@ function selfTest(): number {
     const store = checkSpecContents([...CONTENTS, "openspec/specs/contract-store"], ledgerText);
     const all = checkSpecContents([...CONTENTS, "openspec/specs"], ledgerText);
     return (store.some((f) => f.includes("openspec/specs/contract-store")) && all.some((f) => f.includes("CONTENTS holds openspec/specs,"))) || `${store.join("; ")} ${all.join("; ")}`;
+  });
+  test("the build reads CONTENTS as text, as verify-release.sh does", () => {
+    const read = contentsOf(fs.readFileSync("scripts/build-archive.ts", "utf8"));
+    return JSON.stringify(read) === JSON.stringify(CONTENTS) || JSON.stringify(read);
+  });
+  test("the build of a ref before STO-066 skips the spec path check, and the build of a later ref runs it", () => {
+    const older = "prefixes:\n  PRS:\n    capability: document-parsing\n    next: 2\nretired: []\n";
+    return (refSpecFailures(["openspec/specs"], older).length === 0 && refSpecFailures(["openspec/specs"], ledgerText).length > 0) || "the gate is wrong";
   });
   test("STO-055.01 the archive holds each file of templates/binding/", () => {
     const files = git("ls-files", "templates/binding").split("\n").filter((f) => f.length > 0);

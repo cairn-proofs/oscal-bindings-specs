@@ -49,11 +49,11 @@ gap?: issue } ] }`.
 
 ## `openspec/traceability.schema.json` (binding record)
 
-Format 2: `{ format: 2, pin: { version, archive, sha256 }, operations: [entry], requirements: { <id>: "implemented" |
+Format 2: `{ format: 2, pin: { archive, sha256 }, operations: [entry], requirements: { <id>: "implemented" |
 "not-implemented" }, badge, corpus?: { cases, failed: [caseId], expected: [caseId] } }`. An entry is either
 `{ name, requirements: [contract id, ...] }` or `{ name, binding-local: <binding requirement id> }`. `requirements` has
-one status for each requirement in the index. `badge` is derived from the other members, and the binding checker
-writes it with `--write`. The template record has an empty `pin`, no operation and no status.
+one status for each requirement in the index. `badge` is derived from the other members and from `VERSION` of the pinned
+archive, and the binding checker writes it with `--write`. The template record has an empty `pin`, no operation and no status.
 
 ## `manifest/<release>/names.json` (generated)
 

@@ -15000,10 +15000,10 @@ var RECORD = "openspec/traceability.json";
 var RECORD_SCHEMA = "openspec/traceability.schema.json";
 var INDEX = "openspec/requirements.json";
 var share = (part, whole, none) => whole === 0 ? none : Math.floor(part * 100 / whole);
-function badgeText(record) {
+function badgeText(record, version) {
   const statuses = Object.values(record.requirements);
   const implemented = statuses.filter((status) => status === "implemented").length;
-  let text = `${record.pin.version} | ${share(implemented, statuses.length, 0)}% implemented`;
+  let text = `${version} | ${share(implemented, statuses.length, 0)}% implemented`;
   if (record.corpus) {
     const { cases, failed, expected } = record.corpus;
     text += ` | ${share(cases - failed.length - expected.length, cases - expected.length, 100)}% pass`;
@@ -15011,7 +15011,7 @@ function badgeText(record) {
   }
   return text;
 }
-function checkRecord(record, schema, index, files, contractStorePrefixes, corpusCases2) {
+function checkRecord(record, schema, index, files, contractStorePrefixes, corpusCases2, version) {
   const failures = [];
   const validate = new import_ajv.Ajv({ allErrors: true, strict: true }).compile(schema);
   if (!validate(record)) {
@@ -15078,7 +15078,7 @@ function checkRecord(record, schema, index, files, contractStorePrefixes, corpus
       if (data.corpus.expected.includes(id)) failures.push(`[record-corpus] ${id} is in corpus.failed and in corpus.expected.`);
     }
   }
-  const badge = badgeText(data);
+  const badge = badgeText(data, version);
   if (record.badge !== badge) {
     failures.push(`[record-badge] badge is "${record.badge}", and it must be "${badge}". Run the binding checker with --write.`);
   }
@@ -15101,12 +15101,12 @@ function selfTest2() {
   const make = (operations, extra = {}, requirements = statuses()) => {
     const record2 = {
       format: 2,
-      pin: { version, archive: "vendor/specs.tar.gz", sha256: "a".repeat(64) },
+      pin: { archive: "vendor/specs.tar.gz", sha256: "a".repeat(64) },
       operations,
       requirements,
       ...extra
     };
-    record2.badge = badgeText(record2);
+    record2.badge = badgeText(record2, version);
     return record2;
   };
   const record = (...operations) => make(operations);
@@ -15116,7 +15116,7 @@ function selfTest2() {
   );
   let failed = 0;
   const scenario = (name, data, expect) => {
-    const out = checkRecord(data, schema, index, files, contractStorePrefixes, cases);
+    const out = checkRecord(data, schema, index, files, contractStorePrefixes, cases, version);
     const ok = expect === null ? out.length === 0 : out.some((line) => line.startsWith(`[${expect.rule}]`) && line.includes(expect.needle));
     if (!ok) failed++;
     console.log(`${ok ? "PASS" : "FAIL"}  ${name}${ok ? "" : `
@@ -15209,31 +15209,39 @@ function selfTest2() {
   });
   console.log("\n## badge");
   const synthetic = (implemented, total, corpusResult) => ({
-    pin: { version: "0.8.0+oscal.1.2.3" },
     requirements: Object.fromEntries(
       Array.from({ length: total }, (_, i) => [`PRS-${String(i + 1).padStart(3, "0")}`, i < implemented ? "implemented" : "not-implemented"])
     ),
     corpus: corpusResult
   });
+  const badgeOf = (data) => badgeText(data, "0.8.0+oscal.1.2.3");
   const failing = (n) => Array.from({ length: n }, (_, i) => `f${i}`);
   check(
     "SRF-017.01 a badge with both shares",
-    badgeText(synthetic(90, 100, { cases: 200, failed: failing(2), expected: [] })) === "0.8.0+oscal.1.2.3 | 90% implemented | 99% pass",
-    badgeText(synthetic(90, 100, { cases: 200, failed: failing(2), expected: [] }))
+    badgeOf(synthetic(90, 100, { cases: 200, failed: failing(2), expected: [] })) === "0.8.0+oscal.1.2.3 | 90% implemented | 99% pass",
+    badgeOf(synthetic(90, 100, { cases: 200, failed: failing(2), expected: [] }))
   );
-  check("SRF-017.02 a badge without a corpus result ends after implemented", badgeText(synthetic(90, 100)) === "0.8.0+oscal.1.2.3 | 90% implemented", badgeText(synthetic(90, 100)));
+  check("SRF-017.02 a badge without a corpus result ends after implemented", badgeOf(synthetic(90, 100)) === "0.8.0+oscal.1.2.3 | 90% implemented", badgeOf(synthetic(90, 100)));
   check(
     "SRF-017.03 expected failures leave the pass share and stay visible",
-    badgeText(synthetic(100, 100, { cases: 200, failed: [], expected: failing(4) })).endsWith(" | 100% pass (4 expected failures)"),
-    badgeText(synthetic(100, 100, { cases: 200, failed: [], expected: failing(4) }))
+    badgeOf(synthetic(100, 100, { cases: 200, failed: [], expected: failing(4) })).endsWith(" | 100% pass (4 expected failures)"),
+    badgeOf(synthetic(100, 100, { cases: 200, failed: [], expected: failing(4) }))
   );
-  check("SRF-017.04 a share rounds down", badgeText(synthetic(99, 100)).includes("| 99% implemented") && !badgeText(synthetic(99, 100)).includes("100%"), badgeText(synthetic(99, 100)));
-  check("SRF-017.05 a record with no status has the implemented share 0", badgeText(synthetic(0, 0)) === "0.8.0+oscal.1.2.3 | 0% implemented", badgeText(synthetic(0, 0)));
+  check("SRF-017.04 a share rounds down", badgeOf(synthetic(99, 100)).includes("| 99% implemented") && !badgeOf(synthetic(99, 100)).includes("100%"), badgeOf(synthetic(99, 100)));
+  check("SRF-017.05 a record with no status has the implemented share 0", badgeOf(synthetic(0, 0)) === "0.8.0+oscal.1.2.3 | 0% implemented", badgeOf(synthetic(0, 0)));
   check(
     "the pass share is 100 when every case is expected",
-    badgeText(synthetic(1, 1, { cases: 2, failed: [], expected: failing(2) })).includes("| 100% pass (2 expected failures)"),
-    badgeText(synthetic(1, 1, { cases: 2, failed: [], expected: failing(2) }))
+    badgeOf(synthetic(1, 1, { cases: 2, failed: [], expected: failing(2) })).includes("| 100% pass (2 expected failures)"),
+    badgeOf(synthetic(1, 1, { cases: 2, failed: [], expected: failing(2) }))
   );
+  {
+    const out = checkRecord(valid, schema, index, files, contractStorePrefixes, cases, "0.12.0+oscal.1.2.3");
+    check(
+      "the badge holds VERSION of the pinned spec artifact, so a badge of another version fails",
+      out.length === 1 && out[0].startsWith("[record-badge]") && out[0].includes('must be "0.12.0+oscal.1.2.3 |'),
+      out
+    );
+  }
   scenario("STO-064.01 a stale badge fails and names badge", { ...valid, badge: "0.11.0+oscal.1.2.3 | 1% implemented" }, {
     rule: "record-badge",
     needle: "badge is"
@@ -15251,17 +15259,24 @@ if (process.argv[1] !== void 0 && path3.basename(process.argv[1]) === "traceabil
 // scripts/binding-check.ts
 var USAGE = "usage: node check-binding.mjs --contract-store <dir> [--record <path>] [--write [--results <file>]]";
 var MEMBERS = ["format", "pin", "operations", "requirements", "corpus", "badge"];
-function corpusCases(store) {
-  const version = fs4.existsSync(path4.join(store, "VERSION")) ? fs4.readFileSync(path4.join(store, "VERSION"), "utf8").trim() : "";
+function storeVersion(store) {
+  return fs4.existsSync(path4.join(store, "VERSION")) ? fs4.readFileSync(path4.join(store, "VERSION"), "utf8").trim() : "";
+}
+function corpusCases(store, version) {
   const release = /\+oscal\.(.+)$/.exec(version)?.[1];
   const file = release === void 0 ? void 0 : path4.join(store, "corpus", release, "cases.json");
   if (file === void 0 || !fs4.existsSync(file)) return void 0;
-  return JSON.parse(fs4.readFileSync(file, "utf8")).cases.map((c) => c.id);
+  try {
+    const ids = JSON.parse(fs4.readFileSync(file, "utf8")).cases.map((c) => c.id);
+    return ids.every((id) => typeof id === "string") ? ids : void 0;
+  } catch {
+    return void 0;
+  }
 }
-function derive(record, cases, results) {
+function derive(record, cases, version, results) {
   const next = { ...record };
   if (results) next.corpus = { cases: cases.length, failed: results.failed, expected: results.expected };
-  next.badge = badgeText(next);
+  next.badge = badgeText(next, version);
   const known = MEMBERS.filter((m) => m in next);
   const other = Object.keys(next).filter((m) => !MEMBERS.includes(m));
   return Object.fromEntries([...known, ...other].map((m) => [m, next[m]]));
@@ -15284,7 +15299,8 @@ function main(argv, cwd) {
   }
   const store = path4.resolve(cwd, storeDir);
   const missing = [LEDGER, "openspec/specs", INDEX, RECORD_SCHEMA, "VERSION"].filter((p) => !fs4.existsSync(path4.join(store, p)));
-  const cases = missing.length === 0 ? corpusCases(store) : void 0;
+  const version = storeVersion(store);
+  const cases = missing.length === 0 ? corpusCases(store, version) : void 0;
   if (missing.length || cases === void 0) {
     console.error(`${store} is not an extracted spec artifact. It has no ${missing.length ? missing.join(", ") : "corpus of the version in VERSION"}.`);
     return 2;
@@ -15323,15 +15339,15 @@ function main(argv, cwd) {
         const index = JSON.parse(fs4.readFileSync(path4.join(store, INDEX), "utf8"));
         const prefixes = new Set(pinned.ledger.prefixes.keys());
         if (write) {
-          const shape = checkRecord({ ...record, badge: "x" }, schema, index, files, prefixes, cases).filter((f) => f.startsWith("[record-schema]"));
+          const shape = checkRecord({ ...record, badge: "x" }, schema, index, files, prefixes, cases, version).filter((f) => f.startsWith("[record-schema]"));
           if (shape.length === 0) {
-            record = derive(record, cases, results);
+            record = derive(record, cases, version, results);
             fs4.writeFileSync(recordFile, `${JSON.stringify(record, null, 2)}
 `);
             console.log(`wrote ${recordPath}`);
           }
         }
-        failures.push(...checkRecord(record, schema, index, files, prefixes, cases));
+        failures.push(...checkRecord(record, schema, index, files, prefixes, cases, version));
       }
     }
   }

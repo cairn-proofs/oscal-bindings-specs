@@ -1350,8 +1350,10 @@ The binding checker SHALL fail when:
 ### Requirement: STO-065 The hook and the install script read the pin from the record
 
 The pre-commit hook and the install script SHALL read `pin.archive` and `pin.sha256` from the record. They SHALL need
-no other setting of the pin. When the record does not exist, the install script SHALL take `--archive` and `--sha256`,
-and write a record with that pin. After it writes the template files, it SHALL run the binding checker with `--write`.
+no other setting of the pin. When the record does not exist, or has format 1, the install script SHALL take
+`--archive` and `--sha256` and write that pin, and SHALL keep the `operations` of a record of format 1. It SHALL write
+`pin.archive` relative to the repository root, and fail for an archive outside the repository. Then it SHALL run the
+binding checker with `--write`.
 
 #### Scenario: STO-065.01 Pin move edits one file
 
@@ -1366,7 +1368,17 @@ and write a record with that pin. After it writes the template files, it SHALL r
 #### Scenario: STO-065.03 Install script refreshes the badge
 
 - **WHEN** a binding runs the install script after a pin move
-- **THEN** `badge` holds the version of the new pin
+- **THEN** `badge` holds the version in `VERSION` of the new archive
+
+#### Scenario: STO-065.04 Install script moves a record of format 1
+
+- **WHEN** a binding with a record of format 1 runs the install script with `--archive` and `--sha256`
+- **THEN** the record has format 2, that pin, and the operations of the record of format 1
+
+#### Scenario: STO-065.05 Install script keeps the archive path relative
+
+- **WHEN** a binding runs the first install with an absolute path of an archive in the repository
+- **THEN** `pin.archive` is the path of the archive relative to the root of the repository
 
 ### Requirement: STO-066 The spec artifact holds the specs of the capabilities that a binding implements
 

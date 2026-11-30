@@ -44,7 +44,7 @@ because the index has no entry for it.
 
 The traceability record SHALL conform to `openspec/traceability.schema.json` of the spec artifact version that the
 binding pins. It SHALL have `format` 2, `pin`, `operations`, `requirements` and `badge`. The member `pin` holds
-`version`, `archive` and `sha256`. The member `requirements` maps requirement identifiers to statuses. The record MAY
+`archive` and `sha256`. It holds no version: `VERSION` of the archive that `sha256` fixes gives the version. The member `requirements` maps requirement identifiers to statuses. The record MAY
 have `corpus`, which holds `cases`, `failed` and `expected`.
 
 #### Scenario: SRF-015.01 Record without a pin is invalid
@@ -80,15 +80,14 @@ operation entry cites MUST have the status `implemented`.
 
 ### Requirement: SRF-017 The badge text states the version, the implemented share and the pass share
 
-`badge` SHALL be `<pin.version> | <I>% implemented`. When the record has `corpus`, it SHALL continue with ` | <P>% pass`,
-and, when `expected` is not empty, with ` (<N> expected failures)`. I is the number of
-statuses `implemented`, divided by the number of statuses, and 0 when there is none. P is `cases` minus the lengths of `failed` and `expected`,
-divided by `cases` minus the length of `expected`, and 100 when that difference is 0. Each share rounds down to a
-whole percent.
+`badge` SHALL be `<V> | <I>% implemented`, where V is `VERSION` of the pinned spec artifact. With `corpus`, it SHALL
+continue with ` | <P>% pass`, and with ` (<N> expected failures)` when `expected` is not empty. I is the share of
+statuses that are `implemented`, and 0 with no status. P is `cases - failed - expected` over `cases - expected`, and 100
+when that is 0. Each share rounds down to a whole percent.
 
 #### Scenario: SRF-017.01 Badge with both shares
 
-- **WHEN** a record pins `0.8.0+oscal.1.2.3`, has 90 of 100 statuses `implemented`, and `corpus` with 200 cases, 2 failed
+- **WHEN** a binding pins the spec artifact `0.8.0+oscal.1.2.3`, its record has 90 of 100 statuses `implemented`, and `corpus` with 200 cases, 2 failed
   and 0 expected
 - **THEN** `badge` is `0.8.0+oscal.1.2.3 | 90% implemented | 99% pass`
 
@@ -116,27 +115,16 @@ whole percent.
 
 A binding that shows the sticker of `docs/sticker.md` MUST meet all of these conditions:
 
-1. `pin.version` of its record is the spec artifact version that the binding pins, as [VER-005] defines.
-2. The record passes the binding checker.
-3. If the record has `corpus`, `failed` lists each case that the binding fails in the pinned corpus and that is not an
+1. The record passes the binding checker.
+2. If the record has `corpus`, `failed` lists each case that the binding fails in the pinned corpus and that is not an
    expected failure. `expected` lists each expected conformance failure of the binding ([VER-007]).
 
-#### Scenario: SRF-018.01 Record holds the pinned version
-
-- **WHEN** a binding pins the spec artifact version `0.8.0+oscal.1.2.3`
-- **THEN** the `pin.version` member of its record is `0.8.0+oscal.1.2.3`
-
-#### Scenario: SRF-018.02 Record with another version
-
-- **WHEN** `pin.version` differs from the spec artifact version that the binding pins
-- **THEN** the binding does not meet the conditions
-
-#### Scenario: SRF-018.03 Expected failure is listed
+#### Scenario: SRF-018.01 Expected failure is listed
 
 - **WHEN** a binding fails one corpus case that its own record of expected failures lists
 - **THEN** `corpus.expected` holds the identifier of that case
 
-#### Scenario: SRF-018.04 Binding without a corpus result
+#### Scenario: SRF-018.02 Binding without a corpus result
 
 - **WHEN** a binding has no `corpus` member in its record
 - **THEN** the binding can show the sticker, and the badge has no pass part

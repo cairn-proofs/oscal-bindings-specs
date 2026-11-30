@@ -29,16 +29,18 @@ sh install.sh --archive <spec artifact .tar.gz> --sha256 <hex> [--record <path>]
 ```
 
 1. It verifies the archive by its sha256. On another hash, it fails and changes no file.
-2. It writes the record with `pin`: the version in `VERSION` of the archive, the archive path and the sha256. The
-   default record is `openspec/traceability.json`. When the record exists, the script keeps it, and takes no
-   `--archive` and no `--sha256`.
+2. It writes the record with `pin`: the archive path and the sha256. The record is committed, so the archive is in
+   the repository, for example in `vendor/`, and the record holds its path relative to the root. The default record
+   is `openspec/traceability.json`. When the record exists, the script keeps it, and takes no `--archive` and no
+   `--sha256`. A record of format 1 has no pin: the script takes `--archive` and `--sha256` for it, and moves
+   it to format 2 with the same operations.
 3. It writes `openspec/config.yaml`, and `<hooks-dir>/pre-commit` with the record path. The default hooks
    directory is `.githooks`.
 4. It writes `openspec/spec-ids.yaml` only when it does not exist.
 5. It writes `AGENTS.md` from the template, and keeps its section "Binding notes". The text of an `AGENTS.md`
    without that section goes into the section.
 6. It sets `core.hooksPath` to the hooks directory when `core.hooksPath` is not set.
-7. It runs the binding checker of the archive with `--write`, so that `badge` holds the version of the pin.
+7. It runs the binding checker of the archive with `--write`, so that `badge` holds `VERSION` of the archive.
 
 After the first install, add the prefixes of the binding to the ledger. A prefix of the contract store is not allowed
 (SRF-010). Give each requirement in the requirement index of the archive a status in the record. Add the facts of the
@@ -49,7 +51,8 @@ binding to the section "Binding notes" of `AGENTS.md`. On each pin move, add the
 
 The pin is in `pin` of the record, and in no other file. To move it:
 
-1. Replace `version`, `archive` and `sha256` in `pin` with the values of the new spec artifact.
+1. Replace `archive` and `sha256` in `pin` with the values of the new spec artifact. The badge takes the
+   version from `VERSION` of that archive, so the record holds no version.
 2. Extract `templates/binding/bin/install.sh` from the new archive, and run it in the root directory of the binding
    with no `--archive` and no `--sha256`.
 3. Give a status to each new requirement in the record. The checker names each requirement that has none.

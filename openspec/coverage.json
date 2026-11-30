@@ -2571,16 +2571,6 @@
       "id": "SRF-018.02"
     },
     {
-      "by-design": "The rule applies to the process of a binding repository, which no store script can observe.",
-      "capability": "binding-surface",
-      "id": "SRF-018.03"
-    },
-    {
-      "by-design": "The rule applies to the process of a binding repository, which no store script can observe.",
-      "capability": "binding-surface",
-      "id": "SRF-018.04"
-    },
-    {
       "capability": "binding-surface",
       "id": "SRF-019.01",
       "self-test": [
@@ -4298,6 +4288,26 @@
         {
           "script": "scripts/templates.ts",
           "test": "STO-065.03 the install script refreshes the badge after a pin move"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-065.04",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-065.04 the install script moves a record of format 1 to format 2, and keeps its operations"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-065.05",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-065.05 the install script stores the archive path relative to the root, and fails for an archive outside the repository"
         }
       ]
     },

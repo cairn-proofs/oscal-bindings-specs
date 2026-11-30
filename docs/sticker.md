@@ -3,8 +3,8 @@
 A binding can show this sticker at the top of its README. The sticker is one badge. The badge shows the text of
 `badge` in the traceability record of the binding. The text has three parts:
 
-1. The spec artifact version that the binding pins. That version holds the contract store release and the OSCAL
-   release, for example `0.11.0+oscal.1.2.3`.
+1. The spec artifact version that the binding pins: the text of `VERSION` in the pinned archive. That version holds
+   the contract store release and the OSCAL release, for example `0.11.0+oscal.1.2.3`. The record holds no copy of it.
 2. The share of requirements that the binding implements: `<I>% implemented`.
 3. The share of corpus cases that the binding passes: `<P>% pass`. When the record states expected failures, the
    text adds their number, for example `(3 expected failures)`. A binding that did not run the corpus has no
@@ -32,12 +32,13 @@ binding checker fails when the committed text is not the text that the other mem
 
    The URL names the default record path, `openspec/traceability.json`. For another path, encode that path in place of
    `openspec%2Ftraceability.json`.
-3. Run the binding checker in the CI of the binding. The CI then fails when the committed record differs from the
-   result of the run.
+3. Run the binding checker in the CI of the binding. The CI then fails when `badge` is not the text that the other
+   members give, or when `corpus` names a case that the pinned corpus does not hold. The checker does not run the
+   corpus, so `corpus` states only the last run that the binding wrote with `--results`.
 4. To state a corpus result, run the corpus, and write the identifiers of the failed cases and of the expected
    failures to a JSON file with the arrays `failed` and `expected`. Run the binding checker with `--write --results
    <file>`. It writes `corpus` and `badge`.
-5. To move the pin, edit `pin` in the record, and run the install script of the new spec artifact. The script
+5. To move the pin, edit `archive` and `sha256` in `pin`, and run the install script of the new spec artifact. The script
    refreshes `badge`.
 
 The badge shows data that a third-party service, [Shields](https://shields.io), reads from the public repository of the

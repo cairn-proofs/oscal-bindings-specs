@@ -5,16 +5,20 @@
 #
 #   first install:  sh install.sh --archive <spec artifact .tar.gz> --sha256 <hex> [--record <path>] [--hooks-dir <dir>]
 #   pin move:       sh install.sh [--record <path>] [--hooks-dir <dir>]
+#   format 1 record: sh install.sh --archive <spec artifact .tar.gz> --sha256 <hex> [--record <path>] [--hooks-dir <dir>]
 #
 # 1. It reads the pin from the record. When the record does not exist, it takes --archive and --sha256, and writes
 #    a record with that pin. When the record exists, it takes no --archive and no --sha256: edit `pin` in the record.
+#    A record of format 1 has no pin. The script takes --archive and --sha256 for it, and moves it to format 2: it
+#    keeps `operations`, and adds the pin, an empty `requirements` and `badge`. The archive is in the repository,
+#    because the record is committed. The record holds its path relative to the root of the repository.
 # 2. It verifies the archive by its sha256. On a different hash, it fails and changes no file.
 # 3. It writes openspec/config.yaml, and <hooks-dir>/pre-commit with the path of the record.
 # 4. It writes openspec/spec-ids.yaml only when it does not exist.
 # 5. It writes AGENTS.md from the template, and keeps the section "Binding notes" of an existing AGENTS.md. An
 #    existing AGENTS.md without that section goes into the section.
 # 6. It sets core.hooksPath to <hooks-dir> when core.hooksPath is not set. It does not change another value.
-# 7. It runs the binding checker of the archive with --write, so that `badge` holds the new pin version.
+# 7. It runs the binding checker of the archive with --write, so that `badge` holds VERSION of the archive.
 #
 # The default record is openspec/traceability.json, and the default hooks directory is .githooks.
 
@@ -22,7 +26,7 @@ set -eu
 
 usage() {
   echo "usage: sh install.sh [--archive <spec artifact .tar.gz> --sha256 <hex>] [--record <path>] [--hooks-dir <dir>]" >&2
-  echo "       --archive and --sha256 are for the first install, when the record does not exist." >&2
+  echo "       --archive and --sha256 are for the first install, and for a record of format 1, which has no pin." >&2
   exit 2
 }
 fail() {
@@ -48,8 +52,26 @@ command -v node >/dev/null 2>&1 || fail "node is not on the PATH."
 top=$(git rev-parse --show-toplevel 2>/dev/null) || fail "run it in a git repository."
 [ "$(pwd -P)" = "$(cd "$top" && pwd -P)" ] || fail "run it in the root directory of the repository, $top."
 
-# The pin is in the record. The arguments give the pin only when the record does not exist.
+# The pin is in the record. The arguments give the pin only when the record does not exist, or has format 1.
+# record_kind prints "pin" for a record with a pin, "format1" for a record of format 1, and fails for another file.
+record_kind() {
+  node -e '
+    let record;
+    try { record = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); } catch { process.exit(1); }
+    if (record === null || typeof record !== "object") process.exit(1);
+    if (record.pin !== undefined) process.stdout.write("pin");
+    else if (record.format === 1) process.stdout.write("format1");
+    else process.exit(1);
+  ' "$1"
+}
+migrate=""
 if [ -e "$record" ]; then
+  kind=$(record_kind "$record") || fail "the record $record is not a traceability record of format 1 or 2. Fix it, or remove it for a first install."
+fi
+if [ -e "$record" ] && [ "$kind" = "format1" ]; then
+  [ -n "$archive" ] && [ -n "$sha256" ] || fail "the record $record has format 1, so it has no pin. Run the script once with --archive and --sha256 to move it to format 2."
+  migrate=1
+elif [ -e "$record" ]; then
   [ -z "$archive" ] && [ -z "$sha256" ] || fail "the record $record exists, so it holds the pin. Edit pin in the record, and run the script without --archive and --sha256."
   pin_field() {
     node -e '
@@ -65,6 +87,17 @@ else
   [ -n "$archive" ] && [ -n "$sha256" ] || usage
 fi
 [ -f "$archive" ] || fail "the archive $archive does not exist."
+
+# A pin from the arguments goes into the committed record, so it names a file in the repository by a relative path.
+# Another clone and the CI then find the archive at the same path.
+if [ -z "${kind:-}" ] || [ -n "$migrate" ]; then
+  top_p=$(cd "$top" && pwd -P)
+  archive_dir=$(cd "$(dirname "$archive")" && pwd -P)
+  case $archive_dir/ in
+    "$top_p"/*) archive="${archive_dir#"$top_p"}/$(basename "$archive")"; archive=${archive#/} ;;
+    *) fail "the archive $archive is outside the repository. The record is committed, so put the archive in the repository, for example in vendor/, and run the script again." ;;
+  esac
+fi
 
 # 1. Verify the archive before any file changes.
 if command -v sha256sum >/dev/null 2>&1; then
@@ -108,18 +141,21 @@ else
   cp "$src/openspec/spec-ids.yaml" openspec/spec-ids.yaml
   echo "wrote openspec/spec-ids.yaml"
 fi
-if [ -e "$record" ]; then
+# The record goes to a file in the work directory first, so a failure leaves no partial record.
+if [ -e "$record" ] && [ -z "$migrate" ]; then
   echo "kept $record"
 else
   mkdir -p "$(dirname "$record")"
   node -e '
     const fs = require("fs");
-    const [template, version, archive, sha256] = process.argv.slice(1);
+    const [template, archive, sha256, old] = process.argv.slice(1);
     const record = JSON.parse(fs.readFileSync(template, "utf8"));
-    record.pin = { version, archive, sha256 };
+    record.pin = { archive, sha256 };
+    if (old !== "") record.operations = JSON.parse(fs.readFileSync(old, "utf8")).operations ?? [];
     process.stdout.write(JSON.stringify(record, null, 2) + "\n");
-  ' "$src/openspec/traceability.json" "$version" "$archive" "$sha256" > "$record"
-  echo "wrote $record"
+  ' "$src/openspec/traceability.json" "$archive" "$sha256" "${migrate:+$record}" > "$work/record.json"
+  cp "$work/record.json" "$record"
+  if [ -n "$migrate" ]; then echo "moved $record to format 2"; else echo "wrote $record"; fi
 fi
 
 # 4. The agent guide, with the section "Binding notes" of the binding.
@@ -148,7 +184,7 @@ elif [ "$current" != "$hooks_dir" ]; then
   echo "core.hooksPath is $current, so the hook in $hooks_dir is not active. Call it from $current/pre-commit."
 fi
 
-# 6. The badge of the record holds the pin version. The checker can still report failures, such as a missing status.
+# 6. The badge of the record holds VERSION of the archive. The checker can still report failures, such as a missing status.
 # It reads the ledger and the specs of the binding, so it runs after the files above.
 store="${1%/}"
 node "$store/templates/binding/bin/check-binding.mjs" --contract-store "$store" --record "$record" --write || \

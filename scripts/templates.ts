@@ -193,16 +193,18 @@ sh install.sh --archive <spec artifact .tar.gz> --sha256 <hex> [--record <path>]
 \`\`\`
 
 1. It verifies the archive by its sha256. On another hash, it fails and changes no file.
-2. It writes the record with \`pin\`: the version in \`VERSION\` of the archive, the archive path and the sha256. The
-   default record is \`openspec/traceability.json\`. When the record exists, the script keeps it, and takes no
-   \`--archive\` and no \`--sha256\`.
+2. It writes the record with \`pin\`: the archive path and the sha256. The record is committed, so the archive is in
+   the repository, for example in \`vendor/\`, and the record holds its path relative to the root. The default record
+   is \`openspec/traceability.json\`. When the record exists, the script keeps it, and takes no \`--archive\` and no
+   \`--sha256\`. A record of format 1 has no pin: the script takes \`--archive\` and \`--sha256\` for it, and moves
+   it to format 2 with the same operations.
 3. It writes \`openspec/config.yaml\`, and \`<hooks-dir>/pre-commit\` with the record path. The default hooks
    directory is \`.githooks\`.
 4. It writes \`openspec/spec-ids.yaml\` only when it does not exist.
 5. It writes \`AGENTS.md\` from the template, and keeps its section "Binding notes". The text of an \`AGENTS.md\`
    without that section goes into the section.
 6. It sets \`core.hooksPath\` to the hooks directory when \`core.hooksPath\` is not set.
-7. It runs the binding checker of the archive with \`--write\`, so that \`badge\` holds the version of the pin.
+7. It runs the binding checker of the archive with \`--write\`, so that \`badge\` holds \`VERSION\` of the archive.
 
 After the first install, add the prefixes of the binding to the ledger. A prefix of the contract store is not allowed
 (SRF-010). Give each requirement in the requirement index of the archive a status in the record. Add the facts of the
@@ -213,7 +215,8 @@ binding to the section "Binding notes" of \`AGENTS.md\`. On each pin move, add t
 
 The pin is in \`pin\` of the record, and in no other file. To move it:
 
-1. Replace \`version\`, \`archive\` and \`sha256\` in \`pin\` with the values of the new spec artifact.
+1. Replace \`archive\` and \`sha256\` in \`pin\` with the values of the new spec artifact. The badge takes the
+   version from \`VERSION\` of that archive, so the record holds no version.
 2. Extract \`templates/binding/bin/install.sh\` from the new archive, and run it in the root directory of the binding
    with no \`--archive\` and no \`--sha256\`.
 3. Give a status to each new requirement in the record. The checker names each requirement that has none.
@@ -466,7 +469,7 @@ async function selfTest(): Promise<number> {
           "- **THEN** the callback gets the result\n",
       );
       const record = JSON.parse(fs.readFileSync(path.join(root, DIR, "openspec/traceability.json"), "utf8"));
-      record.pin = { version, archive: "vendor/specs.tar.gz", sha256: "a".repeat(64) };
+      record.pin = { archive: "vendor/specs.tar.gz", sha256: "a".repeat(64) };
       record.operations.push({ name: "parse_oscal", requirements: ["PRS-001"] }, { name: "parse_with_callback", "binding-local": "PYB-001" });
       record.requirements = Object.fromEntries(index.requirements.map((r: { id: string }) => [r.id, "implemented"]));
       record.badge = `${version} | 100% implemented`;
@@ -577,12 +580,21 @@ async function selfTest(): Promise<number> {
       return { file, sha: execFileSync("sha256sum", [file], { encoding: "utf8" }).split(" ")[0] };
     };
     const first = pack("first.tar.gz");
-    const install = (dir: string, archive?: { file: string; sha: string }) =>
-      spawnSync("sh", [path.join(root, DIR, "bin/install.sh"), ...(archive ? ["--archive", archive.file, "--sha256", archive.sha] : [])], {
+    /** Copies `archive` into vendor/ of the repository `dir`, where a committed pin can name it. Gives its relative path. */
+    const vendor = (dir: string, archive: { file: string; sha: string }) => {
+      fs.mkdirSync(path.join(dir, "vendor"), { recursive: true });
+      fs.copyFileSync(archive.file, path.join(dir, "vendor", path.basename(archive.file)));
+      return { file: `vendor/${path.basename(archive.file)}`, sha: archive.sha };
+    };
+    /** Runs the install script in `dir`. A given archive is copied into vendor/ first, unless `asGiven` is set. */
+    const install = (dir: string, archive?: { file: string; sha: string }, asGiven = false) => {
+      const pin = archive && !asGiven ? vendor(dir, archive) : archive;
+      return spawnSync("sh", [path.join(root, DIR, "bin/install.sh"), ...(pin ? ["--archive", pin.file, "--sha256", pin.sha] : [])], {
         cwd: dir,
         encoding: "utf8",
         env: fixtureEnv,
       });
+    };
     const repo = (name: string) => {
       const dir = path.join(tmp, name);
       fs.mkdirSync(dir);
@@ -608,7 +620,7 @@ async function selfTest(): Promise<number> {
       const r = install(dir, first);
       const record = readRecord(dir);
       return (
-        (r.status === 0 && record.format === 2 && record.pin.version === version && record.pin.archive === first.file && record.pin.sha256 === first.sha &&
+        (r.status === 0 && record.format === 2 && !("version" in record.pin) && record.pin.archive === "vendor/first.tar.gz" && record.pin.sha256 === first.sha &&
           record.operations.length === 0 && Object.keys(record.requirements).length === 0) ||
         `exit ${r.status}: ${r.stderr}${JSON.stringify(record)}`
       );
@@ -628,7 +640,7 @@ async function selfTest(): Promise<number> {
     await test("install: another hash fails and changes no file", () => {
       const dir = repo("install-hash");
       const r = install(dir, { file: first.file, sha: "0".repeat(64) });
-      const written = fs.readdirSync(dir).filter((f) => f !== ".git");
+      const written = fs.readdirSync(dir).filter((f) => f !== ".git" && f !== "vendor");
       return (r.status === 1 && written.length === 0) || `exit ${r.status}, wrote ${written.join(", ")}`;
     });
     await test("install: a record that exists holds the pin, so --archive and --sha256 fail and change no file", () => {
@@ -650,11 +662,11 @@ async function selfTest(): Promise<number> {
       const next = pack("next.tar.gz");
       const file = path.join(dir, "openspec/traceability.json");
       const record = JSON.parse(fs.readFileSync(file, "utf8"));
-      record.pin = { version: nextVersion, archive: next.file, sha256: next.sha };
+      record.pin = { archive: next.file, sha256: next.sha };
       fs.writeFileSync(file, JSON.stringify(record, null, 2) + "\n");
       const r = install(dir);
       const read = (f: string) => fs.readFileSync(path.join(dir, f), "utf8");
-      const holdsOld = spawnSync("grep", ["-rlE", `${first.sha}|${first.file}`, ".", "--exclude-dir=.git"], { cwd: dir, encoding: "utf8" }).stdout.trim().length;
+      const holdsOld = spawnSync("grep", ["-rlE", `${first.sha}|first\\.tar\\.gz`, ".", "--exclude-dir=.git", "--exclude-dir=vendor"], { cwd: dir, encoding: "utf8" }).stdout.trim().length;
       return (
         (r.status === 0 && read("openspec/spec-ids.yaml") === ledger &&
           read("AGENTS.md").endsWith("## Binding notes\n\n<!-- Facts of this binding that an agent needs: its language, its pin location, its commands. Keep this section on\n     each pin move. -->\n1. Language: Python.\n") &&
@@ -670,10 +682,44 @@ async function selfTest(): Promise<number> {
       const next = pack("badge.tar.gz");
       const file = path.join(dir, "openspec/traceability.json");
       const record = JSON.parse(fs.readFileSync(file, "utf8"));
-      record.pin = { version: nextVersion, archive: next.file, sha256: next.sha };
+      record.pin = { archive: next.file, sha256: next.sha };
       fs.writeFileSync(file, JSON.stringify(record, null, 2) + "\n");
       const r = install(dir);
       return (r.status === 0 && readRecord(dir).badge === `${nextVersion} | 0% implemented`) || `exit ${r.status}: ${r.stderr}${readRecord(dir).badge}`;
+    });
+    await test("STO-065.04 the install script moves a record of format 1 to format 2, and keeps its operations", () => {
+      const dir = repo("install-format1");
+      const operations = [{ name: "parse_oscal", requirements: ["PRS-001"] }];
+      fs.mkdirSync(path.join(dir, "openspec"), { recursive: true });
+      fs.writeFileSync(path.join(dir, "openspec/traceability.json"), JSON.stringify({ format: 1, operations }, null, 2) + "\n");
+      const without = install(dir);
+      const r = install(dir, first);
+      const record = readRecord(dir);
+      return (
+        (without.status === 1 && without.stderr.includes("has format 1") && r.status === 0 && record.format === 2 &&
+          record.pin.archive === "vendor/first.tar.gz" && record.pin.sha256 === first.sha &&
+          JSON.stringify(record.operations) === JSON.stringify(operations) && record.badge.startsWith(`${version} | `)) ||
+        `without ${without.status} ${without.stderr}, exit ${r.status}: ${r.stderr}${JSON.stringify(record)}`
+      );
+    });
+    await test("STO-065.05 the install script stores the archive path relative to the root, and fails for an archive outside the repository", () => {
+      const inside = repo("install-relative");
+      const copied = vendor(inside, first);
+      const r = install(inside, { file: path.join(inside, copied.file), sha: first.sha }, true);
+      const outside = repo("install-outside");
+      const o = install(outside, first, true);
+      const written = fs.readdirSync(outside).filter((f) => f !== ".git");
+      return (
+        (r.status === 0 && readRecord(inside).pin.archive === "vendor/first.tar.gz" && o.status === 1 && o.stderr.includes("outside the repository") && written.length === 0) ||
+        `inside ${r.status} ${r.stderr} ${fs.existsSync(path.join(inside, "openspec/traceability.json")) ? readRecord(inside).pin.archive : ""}, outside ${o.status} ${o.stderr} wrote ${written.join(", ")}`
+      );
+    });
+    await test("the binding checker gives a usage error for a store whose cases.json is not a corpus", () => {
+      const bad = path.join(tmp, "bad-store");
+      fs.cpSync(storeTop, bad, { recursive: true });
+      fs.writeFileSync(path.join(bad, "corpus", release, "cases.json"), '{"cases": [');
+      const r = spawnSync("node", [path.join(bin, "check-binding.mjs"), "--contract-store", bad], { cwd: fixture("bad-corpus"), encoding: "utf8", env: fixtureEnv });
+      return (r.status === 2 && r.stderr.includes("is not an extracted spec artifact")) || `exit ${r.status}: ${r.stderr}`;
     });
 
     console.log("\n## pre-commit hook");
@@ -683,7 +729,7 @@ async function selfTest(): Promise<number> {
       const dir = fixture("hook-hash", (d) => {
         const file = path.join(d, "openspec/traceability.json");
         const record = JSON.parse(fs.readFileSync(file, "utf8"));
-        record.pin = { version, archive, sha256: "0".repeat(64) };
+        record.pin = { archive, sha256: "0".repeat(64) };
         fs.writeFileSync(file, JSON.stringify(record, null, 2) + "\n");
       });
       execFileSync("git", ["add", "-A"], { cwd: dir });
@@ -692,6 +738,22 @@ async function selfTest(): Promise<number> {
         (r.status === 1 && r.stderr.includes("not the pinned") && !`${r.stdout}${r.stderr}`.includes("binding check")) ||
         `exit ${r.status}: ${r.stdout}${r.stderr}`
       );
+    });
+    await test("the hook reads a staged record that OSCAL_SPECS_RECORD names by an absolute or ./ path", () => {
+      const archive = path.join(tmp, "store-path.tar.gz");
+      execFileSync("tar", ["-czf", archive, "-C", root, "VERSION"]);
+      const dir = fixture("hook-path", (d) => {
+        const file = path.join(d, "openspec/traceability.json");
+        const record = JSON.parse(fs.readFileSync(file, "utf8"));
+        record.pin = { archive, sha256: "0".repeat(64) };
+        fs.writeFileSync(file, JSON.stringify(record, null, 2) + "\n");
+      });
+      execFileSync("git", ["add", "-A"], { cwd: dir });
+      const outs = [path.join(dir, "openspec/traceability.json"), "./openspec/traceability.json"].map((recordPath) =>
+        spawnSync("sh", [path.join(root, HOOK)], { cwd: dir, encoding: "utf8", env: { ...fixtureEnv, OSCAL_SPECS_RECORD: recordPath } }),
+      );
+      // The hook gets past the read of the record, to the hash of the pinned archive.
+      return outs.every((r) => r.status === 1 && r.stderr.includes("not the pinned")) || outs.map((r) => `exit ${r.status}: ${r.stderr}`).join("; ");
     });
     await test("the hook fails when the record is not staged", () => {
       const r = spawnSync("sh", [path.join(root, HOOK)], { cwd: fixture("hook-unstaged"), encoding: "utf8", env: fixtureEnv });
