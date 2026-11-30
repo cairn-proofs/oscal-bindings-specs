@@ -1,4 +1,11 @@
 {
-  "format": 1,
-  "operations": []
+  "format": 2,
+  "pin": {
+    "version": "",
+    "archive": "",
+    "sha256": ""
+  },
+  "operations": [],
+  "requirements": {},
+  "badge": ""
 }

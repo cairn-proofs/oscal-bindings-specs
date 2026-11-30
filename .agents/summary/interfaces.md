@@ -7,8 +7,8 @@ bindings call.
 
 | File | Consumer use |
 |---|---|
-| `openspec/specs/*/spec.md` | The requirements a binding implements and cites |
-| `openspec/requirements.json` | Resolves contract identifiers in the binding's traceability record (SRF-004) |
+| `openspec/specs/*/spec.md` | The requirements a binding implements and cites. Only the capabilities that a binding implements |
+| `openspec/requirements.json` | The requirements that a binding implements. Resolves contract identifiers in the record and lists the statuses it needs (SRF-004, SRF-016) |
 | `openspec/spec-ids.yaml` | Lets the binding checker reject a binding-local prefix that collides with a store prefix (SRF-010) |
 | `openspec/traceability.schema.json` | The format of the binding's record |
 | `manifest/<release>/names.json` | Canonical type names, kinds and schema pointers for generated models |
@@ -16,7 +16,7 @@ bindings call.
 | `schemas/<release>/*.json` | The validation schema |
 | `metaschema/<release>/` | Source of the constraint manifest. A binding does not need to read it |
 | `corpus/<release>/` | Cases, inputs and expected outputs for the conformance run |
-| `docs/*.md` | Canonical JSON, back-matter keys, and the README sticker |
+| `docs/*.md` | Canonical JSON, back-matter keys, and the README sticker (one badge) |
 | `templates/binding/` | Install script, hook, checker, config, empty ledger and record, agent guide |
 | `VERSION`, `LICENSE` | Version and license |
 
@@ -31,20 +31,24 @@ sequenceDiagram
     participant Hook as pre-commit hook
     participant Chk as check-binding.mjs
     participant OS as openspec CLI
-    Dev->>Inst: sh install.sh --archive a.tar.gz --sha256 HEX
-    Inst->>Inst: verify sha256, write config, hook, AGENTS.md
+    Dev->>Inst: sh install.sh --archive a.tar.gz --sha256 HEX (first install) or no argument (pin move)
+    Inst->>Inst: read pin from record, verify sha256, write config, hook, AGENTS.md, refresh badge
     Dev->>Hook: git commit
-    Hook->>Hook: verify archive sha256, extract to temp dir
-    Hook->>Chk: node check-binding.mjs --contract-store dir [--record path]
+    Hook->>Hook: read pin from staged record, verify archive sha256, extract to temp dir
+    Hook->>Chk: node check-binding.mjs --contract-store dir [--record path] [--write [--results file]]
     Chk-->>Hook: 0 pass, 1 rule failure, 2 usage error
     Hook->>OS: openspec validate --all --strict
 ```
 
-1. `install.sh --archive <tar.gz> --sha256 <hex> [--record <path>] [--hooks-dir <dir>]`. Writes
-   `openspec/config.yaml` and the hook every time. Writes the ledger and record only when absent. Writes `AGENTS.md`
-   and keeps its "Binding notes" section. Sets `core.hooksPath` only when unset.
-2. `hooks/pre-commit` reads `OSCAL_SPECS_ARCHIVE`, `OSCAL_SPECS_SHA256`, `OSCAL_SPECS_RECORD`.
+1. `install.sh [--archive <tar.gz> --sha256 <hex>] [--record <path>] [--hooks-dir <dir>]`. The pin is in `pin` of the
+   record. `--archive` and `--sha256` apply only when the record does not exist, and the script then writes the record.
+   Writes `openspec/config.yaml` and the hook every time. Writes the ledger only when absent. Writes `AGENTS.md` and
+   keeps its "Binding notes" section. Sets `core.hooksPath` only when unset. Runs the checker with `--write`, which
+   refreshes `badge`.
+2. `hooks/pre-commit` reads `pin.archive` and `pin.sha256` from the staged record. `OSCAL_SPECS_RECORD` sets the path
+   of the record.
 3. `check-binding.mjs` needs Node and git only. `SPEC_IDS_BASE` sets the vanished-scenario base (default `HEAD`).
+   `--write` rewrites `badge`, and `--write --results <file>` also rewrites `corpus`.
 
 ## Reusable workflow
 

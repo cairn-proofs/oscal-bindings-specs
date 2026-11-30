@@ -13,7 +13,10 @@ When a commit adds, renames, or removes a requirement in the main specs, do thes
 1. Run `npm run requirements:write`.
 2. Commit `openspec/requirements.json` with the specs.
 
-`npm run check` fails when the index differs from the main specs ([STO-053]).
+`npm run check` fails when the index differs from the main specs ([STO-053]). The index lists only the requirements of
+the capabilities that the ledger gives `implemented-by` `binding`. A new capability needs that value in
+[openspec/spec-ids.yaml](openspec/spec-ids.yaml) ([STO-061]). The spec of a capability that the contract store
+implements is not in the archive, so a shipped file does not cite it ([STO-067]).
 
 When a commit changes `openspec/config.yaml`, run `npm run templates:write`, and commit the template config in
 `templates/binding/` with it ([STO-058]). Read the diff of the template config. When the change adds a sentence that

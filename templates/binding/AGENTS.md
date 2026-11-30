@@ -5,8 +5,9 @@ goes. It comes from `templates/binding/AGENTS.md` of the spec artifact that this
 [Binding notes](#binding-notes) belongs to this binding. On each pin move, copy the new template over this file, and
 keep that section.
 
-A citation such as [PRS-001] names a requirement of the contract store. It resolves in `openspec/specs/` of the pinned
-spec artifact.
+A citation such as [PRS-001] names a requirement that this binding implements. It resolves in `openspec/specs/` of the
+pinned spec artifact. The spec artifact holds the specs of the capabilities that a binding implements, and no other
+spec. Do not cite a requirement that the contract store implements.
 
 ## The contract store and this binding
 
@@ -15,7 +16,7 @@ spec artifact.
    conformance corpus and the binding templates. It holds no binding code.
 2. This binding implements the contract in one programming language. It holds its code, its binding-local
    requirements, its traceability record and its expected conformance failures.
-3. Dependencies go from this binding to the contract store, never back [STO-003]. Do not put the state of this binding
+3. Dependencies go from this binding to the contract store, never back. Do not put the state of this binding
    in the contract store: no defect, no expected failure, no supported version, and no link to an issue of this binding.
 
 ## How this binding reads the contract store
@@ -39,7 +40,9 @@ spec artifact.
    from `openspec/spec-ids.yaml`, never a prefix of the contract store [SRF-010].
 3. The traceability record, `openspec/traceability.json` by default, holds one entry for each public operation
    [SRF-003]. Each contract identifier in it is in the requirement index of the pinned archive [SRF-004].
-4. This binding keeps its expected conformance failures in its own repository [VER-007].
+4. The record also holds `pin`, a status for each requirement in the index [SRF-016], the `badge` text [SRF-017], and
+   optionally the result of the corpus [SRF-019]. `pin` is the only place that holds the pin of this binding.
+5. This binding keeps its expected conformance failures in its own repository [VER-007].
 
 ## Where a change goes
 
@@ -51,17 +54,18 @@ spec artifact.
    cannot meet. Do not work around the contract in this binding.
 3. A binding-local operation that another binding also needs goes to the contract store issue tracker for promotion.
    When a pinned release defines it, follow [SRF-005].
-4. A pin move changes the pin of this binding, applies the requirements of the new release, and runs
-   `templates/binding/bin/install.sh` of the new spec artifact with its archive path and its sha256. The script
-   updates `openspec/config.yaml`, this file above this section, and the pre-commit hook. Then check out the tag of
-   the new release in the registered contract store clone.
+4. A pin move edits `pin` in the record, gives a status to each new requirement, and applies the requirements of
+   the new release. Then run `templates/binding/bin/install.sh` of the new spec artifact, with no argument. The script
+   updates `openspec/config.yaml`, this file above this section, and the pre-commit hook, and it refreshes `badge`.
+   Then check out the tag of the new release in the registered contract store clone.
 
 ## Checks before each commit
 
-The pre-commit hook verifies the pinned archive by its sha256. Then it runs the binding checker of that archive and
-`openspec validate --all --strict` on the staged files. The binding checker applies the identifier rules of the contract
-store to the specs of this binding [STO-056], and checks the traceability record [STO-057]. Each failure starts with the
-name of its rule. Fix the cause. Do not skip the hook with `--no-verify`.
+The pre-commit hook reads the pin from the staged record, and verifies the pinned archive by its sha256. Then it runs
+the binding checker of that archive and `openspec validate --all --strict` on the staged files. The binding checker
+applies the identifier rules of the contract store to the specs of this binding, and checks the traceability record: its
+contract identifiers, its statuses, its corpus result and its badge. Each failure starts with the name of its rule. Fix
+the cause. Run the checker with `--write` to refresh `badge`. Do not skip the hook with `--no-verify`.
 
 ## Binding notes
 

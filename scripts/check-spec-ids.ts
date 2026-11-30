@@ -50,7 +50,7 @@ export interface StoreSpecs {
 /** The ledger and the live identifiers of a contract store, from its openspec/spec-ids.yaml and openspec/specs/. */
 export function storeSpecs(files: Files, failures: string[]): StoreSpecs | undefined {
   const ledgerFailures: string[] = [];
-  const ledger = parseLedger(files[LEDGER], ledgerFailures);
+  const ledger = parseLedger(files[LEDGER], ledgerFailures, true);
   failures.push(...ledgerFailures.map((f) => f.replace(/^\[ledger\] /, "[store] ")));
   if (!ledger) return undefined;
   const live = new Set<string>();
@@ -91,7 +91,8 @@ export function checkSpecIds(files: Files, base: Files | Error, store?: StoreSpe
     }
   }
 
-  const ledger = parseLedger(files[LEDGER], failures);
+  // The ledger of the contract store needs `implemented-by` in each prefix entry (STO-061).
+  const ledger = parseLedger(files[LEDGER], failures, store === undefined);
 
   // contract-store-prefix: a prefix of a binding is never a prefix of its contract store (SRF-010).
   if (ledger && store) {
@@ -192,8 +193,11 @@ export function checkSpecIds(files: Files, base: Files | Error, store?: StoreSpe
             failures.push(`[citation] ${file}:${lineNo}: citation [${cited}] is neither live nor retired.`);
           }
         } else if (store?.ledger.prefixes.has(prefix)) {
-          // A citation with a contract store prefix resolves in the pinned store (STO-056).
-          if (!store.live.has(key) && !isRetired(store.ledger, key)) {
+          // A citation with a contract store prefix resolves in the pinned store, and names a requirement that a binding
+          // implements (STO-056).
+          if (store.ledger.prefixes.get(prefix)!.implementedBy !== "binding") {
+            failures.push(`[citation] ${file}:${lineNo}: citation [${cited}] names a requirement that the contract store implements.`);
+          } else if (!store.live.has(key) && !isRetired(store.ledger, key)) {
             failures.push(`[citation] ${file}:${lineNo}: citation [${cited}] is neither live nor retired in the contract store.`);
           }
         }
@@ -273,7 +277,7 @@ function selfTest(): number {
     req("WID-006", "Widget key of a part", ["WID-006.01 Key on a part"]),
   ].join("");
   const ledger = (extra = "", retired = "[]") =>
-    `prefixes:\n  WID:\n    capability: widget-parsing\n    next: 7\n  OUT:\n    capability: widget-output\n    next: 2\n${extra}retired: ${retired}\n`;
+    `prefixes:\n  WID:\n    capability: widget-parsing\n    next: 7\n    implemented-by: binding\n  OUT:\n    capability: widget-output\n    next: 2\n    implemented-by: binding\n${extra}retired: ${retired}\n`;
   const fixture = () => {
     const files: Files = {
       [LEDGER]: ledger(),
@@ -362,6 +366,24 @@ function selfTest(): number {
     { rule: "scenario-parent", needle: '"WID-003.02 Misplaced" is under WID-002' },
   );
   scenario("ledger: Prefix entry", () => {}, null);
+  scenario(
+    "STO-061.01 a prefix entry without implemented-by fails and names the prefix",
+    (f) => (f.files[LEDGER] = f.files[LEDGER].replace("    next: 2\n    implemented-by: binding\n", "    next: 2\n")),
+    { rule: "ledger", needle: 'prefix entry "OUT" needs implemented-by' },
+  );
+  scenario(
+    "STO-061.02 a new capability without implemented-by fails",
+    (f) => {
+      f.files["openspec/specs/widget-rules/spec.md"] = spec("widget-rules", req("RWD-001", "Rule", ["RWD-001.01 Example"]));
+      f.files[LEDGER] = ledger("  RWD:\n    capability: widget-rules\n    next: 2\n");
+    },
+    { rule: "ledger", needle: 'prefix entry "RWD" needs implemented-by' },
+  );
+  scenario(
+    "STO-061: a value other than binding or contract-store fails",
+    (f) => (f.files[LEDGER] = f.files[LEDGER].replace("implemented-by: binding", "implemented-by: both")),
+    { rule: "ledger", needle: 'prefix entry "WID" needs implemented-by' },
+  );
   scenario("ledger: Missing ledger", (f) => delete f.files[LEDGER], { rule: "ledger", needle: "does not exist" });
   scenario(
     "prefix: Wrong prefix",
@@ -411,7 +433,7 @@ function selfTest(): number {
       req("RWD-001", "Analysis", ["RWD-001.01 Example"]) + req("RWD-002", "Key count", ["RWD-002.01 Example"]),
     );
     f.files[LEDGER] = ledger(
-      "  RWD:\n    capability: widget-rules\n    next: 3\n",
+      "  RWD:\n    capability: widget-rules\n    next: 3\n    implemented-by: binding\n",
       `\n  - { id: WID-004, reason: moved, replaced_by: ${target} }`,
     );
   };
@@ -564,6 +586,16 @@ function selfTest(): number {
     "STO-056.04 a binding heading at or above next of its ledger fails",
     (files) => (files[API] += req("PYB-002", "Too far", ["PYB-002.01 Example"])),
     { rule: "next", needle: '"PYB-002 Too far"' },
+  );
+  bindingScenario(
+    "STO-056.05 a citation of the requirement STO-053, which the contract store implements, fails",
+    (files) => (files[API] = files[API].replace("Text.", "Wraps [STO-053].")),
+    { rule: "citation", needle: "citation [STO-053] names a requirement that the contract store implements" },
+  );
+  bindingScenario(
+    "STO-056: a citation of a retired identifier of a contract store capability fails",
+    (files) => (files[API] = files[API].replace("Text.", "Wraps [MDL-004].")),
+    { rule: "citation", needle: "citation [MDL-004] names a requirement that the contract store implements" },
   );
   {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "spec-ids-"));

@@ -189,8 +189,8 @@ write them as the serialization capability requires.
 
 ### Requirement: PRS-009 Enum values are checked by the kind of the enum
 
-Parsing SHALL check each enum value by the kind of its enum, as [STO-044] defines. The rules apply at every depth of
-the document. Element validation applies the same rules to an element.
+Parsing SHALL check each enum value by the kind of its enum, open or closed, as `names.json` records it. The rules
+apply at every depth. Element validation applies them to an element.
 
 1. For a closed enum, parsing MUST reject a value that is not in the enum, with a parse error of [ERR-001].
 2. For an open enum, parsing MUST accept a value that is not in the enum when the value is valid for the base datatype.
@@ -311,8 +311,8 @@ A parse error that identifies no limit SHALL NOT state that the list is incomple
 
 ### Requirement: PRS-013 The root key selects the document type of the parse failures
 
-The root key of a document type is the body field of its wrapper ([STO-037]). A parse error of the parse operation of
-[PRS-001], or of an operation that the contract defines through it, SHALL meet these conditions:
+The root key of a document type is the `body-field` of its `document` entry in `names.json`. A parse error of [PRS-001], or of an operation defined through it, SHALL meet these
+conditions:
 
 1. For an object whose root keys name exactly one document type, each structured entry is a failure of that type.
 2. For an input that is not an object or has no root key, the error states that the input names no OSCAL document
@@ -332,13 +332,16 @@ The root key of a document type is the body field of its wrapper ([STO-037]). A 
   document type
 
 ### Requirement: PRS-014 A distinguishing property selects the nested-union branch of parse failures
-A parse error of [PRS-001] SHALL meet this condition when its document root names exactly one
- document type. The condition also applies to an operation that the contract defines through a
-parse operation.
-1. If an object holds the distinguishing property of exactly one nested-union branch, that object
-   selects the branch. Each structured entry for a failure of the object is a failure of that
-   branch ([STO-040]).
+
+A parse error of [PRS-001] SHALL meet this condition when its document root names exactly one document type. The
+condition also applies to an operation that the contract defines through a parse operation.
+
+1. If an object holds the distinguishing property that `names.json` records for exactly one nested-union
+   branch (the `property` of a variant of a `union` entry), that object selects the branch. Each structured entry for a failure of the object is a failure of that
+   branch.
+
 #### Scenario: PRS-014.01 Invalid closed enum in a selected parameter branch
+
 - **WHEN** the caller parses a catalog in which the selection of the first parameter sets `how-many` to
   `seven`
 - **THEN** the parse error carries exactly one structured entry, and its location is
@@ -564,9 +567,8 @@ MUST NOT apply another rule for the format of an email address.
 ### Requirement: PRS-024 An object without an optional distinguishing property conforms to each branch
 
 An object of a nested union conforms to a branch when it meets the schema of that branch. When each branch defines its
-distinguishing property as optional, an object that holds none of them conforms to each branch ([STO-040]). Parsing
-SHALL accept such an object when it meets the other rules of the schema, and SHALL NOT select a branch for it
-([PRS-014]).
+distinguishing property as optional, an object that holds none of them conforms to each branch. Parsing SHALL accept
+such an object when it meets the other rules of the schema, and SHALL NOT select a branch for it ([PRS-014]).
 
 #### Scenario: PRS-024.01 Group without a distinguishing property
 

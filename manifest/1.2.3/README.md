@@ -1,7 +1,7 @@
 # Naming manifest for OSCAL 1.2.3
 
-This directory holds the naming manifest for OSCAL 1.2.3. The contract-store capability in `openspec/specs/` defines
-both files.
+This directory holds the naming manifest for OSCAL 1.2.3. It has two files. A person edits the first. The generator of
+the contract store writes the second, and a binding reads it.
 
 1. `overrides.json` is the only naming data that a person edits. It holds the singular local name of each list item,
    the names that replace a rule-derived name, and the explicit merges.

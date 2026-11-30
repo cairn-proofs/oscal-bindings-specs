@@ -462,12 +462,7 @@ function selfTest(): number {
   });
   test("empty object definition is an object type", () => entryNamed(run(schemaOf({ "oscal-complete-oscal-control-common:include-all": obj({}) })), "IncludeAll")?.kind === "object");
   test("scalar definition has no entry", () => entryNamed(run(schemaOf({ "oscal-complete-oscal-metadata:remarks": str })), "Remarks") === undefined);
-  test("STO-047.01 scalar wrapper has no object entry", () => {
-    const uuidKey = "oscal-complete-oscal-metadata:uuid";
-    const r = run(schemaOf({ [uuidKey]: { type: "string", pattern: "^[0-9A-Fa-f]{8}$" } }));
-    return r.manifest !== undefined && entryNamed(r, "Uuid") === undefined && nameAt(r, D(uuidKey)) === undefined;
-  });
-  test("STO-047.02 preserved wrappers stay wrappers", () => {
+  test("the document union and a single-or-many type have an entry", () => {
     const m = "oscal-complete-oscal-mapping:mapping-collection";
     const mp = "oscal-complete-oscal-mapping-common:mapping";
     const r = run(schemaOf({ [mp]: obj({ uuid: str }), [m]: obj({ mappings: { anyOf: [ref(mp), { type: "array", minItems: 1, items: ref(mp) }] } }) }));
@@ -718,10 +713,10 @@ function selfTest(): number {
     return schemaOnly(m);
   };
   test("names.schema: the D4 sketch passes", () => schemaOnly(sketch).length === 0 || JSON.stringify(schemaOnly(sketch)));
-  test("STO-019.03 a name with a final newline fails", () => mutate((m) => (m.types[1].name = "HashAlgorithm\n")).length > 0);
-  test("STO-019.01 a name with - fails", () => mutate((m) => (m.types[1].name = "Bad-Name")).length > 0);
-  test("STO-019.01 a name with a quote fails", () => mutate((m) => (m.types[1].name = 'Bad"Name')).length > 0);
-  test("STO-019.01 a name with a space fails", () => mutate((m) => (m.types[1].name = "Bad Name")).length > 0);
+  test("GEN-004.03 a name with a final newline fails", () => mutate((m) => (m.types[1].name = "HashAlgorithm\n")).length > 0);
+  test("GEN-004.01 a name with - fails", () => mutate((m) => (m.types[1].name = "Bad-Name")).length > 0);
+  test("GEN-004.01 a name with a quote fails", () => mutate((m) => (m.types[1].name = 'Bad"Name')).length > 0);
+  test("GEN-004.01 a name with a space fails", () => mutate((m) => (m.types[1].name = "Bad Name")).length > 0);
   test("STO-021.01 an entry without a kind fails", () => mutate((m) => delete (m.types[1] as Partial<Manifest["types"][number]>).kind).length > 0);
   test("STO-022.01 schema file name with a path fails", () => mutate((m) => (m.schema.file = "../x.json")).length > 0);
   test("names.schema: a pointer with % fails", () => mutate((m) => (m.types[1].sites = ["#/definitions/a%20b"])).length > 0);
@@ -730,7 +725,7 @@ function selfTest(): number {
     const passed = sketch.types.map((_, i) => mutate((m) => ((m.types[i] as unknown as Schema).extra = 1)).length > 0);
     return passed.every(Boolean) || JSON.stringify(passed);
   });
-  test("STO-020.01 a manifest that is not an object, or has no format member, gives one manifest failure", () => {
+  test("GEN-004.05 a manifest that is not an object, or has no format member, gives one manifest failure", () => {
     const outs = [validateManifest([], "{}", "1.2.3"), validateManifest("x", "{}", "1.2.3"), validateManifest(null, "{}", "1.2.3"), validateManifest((({ format: _f, ...rest }) => rest)(sketch), "{}", "1.2.3")];
     return outs.every((o) => o.length === 1 && o[0].startsWith("[manifest]")) || JSON.stringify(outs);
   });
@@ -759,12 +754,35 @@ function selfTest(): number {
     return out.some((f) => f.includes(needle)) || JSON.stringify(out);
   };
   test("validate: a generated manifest passes", () => validateManifest(real, mergeSchema, "1.2.3").length === 0 || JSON.stringify(validateManifest(real, mergeSchema, "1.2.3")));
-  test("STO-019.02 duplicate name is invalid", () => cross((m) => (m.types[1].name = m.types[0].name), "occurs more than once"));
-  test("STO-019.04 reference to a missing entry is invalid", () => cross((m) => (m.types.find((t) => t.kind === "union")!.variants![0].type = "Missing"), "names no entry"));
+  test("GEN-004.02 duplicate name is invalid", () => cross((m) => (m.types[1].name = m.types[0].name), "occurs more than once"));
+  test("GEN-004.04 reference to a missing entry is invalid", () => cross((m) => (m.types.find((t) => t.kind === "union")!.variants![0].type = "Missing"), "names no entry"));
   test("STO-048.02 unresolvable pointer is invalid", () => cross((m) => (m.types[0].sites = ["#/definitions/missing"]), "does not resolve"));
   test("STO-048.01 a pointer in two entries is invalid", () => cross((m) => (m.types[1].sites = [...m.types[0].sites]), "more than one entry"));
-  test("STO-016.03 schema hash mismatch is detected", () => cross((m) => (m.schema.sha256 = "0".repeat(64)), "sha256 does not match"));
+  test("GEN-001.03 a manifest of another schema is rejected", () => cross((m) => (m.schema.sha256 = "0".repeat(64)), "sha256 does not match"));
   test("GEN-001.02 manifest of another OSCAL release is rejected", () => cross((m) => (m["oscal-release"] = "1.2.4"), "is not 1.2.3"));
+  // The contract store checks of the committed names.json (STO-016, STO-020): a temporary store holds a copy of the
+  // schema and a tampered manifest, and committedProblems() reports what the contract store check reports.
+  const storeProblems = (tamper: (text: string) => string) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "names-store-"));
+    try {
+      fs.mkdirSync(path.join(dir, "schemas/1.2.3"), { recursive: true });
+      fs.mkdirSync(path.join(dir, "manifest/1.2.3"), { recursive: true });
+      fs.copyFileSync("schemas/1.2.3/oscal_complete_schema.json", path.join(dir, "schemas/1.2.3/oscal_complete_schema.json"));
+      const text = fs.readFileSync("manifest/1.2.3/names.json", "utf8");
+      fs.writeFileSync(path.join(dir, "manifest/1.2.3/names.json"), tamper(text));
+      return committedProblems(dir, "1.2.3", text);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  };
+  test("STO-016.03 a names.json with the hash of another schema fails the contract store check", () => {
+    const out = storeProblems((text) => text.replace(/"sha256": "[0-9a-f]{64}"/, `"sha256": "${"0".repeat(64)}"`));
+    return out.some((f) => f.includes("sha256 does not match")) || JSON.stringify(out);
+  });
+  test("STO-020.01 a names.json that is not an object, or has no format member, fails the contract store check", () => {
+    const outs = [storeProblems(() => "[]"), storeProblems((text) => text.replace('"format": 1,', ""))];
+    return outs.every((o) => o.some((f) => f.startsWith("[manifest]"))) || JSON.stringify(outs);
+  });
   test("STO-021.03 distinguishing property that is not a key fails", () =>
     cross((m) => (m.types.find((t) => t.kind === "union")!.variants![0].property = "groups"), "is not a property of the branch"));
 

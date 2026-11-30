@@ -56,6 +56,10 @@ rules:
       scenario takes the number after the highest live or retired scenario of its requirement. Change the ledger
       only in the commit that syncs or archives the change into the main specs.
     - >-
+      A spec of a capability that a binding implements does not depend on a requirement of a capability that the
+      contract store implements. It does not cite one, and it does not use a term or a rule that only such a
+      requirement defines. It states the rule, or it names the shipped file that holds the data.
+    - >-
       Never reuse an identifier. Cite a requirement as `[PREFIX-NNN]` and a scenario as `[PREFIX-NNN.MM]`. The
       binding checker checks the identifier rules on the main specs.
     - >-
@@ -76,9 +80,10 @@ rules:
       A prefix in `openspec/spec-ids.yaml` is never a prefix in the ledger `openspec/spec-ids.yaml` of the pinned
       spec artifact of the contract store (SRF-010). The binding checker fails for such a prefix.
     - >-
-      A spec can cite a requirement or a scenario of the contract store, such as `[PRS-001]` or `[PRS-001.01]`. The
-      citation resolves in the pinned spec artifact of the contract store. The binding checker fails for a citation
-      with a contract store prefix that names no live or retired identifier of the contract store.
+      A spec can cite a requirement or a scenario that a binding implements, such as `[PRS-001]` or `[PRS-001.01]`.
+      The citation resolves in the pinned spec artifact of the contract store. The binding checker fails for a
+      citation with a contract store prefix that names no live or retired identifier of a capability that a binding
+      implements.
     - >-
       Specs MUST NOT change behavior defined by the contract in the upstream store `oscal-bindings-specs`.
 

@@ -4,7 +4,10 @@
  * the extracted spec artifact that the binding pins. `npm run templates:write` bundles this file into
  * templates/binding/bin/check-binding.mjs, which runs with Node.js and git, and no installed package.
  *
- *   node check-binding.mjs --contract-store <dir> [--record <path>]
+ *   node check-binding.mjs --contract-store <dir> [--record <path>] [--write [--results <file>]]
+ *
+ * `--write` rewrites `badge` from the other members of the record (STO-063). With `--results <file>`, a JSON object
+ * with the arrays `failed` and `expected` of case identifiers, it also rewrites `corpus`. It changes no other member.
  *
  * SPEC_IDS_BASE names the git ref whose scenario identifiers must not vanish (default HEAD). Each failure starts with
  * the name of the rule that failed. The exit code is 1 on a failure, 2 on a usage error, and 0 otherwise.
@@ -15,9 +18,31 @@ import path from "node:path";
 import { checkSpecIds, readBase, storeSpecs } from "./check-spec-ids.js";
 import { LEDGER } from "./spec-ids.js";
 import { readRepository } from "./spec-markdown.js";
-import { checkRecord, INDEX, RECORD, RECORD_SCHEMA } from "./traceability.js";
+import { type BadgeRecord, badgeText, checkRecord, INDEX, RECORD, RECORD_SCHEMA } from "./traceability.js";
 
-const USAGE = "usage: node check-binding.mjs --contract-store <dir> [--record <path>]";
+const USAGE = "usage: node check-binding.mjs --contract-store <dir> [--record <path>] [--write [--results <file>]]";
+
+/** The order of the members of a record that the checker writes. Other members follow in their own order. */
+const MEMBERS = ["format", "pin", "operations", "requirements", "corpus", "badge"];
+
+/** The case identifiers of the corpus of the pinned store: `corpus/<release>/cases.json`, the release of `VERSION`. */
+function corpusCases(store: string): string[] | undefined {
+  const version = fs.existsSync(path.join(store, "VERSION")) ? fs.readFileSync(path.join(store, "VERSION"), "utf8").trim() : "";
+  const release = /\+oscal\.(.+)$/.exec(version)?.[1];
+  const file = release === undefined ? undefined : path.join(store, "corpus", release, "cases.json");
+  if (file === undefined || !fs.existsSync(file)) return undefined;
+  return (JSON.parse(fs.readFileSync(file, "utf8")) as { cases: Array<{ id: string }> }).cases.map((c) => c.id);
+}
+
+/** `record` with `badge`, and with `corpus` when `results` is given, rewritten (STO-063). */
+function derive(record: Record<string, unknown>, cases: string[], results?: { failed: string[]; expected: string[] }) {
+  const next: Record<string, unknown> = { ...record };
+  if (results) next.corpus = { cases: cases.length, failed: results.failed, expected: results.expected };
+  next.badge = badgeText(next as unknown as BadgeRecord);
+  const known = MEMBERS.filter((m) => m in next);
+  const other = Object.keys(next).filter((m) => !MEMBERS.includes(m));
+  return Object.fromEntries([...known, ...other].map((m) => [m, next[m]]));
+}
 
 /** Runs the binding checker with the arguments `argv` in the directory `cwd`. Gives the exit code. */
 export function main(argv: string[], cwd: string): number {
@@ -31,11 +56,30 @@ export function main(argv: string[], cwd: string): number {
     console.error(USAGE);
     return 2;
   }
-  const store = path.resolve(cwd, storeDir);
-  const missing = [LEDGER, "openspec/specs", INDEX, RECORD_SCHEMA].filter((p) => !fs.existsSync(path.join(store, p)));
-  if (missing.length) {
-    console.error(`${store} is not an extracted spec artifact. It has no ${missing.join(", ")}.`);
+  const write = argv.includes("--write");
+  const resultsPath = option("--results");
+  if (argv.includes("--results") && (resultsPath === undefined || !write)) {
+    console.error(USAGE);
     return 2;
+  }
+  const store = path.resolve(cwd, storeDir);
+  const missing = [LEDGER, "openspec/specs", INDEX, RECORD_SCHEMA, "VERSION"].filter((p) => !fs.existsSync(path.join(store, p)));
+  const cases = missing.length === 0 ? corpusCases(store) : undefined;
+  if (missing.length || cases === undefined) {
+    console.error(`${store} is not an extracted spec artifact. It has no ${missing.length ? missing.join(", ") : "corpus of the version in VERSION"}.`);
+    return 2;
+  }
+  let results: { failed: string[]; expected: string[] } | undefined;
+  if (resultsPath !== undefined) {
+    try {
+      const data = JSON.parse(fs.readFileSync(path.resolve(cwd, resultsPath), "utf8"));
+      const strings = (v: unknown) => Array.isArray(v) && v.every((x) => typeof x === "string");
+      if (!strings(data?.failed) || !strings(data?.expected)) throw new Error("it needs the arrays failed and expected of case identifiers");
+      results = { failed: data.failed, expected: data.expected };
+    } catch (error) {
+      console.error(`${resultsPath} is not a corpus result: ${(error as Error).message}`);
+      return 2;
+    }
   }
 
   const failures: string[] = [];
@@ -59,7 +103,17 @@ export function main(argv: string[], cwd: string): number {
       if (record !== undefined) {
         const schema = JSON.parse(fs.readFileSync(path.join(store, RECORD_SCHEMA), "utf8"));
         const index = JSON.parse(fs.readFileSync(path.join(store, INDEX), "utf8"));
-        failures.push(...checkRecord(record, schema, index, files, new Set(pinned.ledger.prefixes.keys())));
+        const prefixes = new Set(pinned.ledger.prefixes.keys());
+        if (write) {
+          // The derived members need a record of the right shape. Without it, the check below names the failure.
+          const shape = checkRecord({ ...(record as object), badge: "x" }, schema, index, files, prefixes, cases).filter((f) => f.startsWith("[record-schema]"));
+          if (shape.length === 0) {
+            record = derive(record as Record<string, unknown>, cases, results);
+            fs.writeFileSync(recordFile, `${JSON.stringify(record, null, 2)}\n`);
+            console.log(`wrote ${recordPath}`);
+          }
+        }
+        failures.push(...checkRecord(record, schema, index, files, prefixes, cases));
       }
     }
   }

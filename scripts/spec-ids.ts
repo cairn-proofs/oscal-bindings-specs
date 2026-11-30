@@ -83,8 +83,11 @@ export function parseSpec(file: string, text: string): { headings: Heading[]; ba
   return { headings, bad };
 }
 
+/** Who implements the requirements of a capability (STO-061). */
+export type ImplementedBy = "binding" | "contract-store";
+
 export interface Ledger {
-  prefixes: Map<string, { capability: string; next: number }>;
+  prefixes: Map<string, { capability: string; next: number; implementedBy?: ImplementedBy }>;
   retired: Map<string, { replacedBy?: string }>;
 }
 
@@ -92,7 +95,11 @@ export interface Ledger {
 export const isRetired = (ledger: Ledger | undefined, id: string) =>
   !!ledger && (ledger.retired.has(id) || ledger.retired.has(id.split(".")[0]));
 
-export function parseLedger(text: string | undefined, failures: string[]): Ledger | undefined {
+/**
+ * Parses the ledger. `contractStore` is true for the ledger of the contract store, where each prefix entry needs
+ * `implemented-by` (STO-061). The ledger of a binding needs none.
+ */
+export function parseLedger(text: string | undefined, failures: string[], contractStore = false): Ledger | undefined {
   if (text === undefined) {
     failures.push(`[ledger] ${LEDGER} does not exist.`);
     return undefined;
@@ -119,7 +126,18 @@ export function parseLedger(text: string | undefined, failures: string[]): Ledge
       failures.push(`[ledger] ${LEDGER}: prefix entry "${prefix}" needs a capability and a positive integer next.`);
       continue;
     }
-    ledger.prefixes.set(prefix, { capability: entry.capability, next: entry.next });
+    const implementedBy = entry["implemented-by"];
+    if (contractStore && implementedBy !== "binding" && implementedBy !== "contract-store") {
+      failures.push(
+        `[ledger] ${LEDGER}: prefix entry "${prefix}" needs implemented-by with the value binding or contract-store.`,
+      );
+      continue;
+    }
+    ledger.prefixes.set(prefix, {
+      capability: entry.capability,
+      next: entry.next,
+      implementedBy: implementedBy === "binding" || implementedBy === "contract-store" ? implementedBy : undefined,
+    });
   }
   if (!Array.isArray(data.retired)) {
     failures.push(`[ledger] ${LEDGER} has no retired list.`);

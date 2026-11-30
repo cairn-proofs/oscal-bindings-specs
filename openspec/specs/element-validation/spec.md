@@ -29,7 +29,8 @@ message. The operation validates the element against the named OSCAL type's cons
 ### Requirement: ELV-002 Element-type names are kebab-case and derived from the type names
 
 The element-type names SHALL be the kebab-case forms of the canonical type names of the naming manifest.
-Each type of the naming manifest SHALL have an element-type name, whatever its kind of [STO-017]. For example, the
+Each type of the naming manifest SHALL have an element-type name, whatever its kind in the manifest
+(`names.json`). For example, the
 back-matter type has the element-type name `back-matter`, the `Parameter` union has `parameter`, and the
 `HashAlgorithm` enum has `hash-algorithm`. The implementation SHALL provide an operation that returns the full sorted
 list of supported element-type names.

@@ -28,12 +28,14 @@ erDiagram
 
 ## `openspec/spec-ids.yaml` (ledger)
 
-1. `prefixes`: `PREFIX -> { capability, next }`. `next` is the next free requirement number. Entries are permanent.
+1. `prefixes`: `PREFIX -> { capability, next, implemented-by }`. `next` is the next free requirement number.
+   `implemented-by` is `binding` or `contract-store`. Entries are permanent.
 2. `retired`: `{ id, reason, replaced_by? }`. A retired identifier is never reused.
 
 ## `openspec/requirements.json` (generated)
 
-A list of `{ id, capability, title }` for each requirement of the main specs.
+A list of `{ id, capability, title }` for each requirement of the capabilities that the ledger gives `implemented-by`
+`binding`. The archive holds the specs of those capabilities only.
 
 ## `openspec/coverage.json` (generated)
 
@@ -47,9 +49,11 @@ gap?: issue } ] }`.
 
 ## `openspec/traceability.schema.json` (binding record)
 
-Format 1: `{ format: 1, operations: [entry] }`. An entry is either `{ name, requirements: [contract id, ...] }` or
-`{ name, binding-local: <binding requirement id> }`. The template record is `{ "format": 1, "operations": [] }`. The active change `one-badge-in-the-record`
-proposes format 2 (pin, per-requirement status, badge text, corpus result).
+Format 2: `{ format: 2, pin: { version, archive, sha256 }, operations: [entry], requirements: { <id>: "implemented" |
+"not-implemented" }, badge, corpus?: { cases, failed: [caseId], expected: [caseId] } }`. An entry is either
+`{ name, requirements: [contract id, ...] }` or `{ name, binding-local: <binding requirement id> }`. `requirements` has
+one status for each requirement in the index. `badge` is derived from the other members, and the binding checker
+writes it with `--write`. The template record has an empty `pin`, no operation and no status.
 
 ## `manifest/<release>/names.json` (generated)
 

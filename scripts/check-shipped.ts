@@ -1,0 +1,136 @@
+/**
+ * Checks that no Markdown or JSON file of the spec artifact depends on the contract store itself (STO-067). A file of
+ * the archive does not cite a requirement or a scenario of a capability that the ledger gives `implemented-by`
+ * `contract-store`, and does not link to or name the path of the spec of such a capability. The spec artifact holds no
+ * such spec (STO-066), so the citation or the path would lead a binding to a file that it does not have.
+ *
+ * A citation is an identifier in square brackets, or an identifier in the `requirements` of a corpus case. The check
+ * reads the files of `CONTENTS` in scripts/build-archive.ts. The vendored NIST files and the OSCAL data of the corpus
+ * are not text of the contract store, so the check does not read them.
+ *
+ *   npm run shipped:check        check the files of the working tree
+ *   npm run shipped:self-test    run the scenarios on in-memory files
+ */
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+
+import { CONTENTS } from "./build-archive.js";
+import { CITATION, LEDGER, parseLedger } from "./spec-ids.js";
+
+/** Files that hold no text of the contract store: the NIST schema files and modules, and the OSCAL data of a corpus. */
+const NOT_STORE_TEXT = /^(?:schemas|metaschema)\/|^corpus\/[^/]+\/(?:documents|elements|expected)\//;
+const BARE_ID = /^([A-Z]{2,5})-\d+(?:\.\d+)?$/;
+
+/** A failure for each citation, link or path in `files` that depends on a capability that the contract store implements. */
+export function checkShipped(files: Record<string, string>, ledgerText: string | undefined): string[] {
+  const failures: string[] = [];
+  const ledger = parseLedger(ledgerText, failures, true);
+  if (!ledger) return failures;
+  const entries = [...ledger.prefixes].filter(([, e]) => e.implementedBy === "contract-store");
+  const prefixes = new Set(entries.map(([prefix]) => prefix));
+  const capabilities = entries.map(([, e]) => e.capability);
+
+  /** The problems of one string. `bare` is true for a JSON string, where the whole string can be an identifier. */
+  const problems = (text: string, bare: boolean): string[] => {
+    const out: string[] = [];
+    for (const [, cited] of text.matchAll(CITATION)) {
+      if (prefixes.has(cited.split("-")[0])) out.push(`cites [${cited}], which the contract store implements`);
+    }
+    const id = bare ? BARE_ID.exec(text.trim()) : null;
+    if (id && prefixes.has(id[1])) out.push(`cites ${text.trim()}, which the contract store implements`);
+    for (const capability of capabilities) {
+      if (new RegExp(`openspec/specs/${capability}(?![\\w-])`).test(text)) {
+        out.push(`names the path of the spec of the capability ${capability}, which the contract store implements`);
+      }
+    }
+    return out;
+  };
+
+  for (const [file, text] of Object.entries(files).sort(([a], [b]) => (a < b ? -1 : 1))) {
+    if (NOT_STORE_TEXT.test(file)) continue;
+    if (file.endsWith(".md")) {
+      text.split("\n").forEach((line, index) => {
+        for (const problem of problems(line, false)) failures.push(`[shipped] ${file}:${index + 1}: ${problem}.`);
+      });
+    } else if (file.endsWith(".json")) {
+      let data: unknown;
+      try {
+        data = JSON.parse(text);
+      } catch {
+        failures.push(`[shipped] ${file}: is not valid JSON.`);
+        continue;
+      }
+      const walk = (value: unknown) => {
+        if (typeof value === "string") for (const problem of problems(value, true)) failures.push(`[shipped] ${file}: ${problem}.`);
+        else if (Array.isArray(value)) value.forEach(walk);
+        else if (value !== null && typeof value === "object") Object.values(value).forEach(walk);
+      };
+      walk(data);
+    }
+  }
+  return failures;
+}
+
+/** The tracked Markdown and JSON files of `CONTENTS`, with their text. */
+function readArchiveFiles(root: string): Record<string, string> {
+  const listed = execFileSync("git", ["ls-files", "--", ...CONTENTS], { cwd: root, encoding: "utf8", maxBuffer: 1 << 28 });
+  const files: Record<string, string> = {};
+  for (const file of listed.split("\n")) {
+    if (/\.(md|json)$/.test(file) && !NOT_STORE_TEXT.test(file)) files[file] = fs.readFileSync(path.join(root, file), "utf8");
+  }
+  return files;
+}
+
+function selfTest(): number {
+  const ledger =
+    "prefixes:\n" +
+    "  PRS:\n    capability: document-parsing\n    next: 2\n    implemented-by: binding\n" +
+    "  STO:\n    capability: contract-store\n    next: 2\n    implemented-by: contract-store\n" +
+    "retired: []\n";
+  let failed = 0;
+  const scenario = (name: string, files: Record<string, string>, expect: { file: string } | null) => {
+    const out = checkShipped(files, ledger);
+    const ok = expect === null ? out.length === 0 : out.length > 0 && out.every((f) => f.includes(expect.file));
+    if (!ok) failed++;
+    console.log(`${ok ? "PASS" : "FAIL"}  ${name}${ok ? "" : `\n      ${JSON.stringify(out)}`}`);
+  };
+  const DP = "openspec/specs/document-parsing/spec.md";
+  scenario("STO-067.01 a binding spec that cites a requirement of the contract store fails and names the file", {
+    [DP]: "### Requirement: PRS-001 Parse\n\nThe parse follows [STO-037].\n",
+  }, { file: DP });
+  scenario("STO-067.02 a shipped document that links to the contract store spec fails and names the file", {
+    "corpus/1.2.3/README.md": "See [the rule](../../openspec/specs/contract-store/spec.md#requirement-sto-005-x).\n",
+  }, { file: "corpus/1.2.3/README.md" });
+  scenario("STO-067.03 a corpus case that lists a scenario of the contract store fails and names the file", {
+    "corpus/1.2.3/cases.json": JSON.stringify({ cases: [{ id: "a", requirements: ["PRS-001.01", "STO-005.01"] }] }),
+  }, { file: "corpus/1.2.3/cases.json" });
+  scenario("STO-067.04 a JSON Schema that holds the path of the contract store spec fails and names the file", {
+    "manifest/names.schema.json": JSON.stringify({ description: "See openspec/specs/contract-store." }),
+  }, { file: "manifest/names.schema.json" });
+  scenario("a citation of a requirement that a binding implements passes", {
+    [DP]: "The parse follows [PRS-001] and `[PRS-001.01]`. See openspec/specs/document-parsing/spec.md.\n",
+    "corpus/1.2.3/cases.json": JSON.stringify({ cases: [{ id: "a", requirements: ["PRS-001.01"] }] }),
+  }, null);
+  scenario("the path of a longer capability name is not the path of the contract store spec", {
+    "docs/a.md": "See openspec/specs/contract-store-extras/spec.md.\n",
+  }, null);
+  scenario("the NIST schema files and the OSCAL data of the corpus are not read", {
+    "schemas/1.2.3/a.json": JSON.stringify({ description: "[STO-001]" }),
+    "corpus/1.2.3/documents/valid/a.json": JSON.stringify({ remarks: "[STO-001]" }),
+  }, null);
+  console.log(failed ? `\n${failed} FAILED` : "\nall shipped file scenarios pass");
+  return failed ? 1 : 0;
+}
+
+if (process.argv[1] !== undefined && path.basename(process.argv[1]) === "check-shipped.ts") {
+  if (process.argv.includes("--self-test")) {
+    process.exit(selfTest());
+  } else {
+    const root = process.cwd();
+    const failures = checkShipped(readArchiveFiles(root), fs.readFileSync(path.join(root, LEDGER), "utf8"));
+    for (const failure of failures) console.error(failure);
+    console.log(failures.length ? `\n${failures.length} shipped file failure(s)` : "shipped files: ok");
+    process.exit(failures.length ? 1 : 0);
+  }
+}

@@ -71,8 +71,7 @@ Each case has these fields:
       failure as the Normalized Path of [CNS-024](../../openspec/specs/constraint-validation/spec.md#requirement-cns-024-the-location-of-a-node-says-when-two-selections-are-the-same-node). The list is in any order. Two failures with the same `id` and
       the same location are two objects, because one location can have more than one failure. The runner compares the
       list of pairs with the failures of the binding as multisets. A failure at another location than the list gives
-      is a different failure. The field applies to a `parse`, `validate-element`, or builder case
-      ([STO-014](../../openspec/specs/contract-store/spec.md#requirement-sto-014-the-corpus-has-a-failing-case-for-each-reportable-entry)).
+      is a different failure. The field applies to a `parse`, `validate-element`, or builder case.
       The location of a failure follows these rules:
       1. For a `parse` case, the location is the Normalized Path in the document, for example
          `$['catalog']['controls'][0]['props'][0]['name']`.
@@ -255,8 +254,7 @@ optional.
 `npm run corpus:check` checks the corpus without any binding. It uses the vendored schema and an independent JSON
 Schema validator. For a YAML input, it uses the reference YAML reader, `scripts/yaml-reader.ts`. For example, it
 confirms that each valid document is valid, that each invalid document fails in the stated way, and that each expected
-file is the canonical form of its input. It also runs the reference evaluator of the constraint manifest, as
-[STO-014](../../openspec/specs/contract-store/spec.md#requirement-sto-014-the-corpus-has-a-failing-case-for-each-reportable-entry) states:
+file is the canonical form of its input. It also runs the reference evaluator of the constraint manifest:
 
 1. For each input with `expected-constraints`, the evaluator gives the failures that the field lists, each with its
    `id` and its location.
@@ -264,8 +262,7 @@ file is the canonical form of its input. It also runs the reference evaluator of
 3. No input that a case expects to be valid, and no element that a builder case expects, fails an
    entry.
 
-It also checks that the valid corpus uses each key pair that `required-keys.json` lists
-([STO-005](../../openspec/specs/contract-store/spec.md#requirement-sto-005-the-valid-corpus-uses-each-listed-key-pair)).
+It also checks that the valid corpus uses each key pair that `required-keys.json` lists.
 A pair `a>b` is used when a JSON document in `documents/valid/` has the key `b` in an object that is the value of the key
 `a`, or in an item of an array that is the value of `a`. The check reads the key names only. It does not look at where
 in the document the pair is, so `props>class` is used by any `props` item that has a `class`. It reads each JSON file

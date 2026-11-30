@@ -234,7 +234,7 @@ function selfTest(): number {
     return matchAll(e.pattern!, ["a".repeat(64), "a".repeat(63), "a".repeat(65), `${"a".repeat(63)}g`]).length === 1;
   });
 
-  // CNS-007, CNS-009, D8
+  // CNS-007, STO-068, D8
   test("CNS-007.02: an element of the type hash has context queries for the hash entries", () => {
     const e = one("oscal-check-hash-length-SHA2-3-256");
     const q = e.context.elements["hash"];
@@ -245,11 +245,11 @@ function selfTest(): number {
     const doc = { catalog: { "back-matter": { resources: [{ rlinks: [{ hashes: [{ algorithm: "SHA-256", value: "x" }] }] }] } } };
     return e.context.document.flatMap((q) => run(q, doc)).length === 1;
   });
-  test("CNS-009.01: the property entry has no element context queries for the type property", () => {
+  test("STO-068.01: the property entry has no element context queries for the type property", () => {
     const e = byId("oscal-metadata-prop-name-values").find((x) => x.definition === "assembly:property")!;
     return e.context.elements["property"] === undefined && e.context.elements["control"] !== undefined;
   });
-  test("CNS-009: an entry on a control has element context queries for the type control", () => one("oscal-control-prop-name").context.elements["control"] !== undefined);
+  test("STO-068: an entry on a control has element context queries for the type control", () => one("oscal-control-prop-name").context.elements["control"] !== undefined);
   test("STO-060: a document context query of a root assembly selects the root", () => one("oscal-catalog-parts").context.document.join() === "$['catalog']");
   test("D8: the elements of the index entries are kept, and an element context query runs on an array", () =>
     Object.values(one("oscal-catalog-parts").context.elements).every((qs) => qs.every((q) => q.startsWith("$"))) );

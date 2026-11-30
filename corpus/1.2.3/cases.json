@@ -831,7 +831,7 @@
       "input": "elements/property-name-of-parent-entry.json",
       "element-type": "property",
       "expected-valid": true,
-      "requirements": ["CNS-009.01"],
+      "requirements": ["CNS-018.03"],
       "notes": "The property entry lists only marking. An entry of a parent lists sort-id, and a standalone property cannot tell which entries apply."
     },
     {
