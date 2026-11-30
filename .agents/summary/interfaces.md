@@ -56,7 +56,7 @@ sequenceDiagram
 API, with no checkout, and compares it with the `SHA256SUMS` of the latest release. The release whose `SHA256SUMS` lists
 the hash gives the pinned version. The optional input `pinned-version` replaces the read for a record of format 1. It
 opens one issue in the caller's repository when they differ and no issue with that title exists. It needs
-`issues: write` and no secret. The caller pins the workflow by commit SHA.
+`contents: read` and `issues: write`, and no secret. The caller pins the workflow by commit SHA.
 
 ## Store-internal interfaces
 
