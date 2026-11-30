@@ -15143,9 +15143,9 @@ function selfTest2() {
     rule: "record-contract",
     needle: "MDL-004"
   });
-  scenario("SRF-004.02 the retired requirement MDL-004 does not resolve in the index", retired, {
+  scenario("SRF-004.02 the retired requirement YML-011 does not resolve in the index", record({ name: "read_yaml", requirements: ["YML-011"] }), {
     rule: "record-contract",
-    needle: "MDL-004 is not in the requirement index"
+    needle: "YML-011 is not in the requirement index"
   });
   scenario(
     "SRF-004.03 the requirement STO-053, which the contract store implements, does not resolve in the index",
@@ -15243,7 +15243,15 @@ function selfTest2() {
     badgeOf(synthetic(100, 100, { cases: 200, failed: [], expected: failing(4) })).endsWith(" | 100% pass (4 expected failures)"),
     badgeOf(synthetic(100, 100, { cases: 200, failed: [], expected: failing(4) }))
   );
-  check("SRF-017.04 a share rounds down", badgeOf(synthetic(99, 100)).includes("| 99% implemented") && !badgeOf(synthetic(99, 100)).includes("100%"), badgeOf(synthetic(99, 100)));
+  {
+    const implemented = badgeOf(synthetic(199, 200));
+    const pass = badgeOf(synthetic(200, 200, { cases: 200, failed: failing(1), expected: [] }));
+    check(
+      "SRF-017.04 a share rounds down",
+      implemented.includes("| 99% implemented") && !implemented.includes("100%") && pass.endsWith("| 99% pass"),
+      { implemented, pass }
+    );
+  }
   check("SRF-017.05 a record with no status has the implemented share 0", badgeOf(synthetic(0, 0)) === "0.8.0+oscal.1.2.3 | 0% implemented", badgeOf(synthetic(0, 0)));
   check(
     "the pass share is 100 when every case is expected",
@@ -15332,7 +15340,12 @@ function main(argv, cwd) {
         if (ids.some((id) => id === "")) throw new Error(`${member} holds an empty identifier`);
         const twice = ids.find((id, i) => ids.indexOf(id) !== i);
         if (twice !== void 0) throw new Error(`${member} holds ${twice} more than once`);
+        const known = new Set(cases);
+        const unknown = ids.find((id) => !known.has(id));
+        if (unknown !== void 0) throw new Error(`${member} holds ${unknown}, which is not a case of the pinned corpus`);
       }
+      const both = data.failed.find((id) => data.expected.includes(id));
+      if (both !== void 0) throw new Error(`${both} is in failed and in expected`);
       results = { failed: data.failed, expected: data.expected };
     } catch (error) {
       console.error(`${resultsPath} is not a corpus result: ${error.message}`);
@@ -15361,10 +15374,11 @@ function main(argv, cwd) {
         const index = JSON.parse(fs4.readFileSync(path4.join(store, INDEX), "utf8"));
         const prefixes = new Set(pinned.ledger.prefixes.keys());
         if (write && record !== null && typeof record === "object" && !Array.isArray(record)) {
-          const candidate = derive(record, cases, version, results);
-          const shape = checkRecord(candidate, schema, index, files, prefixes, cases, version).filter((f) => /^\[record-(schema|format)\]/.test(f));
+          const shaped = { ...record, badge: "x" };
+          if (results) shaped.corpus = { cases: cases.length, failed: results.failed, expected: results.expected };
+          const shape = checkRecord(shaped, schema, index, files, prefixes, cases, version).filter((f) => /^\[record-(schema|format)\]/.test(f));
           if (shape.length === 0) {
-            record = candidate;
+            record = derive(record, cases, version, results);
             fs4.writeFileSync(recordFile, `${JSON.stringify(record, null, 2)}
 `);
             console.log(`wrote ${recordPath}`);

@@ -93,7 +93,13 @@ export function main(argv: string[], cwd: string): number {
         if (ids.some((id) => id === "")) throw new Error(`${member} holds an empty identifier`);
         const twice = ids.find((id, i) => ids.indexOf(id) !== i);
         if (twice !== undefined) throw new Error(`${member} holds ${twice} more than once`);
+        // The record must name only cases of the pinned corpus (SRF-019), so a result of another corpus is refused.
+        const known = new Set(cases);
+        const unknown = ids.find((id) => !known.has(id));
+        if (unknown !== undefined) throw new Error(`${member} holds ${unknown}, which is not a case of the pinned corpus`);
       }
+      const both = (data.failed as string[]).find((id) => (data.expected as string[]).includes(id));
+      if (both !== undefined) throw new Error(`${both} is in failed and in expected`);
       results = { failed: data.failed, expected: data.expected };
     } catch (error) {
       console.error(`${resultsPath} is not a corpus result: ${(error as Error).message}`);
@@ -124,12 +130,14 @@ export function main(argv: string[], cwd: string): number {
         const index = JSON.parse(fs.readFileSync(path.join(store, INDEX), "utf8"));
         const prefixes = new Set(pinned.ledger.prefixes.keys());
         if (write && record !== null && typeof record === "object" && !Array.isArray(record)) {
-          // Derive first, so that a new corpus result replaces an old one before the shape check. Write only a record
-          // of the right shape. Without it, the check below names the failure, and the file stays as it was.
-          const candidate = derive(record as Record<string, unknown>, cases, version, results);
-          const shape = checkRecord(candidate, schema, index, files, prefixes, cases, version).filter((f) => /^\[record-(schema|format)\]/.test(f));
+          // Check the shape of the record as the write would leave it: a new corpus result replaces the old one, and
+          // the badge is a placeholder. Derive only from a record of the right shape, because the badge reads its
+          // members. Without that shape, the check below names the failure, and the file stays as it was.
+          const shaped: Record<string, unknown> = { ...(record as Record<string, unknown>), badge: "x" };
+          if (results) shaped.corpus = { cases: cases.length, failed: results.failed, expected: results.expected };
+          const shape = checkRecord(shaped, schema, index, files, prefixes, cases, version).filter((f) => /^\[record-(schema|format)\]/.test(f));
           if (shape.length === 0) {
-            record = candidate;
+            record = derive(record as Record<string, unknown>, cases, version, results);
             fs.writeFileSync(recordFile, `${JSON.stringify(record, null, 2)}\n`);
             console.log(`wrote ${recordPath}`);
           }

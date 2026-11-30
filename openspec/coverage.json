@@ -2431,7 +2431,7 @@
       "self-test": [
         {
           "script": "scripts/traceability.ts",
-          "test": "SRF-004.02 the retired requirement MDL-004 does not resolve in the index"
+          "test": "SRF-004.02 the retired requirement YML-011 does not resolve in the index"
         }
       ]
     },

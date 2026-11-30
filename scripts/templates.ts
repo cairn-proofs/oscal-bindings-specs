@@ -583,6 +583,26 @@ async function selfTest(): Promise<number> {
       const same = fs.readFileSync(path.join(dir, "openspec/traceability.json"), "utf8") === before;
       return (outs.every((r) => r.status === 2) && same) || `${outs.map((r) => `exit ${r.status}: ${r.stderr}`).join("; ")}, unchanged ${same}`;
     });
+    await test("write on a record of format 1, or without requirements, names the failure and changes no file", () => {
+      const outs = [{ format: 1, operations: [] }, { format: 2, pin: { archive: "a", sha256: "a".repeat(64) }, operations: [], badge: "" }].map((data, i) => {
+        const dir = fixture(`write-malformed-${i}`, (d) => fs.writeFileSync(path.join(d, "openspec/traceability.json"), JSON.stringify(data)));
+        const w = write(dir);
+        return { w, same: fs.readFileSync(path.join(dir, "openspec/traceability.json"), "utf8") === JSON.stringify(data) };
+      });
+      const ok = outs[0].w.status === 1 && outs[0].w.stderr.includes("[record-format]") && outs[1].w.status === 1 && outs[1].w.stderr.includes("[record-schema]");
+      return (ok && outs.every((o) => o.same && !o.w.stderr.includes("TypeError"))) || outs.map((o) => `exit ${o.w.status}: ${o.w.stderr}`).join("; ");
+    });
+    await test("the bundle refuses a result with a case of another corpus, or a case in both arrays, and changes no file", () => {
+      const dir = fixture("unknown-results");
+      const before = fs.readFileSync(path.join(dir, "openspec/traceability.json"), "utf8");
+      const outs = [{ failed: ["no-such-case"], expected: [] }, { failed: [corpusIds[0]], expected: [corpusIds[0]] }].map((data, i) => {
+        const results = path.join(tmp, `unknown-results-${i}.json`);
+        fs.writeFileSync(results, JSON.stringify(data));
+        return write(dir, "--results", results);
+      });
+      const same = fs.readFileSync(path.join(dir, "openspec/traceability.json"), "utf8") === before;
+      return (outs.every((r) => r.status === 2) && same) || `${outs.map((r) => `exit ${r.status}: ${r.stderr}`).join("; ")}, unchanged ${same}`;
+    });
     await test("a good result repairs a record whose corpus breaks the schema", () => {
       const dir = fixture("repair-results", (d) => {
         const file = path.join(d, "openspec/traceability.json");

@@ -227,9 +227,9 @@ function selfTest(): number {
     rule: "record-contract",
     needle: "MDL-004",
   });
-  scenario("SRF-004.02 the retired requirement MDL-004 does not resolve in the index", retired, {
+  scenario("SRF-004.02 the retired requirement YML-011 does not resolve in the index", record({ name: "read_yaml", requirements: ["YML-011"] }), {
     rule: "record-contract",
-    needle: "MDL-004 is not in the requirement index",
+    needle: "YML-011 is not in the requirement index",
   });
   scenario(
     "SRF-004.03 the requirement STO-053, which the contract store implements, does not resolve in the index",
@@ -331,7 +331,16 @@ function selfTest(): number {
     badgeOf(synthetic(100, 100, { cases: 200, failed: [], expected: failing(4) })).endsWith(" | 100% pass (4 expected failures)"),
     badgeOf(synthetic(100, 100, { cases: 200, failed: [], expected: failing(4) })),
   );
-  check("SRF-017.04 a share rounds down", badgeOf(synthetic(99, 100)).includes("| 99% implemented") && !badgeOf(synthetic(99, 100)).includes("100%"), badgeOf(synthetic(99, 100)));
+  {
+    // 199 of 200 is 99.5%: rounding to nearest would give 100%, so these values tell floor from round.
+    const implemented = badgeOf(synthetic(199, 200));
+    const pass = badgeOf(synthetic(200, 200, { cases: 200, failed: failing(1), expected: [] }));
+    check(
+      "SRF-017.04 a share rounds down",
+      implemented.includes("| 99% implemented") && !implemented.includes("100%") && pass.endsWith("| 99% pass"),
+      { implemented, pass },
+    );
+  }
   check("SRF-017.05 a record with no status has the implemented share 0", badgeOf(synthetic(0, 0)) === "0.8.0+oscal.1.2.3 | 0% implemented", badgeOf(synthetic(0, 0)));
   check(
     "the pass share is 100 when every case is expected",
