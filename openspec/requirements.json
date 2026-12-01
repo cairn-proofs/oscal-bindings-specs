@@ -202,6 +202,16 @@
       "title": "Invalid input to a back-matter builder is a builder error"
     },
     {
+      "id": "ERR-014",
+      "capability": "error-model",
+      "title": "A reference error has no parent category"
+    },
+    {
+      "id": "ERR-015",
+      "capability": "error-model",
+      "title": "An integrity error has no parent category"
+    },
+    {
       "id": "FAC-001",
       "capability": "document-facade",
       "title": "A uniform facade wraps any document type"
@@ -385,6 +395,76 @@
       "id": "PRS-024",
       "capability": "document-parsing",
       "title": "An object without an optional distinguishing property conforms to each branch"
+    },
+    {
+      "id": "REF-001",
+      "capability": "reference-resolution",
+      "title": "A resolver from the caller reads each target"
+    },
+    {
+      "id": "REF-002",
+      "capability": "reference-resolution",
+      "title": "The caller gives the base URI of a document"
+    },
+    {
+      "id": "REF-003",
+      "capability": "reference-resolution",
+      "title": "An href resolves against the base URI"
+    },
+    {
+      "id": "REF-004",
+      "capability": "reference-resolution",
+      "title": "Each import reference allows document types"
+    },
+    {
+      "id": "REF-005",
+      "capability": "reference-resolution",
+      "title": "A fragment reference names a back-matter resource"
+    },
+    {
+      "id": "REF-006",
+      "capability": "reference-resolution",
+      "title": "The binding reads the first candidate of a resource"
+    },
+    {
+      "id": "REF-007",
+      "capability": "reference-resolution",
+      "title": "The bytes of a candidate are its content"
+    },
+    {
+      "id": "REF-008",
+      "capability": "reference-resolution",
+      "title": "The binding checks each hash of an rlink"
+    },
+    {
+      "id": "REF-009",
+      "capability": "reference-resolution",
+      "title": "The first byte selects JSON or YAML"
+    },
+    {
+      "id": "REF-010",
+      "capability": "reference-resolution",
+      "title": "Resolve an import reference"
+    },
+    {
+      "id": "REF-011",
+      "capability": "reference-resolution",
+      "title": "Resolve a link to a back-matter resource"
+    },
+    {
+      "id": "REF-012",
+      "capability": "reference-resolution",
+      "title": "A resolver that a binding offers reports a refused URI as a read error"
+    },
+    {
+      "id": "REF-013",
+      "capability": "reference-resolution",
+      "title": "An earlier component definition import resolves when the search reaches it"
+    },
+    {
+      "id": "REF-014",
+      "capability": "reference-resolution",
+      "title": "A media type names JSON or YAML"
     },
     {
       "id": "SER-001",

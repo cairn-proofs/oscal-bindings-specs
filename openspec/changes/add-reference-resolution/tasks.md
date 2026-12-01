@@ -98,7 +98,7 @@ syncs the specs that the cases of group 4 cite. The groups run in order.
 
 ## 5. Sync
 
-- [ ] 5.1 Sync the deltas of this change into `openspec/specs/` without archiving the change. In the
+- [x] 5.1 Sync the deltas of this change into `openspec/specs/` without archiving the change. In the
       same commit:
       1. Add the prefix `REF` for `reference-resolution` with `next: 15` and
          `implemented-by: binding` to `openspec/spec-ids.yaml`, and set `next: 16` for `ERR`.
