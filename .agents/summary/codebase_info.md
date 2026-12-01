@@ -43,7 +43,7 @@ graph TD
     root --> scripts[scripts/]
     root --> gh[.github/]
 
-    openspec --> specs[specs/ - 12 capability specs]
+    openspec --> specs[specs/ - 13 capability specs]
     openspec --> changes[changes/ - active + archive/]
     openspec --> ocfg[config.yaml - authoring rules]
     openspec --> ledger[spec-ids.yaml - identifier ledger]
@@ -84,6 +84,7 @@ From `openspec/spec-ids.yaml`. A prefix entry is permanent.
 | PRS | document-parsing | Parse from text, bytes, or file. Typed parsers. Datatype formats. Limits |
 | ELV | element-validation | Validate a standalone element against a named type |
 | ERR | error-model | Error category taxonomy |
+| REF | reference-resolution | Follow an import or a `link` reference to its target: resolver, base URI, fragment, candidate, hash |
 | GEN | generated-models | What a binding does when it generates types from the naming manifest |
 | VER | schema-versioning | Namespace scope, pinning, the binding/store boundary |
 | SER | serialization | Write a typed document to OSCAL JSON |

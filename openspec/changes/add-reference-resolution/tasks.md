@@ -111,7 +111,7 @@ syncs the specs that the cases of group 4 cite. The groups run in order.
       Verify `npm run spec-ids`, `npm run archive:self-test` and `npm run coverage:check` pass,
       `openspec show reference-resolution --type spec` lists [REF-001] to [REF-014], and
       `openspec/requirements.json` holds the sixteen new entries.
-- [ ] 5.2 Search the tracked files outside `openspec/changes/` for a count of the error categories,
+- [x] 5.2 Search the tracked files outside `openspec/changes/` for a count of the error categories,
       for example "eight error categories", and update each one to ten. Update the capability list
       and count in `.agents/summary/codebase_info.md`. Verify `npm run check` passes, including
       `releases:check`. `VERSION` stays `0.11.0+oscal.1.2.3`.
