@@ -61,7 +61,7 @@ export type ResolverTable = Record<string, TableEntry>;
 export type Category = "reference-error" | "integrity-error" | "not-found" | "read-error" | "access-error" | "parse-error" | "document-type-mismatch";
 
 export type Resolution =
-  | { kind: "import"; target: unknown; baseUri: string | null; requests: string[] }
+  | { kind: "import"; target: unknown; /** The JSON text of the target. For YAML, it is the text that YML-005 reads. */ json: string; baseUri: string | null; requests: string[] }
   | { kind: "link"; resource: unknown; requests: string[] }
   | { kind: "error"; category: Category; message: string; requests: string[] };
 
@@ -210,15 +210,17 @@ export function hashesMatch(bytes: Uint8Array, hashes: unknown): boolean {
 }
 
 let validator: ValidateFunction | undefined;
-type Parsed = { ok: true; value: unknown; type: string } | { ok: false; message: string };
+type Parsed = { ok: true; value: unknown; json: string; type: string } | { ok: false; message: string };
 
 /** REF-009: parses the bytes of a target as JSON, or as YAML when the binding offers it. */
 function parseTarget(bytes: Uint8Array, yaml: boolean): Parsed {
   validator ??= documentValidator(`schemas/${RELEASE}/oscal_complete_schema.json`);
   let value: unknown;
+  let json: string;
   if (selectFormat(bytes) === "json") {
     try {
-      value = parseStrict(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+      json = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      value = parseStrict(json);
     } catch (error) {
       return { ok: false, message: `the target is not valid JSON: ${(error as Error).message}` };
     }
@@ -228,9 +230,10 @@ function parseTarget(bytes: Uint8Array, yaml: boolean): Parsed {
     const result = readYaml(bytes, validator);
     if (!result.ok) return { ok: false, message: `the target is not valid YAML: ${result.detail}` };
     value = result.value;
+    json = result.json;
   }
   const type = Object.keys(value as object).find((key) => DOCUMENT_TYPES.includes(key));
-  return type === undefined ? { ok: false, message: "the target has no document type" } : { ok: true, value, type };
+  return type === undefined ? { ok: false, message: "the target has no document type" } : { ok: true, value, json, type };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -265,7 +268,7 @@ interface Outcome {
   ok: boolean;
 }
 type Failure = Outcome & { ok: false; category: Category; message: string };
-type Loaded = Outcome & { ok: true; target: unknown; baseUri: string | null };
+type Loaded = Outcome & { ok: true; target: unknown; json: string; baseUri: string | null };
 const fail = (category: Category, message: string): Failure => ({ ok: false, category, message });
 
 interface Context {
@@ -319,7 +322,7 @@ function typed(imp: ImportRef, parsed: Parsed, baseUri: string | null): Failure 
   if (!parsed.ok) return fail("parse-error", parsed.message);
   const allowed = allowedTypes(imp.name);
   if (!allowed.includes(parsed.type)) return fail("document-type-mismatch", `the target is a ${parsed.type}, and ${imp.name} allows ${allowed.join(", ")}`);
-  return { ok: true, target: parsed.value, baseUri };
+  return { ok: true, target: parsed.value, json: parsed.json, baseUri };
 }
 
 /** REF-005, REF-013: the first resource whose `uuid` is the fragment, with the base URI of the document that holds it. */
@@ -451,7 +454,7 @@ export function resolveReference(
     imp.list = parent.slice(0, -1);
   }
   const outcome = resolveImport(ctx, imp);
-  return outcome.ok ? { kind: "import", target: outcome.target, baseUri: outcome.baseUri, requests: ctx.requests } : error(outcome);
+  return outcome.ok ? { kind: "import", target: outcome.target, json: outcome.json, baseUri: outcome.baseUri, requests: ctx.requests } : error(outcome);
 }
 
 // ---------------------------------------------------------------------------------------------------------------

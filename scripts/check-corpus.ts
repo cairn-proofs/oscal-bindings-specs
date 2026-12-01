@@ -78,6 +78,17 @@
  * 19. Each pair `a>b` in `required-keys.json` is used by a JSON document in `documents/valid/` (STO-005): the key `b` is
  *     a member of an object that is the value of the key `a`, or of an item of an array that is the value of `a`.
  *
+ * 20. A resolve-import or resolve-link case (REF-001 to REF-014) has the fields of README, Operations, and one expected
+ *     result. Its `input` is valid against the schema and meets the constraint manifest. The reference resolver
+ *     (scripts/reference-resolver.ts) runs it with the resolver table of the case, and its result equals the expected
+ *     result: the category, the base URI and the canonical form of the target, or the resource of a link. For a
+ *     resolve-import case, the list of URIs that the resolver gets equals `expected-requests`. A case with no `yaml`
+ *     field runs with each value of the YAML flag, and the two results and the two request lists are equal. A target that
+ *     the case returns is valid against the schema and meets the constraint manifest. Each `input` of the table is a file
+ *     that the case uses. The `sha256` of a `source` matches the input. Only these two operations have the fields
+ *     `reference`, `base-uri`, `resolver`, `yaml`, `expected-base-uri` and `expected-requests`. `--write` writes the
+ *     `expected` file of a resolve-import case, unless a round-trip case owns it.
+ *
  *   npm run corpus:check          check the corpus
  *   npm run corpus:write           regenerate each expected file, then check
  *   npm run corpus:self-test       run the self-tests of the rules
@@ -92,6 +103,7 @@ import { assertNoDuplicateKeys, canonicalize, findLoneSurrogateEscape, normalize
 import { addDatatypeFormats } from "./datatype-rules.js";
 import { CorpusConstraints, type EntryFailure } from "./corpus-constraints.js";
 import type { Entry } from "./constraints-lib.js";
+import { isUri, resolveReference, type Resolution, type ResolverTable } from "./reference-resolver.js";
 import { checkSchemaForReader, readYaml } from "./yaml-reader.js";
 
 const RELEASE = fs.readFileSync("VERSION", "utf8").trim().split("+oscal.")[1];
@@ -123,7 +135,10 @@ const OPERATIONS = [
   "build-hash",
   "build-rlink",
   "facade",
+  "resolve-import",
+  "resolve-link",
 ];
+const RESOLUTION_OPERATIONS = ["resolve-import", "resolve-link"];
 const BUILDERS = ["build-hash", "build-rlink", "build-resource"];
 const ARGUMENT_FIELDS: Record<string, string[]> = {
   "build-hash": ["value", "algorithm"],
@@ -203,6 +218,12 @@ export interface Case {
   "expected-uuid"?: string;
   "expected-constraints"?: ExpectedConstraint[];
   "expected-locations"?: string[];
+  reference?: string;
+  "base-uri"?: string;
+  resolver?: ResolverTable;
+  yaml?: boolean;
+  "expected-base-uri"?: string | null;
+  "expected-requests"?: string[];
   requirements: string[];
   source?: { repository: string; commit: string; path: string; sha256: string };
   notes?: string;
@@ -517,8 +538,8 @@ export function loneSurrogateCaseProblem(text: string, isValid: (document: unkno
 }
 /**
  * The document of a case that the corpus checks against the constraint manifest, with the expected failures. The cases
- * are the round-trip, parse, parse-typed, facade, assessment-period, yaml-round-trip, and yaml-parse-typed cases whose
- * input conforms to the schema. Undefined for any other case, and for an input that cannot be read. `main()` and scripts/coverage-faults.ts
+ * are the round-trip, parse, parse-typed, facade, assessment-period, yaml-round-trip, yaml-parse-typed, resolve-import, and
+ * resolve-link cases whose input conforms to the schema. Undefined for any other case, and for an input that cannot be read. `main()` and scripts/coverage-faults.ts
  * both select the cases here, so they select the same cases.
  */
 export function documentInput(c: Case, validateDocument: ValidateFunction): DocumentInput | undefined {
@@ -528,7 +549,9 @@ export function documentInput(c: Case, validateDocument: ValidateFunction): Docu
     if (!fs.existsSync(file) || !fs.statSync(file).isFile()) return undefined;
     switch (c.operation) {
       case "round-trip":
-      case "parse-typed": {
+      case "parse-typed":
+      case "resolve-import":
+      case "resolve-link": {
         const document: unknown = JSON.parse(fs.readFileSync(file, "utf8"));
         return validateDocument(document) ? { document, expected: [] } : undefined;
       }
@@ -754,6 +777,88 @@ export function caseBindingData(c: object): string | undefined {
     : undefined;
 }
 
+const RESOLUTION_FIELDS = ["reference", "base-uri", "resolver", "yaml", "expected-base-uri", "expected-requests"] as const;
+/** The `input` of each entry of a resolver table (README, Operations). An entry with a category has none. */
+export function tableInputs(resolver: unknown): string[] {
+  return isObject(resolver) ? Object.values(resolver).flatMap((entry) => (isObject(entry) && typeof entry.input === "string" ? [entry.input] : [])) : [];
+}
+/** REF-001: a message when the resolver table of a case is not a table, or undefined. */
+export function resolverTableProblem(resolver: unknown): string | undefined {
+  if (!isObject(resolver)) return "resolver is not an object";
+  for (const [uri, entry] of Object.entries(resolver)) {
+    if (!isUri(uri) || uri.includes("#")) return `the key ${JSON.stringify(uri)} of resolver is not an absolute URI with no fragment`;
+    if (!isObject(entry)) return `the entry of ${uri} is not an object`;
+    const keys = Object.keys(entry).sort().join();
+    if (keys === "category") {
+      if (entry.category !== "not-found" && entry.category !== "read-error") return `the category of ${uri} is not not-found or read-error`;
+    } else if (keys === "input" || keys === "input,retrieval-uri") {
+      if (typeof entry.input !== "string" || (entry["retrieval-uri"] !== undefined && typeof entry["retrieval-uri"] !== "string"))
+        return `the input and the retrieval-uri of ${uri} are not strings`;
+    } else return `the entry of ${uri} has the fields ${keys}, and not input, input and retrieval-uri, or category`;
+  }
+  return undefined;
+}
+/**
+ * The rules of the fields of a case that need no resolver (README, Operations): the new fields belong to a resolve-import
+ * or resolve-link case only, and each of the two operations has its fields and exactly one expected result. Undefined
+ * when the case meets the rules.
+ */
+export function resolutionCaseProblem(c: Case): string | undefined {
+  if (!RESOLUTION_OPERATIONS.includes(c.operation)) {
+    const present = RESOLUTION_FIELDS.filter((name) => c[name] !== undefined);
+    return present.length ? `a ${c.operation} case has no ${present.join(", ")}: only a resolve-import or resolve-link case has them` : undefined;
+  }
+  const link = c.operation === "resolve-link";
+  const results = link ? [c["expected-element"], c["expected-category"]] : [c.expected, c["expected-category"]];
+  if (typeof c.reference !== "string" || !isNormalizedPath(c.reference)) return "reference is not a Normalized Path (RFC 9535)";
+  if (c.reference.endsWith("['href']") === link) return `reference is ${link ? "the href of an import: a resolve-link case names a link" : "not an href: a resolve-import case names the href of an import"}`;
+  if (c.yaml !== undefined && typeof c.yaml !== "boolean") return "yaml is not true or false";
+  if (results.filter((x) => x !== undefined).length !== 1) return `a ${c.operation} case needs exactly one of ${link ? "expected-element" : "expected"} and expected-category`;
+  if (link) {
+    const extra = (["base-uri", "resolver", "expected-base-uri", "expected-requests", "expected"] as const).filter((name) => c[name] !== undefined);
+    return extra.length ? `a resolve-link case has no ${extra.join(", ")}: it reads no target` : undefined;
+  }
+  if (c["expected-element"] !== undefined) return "a resolve-import case has no expected-element";
+  if (c["base-uri"] !== undefined && typeof c["base-uri"] !== "string") return "base-uri is not a string";
+  const table = resolverTableProblem(c.resolver);
+  if (table) return table;
+  const requests = c["expected-requests"];
+  if (!Array.isArray(requests) || !requests.every((x) => typeof x === "string")) return "expected-requests is not a list of strings";
+  if (c.expected !== undefined) {
+    if (!Object.hasOwn(c, "expected-base-uri") || (c["expected-base-uri"] !== null && typeof c["expected-base-uri"] !== "string")) return "a case with expected has expected-base-uri, a string or null";
+  } else if (c["expected-base-uri"] !== undefined) return "a case with expected-category has no expected-base-uri";
+  return undefined;
+}
+/** The part of a resolution that two runs with the two values of the YAML flag must share, and that a case states. */
+function resolutionSummary(r: Resolution): unknown {
+  if (r.kind === "error") return [r.category, r.requests];
+  if (r.kind === "import") return ["import", canonicalize(r.json), r.baseUri, r.requests];
+  return ["link", canonicalize(JSON.stringify(r.resource)), r.requests];
+}
+/** REF-006, REF-009: a message when a case with no `yaml` field gives another result for the other value of the YAML flag. */
+export function yamlRunsDifference(withoutYaml: Resolution, withYaml: Resolution): string | undefined {
+  return JSON.stringify(resolutionSummary(withoutYaml)) === JSON.stringify(resolutionSummary(withYaml))
+    ? undefined
+    : "the results differ for the two values of the YAML flag, so the case needs a yaml field";
+}
+/** A message when the resolution differs from the expected result of the case, or undefined. The expected file is not read. */
+export function resolutionMismatch(c: Case, r: Resolution): string | undefined {
+  if (c.operation === "resolve-import" && JSON.stringify(c["expected-requests"]) !== JSON.stringify(r.requests))
+    return `expected-requests is ${JSON.stringify(c["expected-requests"])}, but the resolver gets ${JSON.stringify(r.requests)}`;
+  if (c["expected-category"] !== undefined)
+    return r.kind === "error" && r.category === c["expected-category"] ? undefined : `expected-category is ${c["expected-category"]}, but the resolution is ${r.kind === "error" ? `${r.category} (${r.message})` : r.kind}`;
+  if (r.kind === "error") return `the resolution is the category ${r.category} (${r.message}), and the case expects a result`;
+  if (r.kind === "link")
+    return canonicalize(JSON.stringify(r.resource)) === canonicalize(JSON.stringify(c["expected-element"])) ? undefined : `expected-element is not the resource that the link names: ${JSON.stringify(r.resource)}`;
+  return c["expected-base-uri"] === r.baseUri ? undefined : `expected-base-uri is ${JSON.stringify(c["expected-base-uri"])}, but the base URI of the target is ${JSON.stringify(r.baseUri)}`;
+}
+/** True when a case of `operation` can have `expected-element`: a builder case, and a resolve-link case. */
+export const expectedElementAllowed = (operation: string) => BUILDERS.includes(operation) || operation === "resolve-link";
+/** A message when the `sha256` of a `source` is not the digest of the bytes, or undefined. */
+export function sourceMismatch(source: NonNullable<Case["source"]>, bytes: Buffer): string | undefined {
+  return sha256(bytes) === source.sha256 ? undefined : "input sha256 does not match the source sha256";
+}
+
 function main(write: boolean): number {
   const failures: string[] = [];
   const fail = (id: string, message: string) => failures.push(`[corpus] ${id}: ${message}`);
@@ -847,9 +952,11 @@ function main(write: boolean): number {
       covered.add(category);
     }
     const isBuilder = BUILDERS.includes(c.operation);
+    const resolutionProblem = resolutionCaseProblem(c);
+    if (resolutionProblem) fail(c.id, resolutionProblem);
     if (!isBuilder) {
       if (c.arguments !== undefined) fail(c.id, "only a builder case has arguments");
-      if (c["expected-element"] !== undefined) fail(c.id, "only a builder case has expected-element");
+      if (c["expected-element"] !== undefined && !expectedElementAllowed(c.operation)) fail(c.id, "only a builder case or a resolve-link case has expected-element");
     }
     if (c.operation !== "build-resource" && c["expected-uuid"] !== undefined)
       fail(c.id, "only a build-resource case has expected-uuid");
@@ -1119,6 +1226,53 @@ function main(write: boolean): number {
         if (mismatch) fail(c.id, mismatch);
         break;
       }
+      case "resolve-import":
+      case "resolve-link": {
+        if (resolutionProblem) break;
+        const input = documentInput(c, validateDocument);
+        if (!input) {
+          fail(c.id, `input is not valid: ${ajv.errorsText(validateDocument.errors)}`);
+          break;
+        }
+        expectNone(c, constraints.ofDocument(input.document));
+        if (c.source) {
+          const problem = sourceMismatch(c.source, fs.readFileSync(inputPath));
+          if (problem) fail(c.id, problem);
+        }
+        for (const file of tableInputs(c.resolver)) {
+          used.add(file);
+          if (!fs.existsSync(path.join(ROOT, file))) fail(c.id, `the resolver table names ${file}, which does not exist`);
+        }
+        // A case with no yaml field runs with both values of the flag, and the runs must agree.
+        const runs: Resolution[] = [];
+        try {
+          for (const yaml of c.yaml === undefined ? [false, true] : [c.yaml])
+            runs.push(resolveReference(input.document, c.reference as string, c["base-uri"], c.resolver ?? {}, yaml));
+        } catch (error) {
+          fail(c.id, `the reference resolver cannot run the case: ${(error as Error).message}`);
+          break;
+        }
+        if (runs.length === 2) {
+          const difference = yamlRunsDifference(runs[0], runs[1]);
+          if (difference) fail(c.id, difference);
+        }
+        const resolution = runs[0];
+        const mismatch = resolutionMismatch(c, resolution);
+        if (mismatch) fail(c.id, mismatch);
+        if (resolution.kind === "import" && c.expected !== undefined) {
+          expectNone(c, constraints.ofDocument(resolution.target));
+          used.add(c.expected);
+          const canonical = canonicalize(resolution.json);
+          const expectedPath = path.join(ROOT, c.expected);
+          if (write && !jsonExpected.has(c.expected)) {
+            fs.mkdirSync(path.dirname(expectedPath), { recursive: true });
+            fs.writeFileSync(expectedPath, canonical);
+          }
+          if (!fs.existsSync(expectedPath) || fs.readFileSync(expectedPath, "utf8") !== canonical)
+            fail(c.id, `${c.expected} is not the canonical form of the target. Run \`npm run corpus:write\`.`);
+        }
+        break;
+      }
       case "yaml-parse": {
         const result = readYaml(fs.readFileSync(inputPath), validateDocument);
         if (result.ok) {
@@ -1159,6 +1313,83 @@ function main(write: boolean): number {
       : `corpus: ok (${index.cases.length} cases, ${covered.size} error categories)`,
   );
   return failures.length ? 1 : 0;
+}
+
+/** The self-tests of check 20: the fields of a resolve-import or resolve-link case, and the comparison with its resolution. */
+function resolutionSelfTests(): Array<[string, () => boolean | string]> {
+  const uri = "https://example.org/c/catalog.json";
+  const base = { id: "t", requirements: [] as string[] };
+  const imp = (more: Partial<Case> = {}): Case => ({
+    ...base,
+    operation: "resolve-import",
+    input: "documents/resolution/profile.json",
+    reference: "$['profile']['imports'][0]['href']",
+    "base-uri": "https://example.org/p/profile.json",
+    resolver: { [uri]: { input: "documents/valid/catalog.json" } },
+    "expected-requests": [uri],
+    "expected-category": "not-found",
+    ...more,
+  });
+  const link = (more: Partial<Case> = {}): Case => ({ ...base, operation: "resolve-link", input: "documents/valid/catalog.json", reference: "$['catalog']['metadata']['links'][0]", "expected-category": "access-error", ...more });
+  const problem = (c: Case) => resolutionCaseProblem(c) !== undefined;
+  const fine = (c: Case) => resolutionCaseProblem(c) === undefined || String(resolutionCaseProblem(c));
+  const { "expected-category": _category, ...importWithoutCategory } = imp();
+  const error = (category: "not-found" | "reference-error", requests: string[] = []): Resolution => ({ kind: "error", category, message: "m", requests });
+  const target = (baseUri: string | null, requests: string[] = []): Resolution => ({ kind: "import", target: {}, json: "{}", baseUri, requests });
+  return [
+    ["resolution: resolve-import and resolve-link are operations, and have no input-form", () => ["resolve-import", "resolve-link"].every((o) => OPERATIONS.includes(o) && inputFormAllowed(o, undefined) && !inputFormAllowed(o, "bytes") && !inputFormAllowed(o, "path"))],
+    ["resolution: a case with the fields of each operation meets the rules", () => fine(imp()) === true && fine(link()) === true],
+    ["resolution: a case of another operation with a resolution field fails, and the yaml field is one of them", () =>
+      RESOLUTION_FIELDS.every((name) => problem({ ...base, operation: "parse", input: "x", [name]: name === "yaml" ? true : "x" } as Case)) && !problem({ ...base, operation: "parse", input: "x" })],
+    ["resolution: a reference that is not a Normalized Path, or that names the wrong node, fails", () =>
+      problem(imp({ reference: "$.profile.imports[0].href" })) && problem(imp({ reference: "$['profile']['imports'][0]" })) && problem(link({ reference: "$['catalog']['metadata']['links'][0]['href']" })) && problem(imp({ reference: undefined }))],
+    ["resolution: a yaml field that is not true or false fails", () => problem(imp({ yaml: "yes" as unknown as boolean })) && !problem(imp({ yaml: false })) && !problem(imp({ yaml: true })) && !problem(link({ yaml: true }))],
+    ["resolution: a resolve-import case needs exactly one of expected and expected-category, and expected-requests", () =>
+      problem(importWithoutCategory as Case) && problem(imp({ expected: "expected/x.json", "expected-base-uri": null })) && problem(imp({ "expected-requests": undefined })) && problem(imp({ "expected-requests": [1 as unknown as string] }))],
+    ["resolution: expected needs expected-base-uri, a string or null, and a category has none", () => {
+      const { "expected-category": _c, ...rest } = imp();
+      const expected = { ...rest, expected: "expected/x.json" } as Case;
+      return !problem({ ...expected, "expected-base-uri": null }) && !problem({ ...expected, "expected-base-uri": "https://example.org/x" }) && problem(expected) && problem({ ...expected, "expected-base-uri": 1 as unknown as string }) && problem(imp({ "expected-base-uri": null }));
+    }],
+    ["resolution: a resolve-import case has no expected-element, and a base-uri that is a string", () => problem(imp({ "expected-element": {} })) && problem(imp({ "base-uri": 1 as unknown as string })) && !problem(imp({ "base-uri": undefined }))],
+    ["resolution: a resolve-link case has no field that reads a target", () =>
+      problem(link({ resolver: {} })) && problem(link({ "base-uri": "https://example.org/" })) && problem(link({ "expected-requests": [] })) && problem(link({ "expected-base-uri": null })) && problem(link({ expected: "expected/x.json" })) && problem(link({ "expected-category": undefined }))],
+    ["resolution: a resolve-link case can have expected-element, and a case of another operation cannot", () =>
+      !problem(link({ "expected-category": undefined, "expected-element": { uuid: "u" } })) && problem(link({ "expected-element": {} })) && expectedElementAllowed("resolve-link") && expectedElementAllowed("build-hash") && !expectedElementAllowed("parse") && !expectedElementAllowed("resolve-import")],
+    ["resolution: a resolver table has absolute URIs with no fragment, and an entry with input or a category", () =>
+      resolverTableProblem({ [uri]: { input: "a.json" }, "https://example.org/b": { input: "a.json", "retrieval-uri": "https://example.org/c" }, "https://example.org/d": { category: "read-error" } }) === undefined &&
+      resolverTableProblem({ "catalog.json": { input: "a.json" } }) !== undefined && resolverTableProblem({ [`${uri}#x`]: { input: "a.json" } }) !== undefined &&
+      resolverTableProblem({ [uri]: { category: "limit-exceeded" } }) !== undefined && resolverTableProblem({ [uri]: { input: "a.json", category: "not-found" } }) !== undefined &&
+      resolverTableProblem({ [uri]: { input: 1 } }) !== undefined && resolverTableProblem({ [uri]: "a.json" }) !== undefined && resolverTableProblem([]) !== undefined && resolverTableProblem(undefined) !== undefined],
+    ["resolution: each input of a resolver table is a file that the case uses", () =>
+      tableInputs({ a: { input: "x.json" }, b: { category: "not-found" }, c: { input: "y.json", "retrieval-uri": "z" } }).join() === "x.json,y.json" && tableInputs(undefined).length === 0],
+    ["resolution: the runs for the two values of the YAML flag must agree in category, target, base URI and requests", () =>
+      yamlRunsDifference(error("not-found"), error("not-found")) === undefined && yamlRunsDifference(error("not-found"), error("reference-error")) !== undefined &&
+      yamlRunsDifference(error("not-found", [uri]), error("not-found")) !== undefined && yamlRunsDifference(target(uri, [uri]), target(uri, [uri])) === undefined &&
+      yamlRunsDifference(target(uri), target(null)) !== undefined && yamlRunsDifference(target(uri), error("not-found")) !== undefined],
+    ["resolution: the category, the requests and the base URI of the case must equal the resolution", () => {
+      const c = (more: Partial<Case>) => imp({ "expected-category": undefined, ...more });
+      return (
+        resolutionMismatch(imp(), error("not-found", [uri])) === undefined && resolutionMismatch(imp(), error("reference-error", [uri])) !== undefined &&
+        resolutionMismatch(imp(), error("not-found")) !== undefined && resolutionMismatch(imp(), target(uri, [uri])) !== undefined &&
+        resolutionMismatch(c({ expected: "e", "expected-base-uri": uri }), target(uri, [uri])) === undefined && resolutionMismatch(c({ expected: "e", "expected-base-uri": null }), target(null, [uri])) === undefined &&
+        resolutionMismatch(c({ expected: "e", "expected-base-uri": null }), target(uri, [uri])) !== undefined && resolutionMismatch(c({ expected: "e", "expected-base-uri": uri }), error("not-found", [uri])) !== undefined
+      );
+    }],
+    ["resolution: the resource of a link equals expected-element, with the keys in any order", () => {
+      const resource = { uuid: "u", title: "t" };
+      const hit: Resolution = { kind: "link", resource, requests: [] };
+      return (
+        resolutionMismatch(link({ "expected-category": undefined, "expected-element": { title: "t", uuid: "u" } }), hit) === undefined &&
+        resolutionMismatch(link({ "expected-category": undefined, "expected-element": { uuid: "v" } }), hit) !== undefined && resolutionMismatch(link(), hit) !== undefined &&
+        resolutionMismatch(link(), { kind: "error", category: "not-found", message: "m", requests: [] }) !== undefined
+      );
+    }],
+    ["resolution: the sha256 of a source must match the input", () => {
+      const source = { repository: "r", commit: "c", path: "p", sha256: sha256(Buffer.from("x")) };
+      return sourceMismatch(source, Buffer.from("x")) === undefined && sourceMismatch(source, Buffer.from("y")) !== undefined;
+    }],
+  ];
 }
 
 /** The rule scenarios of check 17 (STO-014). They run the reference evaluator on documents made for the test. */
@@ -1352,6 +1583,7 @@ function selfTest(): number {
     }],
     ["PRS-021: a case that expects faults of the schema and has no list fails, and a list in a case that expects none fails", () =>
       problemOf({}) !== undefined && problemOf({}, false) === undefined && problemOf({ "expected-locations": ["$['a']"] }, false) !== undefined],
+    ...resolutionSelfTests(),
   ];
   let failed = 0;
   for (const [name, fn] of cases) {

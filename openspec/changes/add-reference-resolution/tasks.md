@@ -48,7 +48,7 @@ syncs the specs that the cases of group 4 cite. The groups run in order.
 
 ## 3. Corpus operations
 
-- [ ] 3.1 Add `resolve-import` and `resolve-link` to `OPERATIONS` in `scripts/check-corpus.ts`, with
+- [x] 3.1 Add `resolve-import` and `resolve-link` to `OPERATIONS` in `scripts/check-corpus.ts`, with
       the fields of [D7]. For each case, run the reference resolver and fail when its result differs
       from the expected result or from `expected-requests`. Count each `input` of a resolver table
       as a file that a case uses. Accept the `yaml` field only for the two new operations. Run a
@@ -63,7 +63,7 @@ syncs the specs that the cases of group 4 cite. The groups run in order.
 
       Add a self-test for each new rule of the script, and update the header comment. Verify
       `npm run corpus:check` passes with no case of the new operations.
-- [ ] 3.2 Update `corpus/1.2.3/README.md`. Verify each operation in `OPERATIONS` has an entry in the
+- [x] 3.2 Update `corpus/1.2.3/README.md`. Verify each operation in `OPERATIONS` has an entry in the
       README, and that no README statement is false for a resolution case:
       1. Add the two operations to the operation list, with the resolver table of [D7].
       2. Add the fields `reference`, `base-uri`, `resolver`, `yaml`, `expected-base-uri` and
@@ -71,7 +71,7 @@ syncs the specs that the cases of group 4 cite. The groups run in order.
          target has no base URI.
       3. State that a runner skips a case whose `yaml` field does not match the binding.
       4. Add `documents/resolution/` to the layout list.
-- [ ] 3.3 Commit group 3 with `#167` in the message, and state that `npm run check` passed. Verify
+- [x] 3.3 Commit group 3 with `#167` in the message, and state that `npm run check` passed. Verify
       `npm run check` passes before the commit.
 
 ## 4. Corpus fixtures
