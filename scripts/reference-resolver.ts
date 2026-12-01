@@ -52,7 +52,14 @@ const DOCUMENT_TYPES = [
   "plan-of-action-and-milestones",
   "mapping-collection",
 ];
-const IMPORTS = ["import", "import-profile", "import-ssp", "import-ap", "import-component-definition"];
+/** The JSON key that holds each import, and the name of the import assembly in the metaschema. */
+const IMPORT_KEYS: Record<string, string> = {
+  imports: "import",
+  "import-profile": "import-profile",
+  "import-ssp": "import-ssp",
+  "import-ap": "import-ap",
+  "import-component-definitions": "import-component-definition",
+};
 
 /** One entry of the resolver table of a case (design.md, D7). */
 export type TableEntry = { input: string; "retrieval-uri"?: string } | { category: "not-found" | "read-error" };
@@ -446,8 +453,8 @@ export function resolveReference(
   const parent = segments.slice(0, -1);
   const indexed = typeof parent[parent.length - 1] === "number";
   const key = String(parent[parent.length - (indexed ? 2 : 1)]);
-  const name = key === "imports" ? "import" : key;
-  if (!IMPORTS.includes(name)) throw new Error(`${reference} is not the href of an import`);
+  const name = IMPORT_KEYS[key];
+  if (name === undefined) throw new Error(`${reference} is not the href of an import`);
   const imp: ImportRef = { name, node: nodeAt(document, parent) as Record<string, unknown> };
   if (indexed) {
     imp.index = parent[parent.length - 1] as number;
@@ -540,6 +547,19 @@ function selfTest(): number {
   check("REF-008: an rlink hash that matches", equal(summary(byFragment(rlinkHash(sha.toUpperCase()))), ["import", "https://example.org/c/catalog.json", ["https://example.org/c/catalog.json"]]));
   check("REF-008: an rlink hash that differs", equal(summary(byFragment(rlinkHash("0".repeat(64)))), ["integrity-error", ["https://example.org/c/catalog.json"]]));
   check("REF-007: a base64 object that does not decode", equal(summary(resolveReference(profile("#11111111-1111-4111-8111-111111111111", [{ uuid: "11111111-1111-4111-8111-111111111111", base64: { value: "QQ" } }]), importAt, undefined, {}, false, read)), ["reference-error", []]));
+
+  // REF-005, REF-013: the imports of a component definition. The second import names a resource of the first target.
+  const cdoc = (uuid: string, imports: string[], resources: unknown[] = []) => ({
+    "component-definition": { uuid, metadata, "import-component-definitions": imports.map((href) => ({ href })), ...(resources.length ? { "back-matter": { resources } } : {}) },
+  });
+  const first = cdoc("2f6e5c2a-6b0e-4b8e-9a3e-1c7d0b5f4a21", [], [{ uuid: "11111111-1111-4111-8111-111111111111", rlinks: [{ href: "second.json" }] }]);
+  delete (first["component-definition"] as Record<string, unknown>)["import-component-definitions"];
+  files["first.json"] = Buffer.from(JSON.stringify(first));
+  files["second.json"] = Buffer.from(JSON.stringify(cdoc("2f6e5c2a-6b0e-4b8e-9a3e-1c7d0b5f4a22", ["https://example.org/d/x.json"])));
+  const second = cdoc("2f6e5c2a-6b0e-4b8e-9a3e-1c7d0b5f4a23", ["https://example.org/d/first.json", "#11111111-1111-4111-8111-111111111111"]);
+  const cdTable: ResolverTable = { "https://example.org/d/first.json": { input: "first.json" }, "https://example.org/d/second.json": { input: "second.json" } };
+  check("REF-013: an import of a component definition names a resource of an earlier import", equal(summary(resolveReference(second, "$['component-definition']['import-component-definitions'][1]['href']", undefined, cdTable, false, read)), ["import", "https://example.org/d/second.json", ["https://example.org/d/first.json", "https://example.org/d/second.json"]]));
+  check("REF-005: a profile import does not search an earlier import", equal(summary(resolveReference(profile("#11111111-1111-4111-8111-111111111112"), importAt, undefined, cdTable, false, read)), ["not-found", []]));
 
   // REF-011.02: a corpus case cannot hold a document that fails the constraint manifest, so the document is in memory.
   const catalog = (href: string) => ({ catalog: { uuid: "2f6e5c2a-6b0e-4b8e-9a3e-1c7d0b5f4a10", metadata: { ...metadata, links: [{ href, rel: "reference" }] } } });

@@ -1,6 +1,6 @@
 {
   "oscal-release": "1.2.3",
-  "categories": ["parse-error", "document-type-mismatch", "not-found", "access-error", "unknown-element-type", "read-error", "builder-error"],
+  "categories": ["parse-error", "document-type-mismatch", "not-found", "access-error", "unknown-element-type", "read-error", "builder-error", "reference-error", "integrity-error"],
   "cases": [
     {
       "id": "round-trip/catalog",
@@ -1350,6 +1350,815 @@
       ],
       "requirements": ["PRS-015.01", "CNS-026.01"],
       "notes": "The controls at the indexes 2 and 10 have the id ac-3. The index 2 comes before the index 10, so the failure is at the control at the index 10. An order of the text of the locations puts the index 10 first."
+    },
+    {
+      "id": "resolve-import/nist-rev5-low-baseline",
+      "operation": "resolve-import",
+      "input": "documents/resolution/profile-nist-sp800-53-rev5-low-baseline.json",
+      "reference": "$['profile']['imports'][0]['href']",
+      "base-uri": "https://raw.githubusercontent.com/usnistgov/oscal-content/78650f02ad9321bb7b817846f8fbd4f2bcd620de/nist.gov/SP800-53/rev5/json/NIST_SP-800-53_rev5_LOW-baseline_profile.json",
+      "resolver": {
+        "https://raw.githubusercontent.com/usnistgov/oscal-content/78650f02ad9321bb7b817846f8fbd4f2bcd620de/nist.gov/SP800-53/rev5/json/NIST_SP-800-53_rev5_catalog.json": { "input": "documents/valid/catalog.json" }
+      },
+      "expected": "expected/catalog.json",
+      "expected-base-uri": "https://raw.githubusercontent.com/usnistgov/oscal-content/78650f02ad9321bb7b817846f8fbd4f2bcd620de/nist.gov/SP800-53/rev5/json/NIST_SP-800-53_rev5_catalog.json",
+      "expected-requests": ["https://raw.githubusercontent.com/usnistgov/oscal-content/78650f02ad9321bb7b817846f8fbd4f2bcd620de/nist.gov/SP800-53/rev5/json/NIST_SP-800-53_rev5_catalog.json"],
+      "requirements": ["REF-001.01", "REF-005.01", "REF-006.01", "REF-007.01"],
+      "notes": "The input is the NIST SP 800-53 rev5 LOW baseline profile. Its import names a resource with three relative rlink objects, in the order XML, JSON and YAML (REF-006.01). The base URI is the location of the profile in usnistgov/oscal-content at the corpus commit, so the JSON rlink resolves to the URI in the table (REF-007.01). The table maps that URI to the corpus catalog.json as a stand-in, because the rev5 catalog is 10 MB. The case tests the URI that the binding reads and the parse of the bytes. It does not test the content of the NIST catalog.",
+      "source": {
+        "repository": "https://github.com/usnistgov/oscal-content",
+        "commit": "78650f02ad9321bb7b817846f8fbd4f2bcd620de",
+        "path": "nist.gov/SP800-53/rev5/json/NIST_SP-800-53_rev5_LOW-baseline_profile.json",
+        "sha256": "8fd206017c8d718b44bdef612c2ff321a9fd84d97a515c8ec33c4619accbef6e"
+      }
+    },
+    {
+      "id": "resolve-import/ssp-resource-with-zip-rlink",
+      "operation": "resolve-import",
+      "input": "documents/valid/system-security-plan.json",
+      "reference": "$['system-security-plan']['import-profile']['href']",
+      "resolver": {
+
+      },
+      "expected-category": "reference-error",
+      "expected-requests": [],
+      "requirements": ["REF-006.02"],
+      "notes": "The import of the NIST example SSP names a resource whose only rlink has the media type application/oscal.catalog+zip. A zip type is neither a JSON type, a YAML type, nor absent, so the resource has no candidate (REF-006). The binding reads no target, and the resolver gets no URI."
+    },
+    {
+      "id": "resolve-import/ap-xml-target",
+      "operation": "resolve-import",
+      "input": "documents/valid/assessment-plan.json",
+      "reference": "$['assessment-plan']['import-ssp']['href']",
+      "base-uri": "https://raw.githubusercontent.com/usnistgov/oscal-content/78650f02ad9321bb7b817846f8fbd4f2bcd620de/examples/ap/json/ifa_assessment-plan.json",
+      "resolver": {
+        "https://raw.githubusercontent.com/usnistgov/oscal-content/78650f02ad9321bb7b817846f8fbd4f2bcd620de/examples/ssp/xml/ifa_ssp.xml": { "input": "documents/resolution/short.xml" }
+      },
+      "expected-category": "parse-error",
+      "expected-requests": ["https://raw.githubusercontent.com/usnistgov/oscal-content/78650f02ad9321bb7b817846f8fbd4f2bcd620de/examples/ssp/xml/ifa_ssp.xml"],
+      "requirements": ["REF-009.03"],
+      "notes": "The input is the NIST example assessment plan. The base URI is its location in usnistgov/oscal-content at the corpus commit, so the relative href resolves to ssp/xml/ifa_ssp.xml. The table maps that URI to short.xml, a file of XML bytes. The first byte is not an opening brace, so the binding reads the bytes as YAML or reports that they are not JSON. Either way the result is a parse error (REF-009)."
+    },
+    {
+      "id": "resolve-import/ar-xml-target",
+      "operation": "resolve-import",
+      "input": "documents/valid/assessment-results.json",
+      "reference": "$['assessment-results']['import-ap']['href']",
+      "base-uri": "https://raw.githubusercontent.com/usnistgov/oscal-content/78650f02ad9321bb7b817846f8fbd4f2bcd620de/examples/ar/json/ifa_assessment-results.json",
+      "resolver": {
+        "https://raw.githubusercontent.com/usnistgov/oscal-content/78650f02ad9321bb7b817846f8fbd4f2bcd620de/examples/ap/xml/ifa_assessment-plan.xml": { "input": "documents/resolution/short.xml" }
+      },
+      "expected-category": "parse-error",
+      "expected-requests": ["https://raw.githubusercontent.com/usnistgov/oscal-content/78650f02ad9321bb7b817846f8fbd4f2bcd620de/examples/ap/xml/ifa_assessment-plan.xml"],
+      "requirements": ["REF-009.03"],
+      "notes": "The input is the NIST example assessment results. The base URI is its location in usnistgov/oscal-content at the corpus commit, so the relative href resolves to ap/xml/ifa_assessment-plan.xml. The table maps that URI to short.xml, a file of XML bytes. The first byte is not an opening brace, so the binding reads the bytes as YAML or reports that they are not JSON. Either way the result is a parse error (REF-009)."
+    },
+    {
+      "id": "resolve-import/poam-xml-target",
+      "operation": "resolve-import",
+      "input": "documents/valid/plan-of-action-and-milestones.json",
+      "reference": "$['plan-of-action-and-milestones']['import-ssp']['href']",
+      "base-uri": "https://raw.githubusercontent.com/usnistgov/oscal-content/78650f02ad9321bb7b817846f8fbd4f2bcd620de/examples/poam/json/ifa_plan-of-action-and-milestones.json",
+      "resolver": {
+        "https://raw.githubusercontent.com/usnistgov/oscal-content/78650f02ad9321bb7b817846f8fbd4f2bcd620de/examples/ssp/xml/ifa_ssp.xml": { "input": "documents/resolution/short.xml" }
+      },
+      "expected-category": "parse-error",
+      "expected-requests": ["https://raw.githubusercontent.com/usnistgov/oscal-content/78650f02ad9321bb7b817846f8fbd4f2bcd620de/examples/ssp/xml/ifa_ssp.xml"],
+      "requirements": ["REF-009.03"],
+      "notes": "The input is the NIST example POA&M. The base URI is its location in usnistgov/oscal-content at the corpus commit, so the relative href resolves to ssp/xml/ifa_ssp.xml. The table maps that URI to short.xml, a file of XML bytes. The first byte is not an opening brace, so the binding reads the bytes as YAML or reports that they are not JSON. Either way the result is a parse error (REF-009)."
+    },
+    {
+      "id": "resolve-link/ssp-link-to-component",
+      "operation": "resolve-link",
+      "input": "documents/valid/system-security-plan.json",
+      "reference": "$['system-security-plan']['system-implementation']['components'][3]['links'][0]",
+      "expected-category": "access-error",
+      "requirements": ["REF-011.03"],
+      "notes": "The link of the NIST example SSP has the rel implements-policy, and its href names a component by its uuid. No entry of the constraint manifest ties a link with this rel to a back-matter resource (REF-011), so the operation reports an access error. It does not search the back-matter."
+    },
+    {
+      "id": "resolve-import/absolute-href",
+      "operation": "resolve-import",
+      "input": "documents/resolution/profile-hrefs.json",
+      "reference": "$['profile']['imports'][0]['href']",
+      "resolver": {
+        "https://example.org/c/catalog.json": { "input": "documents/valid/catalog.json" }
+      },
+      "expected": "expected/catalog.json",
+      "expected-base-uri": "https://example.org/c/catalog.json",
+      "expected-requests": ["https://example.org/c/catalog.json"],
+      "requirements": ["REF-001.01", "REF-003.02"],
+      "notes": "The import has an absolute href and the caller gives no base URI. The binding gives the href to the resolver, and returns the catalog that the resolver gives (REF-001, REF-003)."
+    },
+    {
+      "id": "resolve-import/resolver-not-found",
+      "operation": "resolve-import",
+      "input": "documents/resolution/profile-hrefs.json",
+      "reference": "$['profile']['imports'][0]['href']",
+      "resolver": {
+        "https://example.org/c/catalog.json": { "category": "not-found" }
+      },
+      "expected-category": "not-found",
+      "expected-requests": ["https://example.org/c/catalog.json"],
+      "requirements": ["REF-001.02"],
+      "notes": "The resolver reports not-found for the URI of the import, and the resolution reports the same category (REF-001)."
+    },
+    {
+      "id": "resolve-import/resolver-read-error",
+      "operation": "resolve-import",
+      "input": "documents/resolution/profile-hrefs.json",
+      "reference": "$['profile']['imports'][0]['href']",
+      "resolver": {
+        "https://example.org/c/catalog.json": { "category": "read-error" }
+      },
+      "expected-category": "read-error",
+      "expected-requests": ["https://example.org/c/catalog.json"],
+      "requirements": ["REF-001.03"],
+      "notes": "The resolver reports read-error for the URI of the import, and the resolution reports the same category (REF-001)."
+    },
+    {
+      "id": "resolve-import/base-uri-relative",
+      "operation": "resolve-import",
+      "input": "documents/resolution/profile-hrefs.json",
+      "reference": "$['profile']['imports'][1]['href']",
+      "base-uri": "p/profile.json",
+      "resolver": {
+
+      },
+      "expected-category": "reference-error",
+      "expected-requests": [],
+      "requirements": ["REF-002.01"],
+      "notes": "The base URI has no scheme, so it does not match the production URI. The resolution reports a reference error before any other step (REF-002)."
+    },
+    {
+      "id": "resolve-import/base-uri-relative-absolute-href",
+      "operation": "resolve-import",
+      "input": "documents/resolution/profile-hrefs.json",
+      "reference": "$['profile']['imports'][0]['href']",
+      "base-uri": "p/profile.json",
+      "resolver": {
+        "https://example.org/c/catalog.json": { "input": "documents/valid/catalog.json" }
+      },
+      "expected-category": "reference-error",
+      "expected-requests": [],
+      "requirements": ["REF-002.02"],
+      "notes": "The base URI has no scheme, and the href is absolute. The base URI check comes before any other step, so the resolution reports a reference error, and the resolver gets no URI (REF-002)."
+    },
+    {
+      "id": "resolve-import/base-uri-with-fragment",
+      "operation": "resolve-import",
+      "input": "documents/resolution/profile-hrefs.json",
+      "reference": "$['profile']['imports'][1]['href']",
+      "base-uri": "https://example.org/p/profile.json#top",
+      "resolver": {
+        "https://example.org/p/catalog.json": { "input": "documents/valid/catalog.json" }
+      },
+      "expected": "expected/catalog.json",
+      "expected-base-uri": "https://example.org/p/catalog.json",
+      "expected-requests": ["https://example.org/p/catalog.json"],
+      "requirements": ["REF-002.03"],
+      "notes": "The binding ignores the fragment of the base URI, so the href catalog.json resolves to https://example.org/p/catalog.json (REF-002)."
+    },
+    {
+      "id": "resolve-import/relative-href",
+      "operation": "resolve-import",
+      "input": "documents/resolution/profile-hrefs.json",
+      "reference": "$['profile']['imports'][2]['href']",
+      "base-uri": "https://example.org/a/b/ssp.json",
+      "resolver": {
+        "https://example.org/a/profiles/moderate.json": { "input": "documents/valid/profile.json" }
+      },
+      "expected": "expected/profile.json",
+      "expected-base-uri": "https://example.org/a/profiles/moderate.json",
+      "expected-requests": ["https://example.org/a/profiles/moderate.json"],
+      "requirements": ["REF-003.01", "REF-004.03"],
+      "notes": "The href ../profiles/moderate.json resolves against the base URI by RFC 3986, Section 5. The target is a profile, which a profile import allows (REF-003, REF-004)."
+    },
+    {
+      "id": "resolve-import/relative-href-no-base-uri",
+      "operation": "resolve-import",
+      "input": "documents/resolution/profile-hrefs.json",
+      "reference": "$['profile']['imports'][1]['href']",
+      "resolver": {
+
+      },
+      "expected-category": "reference-error",
+      "expected-requests": [],
+      "requirements": ["REF-003.03", "ERR-014.01"],
+      "notes": "The href is relative and the caller gives no base URI. The resolution reports a reference error, which is not a parse error and not a not-found error, and the resolver gets no URI (REF-003, ERR-014)."
+    },
+    {
+      "id": "resolve-import/href-with-fragment",
+      "operation": "resolve-import",
+      "input": "documents/resolution/profile-hrefs.json",
+      "reference": "$['profile']['imports'][3]['href']",
+      "base-uri": "https://example.org/p/profile.json",
+      "resolver": {
+        "https://example.org/p/catalog.json": { "input": "documents/valid/catalog.json" }
+      },
+      "expected": "expected/catalog.json",
+      "expected-base-uri": "https://example.org/p/catalog.json",
+      "expected-requests": ["https://example.org/p/catalog.json"],
+      "requirements": ["REF-003.04"],
+      "notes": "The binding removes the fragment of the href before it gives the URI to the resolver (REF-003)."
+    },
+    {
+      "id": "resolve-import/absolute-href-dot-segments",
+      "operation": "resolve-import",
+      "input": "documents/resolution/profile-hrefs.json",
+      "reference": "$['profile']['imports'][4]['href']",
+      "resolver": {
+        "https://example.org/c/catalog.json": { "input": "documents/valid/catalog.json" }
+      },
+      "expected": "expected/catalog.json",
+      "expected-base-uri": "https://example.org/c/catalog.json",
+      "expected-requests": ["https://example.org/c/catalog.json"],
+      "requirements": ["REF-003.05"],
+      "notes": "The binding removes the dot segments of an absolute href (REF-003)."
+    },
+    {
+      "id": "resolve-import/absolute-href-host-case",
+      "operation": "resolve-import",
+      "input": "documents/resolution/profile-hrefs.json",
+      "reference": "$['profile']['imports'][5]['href']",
+      "resolver": {
+        "https://EXAMPLE.org/c/catalog.json": { "input": "documents/valid/catalog.json" }
+      },
+      "expected": "expected/catalog.json",
+      "expected-base-uri": "https://EXAMPLE.org/c/catalog.json",
+      "expected-requests": ["https://EXAMPLE.org/c/catalog.json"],
+      "requirements": ["REF-003.06"],
+      "notes": "The binding applies no other normalization, so the host keeps its case in the URI that the resolver gets (REF-003)."
+    },
+    {
+      "id": "resolve-import/more-dot-segments-than-base-path",
+      "operation": "resolve-import",
+      "input": "documents/resolution/profile-hrefs.json",
+      "reference": "$['profile']['imports'][6]['href']",
+      "base-uri": "https://example.org/b/c/profile.json",
+      "resolver": {
+        "https://example.org/catalog.json": { "input": "documents/valid/catalog.json" }
+      },
+      "expected": "expected/catalog.json",
+      "expected-base-uri": "https://example.org/catalog.json",
+      "expected-requests": ["https://example.org/catalog.json"],
+      "requirements": ["REF-003.07"],
+      "notes": "The href has more dot segments than the base path has segments. The extra dot segments are dropped (REF-003)."
+    },
+    {
+      "id": "resolve-import/strict-parser",
+      "operation": "resolve-import",
+      "input": "documents/resolution/profile-hrefs.json",
+      "reference": "$['profile']['imports'][7]['href']",
+      "base-uri": "http://example.org/b/c/profile.json",
+      "resolver": {
+        "http:catalog.json": { "input": "documents/valid/catalog.json" }
+      },
+      "expected": "expected/catalog.json",
+      "expected-base-uri": "http:catalog.json",
+      "expected-requests": ["http:catalog.json"],
+      "requirements": ["REF-003.08"],
+      "notes": "The href http:catalog.json has the same scheme as the base URI. A strict parser keeps it as an absolute URI, and a non-strict parser resolves it as a relative reference (RFC 3986, Section 5.2.2) (REF-003)."
+    },
+    {
+      "id": "resolve-import/retrieval-uri-after-redirect",
+      "operation": "resolve-import",
+      "input": "documents/resolution/profile-hrefs.json",
+      "reference": "$['profile']['imports'][0]['href']",
+      "resolver": {
+        "https://example.org/c/catalog.json": { "input": "documents/valid/catalog.json", "retrieval-uri": "https://example.org/v2/catalog.json" }
+      },
+      "expected": "expected/catalog.json",
+      "expected-base-uri": "https://example.org/v2/catalog.json",
+      "expected-requests": ["https://example.org/c/catalog.json"],
+      "requirements": ["REF-010.01"],
+      "notes": "The resolver gives the bytes with another retrieval URI than the URI that it got, as after a redirect. The base URI of the target is the retrieval URI (REF-010)."
+    },
+    {
+      "id": "resolve-import/retrieval-uri-relative",
+      "operation": "resolve-import",
+      "input": "documents/resolution/profile-hrefs.json",
+      "reference": "$['profile']['imports'][0]['href']",
+      "resolver": {
+        "https://example.org/c/catalog.json": { "input": "documents/valid/catalog.json", "retrieval-uri": "catalog.json" }
+      },
+      "expected-category": "read-error",
+      "expected-requests": ["https://example.org/c/catalog.json"],
+      "requirements": ["REF-010.03"],
+      "notes": "The retrieval URI catalog.json has no scheme, so it does not match the production URI. The resolution reports a read error (REF-010)."
+    },
+    {
+      "id": "resolve-import/profile-imports-ssp",
+      "operation": "resolve-import",
+      "input": "documents/resolution/profile-hrefs.json",
+      "reference": "$['profile']['imports'][0]['href']",
+      "resolver": {
+        "https://example.org/c/catalog.json": { "input": "documents/valid/system-security-plan.json" }
+      },
+      "expected-category": "document-type-mismatch",
+      "expected-requests": ["https://example.org/c/catalog.json"],
+      "requirements": ["REF-004.06"],
+      "notes": "The target is a system security plan. A profile import allows a catalog or a profile, so the resolution reports a document-type mismatch (REF-004)."
+    },
+    {
+      "id": "resolve-import/json-after-line-feed",
+      "operation": "resolve-import",
+      "input": "documents/resolution/profile-hrefs.json",
+      "reference": "$['profile']['imports'][0]['href']",
+      "resolver": {
+        "https://example.org/c/catalog.json": { "input": "documents/resolution/catalog-after-line-feed.json" }
+      },
+      "expected": "expected/minimal-catalog.json",
+      "expected-base-uri": "https://example.org/c/catalog.json",
+      "expected-requests": ["https://example.org/c/catalog.json"],
+      "requirements": ["REF-009.01"],
+      "notes": "The bytes of the target start with a line feed and an opening brace. The binding reads them as JSON (REF-009)."
+    },
+    {
+      "id": "resolve-import/yaml-target",
+      "operation": "resolve-import",
+      "input": "documents/resolution/profile-hrefs.json",
+      "reference": "$['profile']['imports'][0]['href']",
+      "resolver": {
+        "https://example.org/c/catalog.json": { "input": "documents/valid/catalog.yaml" }
+      },
+      "yaml": true,
+      "expected": "expected/catalog.json",
+      "expected-base-uri": "https://example.org/c/catalog.json",
+      "expected-requests": ["https://example.org/c/catalog.json"],
+      "requirements": ["REF-009.02"],
+      "notes": "The bytes of the target start with catalog:, so a binding that offers YAML reads them as YAML (REF-009). The canonical form is the expected file of the JSON catalog."
+    },
+    {
+      "id": "resolve-import/yaml-target-without-yaml",
+      "operation": "resolve-import",
+      "input": "documents/resolution/profile-hrefs.json",
+      "reference": "$['profile']['imports'][0]['href']",
+      "resolver": {
+        "https://example.org/c/catalog.json": { "input": "documents/valid/catalog.yaml" }
+      },
+      "yaml": false,
+      "expected-category": "parse-error",
+      "expected-requests": ["https://example.org/c/catalog.json"],
+      "requirements": ["REF-009.04"],
+      "notes": "The bytes of the target start with catalog:. A binding that offers no YAML reports a parse error (REF-009)."
+    },
+    {
+      "id": "resolve-import/fragment-no-resource",
+      "operation": "resolve-import",
+      "input": "documents/resolution/profile-fragments.json",
+      "reference": "$['profile']['imports'][1]['href']",
+      "base-uri": "https://example.org/p/profile.json",
+      "resolver": {
+
+      },
+      "expected-category": "not-found",
+      "expected-requests": [],
+      "requirements": ["REF-005.02"],
+      "notes": "The fragment is a UUID that no resource of the profile has. The resolution reports not-found, and the resolver gets no URI (REF-005)."
+    },
+    {
+      "id": "resolve-import/fragment-in-another-import",
+      "operation": "resolve-import",
+      "input": "documents/resolution/profile-fragments.json",
+      "reference": "$['profile']['imports'][2]['href']",
+      "base-uri": "https://example.org/p/profile.json",
+      "resolver": {
+        "https://example.org/c/catalog.json": { "input": "documents/resolution/catalog-with-resource.json" }
+      },
+      "expected-category": "not-found",
+      "expected-requests": [],
+      "requirements": ["REF-005.03"],
+      "notes": "The fragment names a resource in catalog-with-resource.json, which the table gives for the first import. A profile import searches only its own back-matter, so the binding does not resolve the first import and reports not-found (REF-005)."
+    },
+    {
+      "id": "resolve-import/fragment-uuid-case",
+      "operation": "resolve-import",
+      "input": "documents/resolution/profile-fragments.json",
+      "reference": "$['profile']['imports'][3]['href']",
+      "base-uri": "https://example.org/p/profile.json",
+      "resolver": {
+
+      },
+      "expected-category": "not-found",
+      "expected-requests": [],
+      "requirements": ["REF-005.05"],
+      "notes": "The fragment has the UUID of a resource with each letter in uppercase. The resource has lowercase letters. The comparison is exact, so the resolution reports not-found (REF-005)."
+    },
+    {
+      "id": "resolve-import/first-candidate-fails",
+      "operation": "resolve-import",
+      "input": "documents/resolution/profile-fragments.json",
+      "reference": "$['profile']['imports'][4]['href']",
+      "base-uri": "https://example.org/p/profile.json",
+      "resolver": {
+        "https://example.org/c/one.json": { "category": "not-found" },
+        "https://example.org/c/two.json": { "input": "documents/valid/catalog.json" }
+      },
+      "expected-category": "not-found",
+      "expected-requests": ["https://example.org/c/one.json"],
+      "requirements": ["REF-006.03"],
+      "notes": "The resource has two rlink objects with no media type. The resolver reports not-found for the first, and the binding does not read the second (REF-006)."
+    },
+    {
+      "id": "resolve-import/xml-rlink-then-base64",
+      "operation": "resolve-import",
+      "input": "documents/resolution/profile-fragments.json",
+      "reference": "$['profile']['imports'][5]['href']",
+      "base-uri": "https://example.org/p/profile.json",
+      "resolver": {
+
+      },
+      "expected": "expected/minimal-catalog.json",
+      "expected-base-uri": "https://example.org/p/profile.json",
+      "expected-requests": [],
+      "requirements": ["REF-006.04", "REF-007.02", "REF-010.02"],
+      "notes": "The only rlink has the media type application/xml, so it is not a candidate. The binding reads the base64 object and does not call the resolver. The base URI of the target is the base URI of the document (REF-006, REF-007, REF-010). The value of the base64 object is the output of `base64 -w0 documents/valid/minimal-catalog.json`, run in corpus/1.2.3."
+    },
+    {
+      "id": "resolve-import/xml-rlink-then-base64-no-base-uri",
+      "operation": "resolve-import",
+      "input": "documents/resolution/profile-fragments.json",
+      "reference": "$['profile']['imports'][5]['href']",
+      "resolver": {
+
+      },
+      "expected": "expected/minimal-catalog.json",
+      "expected-base-uri": null,
+      "expected-requests": [],
+      "requirements": ["REF-006.04", "REF-007.02", "REF-010.02"],
+      "notes": "The same resource, and the caller gives no base URI. The target comes from a base64 object, so it has no base URI (REF-010). The value of the base64 object is the output of `base64 -w0 documents/valid/minimal-catalog.json`, run in corpus/1.2.3."
+    },
+    {
+      "id": "resolve-import/yaml-rlink-before-json-rlink",
+      "operation": "resolve-import",
+      "input": "documents/resolution/profile-fragments.json",
+      "reference": "$['profile']['imports'][6]['href']",
+      "base-uri": "https://example.org/p/profile.json",
+      "resolver": {
+        "https://example.org/c/catalog.json": { "input": "documents/valid/catalog.json" }
+      },
+      "expected": "expected/catalog.json",
+      "expected-base-uri": "https://example.org/c/catalog.json",
+      "expected-requests": ["https://example.org/c/catalog.json"],
+      "requirements": ["REF-006.05"],
+      "notes": "The resource has a YAML rlink and then a JSON rlink. The JSON rlinks come first in the candidate list, so each binding reads the JSON rlink (REF-006)."
+    },
+    {
+      "id": "resolve-import/yaml-rlink-without-yaml",
+      "operation": "resolve-import",
+      "input": "documents/resolution/profile-fragments.json",
+      "reference": "$['profile']['imports'][7]['href']",
+      "base-uri": "https://example.org/p/profile.json",
+      "resolver": {
+
+      },
+      "yaml": false,
+      "expected-category": "reference-error",
+      "expected-requests": [],
+      "requirements": ["REF-006.06"],
+      "notes": "The only rlink has a YAML type. A binding that offers no YAML has no candidate and reports a reference error, and the resolver gets no URI (REF-006)."
+    },
+    {
+      "id": "resolve-import/yaml-rlink-and-base64-with-yaml",
+      "operation": "resolve-import",
+      "input": "documents/resolution/profile-fragments.json",
+      "reference": "$['profile']['imports'][8]['href']",
+      "base-uri": "https://example.org/p/profile.json",
+      "resolver": {
+        "https://example.org/c/catalog.yaml": { "input": "documents/valid/catalog.yaml" }
+      },
+      "yaml": true,
+      "expected": "expected/catalog.json",
+      "expected-base-uri": "https://example.org/c/catalog.yaml",
+      "expected-requests": ["https://example.org/c/catalog.yaml"],
+      "requirements": ["REF-006.07"],
+      "notes": "A binding that offers YAML reads the YAML rlink, and not the base64 object (REF-006). The canonical form is the expected file of the JSON catalog. The value of the base64 object is the output of `base64 -w0 documents/valid/minimal-catalog.json`, run in corpus/1.2.3."
+    },
+    {
+      "id": "resolve-import/yaml-rlink-and-base64-without-yaml",
+      "operation": "resolve-import",
+      "input": "documents/resolution/profile-fragments.json",
+      "reference": "$['profile']['imports'][8]['href']",
+      "base-uri": "https://example.org/p/profile.json",
+      "resolver": {
+
+      },
+      "yaml": false,
+      "expected": "expected/minimal-catalog.json",
+      "expected-base-uri": "https://example.org/p/profile.json",
+      "expected-requests": [],
+      "requirements": ["REF-006.08"],
+      "notes": "A binding that offers no YAML skips the YAML rlink, reads the base64 object and does not call the resolver (REF-006). The value of the base64 object is the output of `base64 -w0 documents/valid/minimal-catalog.json`, run in corpus/1.2.3."
+    },
+    {
+      "id": "resolve-import/yaml-base64-without-yaml",
+      "operation": "resolve-import",
+      "input": "documents/resolution/profile-fragments.json",
+      "reference": "$['profile']['imports'][9]['href']",
+      "base-uri": "https://example.org/p/profile.json",
+      "resolver": {
+
+      },
+      "yaml": false,
+      "expected-category": "reference-error",
+      "expected-requests": [],
+      "requirements": ["REF-006.09"],
+      "notes": "The only content is a base64 object with a YAML type. A binding that offers no YAML has no candidate and reports a reference error (REF-006). The value of the base64 object is the output of `base64 -w0 documents/valid/minimal-catalog.json`, run in corpus/1.2.3."
+    },
+    {
+      "id": "resolve-import/base64-without-padding",
+      "operation": "resolve-import",
+      "input": "documents/resolution/profile-fragments.json",
+      "reference": "$['profile']['imports'][10]['href']",
+      "resolver": {
+
+      },
+      "expected-category": "reference-error",
+      "expected-requests": [],
+      "requirements": ["REF-007.03"],
+      "notes": "The value QQ has no padding. RFC 4648, Section 4, requires padding, so the resolution reports a reference error (REF-007)."
+    },
+    {
+      "id": "resolve-import/base64-pad-bits",
+      "operation": "resolve-import",
+      "input": "documents/resolution/profile-fragments.json",
+      "reference": "$['profile']['imports'][11]['href']",
+      "resolver": {
+
+      },
+      "expected-category": "reference-error",
+      "expected-requests": [],
+      "requirements": ["REF-007.04"],
+      "notes": "The value QR== has pad bits that are not zero, so it is not a valid encoding (REF-007)."
+    },
+    {
+      "id": "resolve-import/rlink-href-fragment",
+      "operation": "resolve-import",
+      "input": "documents/resolution/profile-fragments.json",
+      "reference": "$['profile']['imports'][12]['href']",
+      "base-uri": "https://example.org/p/profile.json",
+      "resolver": {
+        "https://example.org/p/profile.json": { "input": "documents/valid/profile.json" }
+      },
+      "expected": "expected/profile.json",
+      "expected-base-uri": "https://example.org/p/profile.json",
+      "expected-requests": ["https://example.org/p/profile.json"],
+      "requirements": ["REF-007.05"],
+      "notes": "The href of the rlink is #top. It resolves to the base URI with no fragment, and the resolver gets that URI (REF-003, REF-007)."
+    },
+    {
+      "id": "resolve-import/hash-matches",
+      "operation": "resolve-import",
+      "input": "documents/resolution/profile-fragments.json",
+      "reference": "$['profile']['imports'][13]['href']",
+      "base-uri": "https://example.org/p/profile.json",
+      "resolver": {
+        "https://example.org/c/catalog.json": { "input": "documents/valid/catalog.json" }
+      },
+      "expected": "expected/catalog.json",
+      "expected-base-uri": "https://example.org/c/catalog.json",
+      "expected-requests": ["https://example.org/c/catalog.json"],
+      "requirements": ["REF-008.01"],
+      "notes": "The rlink has a SHA-256 hash of the bytes that the resolver gives (REF-008). The hash is the output of `sha256sum documents/valid/catalog.json`, run in corpus/1.2.3."
+    },
+    {
+      "id": "resolve-import/hash-differs",
+      "operation": "resolve-import",
+      "input": "documents/resolution/profile-fragments.json",
+      "reference": "$['profile']['imports'][13]['href']",
+      "base-uri": "https://example.org/p/profile.json",
+      "resolver": {
+        "https://example.org/c/catalog.json": { "input": "documents/valid/minimal-catalog.json" }
+      },
+      "expected-category": "integrity-error",
+      "expected-requests": ["https://example.org/c/catalog.json"],
+      "requirements": ["REF-008.02", "ERR-015.01"],
+      "notes": "The rlink has a SHA-256 hash, and the resolver gives the bytes of another file. The binding checks the hash before it parses the bytes, so the resolution reports an integrity error, which is not a parse error and not a reference error (REF-008, ERR-015). The hash is the output of `sha256sum documents/valid/catalog.json`, run in corpus/1.2.3."
+    },
+    {
+      "id": "resolve-import/hash-uppercase",
+      "operation": "resolve-import",
+      "input": "documents/resolution/profile-fragments.json",
+      "reference": "$['profile']['imports'][14]['href']",
+      "base-uri": "https://example.org/p/profile.json",
+      "resolver": {
+        "https://example.org/c/catalog.json": { "input": "documents/valid/catalog.json" }
+      },
+      "expected": "expected/catalog.json",
+      "expected-base-uri": "https://example.org/c/catalog.json",
+      "expected-requests": ["https://example.org/c/catalog.json"],
+      "requirements": ["REF-008.03"],
+      "notes": "The value of the hash has uppercase hexadecimal digits. The comparison ignores the case of the digits (REF-008). The hash is the output of `sha256sum documents/valid/catalog.json`, run in corpus/1.2.3. The value is that output in uppercase."
+    },
+    {
+      "id": "resolve-import/media-type-with-parameter",
+      "operation": "resolve-import",
+      "input": "documents/resolution/profile-fragments.json",
+      "reference": "$['profile']['imports'][15]['href']",
+      "base-uri": "https://example.org/p/profile.json",
+      "resolver": {
+        "https://example.org/c/catalog.json": { "input": "documents/valid/catalog.json" }
+      },
+      "expected": "expected/catalog.json",
+      "expected-base-uri": "https://example.org/c/catalog.json",
+      "expected-requests": ["https://example.org/c/catalog.json"],
+      "requirements": ["REF-014.01"],
+      "notes": "The media type is Application/JSON; charset=utf-8. The comparison ignores case and parameters, so the rlink is a candidate (REF-014)."
+    },
+    {
+      "id": "resolve-import/oscal-yaml-media-type-with-yaml",
+      "operation": "resolve-import",
+      "input": "documents/resolution/profile-fragments.json",
+      "reference": "$['profile']['imports'][16]['href']",
+      "base-uri": "https://example.org/p/profile.json",
+      "resolver": {
+        "https://example.org/c/catalog.yaml": { "input": "documents/valid/catalog.yaml" }
+      },
+      "yaml": true,
+      "expected": "expected/catalog.json",
+      "expected-base-uri": "https://example.org/c/catalog.yaml",
+      "expected-requests": ["https://example.org/c/catalog.yaml"],
+      "requirements": ["REF-014.02"],
+      "notes": "The media type application/oscal.catalog+yaml is a YAML type, so a binding that offers YAML reads the rlink (REF-014). The canonical form is the expected file of the JSON catalog."
+    },
+    {
+      "id": "resolve-import/oscal-yaml-media-type-without-yaml",
+      "operation": "resolve-import",
+      "input": "documents/resolution/profile-fragments.json",
+      "reference": "$['profile']['imports'][16]['href']",
+      "base-uri": "https://example.org/p/profile.json",
+      "resolver": {
+
+      },
+      "yaml": false,
+      "expected-category": "reference-error",
+      "expected-requests": [],
+      "requirements": ["REF-014.02"],
+      "notes": "The media type application/oscal.catalog+yaml is a YAML type, so a binding that offers no YAML has no candidate (REF-014)."
+    },
+    {
+      "id": "resolve-import/component-definition-imports-component-definition",
+      "operation": "resolve-import",
+      "input": "documents/resolution/component-definition-two-imports.json",
+      "reference": "$['component-definition']['import-component-definitions'][0]['href']",
+      "resolver": {
+        "https://example.org/d/first.json": { "input": "documents/valid/component-definition.json" }
+      },
+      "expected": "expected/component-definition.json",
+      "expected-base-uri": "https://example.org/d/first.json",
+      "expected-requests": ["https://example.org/d/first.json"],
+      "requirements": ["REF-004.05"],
+      "notes": "The target of the import is a component definition (REF-004)."
+    },
+    {
+      "id": "resolve-import/component-definition-fragment-in-earlier-import",
+      "operation": "resolve-import",
+      "input": "documents/resolution/component-definition-two-imports.json",
+      "reference": "$['component-definition']['import-component-definitions'][1]['href']",
+      "resolver": {
+        "https://example.org/d/first.json": { "input": "documents/resolution/component-definition-with-resource-a.json" },
+        "https://example.org/d/second.json": { "input": "documents/valid/component-definition.json" }
+      },
+      "expected": "expected/component-definition.json",
+      "expected-base-uri": "https://example.org/d/second.json",
+      "expected-requests": ["https://example.org/d/first.json", "https://example.org/d/second.json"],
+      "requirements": ["REF-005.04", "REF-013.03"],
+      "notes": "The component definition has no resource with this UUID, so the binding resolves the first import. Its target has the resource, and the relative rlink second.json resolves against the retrieval URI of the first target (REF-005, REF-013)."
+    },
+    {
+      "id": "resolve-import/component-definition-search-stops-at-first-match",
+      "operation": "resolve-import",
+      "input": "documents/resolution/component-definition-three-imports.json",
+      "reference": "$['component-definition']['import-component-definitions'][2]['href']",
+      "resolver": {
+        "https://example.org/d/first.json": { "input": "documents/resolution/component-definition-with-resource-a.json" },
+        "https://example.org/d/second.json": { "input": "documents/valid/component-definition.json" }
+      },
+      "expected": "expected/component-definition.json",
+      "expected-base-uri": "https://example.org/d/second.json",
+      "expected-requests": ["https://example.org/d/first.json", "https://example.org/d/second.json"],
+      "requirements": ["REF-013.01"],
+      "notes": "The first import has the resource, so the search stops there. The binding does not resolve the second import, which the table does not list (REF-013)."
+    },
+    {
+      "id": "resolve-import/component-definition-earlier-import-fails",
+      "operation": "resolve-import",
+      "input": "documents/resolution/component-definition-missing-fragment.json",
+      "reference": "$['component-definition']['import-component-definitions'][1]['href']",
+      "resolver": {
+        "https://example.org/d/first.json": { "input": "documents/valid/profile.json" }
+      },
+      "expected-category": "document-type-mismatch",
+      "expected-requests": ["https://example.org/d/first.json"],
+      "requirements": ["REF-013.02"],
+      "notes": "The first import resolves to a profile. The error of an earlier import is the error of the resolution, so the resolution reports a document-type mismatch (REF-013)."
+    },
+    {
+      "id": "resolve-import/component-definition-earlier-import-resolves-once",
+      "operation": "resolve-import",
+      "input": "documents/resolution/component-definition-chained-imports.json",
+      "reference": "$['component-definition']['import-component-definitions'][2]['href']",
+      "resolver": {
+        "https://example.org/d/first.json": { "input": "documents/resolution/component-definition-with-resource-a.json" },
+        "https://example.org/d/second.json": { "input": "documents/resolution/component-definition-with-resource-b.json" },
+        "https://example.org/d/third.json": { "input": "documents/valid/component-definition.json" }
+      },
+      "expected": "expected/component-definition.json",
+      "expected-base-uri": "https://example.org/d/third.json",
+      "expected-requests": ["https://example.org/d/first.json", "https://example.org/d/second.json", "https://example.org/d/third.json"],
+      "requirements": ["REF-013.04"],
+      "notes": "The search for the third import resolves the first import, and then the second. The second import also needs the first target, but the binding resolved it, so the first URI occurs once in the requests (REF-013)."
+    },
+    {
+      "id": "resolve-import/ssp-imports-catalog",
+      "operation": "resolve-import",
+      "input": "documents/resolution/ssp-links.json",
+      "reference": "$['system-security-plan']['import-profile']['href']",
+      "resolver": {
+        "https://example.org/c/catalog.json": { "input": "documents/valid/catalog.json" }
+      },
+      "expected": "expected/catalog.json",
+      "expected-base-uri": "https://example.org/c/catalog.json",
+      "expected-requests": ["https://example.org/c/catalog.json"],
+      "requirements": ["REF-004.01"],
+      "notes": "The import of a system security plan resolves to a catalog, which it allows (REF-004)."
+    },
+    {
+      "id": "resolve-import/ap-imports-profile",
+      "operation": "resolve-import",
+      "input": "documents/valid/assessment-plan.json",
+      "reference": "$['assessment-plan']['import-ssp']['href']",
+      "base-uri": "https://raw.githubusercontent.com/usnistgov/oscal-content/78650f02ad9321bb7b817846f8fbd4f2bcd620de/examples/ap/json/ifa_assessment-plan.json",
+      "resolver": {
+        "https://raw.githubusercontent.com/usnistgov/oscal-content/78650f02ad9321bb7b817846f8fbd4f2bcd620de/examples/ssp/xml/ifa_ssp.xml": { "input": "documents/valid/profile.json" }
+      },
+      "expected-category": "document-type-mismatch",
+      "expected-requests": ["https://raw.githubusercontent.com/usnistgov/oscal-content/78650f02ad9321bb7b817846f8fbd4f2bcd620de/examples/ssp/xml/ifa_ssp.xml"],
+      "requirements": ["REF-004.02"],
+      "notes": "The import-ssp of the NIST example assessment plan resolves to a profile. It allows a system security plan only, so the resolution reports a document-type mismatch (REF-004)."
+    },
+    {
+      "id": "resolve-import/ar-imports-ssp",
+      "operation": "resolve-import",
+      "input": "documents/valid/assessment-results.json",
+      "reference": "$['assessment-results']['import-ap']['href']",
+      "base-uri": "https://raw.githubusercontent.com/usnistgov/oscal-content/78650f02ad9321bb7b817846f8fbd4f2bcd620de/examples/ar/json/ifa_assessment-results.json",
+      "resolver": {
+        "https://raw.githubusercontent.com/usnistgov/oscal-content/78650f02ad9321bb7b817846f8fbd4f2bcd620de/examples/ap/xml/ifa_assessment-plan.xml": { "input": "documents/valid/system-security-plan.json" }
+      },
+      "expected-category": "document-type-mismatch",
+      "expected-requests": ["https://raw.githubusercontent.com/usnistgov/oscal-content/78650f02ad9321bb7b817846f8fbd4f2bcd620de/examples/ap/xml/ifa_assessment-plan.xml"],
+      "requirements": ["REF-004.04"],
+      "notes": "The import-ap of the NIST example assessment results resolves to a system security plan. It allows an assessment plan only, so the resolution reports a document-type mismatch (REF-004)."
+    },
+    {
+      "id": "resolve-link/reference-link-to-resource",
+      "operation": "resolve-link",
+      "input": "documents/resolution/catalog-with-resource.json",
+      "reference": "$['catalog']['controls'][0]['links'][0]",
+      "expected-element": {
+        "uuid": "00000000-0000-4000-8000-000000000012",
+        "title": "Policy",
+        "rlinks": [
+          { "href": "https://example.org/policy.pdf" }
+        ]
+      },
+      "requirements": ["REF-011.01"],
+      "notes": "The link has the rel reference, and its href names a resource in the back-matter of the catalog. The operation returns the resource (REF-011)."
+    },
+    {
+      "id": "resolve-link/reference-link-to-another-document",
+      "operation": "resolve-link",
+      "input": "documents/resolution/catalog-with-resource.json",
+      "reference": "$['catalog']['controls'][0]['links'][1]",
+      "expected-category": "access-error",
+      "requirements": ["REF-011.04"],
+      "notes": "The link has the rel reference, and its href is not a fragment. No entry of the constraint manifest selects it, so the operation reports an access error (REF-011)."
+    },
+    {
+      "id": "resolve-link/diagram-link",
+      "operation": "resolve-link",
+      "input": "documents/resolution/ssp-links.json",
+      "reference": "$['system-security-plan']['system-characteristics']['authorization-boundary']['diagrams'][0]['links'][0]",
+      "expected-element": {
+        "uuid": "00000000-0000-4000-8000-000000000041",
+        "title": "Diagram",
+        "rlinks": [
+          { "href": "https://example.org/diagram.png" }
+        ]
+      },
+      "requirements": ["REF-011.05"],
+      "notes": "The link of a diagram has the rel diagram, and its href names a resource in the back-matter. The operation returns the resource (REF-011)."
+    },
+    {
+      "id": "resolve-link/diagram-link-at-component",
+      "operation": "resolve-link",
+      "input": "documents/resolution/ssp-links.json",
+      "reference": "$['system-security-plan']['system-implementation']['components'][0]['links'][0]",
+      "expected-category": "access-error",
+      "requirements": ["REF-011.06"],
+      "notes": "The link of a component has the rel diagram, and its href names a resource. The constraint manifest ties a link with this rel to a resource only for a diagram, so the operation reports an access error (REF-011)."
     },
     {
       "id": "parse/constraint/oscal-assessment-objective-types",

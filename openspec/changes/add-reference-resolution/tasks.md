@@ -76,24 +76,24 @@ syncs the specs that the cases of group 4 cite. The groups run in order.
 
 ## 4. Corpus fixtures
 
-- [ ] 4.1 Copy `nist.gov/SP800-53/rev5/json/NIST_SP-800-53_rev5_LOW-baseline_profile.json` from
+- [x] 4.1 Copy `nist.gov/SP800-53/rev5/json/NIST_SP-800-53_rev5_LOW-baseline_profile.json` from
       `usnistgov/oscal-content` at commit `78650f02ad9321bb7b817846f8fbd4f2bcd620de` into
       `corpus/1.2.3/documents/resolution/`, with its `source` and `sha256`. Add the
       `resolve-import` case of [D8] item 1. Its `notes` state that the table maps the catalog URI to
       the corpus `catalog.json` as a stand-in. Verify `npm run corpus:check` reports no failure for
       the case.
-- [ ] 4.2 Add the cases of [D8] items 2 to 4, with the existing corpus documents and a short XML
+- [x] 4.2 Add the cases of [D8] items 2 to 4, with the existing corpus documents and a short XML
       file in `documents/resolution/`. In the same task, add `reference-error` to `categories` in
       `corpus/1.2.3/cases.json`, because the case of item 2 is its first case. Verify
       `npm run corpus:check` reports no failure.
-- [ ] 4.3 Add the hand-written documents and cases for each other new scenario of the two delta
+- [x] 4.3 Add the hand-written documents and cases for each other new scenario of the two delta
       specs, except [REF-011.02] and [REF-012.01]. Each case cites the scenarios that it tests, and
       its `notes` name the rule. Compute each hash with `sha256sum` and record the command in the
       `notes`. Add `integrity-error` to `categories` in the same step as the first case of
       [REF-008.02]. Run `npm run corpus:write` for each new expected file, and read each one by
       hand. Verify `npm run corpus:check` passes, and that each new scenario identifier, except
       [REF-011.02] and [REF-012.01], is in the `requirements` of a case.
-- [ ] 4.4 Commit group 4 with `#167` in the message, and state that `npm run check` passed. Verify
+- [x] 4.4 Commit group 4 with `#167` in the message, and state that `npm run check` passed. Verify
       `npm run check` passes before the commit.
 
 ## 5. Sync

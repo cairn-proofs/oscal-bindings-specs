@@ -1,0 +1,19 @@
+{
+  "component-definition": {
+    "uuid": "00000000-0000-4000-8000-000000000051",
+    "metadata": {
+      "title": "t",
+      "last-modified": "2024-01-02T03:04:05Z",
+      "version": "1.0.0",
+      "oscal-version": "1.2.3"
+    },
+    "import-component-definitions": [
+      {
+        "href": "https://example.org/d/first.json"
+      },
+      {
+        "href": "#00000000-0000-4000-8000-000000000031"
+      }
+    ]
+  }
+}

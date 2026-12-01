@@ -1,0 +1,45 @@
+{
+  "profile": {
+    "uuid": "00000000-0000-4000-8000-000000000001",
+    "metadata": {
+      "title": "t",
+      "last-modified": "2024-01-02T03:04:05Z",
+      "version": "1.0.0",
+      "oscal-version": "1.2.3"
+    },
+    "imports": [
+      {
+        "href": "https://example.org/c/catalog.json",
+        "include-all": {}
+      },
+      {
+        "href": "catalog.json",
+        "include-all": {}
+      },
+      {
+        "href": "../profiles/moderate.json",
+        "include-all": {}
+      },
+      {
+        "href": "catalog.json#part-1",
+        "include-all": {}
+      },
+      {
+        "href": "https://example.org/a/../c/catalog.json",
+        "include-all": {}
+      },
+      {
+        "href": "https://EXAMPLE.org/c/catalog.json",
+        "include-all": {}
+      },
+      {
+        "href": "../../../catalog.json",
+        "include-all": {}
+      },
+      {
+        "href": "http:catalog.json",
+        "include-all": {}
+      }
+    ]
+  }
+}
