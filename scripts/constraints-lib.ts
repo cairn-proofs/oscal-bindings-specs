@@ -1,6 +1,6 @@
 /**
- * Generates the constraint manifest of an OSCAL release (openspec/specs/constraint-validation, CNS-004 to CNS-016,
- * CNS-021; design D2, D5, D7, D8, D9, D11). The inputs are the vendored metaschema, the naming manifest, the JSON Schema
+ * Generates the constraint manifest of an OSCAL release (openspec/specs/constraint-validation, STO-009 to CNS-016,
+ * STO-011; design D2, D5, D7, D8, D9, D11). The inputs are the vendored metaschema, the naming manifest, the JSON Schema
  * and the exclusion list of the release.
  */
 import fs from "node:fs";
@@ -58,12 +58,14 @@ export interface ElementTarget {
   key: string;
   def?: Def;
   roots?: Def[];
+  /** The element is one item of `def` or a list of items (CNS-023). */
+  singleOrMany?: boolean;
 }
 
 interface Inputs {
   partial: Set<string>;
   cannotFail: Set<Constraint>;
-  /** The element types for which an allowed-values constraint has element context queries (CNS-009). */
+  /** The element types for which an allowed-values constraint has element context queries (STO-068). */
   elementTypesOf: Map<Constraint, Set<string>>;
 }
 
@@ -114,7 +116,7 @@ export class Generator {
   // -------------------------------------------------------------------------------------------------------------
   // The constraints of the manifest
 
-  /** The constraints that the manifest holds (CNS-005), and the failures of the exclusion list. */
+  /** The constraints that the manifest holds (STO-010), and the failures of the exclusion list. */
   select(): { selected: Constraint[]; cannotFail: Set<Constraint>; failures: string[] } {
     const all = rows(this.model.constraints);
     const failures: string[] = [];
@@ -233,7 +235,7 @@ export class Generator {
         const item = this.names.types.find((x) => x.name === t.item);
         const def = item && this.defAtSite(item.sites[0]);
         if (!def) throw new GenerationError(`the type ${t.name} has no item definition`);
-        out.set(key, { key, def });
+        out.set(key, { key, def, singleOrMany: true });
       }
       else {
         const defs = new Set(t.sites.map((s) => this.defAtSite(s)));
@@ -311,7 +313,7 @@ export class Generator {
   }
 
   /**
-   * The element types for which each allowed-values constraint has element context queries (CNS-009): the element
+   * The element types for which each allowed-values constraint has element context queries (STO-068): the element
    * holds the context node of each constraint that can be in the applicable set of each target node. The check reads the
    * structure only, so a predicate never removes a constraint from a set.
    */
@@ -394,7 +396,7 @@ export class Generator {
     return undefined;
   }
 
-  /** CNS-021: the JSON Schema allows only values that the constraint lists. */
+  /** STO-011: the JSON Schema allows only values that the constraint lists. */
   schemaEnforces(c: Constraint): boolean {
     if (c.kind !== "allowed-values" || c.allowOther || c.def.kind !== "flag" || c.target !== ".") return false;
     // A flag that no definition has holds no value, so the schema allows no other value than the listed ones.
@@ -466,7 +468,7 @@ export class Generator {
         entry.test = `$[?${unwrap(tr.pred(this.parse(c.test!), targetDefs, "@", c.def))}]`;
         break;
     }
-    // CNS-021: an entry is reportable unless it cannot fail.
+    // STO-011: an entry is reportable unless it cannot fail.
     entry.reportable = !(c.kind === "allowed-values" && (c.allowOther || this.schemaEnforces(c))) && !(c.kind === "index-has-key" && partialIndex) && !inputs.cannotFail.has(c);
     if (entry.reportable && c.id === null) throw new GenerationError(`${label(c)} is reportable and has no id`);
     entry.context.document = this.documentContext(c.def);

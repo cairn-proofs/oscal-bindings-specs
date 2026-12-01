@@ -9,10 +9,13 @@ context: |
   Add line breaks to Markdown at 100 columns, not 80.
   List style: prefer NUMBERED lists (`1.`, `2.`) over bullets for any enumerable prose so each item is referenceable.
   Proposals and designs cite GitHub issues, discussions, etc. Specs do not.
-  When exploring an issue, do not ask for a decision if your recommendation is a logical conclusion of a 
-   decision already made. Escalate decisions to the user only when a conflict arises between precedents, tenets, etc.
+  In every phase (explore, propose, design, apply), do not ask for a decision if your recommendation is a logical
+   conclusion of a decision already made. Escalate decisions to the user only when a conflict arises between
+   precedents, tenets, etc.
   When exploring, proposing, or designing, NEVER extend the scope beyond what is explicitly stated in the context. 
    If you find an edge case or ambiguity that seems to justify extending the scope, stop and seek clarification. 
+   Work that the stated goal needs to be usable or correct is in scope, not an extension: if leaving it
+   out would make the deliverable broken or useless, include it and say so.
   Discussion during exploration may raise questions or considerations that are ruled out. Do not include those in
    the artifacts. Future readers will not understand answers to questions that were never asked.
   Always propose, spec, and design the smallest, simplest change that is a long-term solution to the problem at hand.
@@ -20,8 +23,6 @@ context: |
    solved by eliminating the requirement or scenario.
   User time and tokens are constrained resources. Do not waste them on trivial matters. If you're inclined to qualify
    a matter as a nit, minor, small, or otherwise inconsenquential, then either justify raising it or drop the matter.    
-  Scenarios in a requirement can't be renamed in place or removed. Such changes must be made manually in a post-archive step.
-  Place new requirements to minimize inter-spec dependencies when practical and appropriate.
 # Per-artifact rules (optional)
 rules:
   specs:
@@ -48,6 +49,15 @@ rules:
       scenario takes the number after the highest live or retired scenario of its requirement. Change the ledger
       only in the commit that syncs or archives the change into the main specs.
     - >-
+      A new capability sets `implemented-by` in `openspec/spec-ids.yaml`. The value `binding` means that a binding
+      implements the requirements of the capability. Each binding then gives each of them a status, and the badge
+      counts them ([SRF-016], [SRF-017]). The value `contract-store` means that the contract store implements them.
+      Then the requirement index does not hold them, and no record of a binding can cite them ([SRF-004]).
+    - >-
+      A spec of a capability that a binding implements does not depend on a requirement of a capability that the
+      contract store implements. It does not cite one, and it does not use a term or a rule that only such a
+      requirement defines. It states the rule, or it names the shipped file that holds the data.
+    - >-
       Never reuse an identifier. Cite a requirement as `[PREFIX-NNN]` and a scenario as `[PREFIX-NNN.MM]`.
       `npm run spec-ids` checks the identifier rules on the main specs.
     - >-
@@ -57,6 +67,13 @@ rules:
       exists, and cites a requirement above it for the condition. `npm run spec-ids` checks the citations on the main
       specs. A delta does not get this check, because its order is fixed at the sync. The sync can move a requirement to meet
       the rule.
+    - >-
+      Scenarios in a requirement can't be renamed in place or removed. Such changes must be made manually in a
+      post-archive step.
+    - >-
+      Place new requirements to minimize inter-spec dependencies when practical and appropriate.
+    - >-
+      Requirements MUST be 500 chars or less.
 
 # Per-operation guidance (optional)
 operations:

@@ -1,12 +1,12 @@
 /**
- * Generates and checks the requirement index openspec/requirements.json (openspec/specs/binding-surface, SRF-006).
+ * Generates and checks the requirement index openspec/requirements.json (openspec/specs/binding-surface, STO-053).
  * The index lists each requirement of the main specs with its identifier, capability, and title. A binding checks the
  * contract identifiers of its traceability record against the index of the spec artifact version that it pins.
  *
  *   npm run requirements:write       regenerate openspec/requirements.json
  *   npm run requirements:check       regenerate in memory and compare with the committed file
  *   npm run requirements:self-test   run the generator scenarios on in-memory specs, and check the traceability
- *                                    record JSON Schema openspec/traceability.schema.json (SRF-007) on sample records
+ *                                    record JSON Schema openspec/traceability.schema.json (STO-054) on sample records
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -14,11 +14,13 @@ import path from "node:path";
 import { Ajv } from "ajv";
 
 import { type Files, readRepository, SPEC_PATH } from "./spec-markdown.js";
-import { ID, parseSpec, render } from "./spec-ids.js";
+import { ID, LEDGER, parseLedger, parseSpec, render } from "./spec-ids.js";
 
 export const INDEX = "openspec/requirements.json";
 export const RECORD_SCHEMA = "openspec/traceability.schema.json";
 export const FORMAT = 1;
+/** The format of the traceability record (SRF-015). The format of the index is FORMAT. */
+export const RECORD_FORMAT = 2;
 
 export interface IndexEntry {
   id: string;
@@ -34,12 +36,20 @@ function compareIds(a: string, b: string): number {
   return Number(na) - Number(nb);
 }
 
-/** The index of the main specs in `files`. No output when a requirement heading has no well-formed identifier. */
+/**
+ * The index of the main specs in `files`: the requirements of each capability that the ledger gives `implemented-by`
+ * `binding` (STO-053). No output when a requirement heading has no well-formed identifier, or the ledger is not valid.
+ */
 export function buildIndex(files: Files): { output?: string; failures: string[] } {
   const failures: string[] = [];
   const entries: IndexEntry[] = [];
+  const ledger = parseLedger(files[LEDGER], failures, true);
+  if (!ledger) return { failures };
+  const implemented = new Map([...ledger.prefixes.values()].map((p) => [p.capability, p.implementedBy]));
+  if (failures.length) return { failures };
   for (const file of Object.keys(files).filter((f) => SPEC_PATH.test(f)).sort()) {
     const capability = SPEC_PATH.exec(file)![1];
+    if (implemented.get(capability) !== "binding") continue;
     const parsed = parseSpec(file, files[file]);
     failures.push(...parsed.bad.filter((line) => line.startsWith("[requirement-id]")));
     for (const heading of parsed.headings) {
@@ -63,7 +73,7 @@ export function compareIndex(committed: string | undefined, output: string): str
 
 function main(mode: "write" | "check"): number {
   const root = process.cwd();
-  const { output, failures } = buildIndex(readRepository(root));
+  const { output, failures } = buildIndex(readRepository(root, [LEDGER]));
   if (output === undefined) {
     for (const failure of failures) console.error(failure);
     console.error(`${failures.length} failure(s); ${INDEX} was not ${mode === "write" ? "written" : "checked"}`);
@@ -86,7 +96,17 @@ function selfTest(): number {
   const spec = (cap: string, body: string) => `# ${cap} Specification\n\n## Purpose\nTest.\n\n## Requirements\n\n${body}`;
   const req = (id: string, title: string) =>
     `### Requirement: ${id} ${title}\n\nText.\n\n#### Scenario: ${id}.01 Example\n\n- **WHEN** x\n- **THEN** y\n\n`;
+  const ledger = (store = "") =>
+    "prefixes:\n" +
+    ["WID:widget-parsing", "BWD:backmatter-widgets", "EWD:element-widgets"]
+      .map((p) => `  ${p.split(":")[0]}:\n    capability: ${p.split(":")[1]}\n    next: 99\n    implemented-by: binding\n`)
+      .join("") +
+    "  CST:\n    capability: widget-store\n    next: 99\n    implemented-by: contract-store\n" +
+    store +
+    "retired: []\n";
   const fixture = (): Files => ({
+    [LEDGER]: ledger(),
+    "openspec/specs/widget-store/spec.md": spec("widget-store", req("CST-001", "Store widgets")),
     "openspec/specs/widget-parsing/spec.md": spec(
       "widget-parsing",
       req("WID-010", "Widget size") + req("WID-002", "Widget key form") + req("WID-005", "One widget per type"),
@@ -111,7 +131,7 @@ function selfTest(): number {
     const data = output === undefined ? undefined : JSON.parse(output);
     const entry = data?.requirements.find((e: IndexEntry) => e.id === "WID-002");
     scenario(
-      "SRF-006.01: Index entry of a requirement",
+      "STO-053.01: Index entry of a requirement",
       failures.length === 0 &&
         data?.format === FORMAT &&
         JSON.stringify(entry) === JSON.stringify({ id: "WID-002", capability: "widget-parsing", title: "Widget key form" }),
@@ -122,8 +142,20 @@ function selfTest(): number {
       JSON.stringify(ids(output)) === JSON.stringify(["BWD-002", "EWD-001", "WID-002", "WID-005", "WID-010"]),
       ids(output),
     );
+    scenario(
+      "STO-053.05: Requirement that a binding implements has an entry",
+      ids(output).includes("WID-002") && ids(output).includes("EWD-001"),
+      ids(output),
+    );
+    scenario("STO-053.06: Requirement that the contract store implements has no entry", !ids(output).includes("CST-001"), ids(output));
     scenario("scope: change deltas and docs are out of scope", !ids(output).includes("WID-099") && !ids(output).includes("DOC-001"), ids(output));
     scenario("format: two-space indentation and a final newline", !!output?.startsWith('{\n  "format": 1,') && output.endsWith("}\n"), output);
+    {
+      const files = fixture();
+      delete files[LEDGER];
+      const out = buildIndex(files);
+      scenario("ledger: no output without a ledger", out.output === undefined && out.failures.some((f) => f.startsWith("[ledger]")), out);
+    }
     scenario("reproducible: two runs give the same bytes", buildIndex(fixture()).output === output, null);
   }
   {
@@ -131,10 +163,10 @@ function selfTest(): number {
     const files = fixture();
     files["openspec/specs/element-widgets/spec.md"] += req("EWD-002", "Report an unknown widget");
     const stale = compareIndex(committed, buildIndex(files).output!);
-    scenario("SRF-006.02: Stale index fails the check", stale.some((f) => f.includes("requirements:write")), stale);
+    scenario("STO-053.02: Stale index fails the check", stale.some((f) => f.includes("requirements:write")), stale);
     const missing = compareIndex(undefined, committed!);
-    scenario("SRF-006.02: Missing index fails the check", missing.some((f) => f.includes("does not exist")), missing);
-    scenario("SRF-006.02: Current index passes the check", compareIndex(committed, committed!).length === 0, null);
+    scenario("STO-053.02: Missing index fails the check", missing.some((f) => f.includes("does not exist")), missing);
+    scenario("STO-053.02: Current index passes the check", compareIndex(committed, committed!).length === 0, null);
   }
   {
     const files = fixture();
@@ -143,7 +175,7 @@ function selfTest(): number {
       "",
     );
     const out = ids(buildIndex(files).output);
-    scenario("SRF-006.03: Retired requirement has no entry", !out.includes("WID-005") && out.includes("WID-010"), out);
+    scenario("STO-053.03: Retired requirement has no entry", !out.includes("WID-005") && out.includes("WID-010"), out);
   }
   {
     const files = fixture();
@@ -160,21 +192,43 @@ function selfTest(): number {
   return failed + recordSchemaSelfTest() ? 1 : 0;
 }
 
-/** Checks openspec/traceability.schema.json (SRF-007) against valid and invalid records. */
+/** Checks openspec/traceability.schema.json (STO-054) against valid and invalid records. */
 function recordSchemaSelfTest(): number {
   const validate = new Ajv({ allErrors: true, strict: true }).compile(JSON.parse(fs.readFileSync(RECORD_SCHEMA, "utf8")));
-  const record = (...operations: unknown[]) => ({ format: FORMAT, operations });
+  const sha = "a".repeat(64);
+  const base = {
+    format: RECORD_FORMAT,
+    pin: { archive: "vendor/specs.tar.gz", sha256: sha },
+    requirements: { "PRS-001": "implemented", "PRS-003": "not-implemented" },
+    badge: "0.11.0+oscal.1.2.3 | 50% implemented",
+  };
+  const record = (...operations: unknown[]) => ({ ...base, operations });
   const example = record(
     { name: "parse_oscal", requirements: ["PRS-001", "PRS-003"] },
     { name: "OscalDoc", requirements: ["FAC-001", "FAC-002", "FAC-003", "FAC-004"] },
     { name: "parse_directory", "binding-local": "PYB-001" },
   );
+  const without = (member: string) => {
+    const { [member]: _removed, ...rest } = example as Record<string, unknown>;
+    return rest;
+  };
   const cases: Array<[string, unknown, boolean]> = [
     ["design D3 example conforms", example, true],
     ["empty record conforms", record(), true],
-    ["SRF-007.01: Entry with both kinds of identifier is invalid", record({ name: "f", requirements: ["PRS-001"], "binding-local": "PYB-001" }), false],
-    ["SRF-007.02: Scenario identifier is invalid", record({ name: "f", requirements: ["PRS-001.01"] }), false],
-    ["SRF-007.02: Scenario identifier as binding-local is invalid", record({ name: "f", "binding-local": "PYB-001.01" }), false],
+    ["SRF-015.01: Record without a pin is invalid", without("pin"), false],
+    ["SRF-015.02: Record without a corpus result is valid", example, true],
+    ["a corpus result conforms", { ...example, corpus: { cases: 370, failed: ["a"], expected: ["b"] } }, true],
+    ["a corpus result without expected is invalid", { ...example, corpus: { cases: 370, failed: [] } }, false],
+    ["record without requirements is invalid", without("requirements"), false],
+    ["record without a badge is invalid", without("badge"), false],
+    ["pin without a sha256 is invalid", { ...example, pin: { archive: "x" } }, false],
+    ["pin with a version is invalid, because VERSION of the pinned archive holds it", { ...example, pin: { ...base.pin, version: "0.11.0+oscal.1.2.3" } }, false],
+    ["pin with a short sha256 is invalid", { ...example, pin: { ...base.pin, sha256: "abc" } }, false],
+    ["status other than the two is invalid", { ...example, requirements: { "PRS-001": "partial" } }, false],
+    ["status of a scenario identifier is invalid", { ...example, requirements: { "PRS-001.01": "implemented" } }, false],
+    ["STO-054.01: Entry with both kinds of identifier is invalid", record({ name: "f", requirements: ["PRS-001"], "binding-local": "PYB-001" }), false],
+    ["STO-054.02: Scenario identifier is invalid", record({ name: "f", requirements: ["PRS-001.01"] }), false],
+    ["STO-054.02: Scenario identifier as binding-local is invalid", record({ name: "f", "binding-local": "PYB-001.01" }), false],
     ["unknown member in an entry is invalid", record({ name: "f", requirements: ["PRS-001"], deprecated: true }), false],
     ["unknown member at the top is invalid", { ...example, version: "0.4.0" }, false],
     ["empty requirements list is invalid", record({ name: "f", requirements: [] }), false],
@@ -183,7 +237,7 @@ function recordSchemaSelfTest(): number {
     ["name with a space is invalid", record({ name: "parse oscal", requirements: ["PRS-001"] }), false],
     ["empty name is invalid", record({ name: "", requirements: ["PRS-001"] }), false],
     ["under-padded identifier is invalid", record({ name: "f", requirements: ["PRS-1"] }), false],
-    ["unknown format is invalid", { ...example, format: 2 }, false],
+    ["format 1 is invalid", { ...example, format: 1 }, false],
   ];
   let failed = 0;
   console.log("\n## traceability record schema");

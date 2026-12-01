@@ -38,15 +38,17 @@ it (see [Verify a release](#verify-a-release)).
 
 1. `openspec/`: the capability specs (`specs/`), the changes (`changes/`), the config, the identifier ledger
    `spec-ids.yaml`, and the requirement index `requirements.json`. `npm run requirements:write` generates the index
-   from the main specs. It lists the identifier, capability, and title of each requirement. `traceability.schema.json`
-   is the JSON Schema of the traceability record that each binding keeps (see
+   from the main specs. It lists the identifier, capability, and title of each requirement of a capability that a
+   binding implements. The ledger says, for each capability, if a binding or the contract store implements it
+   (`implemented-by`). The archive holds the specs of the capabilities that a binding implements, and no other spec.
+   `traceability.schema.json` is the JSON Schema of the traceability record that each binding keeps (see
    [binding-surface](openspec/specs/binding-surface/spec.md)).
    The requirements of each spec are in reading order, not in identifier order. A reader finds a requirement by its
    identifier with search or `openspec/requirements.json`.
 2. `schemas/<release>/`: the NIST OSCAL JSON Schema files of one release, byte-for-byte, with `sha256` sums.
 3. `metaschema/<release>/`: the NIST OSCAL Metaschema modules of one release and the Metaschema datatypes XSD,
    byte-for-byte, with `sha256` sums. The constraint manifest comes from these files.
-   The directories of the store group files by the kind of content that they hold, not by the repository that the
+   The directories of the contract store group files by the kind of content that they hold, not by the repository that the
    content comes from. The modules in `metaschema/<release>/` and the JSON Schema files in `schemas/<release>/` come
    from the same OSCAL release. The datatypes XSD comes from `usnistgov/metaschema`. `SOURCE.md` in each directory
    records the source of each file.
@@ -58,14 +60,18 @@ it (see [Verify a release](#verify-a-release)).
    [manifest/1.2.3/README.md](manifest/1.2.3/README.md)).
 5. `corpus/<release>/`: the conformance corpus.
 6. `docs/`: shared documents that the specs cite, such as
-   [canonical JSON for conformance comparison](docs/canonical-json.md).
-7. `scripts/`: the store tooling.
+   [canonical JSON for conformance comparison](docs/canonical-json.md). It also holds the
+   [README sticker for bindings](docs/sticker.md): one badge that shows the pin, the share of requirements that the binding
+   implements, and the share of corpus cases that it passes.
+7. `scripts/`: the contract store tooling.
 
-## Use the store
+## Use the contract store
 
 1. Clone this repo.
-2. Register it: `openspec store register <path>`.
-3. In a binding repo, add the store to `openspec/config.yaml`:
+2. Check out the release tag that you plan against: `git -C <path> checkout v<version>`. Usually this is the release
+   that the binding pins. The pinned archive holds `VERSION`, so the tag is `v` followed by the text of that file.
+3. Register it: `openspec store register <path>`.
+4. In a binding repo, add the contract store to `openspec/config.yaml`:
 
    ```yaml
    references:
@@ -74,9 +80,24 @@ it (see [Verify a release](#verify-a-release)).
 
 A reference is planning context only. Builds and conformance runs use the tagged archive, pinned by its `sha256`.
 
+A reference cannot name a tag. OpenSpec reads only its `id` and `remote`, and it reads the specs from the working tree
+of the clone that is registered on the machine. So the checkout of that clone sets the version that an agent plans
+against. `git -C <path> describe --tags` shows that version. The tag holds the same `openspec/specs/` as the archive
+of that release. Check out a different tag when you have a reason, for example the next release when you plan a pin
+move. After a pin move, check out the new tag.
+
+The archive holds `templates/binding/`: an OpenSpec config, an empty identifier ledger, an empty traceability record
+of format 2, the binding checker, a pre-commit hook, and an agent guide (`AGENTS.md`) that states how a binding relates
+to the contract store. The pin of a binding is in `pin` of its record. The hook reads it there, verifies the pinned
+archive by its `sha256`, and runs the binding checker and `openspec validate --all --strict` on the staged files before
+each commit. So a binding finds a bad identifier, citation, status or record entry before it commits it. To move the
+pin, a binding edits `pin` and runs the install script of the new archive. `templates/binding/README.md` gives the install steps.
+
 To get an issue when a newer release is published, a binding calls the reusable workflow
-[`pin-move-check.yml`](.github/workflows/pin-move-check.yml) on a schedule and passes the version that it pins. The
-workflow opens one issue, "Move the spec pin to v<version>", in the binding's tracker. It runs with the binding's own
+[`pin-move-check.yml`](.github/workflows/pin-move-check.yml) on a schedule. The workflow reads `pin.sha256` of the
+record through the API and compares it with the `SHA256SUMS` of the latest release, so a pin move does not change the
+call. A binding whose record has no pin (format 1) passes the version in `pinned-version` instead. The workflow opens
+one issue, "Move the spec pin to v<version>", in the binding's tracker. It runs with the binding's own
 `GITHUB_TOKEN` and needs no secret. The header of the workflow file shows the caller.
 
 ## Known implementations
@@ -86,7 +107,7 @@ workflow opens one issue, "Move the spec pin to v<version>", in the binding's tr
 2. `oscal-bindings-typescript`, in TypeScript: [repository](https://github.com/cairn-proofs/oscal-bindings-typescript),
    [issue tracker](https://github.com/cairn-proofs/oscal-bindings-typescript/issues).
 
-Each binding keeps its own expected conformance failures, in its own repository. This store holds no data about the
+Each binding keeps its own expected conformance failures, in its own repository. This contract store holds no data about the
 state of a binding (see [schema-versioning](openspec/specs/schema-versioning/spec.md)). `npm run binding-links:check`
 reads this list.
 
@@ -119,27 +140,31 @@ wall time of a parallel run.
 6. The canonical JSON self-test.
 7. The YAML reader self-test. `scripts/yaml-reader.ts` is the reference reader that the corpus check uses for YAML
    inputs.
-8. The corpus check (see [corpus/1.2.3/README.md](corpus/1.2.3/README.md)).
-9. The archive self-test, `npm run archive:self-test`. It builds the archive from `HEAD` and checks that it holds each
-   file of `metaschema/<release>/`, `openspec/requirements.json`, `openspec/traceability.schema.json`, and the other
-   paths of `CONTENTS`.
-10. The binding link check and its self-test, `npm run binding-links:check`. It fails when a tracked file outside
+8. The reference resolver self-test, `npm run reference-resolver:self-test`. `scripts/reference-resolver.ts` is the
+   resolver that the corpus check uses for the resolution cases.
+9. The corpus check (see [corpus/1.2.3/README.md](corpus/1.2.3/README.md)).
+10. The archive self-test, `npm run archive:self-test`. It builds the archive from `HEAD` and checks that it holds each
+    file of `metaschema/<release>/`, `openspec/requirements.json`, `openspec/traceability.schema.json`, and the other
+    paths of `CONTENTS`.
+11. The binding link check and its self-test, `npm run binding-links:check`. It fails when a tracked file outside
     `openspec/changes/` links an individual issue or pull request in a binding repository. The binding repositories are
     the repositories in [Known implementations](#known-implementations) and each `oscal-bindings-*` repository other
-    than this store.
-11. The names generator self-test, and `npm run names:check`: it validates each manifest file and fails when
+    than this contract store.
+12. The names generator self-test, and `npm run names:check`: it validates each manifest file and fails when
     `names.json` differs from the generator output.
-12. The release checks and their self-test, `npm run releases:check`. A released name that changes needs a breaking
+13. The release checks and their self-test, `npm run releases:check`. A released name that changes needs a breaking
     `VERSION` increment, and a released `schemas/<release>/` file must not change. `VERSION` must also meet the step
     rule in [Version](#version). These checks read git tags and history, so they fail in a shallow clone or a clone
     without tags. They also list each name change against the base ref (`SPEC_IDS_BASE`, default `HEAD`), and CI
     writes that list to the job summary.
-13. The scenario coverage checks, `npm run coverage:check`, and their self-tests. `npm run coverage:check` fails when
+14. The scenario coverage checks, `npm run coverage:check`, and their self-tests. `npm run coverage:check` fails when
     `openspec/coverage.json` differs from the generator output, or when a scenario has no corpus case, no self-test, and
     no entry in `openspec/scenario-checks.yaml`. `npm run coverage:faults` runs the corpus against faulty evaluators and
     lists the cases that detect each fault. A fault that no case detects fails the run. See
     [CONTRIBUTING.md](CONTRIBUTING.md#change-a-requirement).
-14. `openspec validate --all --strict`.
+15. `npm run shipped:check` and its self-test. It fails when a Markdown or JSON file of the archive cites a requirement
+    of a capability that the contract store implements, or links to or names the path of its spec.
+16. `openspec validate --all --strict`.
 
 To change a canonical name, edit `manifest/<release>/overrides.json`, run `npm run names:write`, and commit both
 files.
@@ -150,22 +175,22 @@ the specs.
 ### Version
 
 `VERSION` holds the spec artifact version. The version is `MAJOR.MINOR.PATCH+oscal.<release>`, for example
-`0.1.0+oscal.1.2.3`. It follows [Semantic Versioning 2.0.0][VER-003], has no pre-release label, and holds the OSCAL
-release as [build metadata][VER-004].
+`0.1.0+oscal.1.2.3`. It follows [Semantic Versioning 2.0.0][STO-001], has no pre-release label, and holds the OSCAL
+release as [build metadata][STO-002].
 
-1. A reviewer decides if a change is a break, an addition or a fix ([VER-003]). Semantic Versioning 2.0.0 gives the
+1. A reviewer decides if a change is a break, an addition or a fix ([STO-001]). Semantic Versioning 2.0.0 gives the
    increment for each kind.
 2. A change that needs an increment sets `VERSION` to the version of the next release. Do this also when no release
    follows at once. Changes between two releases share one increment.
-3. `VERSION` must be the latest release, or one patch, minor or major step above it ([VER-008]). The latest release is
+3. `VERSION` must be the latest release, or one patch, minor or major step above it ([STO-004]). The latest release is
    the release tag on `main` with the highest precedence, for all OSCAL releases. `npm run releases:check` fails
    when `VERSION` is not one of these versions. It cannot find an increment that is too small, so the reviewer
    checks that too.
 4. For the steps after the merge, see [Release](#release).
 
-[VER-003]: openspec/specs/schema-versioning/spec.md#requirement-ver-003-the-shared-spec-artifact-uses-semantic-versioning-for-its-own-compatibility
-[VER-004]: openspec/specs/schema-versioning/spec.md#requirement-ver-004-the-oscal-release-is-recorded-as-semantic-versioning-build-metadata
-[VER-008]: openspec/specs/schema-versioning/spec.md#requirement-ver-008-the-version-is-the-latest-release-or-one-step-above-it
+[STO-001]: openspec/specs/contract-store/spec.md#requirement-sto-001-the-shared-spec-artifact-uses-semantic-versioning-for-its-own-compatibility
+[STO-002]: openspec/specs/contract-store/spec.md#requirement-sto-002-the-oscal-release-is-recorded-as-semantic-versioning-build-metadata
+[STO-004]: openspec/specs/contract-store/spec.md#requirement-sto-004-the-version-is-the-latest-release-or-one-step-above-it
 
 ## Threat model
 

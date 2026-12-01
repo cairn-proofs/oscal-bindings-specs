@@ -3,10 +3,10 @@
 ## Purpose
 
 Defines which public operations a binding can expose, and how a binding records the requirement that covers each one.
-Also defines the requirement index and the JSON Schema that the store publishes for that record. A binding is an
+A binding is an
 implementation of the OSCAL bindings contract in one programming language. A public operation is a function, a type, or
 a member of a type that the binding exports in its public API. A contract requirement is a requirement in the main
-specs of the store. A binding-local requirement is a requirement in the specs of one binding.
+specs of the contract store. A binding-local requirement is a requirement in the specs of one binding.
 
 ## Requirements
 
@@ -36,6 +36,22 @@ A binding-local requirement of the binding SHALL define each binding-local opera
 - **WHEN** a function parses an OSCAL document and accepts unknown fields
 - **THEN** the function is not binding-local, because it gives alternative behavior for [PRS-004]
 
+### Requirement: SRF-010 A binding-local requirement does not use a contract store prefix
+
+The identifier of a binding-local requirement MUST NOT start with a prefix that the contract store identifier ledger,
+`openspec/spec-ids.yaml`, holds. The ledger is the one in the spec artifact version that the binding pins.
+
+#### Scenario: SRF-010.01 Contract contract store prefix
+
+- **WHEN** a binding defines a binding-local requirement with the identifier `PRS-101`
+- **THEN** the binding does not conform, because `PRS` is a prefix in the contract store identifier ledger
+
+#### Scenario: SRF-010.02 Prefix of the binding
+
+- **WHEN** a binding defines a binding-local requirement with the identifier `PYB-001`, and the contract store
+  identifier ledger has no prefix `PYB`
+- **THEN** the identifier meets this rule
+
 ### Requirement: SRF-001 A binding exposes only operations that a requirement defines
 
 A binding SHALL NOT expose a public operation unless one of these is true:
@@ -43,7 +59,7 @@ A binding SHALL NOT expose a public operation unless one of these is true:
 1. A contract requirement defines the operation.
 2. The operation is binding-local, as [SRF-002] defines.
 
-This rule does not apply to a generated model type or to its members. The model-derivation capability and the naming
+This rule does not apply to a generated model type or to its members. The generated-models capability and the naming
 manifest govern them.
 
 #### Scenario: SRF-001.01 Operation that the contract defines
@@ -67,8 +83,11 @@ A binding SHALL keep one traceability record. The record SHALL hold one entry fo
 operation name occurs in one entry only. The entry of a type covers the members of the type. Each entry holds one of
 these:
 
-1. The identifiers of the contract requirements that define the operation.
-2. The identifier of the binding-local requirement that defines the operation.
+1. The identifiers of the contract requirements that define it.
+2. The identifier of the binding-local requirement that defines it.
+
+A generated model type and its members have no entry. The generated-models capability and the naming manifest govern
+them.
 
 #### Scenario: SRF-003.01 Contract operation is recorded
 
@@ -89,6 +108,11 @@ these:
 
 - **WHEN** a binding exports a public operation that has no entry in the record
 - **THEN** the binding does not conform
+
+#### Scenario: SRF-003.05 Generated model type
+
+- **WHEN** a binding exports the generated type of the Catalog document
+- **THEN** the record has no entry for the type, and the binding conforms
 
 ### Requirement: SRF-005 A binding-local operation that the contract defines conforms or is deprecated
 
@@ -112,39 +136,12 @@ Condition 3 of [SRF-002] does not apply to a deprecated operation until the bind
   operation does not conform to that definition
 - **THEN** the binding deprecates the operation in the same release
 
-### Requirement: SRF-006 The store publishes a requirement index
-
-The store SHALL publish `openspec/requirements.json`, generated from the main specs. It holds a format version and one
-entry for each requirement in the main specs, in identifier order. Each entry holds the requirement identifier, the
-capability, and the title. The store checks MUST fail when the committed index differs from the generator output. The
-spec artifact SHALL hold the index.
-
-#### Scenario: SRF-006.01 Index entry of a requirement
-
-- **WHEN** the main specs hold [PRS-001] in the document-parsing capability
-- **THEN** the index has an entry with the identifier `PRS-001`, the capability `document-parsing`, and the title
-  `Parse an OSCAL document from text or bytes`
-
-#### Scenario: SRF-006.02 Stale index fails the store checks
-
-- **WHEN** a pull request adds a requirement to the main specs and does not regenerate the index
-- **THEN** the store checks fail
-
-#### Scenario: SRF-006.03 Retired requirement has no entry
-
-- **WHEN** the ledger retires a requirement identifier
-- **THEN** the index has no entry for that identifier
-
-#### Scenario: SRF-006.04 Spec artifact holds the index
-
-- **WHEN** the store builds the spec artifact
-- **THEN** the archive holds `openspec/requirements.json`
-
 ### Requirement: SRF-004 Contract identifiers in a traceability record resolve in the requirement index
 
-Each contract requirement identifier in a traceability record MUST name a requirement in the requirement index of
-[SRF-006]. The index is the one in the spec artifact version that the binding pins. A scenario identifier or a retired
-requirement identifier does not meet this rule.
+Each contract requirement identifier in a traceability record MUST name a requirement in the requirement index,
+`openspec/requirements.json`, of the spec artifact version that the binding pins. A scenario identifier, a retired
+requirement identifier, or the identifier of a requirement that the contract store implements does not meet this rule,
+because the index has no entry for it.
 
 #### Scenario: SRF-004.01 Live requirement resolves
 
@@ -153,29 +150,119 @@ requirement identifier does not meet this rule.
 
 #### Scenario: SRF-004.02 Retired requirement does not resolve
 
-- **WHEN** a record entry holds the retired identifier [MDL-004]
+- **WHEN** a record entry holds the retired identifier [YML-011]
 - **THEN** the record is invalid, because the index has no entry for that identifier
 
-### Requirement: SRF-007 The store publishes a JSON Schema for the traceability record
+#### Scenario: SRF-004.03 Requirement that the contract store implements does not resolve
 
-The store SHALL publish `openspec/traceability.schema.json`, the JSON Schema of the traceability record of [SRF-003].
-The record SHALL conform to it. The spec artifact SHALL hold it. The JSON Schema SHALL constrain the record:
+- **WHEN** a record entry holds `STO-053`, a requirement that the contract store implements
+- **THEN** the record is invalid, because the index has no entry for that identifier
 
-1. Each requirement identifier is two to five uppercase letters, a hyphen, and three digits.
-2. Each entry holds contract requirement identifiers or one binding-local requirement identifier, not both.
-3. No object holds a member that the JSON Schema does not define.
+### Requirement: SRF-015 The traceability record holds the pin, the statuses, the badge and a corpus result
 
-#### Scenario: SRF-007.01 Entry with both kinds of identifier is invalid
+The traceability record SHALL conform to `openspec/traceability.schema.json` of the spec artifact version that the
+binding pins. It SHALL have `format` 2, `pin`, `operations`, `requirements` and `badge`. The member `pin` holds
+`archive` and `sha256`. It holds no version: `VERSION` of the archive that `sha256` fixes gives the version. The member `requirements` maps requirement identifiers to statuses. The record MAY
+have `corpus`, which holds `cases`, `failed` and `expected`.
 
-- **WHEN** a record entry holds a contract requirement identifier and a binding-local requirement identifier
+#### Scenario: SRF-015.01 Record without a pin is invalid
+
+- **WHEN** a record has no `pin` member
 - **THEN** the record does not conform to the JSON Schema
 
-#### Scenario: SRF-007.02 Scenario identifier is invalid
+#### Scenario: SRF-015.02 Record without a corpus result is valid
 
-- **WHEN** a record entry holds the scenario identifier `PRS-001.01`
-- **THEN** the record does not conform to the JSON Schema
+- **WHEN** a record has `format`, `pin`, `operations`, `requirements` and `badge`, and has no `corpus` member
+- **THEN** the record conforms to the JSON Schema
 
-#### Scenario: SRF-007.03 Spec artifact holds the JSON Schema
+### Requirement: SRF-016 Each requirement that a binding implements has a status in the record
 
-- **WHEN** the store builds the spec artifact
-- **THEN** the archive holds `openspec/traceability.schema.json`
+The member `requirements` SHALL hold one status for each requirement in the requirement index of the pinned version,
+and for no other identifier. A status is `implemented` or `not-implemented`. A requirement that an
+operation entry cites MUST have the status `implemented`.
+
+#### Scenario: SRF-016.01 Every binding requirement has a status
+
+- **WHEN** the index of the pinned version holds 100 requirements
+- **THEN** `requirements` holds 100 statuses
+
+#### Scenario: SRF-016.02 Requirement that the contract store implements has no status
+
+- **WHEN** `requirements` holds a status for `STO-053`, which the index does not hold
+- **THEN** the record is invalid
+
+#### Scenario: SRF-016.03 Cited requirement is implemented
+
+- **WHEN** an operation entry cites [PRS-001], and `requirements` gives `PRS-001` the status `not-implemented`
+- **THEN** the record is invalid
+
+### Requirement: SRF-017 The badge text states the version, the implemented share and the pass share
+
+`badge` SHALL be `<V> | <I>% implemented`, where V is `VERSION` of the pinned spec artifact. With `corpus`, it SHALL
+continue with ` | <P>% pass`, and with ` (<N> expected failures)` when `expected` is not empty. I is the share of
+statuses that are `implemented`, and 0 with no status. P is `cases - failed - expected` over `cases - expected`, and 100
+when that is 0. Each share rounds down to a whole percent.
+
+#### Scenario: SRF-017.01 Badge with both shares
+
+- **WHEN** a binding pins the spec artifact `0.8.0+oscal.1.2.3`, its record has 90 of 100 statuses `implemented`, and `corpus` with 200 cases, 2 failed
+  and 0 expected
+- **THEN** `badge` is `0.8.0+oscal.1.2.3 | 90% implemented | 99% pass`
+
+#### Scenario: SRF-017.02 Badge without a corpus result
+
+- **WHEN** a record has no `corpus` member
+- **THEN** `badge` ends after `% implemented`
+
+#### Scenario: SRF-017.03 Expected failures leave the pass share and stay visible
+
+- **WHEN** `corpus` has 200 cases, 0 failed and 4 expected
+- **THEN** the pass part of `badge` is `100% pass (4 expected failures)`
+
+#### Scenario: SRF-017.04 Rounding down
+
+- **WHEN** 99 of 100 statuses are `implemented`
+- **THEN** I is 99, and `badge` never shows 100% for a record that has a `not-implemented` status
+
+#### Scenario: SRF-017.05 Record without statuses
+
+- **WHEN** a record has no status
+- **THEN** I is 0, and the checker reports no division by zero
+
+### Requirement: SRF-018 A binding shows the sticker only when it meets the sticker conditions
+
+A binding that shows the sticker of `docs/sticker.md` MUST meet all of these conditions:
+
+1. The record passes the binding checker.
+2. If the record has `corpus`, `failed` lists each case that the binding fails in the pinned corpus and that is not an
+   expected failure. `expected` lists each expected conformance failure of the binding ([VER-007]).
+
+#### Scenario: SRF-018.01 Expected failure is listed
+
+- **WHEN** a binding fails one corpus case that its own record of expected failures lists
+- **THEN** `corpus.expected` holds the identifier of that case
+
+#### Scenario: SRF-018.02 Binding without a corpus result
+
+- **WHEN** a binding has no `corpus` member in its record
+- **THEN** the binding can show the sticker, and the badge has no pass part
+
+### Requirement: SRF-019 The corpus result names only cases of the pinned corpus
+
+`corpus.cases` SHALL be the number of cases in the corpus of the pinned spec artifact. `failed` and `expected` SHALL
+hold only identifiers of cases of that corpus, and no case more than once in the two arrays together.
+
+#### Scenario: SRF-019.01 Count of another corpus
+
+- **WHEN** `corpus.cases` is 360 and the pinned corpus has 370 cases
+- **THEN** the record is invalid
+
+#### Scenario: SRF-019.02 Identifier that is not a case
+
+- **WHEN** `corpus.failed` holds an identifier that is not a case of the pinned corpus
+- **THEN** the record is invalid
+
+#### Scenario: SRF-019.03 Case listed twice
+
+- **WHEN** a case is in `corpus.failed` and in `corpus.expected`
+- **THEN** the record is invalid

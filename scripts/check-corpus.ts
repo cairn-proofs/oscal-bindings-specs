@@ -7,7 +7,12 @@
  * 3. Each file under documents/ and elements/ has a case.
  * 4. A round-trip input is valid against the schema, its source hash matches, and its expected file is its canonical
  *    form (docs/canonical-json.md).
- * 5. A parse input fails as its category states: not JSON, not UTF-8, or not valid against the schema.
+ * 5. A parse input fails as its category states: not JSON, not UTF-8, not valid against the schema, or a JSON object
+ *    with a duplicate key (PRS-020). A case that cites PRS-020.01 or PRS-020.02 has an input that is valid JSON for a
+ *    reader that keeps one value, that has a duplicate key, and that conforms to the schema when it is read with the
+ *    last value. A case that cites PRS-023.01 or PRS-023.02 has an input that is valid JSON, that has a lone surrogate
+ *    escape and no duplicate key, and whose document, read with the lone surrogate kept, conforms to the schema and
+ *    meets the constraint manifest.
  * 6. A typed-parse, parse-file, assessment-period, or validate-element case has the precondition its category needs.
  * 7. A yaml-round-trip input reads with the reference YAML reader (scripts/yaml-reader.ts), and the canonical form of
  *    its JSON text is its expected file. A yaml-round-trip case that copies a source names the expected file of a JSON
@@ -17,7 +22,7 @@
  *    yaml-parse-typed case is checked as a parse-typed case is, with the reference YAML reader reading its input.
  * 9. Each cited requirement or scenario identifier names a heading in the specs.
  * 10. No case has a `known-defects` field, and the index has no `defect-twins` field. Each binding keeps its own
- *     expected failures (VER-006).
+ *     expected failures (STO-003).
  * 11. An `expected-max-failures` value is consistent with PRS-013: the case is a parse case, the value is an integer of
  *     1 or more and not less than `expected-min-failures`, an input whose root keys name one document type is not
  *     valid against the schema branch of that type, and an input with two or more root keys has no maximum.
@@ -53,14 +58,38 @@
  *     form of the input, so the body, the metadata, the OSCAL version, and the identifier that the facade reads come
  *     from a known document. With `expected-category`, the category is not-found, the form is `path`, and the input
  *     does not exist.
- * 17. A case field `expected-constraints` (CNS-020) applies to a parse, validate-element, or builder case. Its input
+ * 17. A case field `expected-constraints` (STO-014) applies to a parse, validate-element, or builder case. Its input
  *     conforms to the schema, and the reference evaluator (scripts/constraint-reference.ts) gives the failures that the
- *     field lists by `id`, once for each failure. A parse input that conforms to the schema, a validate-element input
+ *     field lists. Each item is an object with the strings `id` and `location` (CNS-024). The lists of pairs are equal
+ *     as multisets, so a pair that occurs more than once in the failures occurs as often in the field. A parse input that conforms to the schema, a validate-element input
  *     with `expected-valid` false that conforms to it, and a builder element that conforms to it and fails the manifest
  *     need the field. Each reportable entry of the constraint manifest has a case whose input fails it. No input that a
  *     case expects to be valid, and no element that a builder case expects, fails an entry.
+ * 18. A case field `expected-locations` (PRS-021, PRS-022, ELV-006) lists the Normalized Path (RFC 9535) of each fault of
+ *     the schema, with each repeat. A parse case with `expected-max-failures` whose input names one document type, and a
+ *     validate-element case whose input fails the schema, need the field. No other case has it, and no case has it with
+ *     `expected-constraints`. The number of items is not less than `expected-min-failures` and not more than
+ *     `expected-max-failures`. The list equals, as a multiset, the faults that the checker derives from the errors of the
+ *     validator of the root key (or of the element type): it drops the errors of a union branch that the object does not
+ *     select (PRS-014) and the errors with the keyword anyOf, oneOf or if, it counts one fault for each `required` error
+ *     and each `additionalProperties` error and one for each other node with an error, and it writes each location as a
+ *     Normalized Path. A location of an element starts with `$[0]`.
  *
- *   npm run corpus:check           check the corpus
+ * 19. Each pair `a>b` in `required-keys.json` is used by a JSON document in `documents/valid/` (STO-005): the key `b` is
+ *     a member of an object that is the value of the key `a`, or of an item of an array that is the value of `a`.
+ *
+ * 20. A resolve-import or resolve-link case (REF-001 to REF-014) has the fields of README, Operations, and one expected
+ *     result. Its `input` is valid against the schema and meets the constraint manifest. The reference resolver
+ *     (scripts/reference-resolver.ts) runs it with the resolver table of the case, and its result equals the expected
+ *     result: the category, the base URI and the canonical form of the target, or the resource of a link. For a
+ *     resolve-import case, the list of URIs that the resolver gets equals `expected-requests`. A case with no `yaml`
+ *     field runs with each value of the YAML flag, and the two results and the two request lists are equal. A target that
+ *     the case returns is valid against the schema and meets the constraint manifest. Each `input` of the table is a file
+ *     that the case uses. The `sha256` of a `source` matches the input. Only these two operations have the fields
+ *     `reference`, `base-uri`, `resolver`, `yaml`, `expected-base-uri` and `expected-requests`. `--write` writes the
+ *     `expected` file of a resolve-import case, unless a round-trip case owns it.
+ *
+ *   npm run corpus:check          check the corpus
  *   npm run corpus:write           regenerate each expected file, then check
  *   npm run corpus:self-test       run the self-tests of the rules
  */
@@ -68,12 +97,13 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
-import { Ajv, type ValidateFunction } from "ajv";
+import { Ajv, type ErrorObject, type ValidateFunction } from "ajv";
 
-import { canonicalize, normalizeDatetime } from "./canonical-json.js";
+import { assertNoDuplicateKeys, canonicalize, findLoneSurrogateEscape, normalizeDatetime, parseStrict } from "./canonical-json.js";
 import { addDatatypeFormats } from "./datatype-rules.js";
 import { CorpusConstraints, type EntryFailure } from "./corpus-constraints.js";
 import type { Entry } from "./constraints-lib.js";
+import { isUri, resolveReference, type Resolution, type ResolverTable } from "./reference-resolver.js";
 import { checkSchemaForReader, readYaml } from "./yaml-reader.js";
 
 const RELEASE = fs.readFileSync("VERSION", "utf8").trim().split("+oscal.")[1];
@@ -105,7 +135,10 @@ const OPERATIONS = [
   "build-hash",
   "build-rlink",
   "facade",
+  "resolve-import",
+  "resolve-link",
 ];
+const RESOLUTION_OPERATIONS = ["resolve-import", "resolve-link"];
 const BUILDERS = ["build-hash", "build-rlink", "build-resource"];
 const ARGUMENT_FIELDS: Record<string, string[]> = {
   "build-hash": ["value", "algorithm"],
@@ -128,9 +161,9 @@ export function inputFormAllowed(operation: string, form: string | undefined): b
   return form === undefined || (Object.hasOwn(INPUT_FORMS, operation) && INPUT_FORMS[operation].includes(form));
 }
 interface Expectations {
-  /** CNS-020: the failures equal the `expected-constraints` of the case, and each failed entry counts as covered. */
+  /** STO-014: the failures equal the `expected-constraints` of the case, and each failed entry counts as covered. */
   expectFailures: (c: Case, failures: EntryFailure[]) => void;
-  /** CNS-020: an input that the case expects to be valid fails no entry. */
+  /** STO-014: an input that the case expects to be valid fails no entry. */
   expectNone: (c: Case, failures: EntryFailure[]) => void;
 }
 function expectations(fail: (id: string, message: string) => void, covered: Set<number>): Expectations {
@@ -148,6 +181,12 @@ function expectations(fail: (id: string, message: string) => void, covered: Set<
 /** The element type that each builder makes (ELV-002). */
 const TYPE_OF: Record<string, string> = { "build-hash": "hash", "build-rlink": "back-matter-resource-rlink", "build-resource": "back-matter-resource" };
 const ID = /^[A-Z]{2,5}-\d{3}(?:\.\d{2})?$/;
+
+/** STO-014: an expected constraint failure, with the `id` of its entry and its location (CNS-024). */
+export interface ExpectedConstraint {
+  id: string;
+  location: string;
+}
 
 export interface Case {
   id: string;
@@ -177,7 +216,14 @@ export interface Case {
   };
   "expected-element"?: unknown;
   "expected-uuid"?: string;
-  "expected-constraints"?: string[];
+  "expected-constraints"?: ExpectedConstraint[];
+  "expected-locations"?: string[];
+  reference?: string;
+  "base-uri"?: string;
+  resolver?: ResolverTable;
+  yaml?: boolean;
+  "expected-base-uri"?: string | null;
+  "expected-requests"?: string[];
   requirements: string[];
   source?: { repository: string; commit: string; path: string; sha256: string };
   notes?: string;
@@ -204,18 +250,133 @@ const GENERATED_UUID = "0c6b8f1e-4a2d-4b7e-9c3f-5d6e7f8a9b0c";
 const sha256 = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
 
 const idOf = (id: string | null) => id ?? "(no id)";
-/** CNS-020: the `id` values of the failures equal the list of the case, with each repeat. Undefined when they are equal. */
-export function constraintMismatch(listed: string[] | undefined, failures: EntryFailure[]): string | undefined {
-  const got = failures.map((f) => idOf(f.id)).sort();
-  const want = [...(listed ?? [])].sort();
+/**
+ * STO-014: the pairs of `id` and location of the failures equal the list of the case, as multisets. Undefined when they
+ * are equal.
+ */
+export function constraintMismatch(listed: ExpectedConstraint[] | undefined, failures: EntryFailure[]): string | undefined {
+  const pairs = (items: Array<{ id: string; location: string }>) => items.map((x) => JSON.stringify([x.id, x.location])).sort();
+  const got = pairs(failures.map((f) => ({ id: idOf(f.id), location: f.location })));
+  const want = pairs(listed ?? []);
   if (JSON.stringify(got) === JSON.stringify(want)) return undefined;
-  return `expected-constraints is ${JSON.stringify(want)}, but the reference evaluator gives ${JSON.stringify(got)}`;
+  const show = (list: string[]) => JSON.stringify(list.map((x) => JSON.parse(x) as [string, string]).map(([id, location]) => ({ id, location })));
+  return `expected-constraints is ${show(want)}, but the reference evaluator gives ${show(got)}`;
 }
-/** CNS-020: a message for each reportable entry that no case fails. */
+/** STO-014: a message when `listed` is not a list of one or more objects with the strings `id` and `location`. */
+export function expectedConstraintsProblem(listed: unknown): string | undefined {
+  const isItem = (x: unknown) =>
+    typeof x === "object" && x !== null && !Array.isArray(x) && Object.keys(x).sort().join() === "id,location" && typeof (x as ExpectedConstraint).id === "string" && typeof (x as ExpectedConstraint).location === "string";
+  return Array.isArray(listed) && listed.length > 0 && listed.every(isItem) ? undefined : "expected-constraints is not a list of one or more objects with the strings id and location";
+}
+/** STO-014: a message for each reportable entry that no case fails. */
 export function uncoveredEntries(entries: Entry[], covered: Set<number>): string[] {
   return entries.flatMap((e, i) =>
     e.reportable && !covered.has(i) ? [`no case has an input that fails the reportable entry ${i} (${idOf(e.id)}, ${e.kind} on ${e.definition})`] : [],
   );
+}
+
+const isObject = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
+const decodePointerSegment = (raw: string) => raw.replaceAll("~1", "/").replaceAll("~0", "~");
+const pointerSegments = (pointer: string) => (pointer === "" ? [] : pointer.split("/").slice(1).map(decodePointerSegment));
+/** The node of `root` at an RFC 6901 JSON Pointer. */
+function nodeAt(root: unknown, pointer: string): unknown {
+  let node = root;
+  for (const segment of pointerSegments(pointer)) node = Array.isArray(node) ? node[Number(segment)] : isObject(node) ? node[segment] : undefined;
+  return node;
+}
+const NORMAL_ESCAPES: Record<string, string> = { "\\": "\\\\", "'": "\\'", "\b": "\\b", "\f": "\\f", "\n": "\\n", "\r": "\\r", "\t": "\\t" };
+/** The name segment of an RFC 9535 Normalized Path (Section 2.7): the escapes of its grammar. */
+const escapeName = (name: string) => name.replace(/[\\'\u0000-\u001f]/g, (ch) => NORMAL_ESCAPES[ch] ?? `\\u00${ch.charCodeAt(0).toString(16).padStart(2, "0")}`);
+/**
+ * PRS-021: the Normalized Path (RFC 9535) of the node that an Ajv `instancePath` names. `prefix` is `$` for a document and
+ * `$[0]` for an element, which CNS-024 wraps in an array. An array gives an index segment and an object a name segment.
+ */
+export function normalizedPath(pointer: string, root: unknown, prefix: string): string {
+  let out = prefix;
+  let node = root;
+  for (const segment of pointerSegments(pointer)) {
+    if (Array.isArray(node)) {
+      out += `[${Number(segment)}]`;
+      node = node[Number(segment)];
+    } else {
+      out += `['${escapeName(segment)}']`;
+      node = isObject(node) ? node[segment] : undefined;
+    }
+  }
+  return out;
+}
+const NORMALIZED_PATH = /^\$(?:\[(?:0|[1-9][0-9]*)\]|\['(?:[^'\\\u0000-\u001f]|\\[bfnrt'\\]|\\u00(?:0[0-7bdef]|1[0-9a-f]))*'\])*$/u;
+/** PRS-021: whether the text is a Normalized Path of RFC 9535, Section 2.7. */
+export const isNormalizedPath = (text: string) => NORMALIZED_PATH.test(text);
+/**
+ * PRS-021, PRS-022, ELV-006: the Normalized Path of each fault of the schema, from the errors of the validator of the
+ * root key or of the element type. The validator must keep the schema of each error (Ajv option `verbose`).
+ *
+ * 1. An object that holds the distinguishing property of exactly one branch of a union selects that branch (PRS-014). The
+ *    errors at that object from another branch are dropped. A property is distinguishing for a branch when only that
+ *    branch defines or requires it (STO-039).
+ * 2. An error with the keyword anyOf, oneOf or if only summarizes other errors, so it is dropped.
+ * 3. Each `required` error and each `additionalProperties` error is one fault, at the object. Each other node that has an
+ *    error is one fault.
+ */
+export function schemaFaults(errors: ErrorObject[], data: unknown, prefix: string): string[] {
+  const dropped = new Set<ErrorObject>();
+  for (const summary of errors) {
+    if (summary.keyword !== "anyOf" && summary.keyword !== "oneOf") continue;
+    const node = nodeAt(data, summary.instancePath);
+    if (!isObject(node) || !Array.isArray(summary.schema)) continue;
+    const defined = (summary.schema as Array<{ properties?: object; required?: string[] }>).map(
+      (branch) => new Set([...Object.keys(branch.properties ?? {}), ...(branch.required ?? [])]),
+    );
+    const holds = defined.map((names, k) => [...names].some((name) => name in node && defined.every((other, j) => j === k || !other.has(name))));
+    if (holds.filter(Boolean).length !== 1) continue;
+    const selected = holds.indexOf(true);
+    for (const error of errors) {
+      const branch = error.instancePath === summary.instancePath ? /(?:^|\/)(?:anyOf|oneOf)\/(\d+)\//.exec(error.schemaPath) : null;
+      if (branch && Number(branch[1]) !== selected) dropped.add(error);
+    }
+  }
+  const faults = new Map<string, string>();
+  for (const error of errors) {
+    if (dropped.has(error) || ["anyOf", "oneOf", "if"].includes(error.keyword)) continue;
+    const params = error.params as { missingProperty?: string; additionalProperty?: string };
+    const key =
+      error.keyword === "required" ? ["required", error.instancePath, params.missingProperty]
+      : error.keyword === "additionalProperties" ? ["additionalProperties", error.instancePath, params.additionalProperty]
+      : ["node", error.instancePath];
+    faults.set(JSON.stringify(key), error.instancePath);
+  }
+  return [...faults.values()].map((pointer) => normalizedPath(pointer, data, prefix)).sort();
+}
+/**
+ * PRS-022, ELV-006: the faults equal the list of the case, as multisets. Undefined when they are equal.
+ */
+export function locationsMismatch(listed: string[] | undefined, faults: string[]): string | undefined {
+  const want = [...(listed ?? [])].sort();
+  const got = [...faults].sort();
+  return JSON.stringify(want) === JSON.stringify(got) ? undefined : `expected-locations is ${JSON.stringify(want)}, but the faults of the schema are at ${JSON.stringify(got)}`;
+}
+/**
+ * PRS-021: the rules of `expected-locations` that need no validator. `needed` is true for a case that expects faults of
+ * the schema: a parse case with `expected-max-failures` whose input names one document type, or a validate-element case
+ * whose input fails the schema. Undefined when the case meets the rules.
+ */
+export function expectedLocationsProblem(
+  c: Pick<Case, "expected-locations" | "expected-constraints" | "expected-min-failures" | "expected-max-failures">,
+  needed: boolean,
+): string | undefined {
+  const listed: unknown = c["expected-locations"];
+  if (listed === undefined) return needed ? "the case expects faults of the schema and has no expected-locations" : undefined;
+  if (!needed)
+    return "expected-locations applies only to a parse case with expected-max-failures whose input names one document type, or a validate-element case whose input fails the schema";
+  if (!Array.isArray(listed) || listed.length === 0 || !listed.every((x) => typeof x === "string" && isNormalizedPath(x)))
+    return "expected-locations is not a list of one or more Normalized Paths (RFC 9535)";
+  if (c["expected-constraints"] !== undefined) return "a case that expects faults of the schema has no expected-constraints";
+  const min = c["expected-min-failures"];
+  const max = c["expected-max-failures"];
+  if (min !== undefined && listed.length < min) return `expected-locations has ${listed.length} items, fewer than expected-min-failures ${min}`;
+  if (max !== undefined && listed.length > max) return `expected-locations has ${listed.length} items, more than expected-max-failures ${max}`;
+  return undefined;
 }
 
 interface Instant {
@@ -321,17 +482,64 @@ export function keysPresent(value: unknown, keys: string[]): string[] {
   walk(value);
   return [...found];
 }
-/** A document that the corpus checks against the constraint manifest (CNS-020), and the failures that its case expects. */
+/** A document that the corpus checks against the constraint manifest (STO-014), and the failures that its case expects. */
 export interface DocumentInput {
   document: unknown;
-  /** The `id` values of the expected failures, with each repeat. Empty for a case that expects a valid document. */
-  expected: string[];
+  /** The expected failures, with each repeat. Empty for a case that expects a valid document. */
+  expected: ExpectedConstraint[];
+}
+
+/** Reads the JSON text of a `parse` input. Throws on a syntax error and on a duplicate key (PRS-020). */
+export function readJsonInput(text: string): unknown {
+  return parseStrict(text);
 }
 
 /**
+ * Why the input of a case that cites PRS-020.01 or PRS-020.02 does not isolate a duplicate key, or undefined when it
+ * does. The text is valid JSON for a reader that keeps one value, it has a duplicate key, and the document that the
+ * last value gives conforms to the schema. A binding that keeps one value then returns a document, and the case fails it.
+ */
+export function duplicateKeyCaseProblem(text: string, isValid: (document: unknown) => boolean): string | undefined {
+  let lastValue: unknown;
+  try {
+    lastValue = JSON.parse(text);
+  } catch {
+    return "the input is not valid JSON, so the parse error does not come from a duplicate key";
+  }
+  try {
+    assertNoDuplicateKeys(text);
+    return "the input has no duplicate key";
+  } catch {
+    // A duplicate key is the intended fault.
+  }
+  return isValid(lastValue) ? undefined : "the input is not valid against the schema when it is read with the last value, so a reader that keeps one value also reports a parse error";
+}
+
+/**
+ * Why the input of a case that cites PRS-023.01 or PRS-023.02 does not isolate a lone surrogate escape, or undefined
+ * when it does. The text is valid JSON, it has a lone surrogate escape and no duplicate key, and the document that
+ * plain `JSON.parse` returns is valid: it conforms to the schema and meets the constraint manifest. A binding that
+ * keeps the lone surrogate then returns a document, and the case fails it.
+ */
+export function loneSurrogateCaseProblem(text: string, isValid: (document: unknown) => boolean): string | undefined {
+  let document: unknown;
+  try {
+    document = JSON.parse(text);
+  } catch {
+    return "the input is not valid JSON, so the parse error does not come from a lone surrogate escape";
+  }
+  if (findLoneSurrogateEscape(text) === undefined) return "the input has no lone surrogate escape";
+  try {
+    assertNoDuplicateKeys(text);
+  } catch {
+    return "the input has a duplicate key, so a reader that keeps the lone surrogate also reports a parse error";
+  }
+  return isValid(document) ? undefined : "the input is not valid against the schema or the constraint manifest when the lone surrogate is kept, so a reader that keeps it also reports a parse error";
+}
+/**
  * The document of a case that the corpus checks against the constraint manifest, with the expected failures. The cases
- * are the round-trip, parse, parse-typed, facade, assessment-period, yaml-round-trip, and yaml-parse-typed cases whose
- * input conforms to the schema. Undefined for any other case, and for an input that cannot be read. `main()` and scripts/coverage-faults.ts
+ * are the round-trip, parse, parse-typed, facade, assessment-period, yaml-round-trip, yaml-parse-typed, resolve-import, and
+ * resolve-link cases whose input conforms to the schema. Undefined for any other case, and for an input that cannot be read. `main()` and scripts/coverage-faults.ts
  * both select the cases here, so they select the same cases.
  */
 export function documentInput(c: Case, validateDocument: ValidateFunction): DocumentInput | undefined {
@@ -341,7 +549,9 @@ export function documentInput(c: Case, validateDocument: ValidateFunction): Docu
     if (!fs.existsSync(file) || !fs.statSync(file).isFile()) return undefined;
     switch (c.operation) {
       case "round-trip":
-      case "parse-typed": {
+      case "parse-typed":
+      case "resolve-import":
+      case "resolve-link": {
         const document: unknown = JSON.parse(fs.readFileSync(file, "utf8"));
         return validateDocument(document) ? { document, expected: [] } : undefined;
       }
@@ -352,7 +562,7 @@ export function documentInput(c: Case, validateDocument: ValidateFunction): Docu
         return validateDocument(document) ? { document, expected: [] } : undefined;
       }
       case "parse": {
-        const document: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(fs.readFileSync(file)));
+        const document: unknown = readJsonInput(new TextDecoder("utf-8", { fatal: true }).decode(fs.readFileSync(file)));
         return validateDocument(document) ? { document, expected: c["expected-constraints"] ?? [] } : undefined;
       }
       case "yaml-round-trip":
@@ -384,10 +594,43 @@ export function loadSchema() {
     oneOf: { required?: string[] }[];
   };
   checkSchemaForReader(schema);
-  const ajv = new Ajv({ allErrors: true, strict: false });
+  // `verbose` keeps the schema of each error, which `schemaFaults` reads to find the branches of a union.
+  const ajv = new Ajv({ allErrors: true, strict: false, verbose: true });
   addDatatypeFormats(ajv);
   ajv.addSchema(schema);
   return { schema, ajv, validateDocument: ajv.getSchema(schema.$id) as ValidateFunction };
+}
+
+/** The validator of each document type, by root key (PRS-013): each required key of a root `oneOf` branch, other than `$schema`. */
+export function rootKeyBranches(schema: { $id: string; oneOf: { required?: string[] }[] }, ajv: Ajv): Map<string, ValidateFunction> {
+  const branchOfRootKey = new Map<string, ValidateFunction>();
+  schema.oneOf.forEach((branch, i) => {
+    const validate = ajv.getSchema(`${schema.$id}#/oneOf/${i}`) as ValidateFunction;
+    for (const key of branch.required ?? []) if (key !== "$schema") branchOfRootKey.set(key, validate);
+  });
+  return branchOfRootKey;
+}
+
+/** The pairs `a>b` that the documents use (check 19, STO-005). The key `b` is a member of the value of `a`, or of an item of it. */
+export function keyPairs(documents: unknown[]): Set<string> {
+  const pairs = new Set<string>();
+  const walk = (key: string, value: unknown) => {
+    for (const item of Array.isArray(value) ? value : [value]) {
+      if (typeof item !== "object" || item === null || Array.isArray(item)) continue;
+      for (const [member, child] of Object.entries(item)) {
+        pairs.add(`${key}>${member}`);
+        walk(member, child);
+      }
+    }
+  };
+  for (const document of documents) walk("$", document);
+  return pairs;
+}
+
+/** The pairs of required-keys.json that no document uses (check 19, STO-005). */
+export function unusedKeyPairs(required: string[], documents: unknown[]): string[] {
+  const used = keyPairs(documents);
+  return required.filter((pair) => !used.has(pair));
 }
 
 /** The cases of the case index of the release. */
@@ -434,7 +677,7 @@ function corpusFiles(): string[] {
 
 /** The checks of a builder case (check 14). The validators come from the schema. */
 function checkBuilderFactory(constraints: CorpusConstraints, { expectFailures, expectNone }: Expectations, fail: (id: string, message: string) => void) {
-  // CNS-020: the failures of the element of a builder case against the constraint manifest, or none when it is not valid.
+  // STO-014: the failures of the element of a builder case against the constraint manifest, or none when it is not valid.
   const manifestFailures = (type: string, element: unknown, valid: boolean): EntryFailure[] => (valid ? constraints.ofElement(type, element) : []);
   return (c: Case, v: { validateResource: ValidateFunction; validateRlink: ValidateFunction; validateHash: ValidateFunction }) => {
     const category = c["expected-category"];
@@ -503,7 +746,7 @@ function checkBuilderFactory(constraints: CorpusConstraints, { expectFailures, e
       return;
     }
     if (category !== "builder-error") fail(c.id, `a ${c.operation} case has the category builder-error`);
-    // CNS-020: an element that conforms to the schema and fails the manifest is invalid input (BMB-005), and the case lists the failures.
+    // STO-014: an element that conforms to the schema and fails the manifest is invalid input (BMB-005), and the case lists the failures.
     if (failures.length > 0 || c["expected-constraints"] !== undefined) expectFailures(c, failures);
     if (c.operation !== "build-resource") {
       if (valid && failures.length === 0) fail(c.id, "the element is valid and meets the constraint manifest, so the builder reports no error");
@@ -520,18 +763,100 @@ function compareElement(c: Case, element: unknown, expected: unknown, fail: (id:
     fail(c.id, `expected-element is not the element that the arguments give: ${JSON.stringify(element)}`);
 }
 
-/** The failure for binding-specific data in the corpus index (VER-006), or undefined. */
+/** The failure for binding-specific data in the corpus index (STO-003), or undefined. */
 export function indexBindingData(index: object): string | undefined {
   return Object.hasOwn(index, "defect-twins")
-    ? "the index has a defect-twins field. Each binding keeps its own expected failures (VER-006)."
+    ? "the index has a defect-twins field. Each binding keeps its own expected failures (STO-003)."
     : undefined;
 }
 
-/** The failure for binding-specific data in a corpus case (VER-006), or undefined. */
+/** The failure for binding-specific data in a corpus case (STO-003), or undefined. */
 export function caseBindingData(c: object): string | undefined {
   return Object.hasOwn(c, "known-defects")
-    ? "the case has a known-defects field. Each binding keeps its own expected failures (VER-006)."
+    ? "the case has a known-defects field. Each binding keeps its own expected failures (STO-003)."
     : undefined;
+}
+
+const RESOLUTION_FIELDS = ["reference", "base-uri", "resolver", "yaml", "expected-base-uri", "expected-requests"] as const;
+/** The `input` of each entry of a resolver table (README, Operations). An entry with a category has none. */
+export function tableInputs(resolver: unknown): string[] {
+  return isObject(resolver) ? Object.values(resolver).flatMap((entry) => (isObject(entry) && typeof entry.input === "string" ? [entry.input] : [])) : [];
+}
+/** REF-001: a message when the resolver table of a case is not a table, or undefined. */
+export function resolverTableProblem(resolver: unknown): string | undefined {
+  if (!isObject(resolver)) return "resolver is not an object";
+  for (const [uri, entry] of Object.entries(resolver)) {
+    if (!isUri(uri) || uri.includes("#")) return `the key ${JSON.stringify(uri)} of resolver is not an absolute URI with no fragment`;
+    if (!isObject(entry)) return `the entry of ${uri} is not an object`;
+    const keys = Object.keys(entry).sort().join();
+    if (keys === "category") {
+      if (entry.category !== "not-found" && entry.category !== "read-error") return `the category of ${uri} is not not-found or read-error`;
+    } else if (keys === "input" || keys === "input,retrieval-uri") {
+      if (typeof entry.input !== "string" || (entry["retrieval-uri"] !== undefined && typeof entry["retrieval-uri"] !== "string"))
+        return `the input and the retrieval-uri of ${uri} are not strings`;
+    } else return `the entry of ${uri} has the fields ${keys}, and not input, input and retrieval-uri, or category`;
+  }
+  return undefined;
+}
+/**
+ * The rules of the fields of a case that need no resolver (README, Operations): the new fields belong to a resolve-import
+ * or resolve-link case only, and each of the two operations has its fields and exactly one expected result. Undefined
+ * when the case meets the rules.
+ */
+export function resolutionCaseProblem(c: Case): string | undefined {
+  if (!RESOLUTION_OPERATIONS.includes(c.operation)) {
+    const present = RESOLUTION_FIELDS.filter((name) => c[name] !== undefined);
+    return present.length ? `a ${c.operation} case has no ${present.join(", ")}: only a resolve-import or resolve-link case has them` : undefined;
+  }
+  const link = c.operation === "resolve-link";
+  const results = link ? [c["expected-element"], c["expected-category"]] : [c.expected, c["expected-category"]];
+  if (typeof c.reference !== "string" || !isNormalizedPath(c.reference)) return "reference is not a Normalized Path (RFC 9535)";
+  if (c.reference.endsWith("['href']") === link) return `reference is ${link ? "the href of an import: a resolve-link case names a link" : "not an href: a resolve-import case names the href of an import"}`;
+  if (c.yaml !== undefined && typeof c.yaml !== "boolean") return "yaml is not true or false";
+  if (results.filter((x) => x !== undefined).length !== 1) return `a ${c.operation} case needs exactly one of ${link ? "expected-element" : "expected"} and expected-category`;
+  if (link) {
+    const extra = (["base-uri", "resolver", "expected-base-uri", "expected-requests", "expected"] as const).filter((name) => c[name] !== undefined);
+    return extra.length ? `a resolve-link case has no ${extra.join(", ")}: it reads no target` : undefined;
+  }
+  if (c["expected-element"] !== undefined) return "a resolve-import case has no expected-element";
+  if (c["base-uri"] !== undefined && typeof c["base-uri"] !== "string") return "base-uri is not a string";
+  const table = resolverTableProblem(c.resolver);
+  if (table) return table;
+  const requests = c["expected-requests"];
+  if (!Array.isArray(requests) || !requests.every((x) => typeof x === "string")) return "expected-requests is not a list of strings";
+  if (c.expected !== undefined) {
+    if (!Object.hasOwn(c, "expected-base-uri") || (c["expected-base-uri"] !== null && typeof c["expected-base-uri"] !== "string")) return "a case with expected has expected-base-uri, a string or null";
+  } else if (c["expected-base-uri"] !== undefined) return "a case with expected-category has no expected-base-uri";
+  return undefined;
+}
+/** The part of a resolution that two runs with the two values of the YAML flag must share, and that a case states. */
+function resolutionSummary(r: Resolution): unknown {
+  if (r.kind === "error") return [r.category, r.requests];
+  if (r.kind === "import") return ["import", canonicalize(r.json), r.baseUri, r.requests];
+  return ["link", canonicalize(JSON.stringify(r.resource)), r.requests];
+}
+/** REF-006, REF-009: a message when a case with no `yaml` field gives another result for the other value of the YAML flag. */
+export function yamlRunsDifference(withoutYaml: Resolution, withYaml: Resolution): string | undefined {
+  return JSON.stringify(resolutionSummary(withoutYaml)) === JSON.stringify(resolutionSummary(withYaml))
+    ? undefined
+    : "the results differ for the two values of the YAML flag, so the case needs a yaml field";
+}
+/** A message when the resolution differs from the expected result of the case, or undefined. The expected file is not read. */
+export function resolutionMismatch(c: Case, r: Resolution): string | undefined {
+  if (c.operation === "resolve-import" && JSON.stringify(c["expected-requests"]) !== JSON.stringify(r.requests))
+    return `expected-requests is ${JSON.stringify(c["expected-requests"])}, but the resolver gets ${JSON.stringify(r.requests)}`;
+  if (c["expected-category"] !== undefined)
+    return r.kind === "error" && r.category === c["expected-category"] ? undefined : `expected-category is ${c["expected-category"]}, but the resolution is ${r.kind === "error" ? `${r.category} (${r.message})` : r.kind}`;
+  if (r.kind === "error") return `the resolution is the category ${r.category} (${r.message}), and the case expects a result`;
+  if (r.kind === "link")
+    return canonicalize(JSON.stringify(r.resource)) === canonicalize(JSON.stringify(c["expected-element"])) ? undefined : `expected-element is not the resource that the link names: ${JSON.stringify(r.resource)}`;
+  return c["expected-base-uri"] === r.baseUri ? undefined : `expected-base-uri is ${JSON.stringify(c["expected-base-uri"])}, but the base URI of the target is ${JSON.stringify(r.baseUri)}`;
+}
+/** True when a case of `operation` can have `expected-element`: a builder case, and a resolve-link case. */
+export const expectedElementAllowed = (operation: string) => BUILDERS.includes(operation) || operation === "resolve-link";
+/** A message when the `sha256` of a `source` is not the digest of the bytes, or undefined. */
+export function sourceMismatch(source: NonNullable<Case["source"]>, bytes: Buffer): string | undefined {
+  return sha256(bytes) === source.sha256 ? undefined : "input sha256 does not match the source sha256";
 }
 
 function main(write: boolean): number {
@@ -543,17 +868,17 @@ function main(write: boolean): number {
   const checkBuilder = checkBuilderFactory(constraints, { expectFailures, expectNone }, fail);
 
   const { schema, ajv, validateDocument } = loadSchema();
-  // The root keys of PRS-013: each required key of a root `oneOf` branch, other than `$schema`, selects that branch.
-  const branchOfRootKey = new Map<string, ValidateFunction>();
-  schema.oneOf.forEach((branch, i) => {
-    const validate = ajv.getSchema(`${schema.$id}#/oneOf/${i}`) as ValidateFunction;
-    for (const key of branch.required ?? []) if (key !== "$schema") branchOfRootKey.set(key, validate);
-  });
+  // The root keys of PRS-013 select the branch of their document type.
+  const branchOfRootKey = rootKeyBranches(schema, ajv);
   if ([...branchOfRootKey.keys()].sort().join() !== [...DOCUMENT_TYPES].sort().join())
     fail(SCHEMA, "the root keys of the oneOf branches are not the eight document types");
+  const manifest = JSON.parse(fs.readFileSync(`manifest/${RELEASE}/names.json`, "utf8")) as { types: { name: string; kind: string; sites: string[] }[] };
+  // The schema of an element type of kind single-or-many is the property that holds one item or a list (CNS-023).
   const elementValidator = (type: string): ValidateFunction | undefined => {
     const keys = Object.keys(schema.definitions).filter((key) => key.split(":")[1] === type);
-    return keys.length === 1 ? ajv.getSchema(`${schema.$id}#/definitions/${keys[0]}`) : undefined;
+    if (keys.length === 1) return ajv.getSchema(`${schema.$id}#/definitions/${keys[0]}`);
+    const many = manifest.types.filter((t) => t.kind === "single-or-many" && kebab(t.name) === type);
+    return many.length === 1 && many[0].sites.length === 1 ? ajv.getSchema(`${schema.$id}${many[0].sites[0]}`) : undefined;
   };
 
   // The rlink and resource have no top-level definition. They are item schemas of the back-matter definition.
@@ -564,7 +889,6 @@ function main(write: boolean): number {
   if (!validateResource || !validateRlink || !validateHash) fail(SCHEMA, "the hash, rlink, or resource schema is missing");
 
   // The element-type names of ELV-002: one for each type of the naming manifest, in code-point order.
-  const manifest = JSON.parse(fs.readFileSync(`manifest/${RELEASE}/names.json`, "utf8")) as { types: { name: string }[] };
   const typeNames = new Map<string, string>();
   for (const { name } of manifest.types) {
     const elementType = kebab(name);
@@ -591,8 +915,15 @@ function main(write: boolean): number {
   const keysDocument = fs.readFileSync("docs/back-matter-keys.md", "utf8");
   for (const value of [KEY_NAMESPACE_URL, KEY_NAMESPACE])
     if (!keysDocument.includes(value)) fail("docs/back-matter-keys.md", `the document does not contain ${value}`);
+  // Check 18: the rules of `expected-locations`, and the list against the faults that the checker derives.
+  const checkLocations = (c: Case, needed: boolean, faults?: string[]) => {
+    const problem = expectedLocationsProblem(c, needed);
+    if (problem) return fail(c.id, problem);
+    const mismatch = needed && faults ? locationsMismatch(c["expected-locations"], faults) : undefined;
+    if (mismatch) fail(c.id, mismatch);
+  };
   const ids = specIdentifiers();
-  const jsonExpected = new Set(index.cases.filter((c) => c.operation === "round-trip").map((c) => c.expected));
+  const jsonExpected =new Set(index.cases.filter((c) => c.operation === "round-trip").map((c) => c.expected));
   const seen = new Set<string>();
   const used = new Set<string>();
   const covered = new Set<string>();
@@ -621,9 +952,11 @@ function main(write: boolean): number {
       covered.add(category);
     }
     const isBuilder = BUILDERS.includes(c.operation);
+    const resolutionProblem = resolutionCaseProblem(c);
+    if (resolutionProblem) fail(c.id, resolutionProblem);
     if (!isBuilder) {
       if (c.arguments !== undefined) fail(c.id, "only a builder case has arguments");
-      if (c["expected-element"] !== undefined) fail(c.id, "only a builder case has expected-element");
+      if (!RESOLUTION_OPERATIONS.includes(c.operation) && c["expected-element"] !== undefined && !expectedElementAllowed(c.operation)) fail(c.id, "only a builder case or a resolve-link case has expected-element");
     }
     if (c.operation !== "build-resource" && c["expected-uuid"] !== undefined)
       fail(c.id, "only a build-resource case has expected-uuid");
@@ -631,9 +964,11 @@ function main(write: boolean): number {
     if (listed !== undefined) {
       if (c.operation !== "parse" && c.operation !== "validate-element" && !isBuilder)
         fail(c.id, "expected-constraints applies only to a parse, validate-element, or builder case");
-      if (!Array.isArray(listed) || listed.length === 0 || listed.some((x) => typeof x !== "string"))
-        fail(c.id, "expected-constraints is not a list of one or more identifiers");
+      const problem = expectedConstraintsProblem(listed);
+      if (problem) fail(c.id, problem);
     }
+    if (c["expected-locations"] !== undefined && c.operation !== "parse" && c.operation !== "validate-element")
+      fail(c.id, "expected-locations applies only to a parse or validate-element case");
     if (isBuilder) {
       if (validateResource && validateRlink && validateHash) checkBuilder(c, { validateResource, validateRlink, validateHash });
       continue;
@@ -705,31 +1040,47 @@ function main(write: boolean): number {
           text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
         } catch {
           if (c["input-form"] !== "bytes") fail(c.id, 'input is not UTF-8, so input-form must be "bytes"');
+          checkLocations(c, false);
           break;
+        }
+        if (c.requirements.some((r) => r === "PRS-020.01" || r === "PRS-020.02")) {
+          const problem = duplicateKeyCaseProblem(text, (document) => validateDocument(document) as boolean);
+          if (problem !== undefined) fail(c.id, problem);
+        }
+        if (c.requirements.some((r) => r === "PRS-023.01" || r === "PRS-023.02")) {
+          const problem = loneSurrogateCaseProblem(text, (document) => (validateDocument(document) as boolean) && constraints.ofDocument(document).length === 0);
+          if (problem !== undefined) fail(c.id, problem);
         }
         let doc: unknown;
         try {
-          doc = JSON.parse(text);
+          doc = readJsonInput(text);
         } catch {
+          checkLocations(c, false);
           break;
         }
         const parsed = documentInput(c, validateDocument);
         if (parsed) {
           if (c["expected-constraints"] === undefined) fail(c.id, "input is valid against the schema and the case has no expected-constraints, so parsing it is not an error");
           else expectFailures(c, constraints.ofDocument(parsed.document));
+          checkLocations(c, false);
           break;
         }
         if (c["expected-constraints"] !== undefined) fail(c.id, "the input does not conform to the schema, so the case has no expected-constraints");
         const min = c["expected-min-failures"];
         if (min !== undefined && (validateDocument.errors?.length ?? 0) < min)
           fail(c.id, `the schema reports ${validateDocument.errors?.length} failures, fewer than ${min}`);
+        // PRS-021, PRS-022: an input that names one document type has faults of that type, and the case lists their locations.
+        let faults: string[] | undefined;
         if (max !== undefined && doc !== null && typeof doc === "object" && !Array.isArray(doc)) {
           const rootKeys = Object.keys(doc).filter((key) => branchOfRootKey.has(key));
           const branch = branchOfRootKey.get(rootKeys[0]);
           if (rootKeys.length >= 2) fail(c.id, "the input has two or more root keys, so PRS-013 sets no maximum");
-          else if (branch !== undefined && branch(doc))
-            fail(c.id, `the input is valid against the ${rootKeys[0]} branch, so its fault is not in that type`);
+          else if (branch !== undefined) {
+            if (branch(doc)) fail(c.id, `the input is valid against the ${rootKeys[0]} branch, so its fault is not in that type`);
+            else faults = schemaFaults(branch.errors ?? [], doc, "$");
+          }
         }
+        checkLocations(c, faults !== undefined, faults);
         break;
       }
       case "parse-typed": {
@@ -804,10 +1155,12 @@ function main(write: boolean): number {
         const validate = elementValidator(c["element-type"] ?? "");
         if (category === "unknown-element-type") {
           if (validate) fail(c.id, `element type "${c["element-type"]}" exists`);
+          checkLocations(c, false);
           break;
         }
         if (!validate) {
           fail(c.id, `element type "${c["element-type"]}" has no unique schema definition`);
+          checkLocations(c, false);
           break;
         }
         const element: unknown = JSON.parse(fs.readFileSync(inputPath, "utf8"));
@@ -815,11 +1168,16 @@ function main(write: boolean): number {
         if (!valid) {
           if (c["expected-valid"] !== false) fail(c.id, `the schema reports valid=false, not ${c["expected-valid"]}: ${ajv.errorsText(validate.errors)}`);
           if (c["expected-constraints"] !== undefined) fail(c.id, "the input does not conform to the schema, so the case has no expected-constraints");
-        } else if (c["expected-valid"] === true) {
-          if (c["expected-constraints"] !== undefined) fail(c.id, "expected-valid is true, so the case has no expected-constraints");
-          expectNone(c, constraints.ofElement(c["element-type"] ?? "", element));
-        } else if (c["expected-constraints"] === undefined) fail(c.id, "the schema reports valid=true, not false, and the case has no expected-constraints");
-        else expectFailures(c, constraints.ofElement(c["element-type"] ?? "", element));
+          // ELV-006: the location of a fault of an element starts with `$[0]`, as CNS-024 wraps the element in an array.
+          checkLocations(c, c["expected-valid"] === false, schemaFaults(validate.errors ?? [], element, "$[0]"));
+        } else {
+          checkLocations(c, false);
+          if (c["expected-valid"] === true) {
+            if (c["expected-constraints"] !== undefined) fail(c.id, "expected-valid is true, so the case has no expected-constraints");
+            expectNone(c, constraints.ofElement(c["element-type"] ?? "", element));
+          } else if (c["expected-constraints"] === undefined) fail(c.id, "the schema reports valid=true, not false, and the case has no expected-constraints");
+          else expectFailures(c, constraints.ofElement(c["element-type"] ?? "", element));
+        }
         break;
       }
       case "yaml-round-trip": {
@@ -868,6 +1226,53 @@ function main(write: boolean): number {
         if (mismatch) fail(c.id, mismatch);
         break;
       }
+      case "resolve-import":
+      case "resolve-link": {
+        if (resolutionProblem) break;
+        const input = documentInput(c, validateDocument);
+        if (!input) {
+          fail(c.id, fs.statSync(inputPath).isFile() ? `input is not valid: ${ajv.errorsText(validateDocument.errors)}` : `input ${c.input} is not a file`);
+          break;
+        }
+        expectNone(c, constraints.ofDocument(input.document));
+        if (c.source) {
+          const problem = sourceMismatch(c.source, fs.readFileSync(inputPath));
+          if (problem) fail(c.id, problem);
+        }
+        for (const file of tableInputs(c.resolver)) {
+          used.add(file);
+          if (!fs.existsSync(path.join(ROOT, file))) fail(c.id, `the resolver table names ${file}, which does not exist`);
+        }
+        // A case with no yaml field runs with both values of the flag, and the runs must agree.
+        const runs: Resolution[] = [];
+        try {
+          for (const yaml of c.yaml === undefined ? [false, true] : [c.yaml])
+            runs.push(resolveReference(input.document, c.reference as string, c["base-uri"], c.resolver as ResolverTable, yaml));
+        } catch (error) {
+          fail(c.id, `the reference resolver cannot run the case: ${(error as Error).message}`);
+          break;
+        }
+        if (runs.length === 2) {
+          const difference = yamlRunsDifference(runs[0], runs[1]);
+          if (difference) fail(c.id, difference);
+        }
+        const resolution = runs[0];
+        const mismatch = resolutionMismatch(c, resolution);
+        if (mismatch) fail(c.id, mismatch);
+        if (resolution.kind === "import" && c.expected !== undefined) {
+          expectNone(c, constraints.ofDocument(resolution.target));
+          used.add(c.expected);
+          const canonical = canonicalize(resolution.json);
+          const expectedPath = path.join(ROOT, c.expected);
+          if (write && !jsonExpected.has(c.expected)) {
+            fs.mkdirSync(path.dirname(expectedPath), { recursive: true });
+            fs.writeFileSync(expectedPath, canonical);
+          }
+          if (!fs.existsSync(expectedPath) || fs.readFileSync(expectedPath, "utf8") !== canonical)
+            fail(c.id, `${c.expected} is not the canonical form of the target. Run \`npm run corpus:write\`.`);
+        }
+        break;
+      }
       case "yaml-parse": {
         const result = readYaml(fs.readFileSync(inputPath), validateDocument);
         if (result.ok) {
@@ -893,6 +1298,13 @@ function main(write: boolean): number {
     if (!used.has(file)) fail(file, "no case uses this file");
   }
   for (const message of uncoveredEntries(constraints.entries, coveredEntries)) fail("cases.json", message);
+  // Check 19 (STO-005).
+  const validDocuments = corpusFiles()
+    .filter((file) => file.startsWith("documents/valid/") && file.endsWith(".json"))
+    .map((file) => JSON.parse(fs.readFileSync(`${ROOT}/${file}`, "utf8")) as unknown);
+  const required = (JSON.parse(fs.readFileSync(`${ROOT}/required-keys.json`, "utf8")) as { pairs: string[] }).pairs;
+  for (const pair of unusedKeyPairs(required, validDocuments))
+    fail("required-keys.json", `no JSON document in documents/valid/ uses the key pair ${pair} (STO-005)`);
 
   for (const failure of failures) console.error(failure);
   console.log(
@@ -903,14 +1315,115 @@ function main(write: boolean): number {
   return failures.length ? 1 : 0;
 }
 
-/** The rule scenarios of check 17 (CNS-020). They run the reference evaluator on documents made for the test. */
+/** The self-tests of check 20: the fields of a resolve-import or resolve-link case, and the comparison with its resolution. */
+function resolutionSelfTests(): Array<[string, () => boolean | string]> {
+  const uri = "https://example.org/c/catalog.json";
+  const base = { id: "t", requirements: [] as string[] };
+  const imp = (more: Partial<Case> = {}): Case => ({
+    ...base,
+    operation: "resolve-import",
+    input: "documents/resolution/profile.json",
+    reference: "$['profile']['imports'][0]['href']",
+    "base-uri": "https://example.org/p/profile.json",
+    resolver: { [uri]: { input: "documents/valid/catalog.json" } },
+    "expected-requests": [uri],
+    "expected-category": "not-found",
+    ...more,
+  });
+  const link = (more: Partial<Case> = {}): Case => ({ ...base, operation: "resolve-link", input: "documents/valid/catalog.json", reference: "$['catalog']['metadata']['links'][0]", "expected-category": "access-error", ...more });
+  const problem = (c: Case) => resolutionCaseProblem(c) !== undefined;
+  const fine = (c: Case) => resolutionCaseProblem(c) === undefined || String(resolutionCaseProblem(c));
+  const { "expected-category": _category, ...importWithoutCategory } = imp();
+  const error = (category: "not-found" | "reference-error", requests: string[] = []): Resolution => ({ kind: "error", category, message: "m", requests });
+  const target = (baseUri: string | null, requests: string[] = []): Resolution => ({ kind: "import", target: {}, json: "{}", baseUri, requests });
+  return [
+    ["resolution: resolve-import and resolve-link are operations, and have no input-form", () => ["resolve-import", "resolve-link"].every((o) => OPERATIONS.includes(o) && inputFormAllowed(o, undefined) && !inputFormAllowed(o, "bytes") && !inputFormAllowed(o, "path"))],
+    ["resolution: a case with the fields of each operation meets the rules", () => fine(imp()) === true && fine(link()) === true],
+    ["resolution: a case of another operation with a resolution field fails, and the yaml field is one of them", () =>
+      RESOLUTION_FIELDS.every((name) => problem({ ...base, operation: "parse", input: "x", [name]: name === "yaml" ? true : "x" } as Case)) && !problem({ ...base, operation: "parse", input: "x" })],
+    ["resolution: a reference that is not a Normalized Path, or that names the wrong node, fails", () =>
+      problem(imp({ reference: "$.profile.imports[0].href" })) && problem(imp({ reference: "$['profile']['imports'][0]" })) && problem(link({ reference: "$['catalog']['metadata']['links'][0]['href']" })) && problem(imp({ reference: undefined }))],
+    ["resolution: a yaml field that is not true or false fails", () => problem(imp({ yaml: "yes" as unknown as boolean })) && !problem(imp({ yaml: false })) && !problem(imp({ yaml: true })) && !problem(link({ yaml: true }))],
+    ["resolution: a resolve-import case needs exactly one of expected and expected-category, and expected-requests", () =>
+      problem(importWithoutCategory as Case) && problem(imp({ expected: "expected/x.json", "expected-base-uri": null })) && problem(imp({ "expected-requests": undefined })) && problem(imp({ "expected-requests": [1 as unknown as string] }))],
+    ["resolution: expected needs expected-base-uri, a string or null, and a category has none", () => {
+      const { "expected-category": _c, ...rest } = imp();
+      const expected = { ...rest, expected: "expected/x.json" } as Case;
+      return !problem({ ...expected, "expected-base-uri": null }) && !problem({ ...expected, "expected-base-uri": "https://example.org/x" }) && problem(expected) && problem({ ...expected, "expected-base-uri": 1 as unknown as string }) && problem(imp({ "expected-base-uri": null }));
+    }],
+    ["resolution: a resolve-import case has no expected-element, and a base-uri that is a string", () => problem(imp({ "expected-element": {} })) && problem(imp({ "base-uri": 1 as unknown as string })) && !problem(imp({ "base-uri": undefined }))],
+    ["resolution: a resolve-link case has no field that reads a target", () =>
+      problem(link({ resolver: {} })) && problem(link({ "base-uri": "https://example.org/" })) && problem(link({ "expected-requests": [] })) && problem(link({ "expected-base-uri": null })) && problem(link({ expected: "expected/x.json" })) && problem(link({ "expected-category": undefined }))],
+    ["resolution: a resolve-link case can have expected-element, and a case of another operation cannot", () =>
+      !problem(link({ "expected-category": undefined, "expected-element": { uuid: "u" } })) && problem(link({ "expected-element": {} })) && expectedElementAllowed("resolve-link") && expectedElementAllowed("build-hash") && !expectedElementAllowed("parse") && !expectedElementAllowed("resolve-import")],
+    ["resolution: a resolver table has absolute URIs with no fragment, and an entry with input or a category", () =>
+      resolverTableProblem({ [uri]: { input: "a.json" }, "https://example.org/b": { input: "a.json", "retrieval-uri": "https://example.org/c" }, "https://example.org/d": { category: "read-error" } }) === undefined &&
+      resolverTableProblem({ "catalog.json": { input: "a.json" } }) !== undefined && resolverTableProblem({ [`${uri}#x`]: { input: "a.json" } }) !== undefined &&
+      resolverTableProblem({ [uri]: { category: "limit-exceeded" } }) !== undefined && resolverTableProblem({ [uri]: { input: "a.json", category: "not-found" } }) !== undefined &&
+      resolverTableProblem({ [uri]: { input: 1 } }) !== undefined && resolverTableProblem({ [uri]: "a.json" }) !== undefined && resolverTableProblem([]) !== undefined && resolverTableProblem(undefined) !== undefined],
+    ["resolution: each input of a resolver table is a file that the case uses", () =>
+      tableInputs({ a: { input: "x.json" }, b: { category: "not-found" }, c: { input: "y.json", "retrieval-uri": "z" } }).join() === "x.json,y.json" && tableInputs(undefined).length === 0],
+    ["resolution: the runs for the two values of the YAML flag must agree in category, target, base URI and requests", () =>
+      yamlRunsDifference(error("not-found"), error("not-found")) === undefined && yamlRunsDifference(error("not-found"), error("reference-error")) !== undefined &&
+      yamlRunsDifference(error("not-found", [uri]), error("not-found")) !== undefined && yamlRunsDifference(target(uri, [uri]), target(uri, [uri])) === undefined &&
+      yamlRunsDifference(target(uri), target(null)) !== undefined && yamlRunsDifference(target(uri), error("not-found")) !== undefined],
+    ["resolution: the category, the requests and the base URI of the case must equal the resolution", () => {
+      const c = (more: Partial<Case>) => imp({ "expected-category": undefined, ...more });
+      return (
+        resolutionMismatch(imp(), error("not-found", [uri])) === undefined && resolutionMismatch(imp(), error("reference-error", [uri])) !== undefined &&
+        resolutionMismatch(imp(), error("not-found")) !== undefined && resolutionMismatch(imp(), target(uri, [uri])) !== undefined &&
+        resolutionMismatch(c({ expected: "e", "expected-base-uri": uri }), target(uri, [uri])) === undefined && resolutionMismatch(c({ expected: "e", "expected-base-uri": null }), target(null, [uri])) === undefined &&
+        resolutionMismatch(c({ expected: "e", "expected-base-uri": null }), target(uri, [uri])) !== undefined && resolutionMismatch(c({ expected: "e", "expected-base-uri": uri }), error("not-found", [uri])) !== undefined
+      );
+    }],
+    ["resolution: the resource of a link equals expected-element, with the keys in any order", () => {
+      const resource = { uuid: "u", title: "t" };
+      const hit: Resolution = { kind: "link", resource, requests: [] };
+      return (
+        resolutionMismatch(link({ "expected-category": undefined, "expected-element": { title: "t", uuid: "u" } }), hit) === undefined &&
+        resolutionMismatch(link({ "expected-category": undefined, "expected-element": { uuid: "v" } }), hit) !== undefined && resolutionMismatch(link(), hit) !== undefined &&
+        resolutionMismatch(link(), { kind: "error", category: "not-found", message: "m", requests: [] }) !== undefined
+      );
+    }],
+    ["resolution: the sha256 of a source must match the input", () => {
+      const source = { repository: "r", commit: "c", path: "p", sha256: sha256(Buffer.from("x")) };
+      return sourceMismatch(source, Buffer.from("x")) === undefined && sourceMismatch(source, Buffer.from("y")) !== undefined;
+    }],
+  ];
+}
+
+/** The rule scenarios of check 17 (STO-014). They run the reference evaluator on documents made for the test. */
 function selfTest(): number {
   const constraints = CorpusConstraints.load(RELEASE);
+  const { schema, ajv, validateDocument } = loadSchema();
   const metadata = { title: "t", "last-modified": "2024-01-02T03:04:05Z", version: "1", "oscal-version": RELEASE };
+  // Check 18 (PRS-021, PRS-022, ELV-006): documents with one kind of fault each, and the faults that the checker derives.
+  const branches = rootKeyBranches(schema, ajv);
+  const uuid = "00000000-0000-4000-8000-000000000001";
+  const catalogOf = (members: object, meta: object = metadata) => ({ catalog: { uuid, metadata: meta, ...members } });
+  const branchOf = (doc: object) => branches.get(Object.keys(doc)[0]) as ValidateFunction;
+  const faultsOf = (doc: object) => {
+    const validate = branchOf(doc);
+    validate(doc);
+    return schemaFaults(validate.errors ?? [], doc, "$");
+  };
+  const { title: _title, version: _version, ...withoutTitleAndVersion } = metadata;
+  const { title: _t, ...withoutTitle } = metadata;
+  const unionDocument = catalogOf({ params: [{ id: "p", select: { "how-many": "seven" } }] });
+  const noTimezone = catalogOf({}, { ...metadata, "last-modified": "2024-01-02T03:04:05" });
+  const lastModified = "$['catalog']['metadata']['last-modified']";
+  const backMatter = ajv.getSchema(`${schema.$id}#/definitions/oscal-complete-oscal-metadata:back-matter`) as ValidateFunction;
+  const emptyResources = { resources: [] };
+  backMatter(emptyResources);
+  const problemOf = (c: Parameters<typeof expectedLocationsProblem>[0], needed = true) => expectedLocationsProblem(c, needed);
   const catalog = (props: object[]) => ({ catalog: { uuid: "00000000-0000-4000-8000-000000000001", metadata, controls: [{ id: "c", title: "t", props, parts: [{ name: "statement" }] }] } });
   const bad = constraints.ofDocument(catalog([{ name: "bogus", value: "1" }]));
   const reportable = constraints.entries.map((e, i) => (e.reportable ? i : -1)).filter((i) => i >= 0);
   const hashFailures = constraints.ofElement("hash", { algorithm: "SHA-256", value: "abc" });
+  const propName = "$['catalog']['controls'][0]['props'][0]['name']";
+  const pair = (id: string, location = propName): ExpectedConstraint => ({ id, location });
+  const both = [pair("oscal-metadata-prop-name-values"), pair("oscal-control-prop-name")];
+  const twice = [{ entry: 0, id: "a", location: "$" }, { entry: 1, id: "a", location: "$" }];
   const messages: string[] = [];
   const { expectFailures, expectNone } = expectations((id, message) => messages.push(`${id}: ${message}`), new Set());
   const run = (check: (c: Case, f: EntryFailure[]) => void, c: Partial<Case>, failures: EntryFailure[]) => {
@@ -924,18 +1437,25 @@ function selfTest(): number {
     ["input-form: a case of any other operation has no form", () => ["parse-typed", "parse-file", "yaml-parse-typed", "yaml-parse-file", "assessment-period", "validate-element", "element-types", "build-hash", "toString"].every((o) => inputFormAllowed(o, undefined) && !inputFormAllowed(o, "bytes") && !inputFormAllowed(o, "path"))],
     ["input-form: a value that is not bytes or path is not valid", () => !inputFormAllowed("round-trip", "text") && !inputFormAllowed("facade", "")],
     ["a document with an unknown property name fails two closed entries, each with its id", () => JSON.stringify(bad.map((f) => f.id).sort()) === '["oscal-control-prop-name","oscal-metadata-prop-name-values"]' || JSON.stringify(bad)],
-    ["VER-006.01: a case with a known-defects field fails the check", () => caseBindingData({ id: "t", "known-defects": ["x"] }) !== undefined && caseBindingData({ id: "t" }) === undefined],
-    ["VER-006.01: an index with a defect-twins field fails the check", () => indexBindingData({ "defect-twins": [] }) !== undefined && indexBindingData({ cases: [] }) === undefined],
+    ["STO-003.01: a case with a known-defects field fails the check", () => caseBindingData({ id: "t", "known-defects": ["x"] }) !== undefined && caseBindingData({ id: "t" }) === undefined],
+    ["STO-003.01: an index with a defect-twins field fails the check", () => indexBindingData({ "defect-twins": [] }) !== undefined && indexBindingData({ cases: [] }) === undefined],
     ["a valid document fails no entry", () => constraints.ofDocument(catalog([{ name: "label", value: "1" }])).length === 0],
-    ["CNS-020: the listed identifiers equal the failures", () => constraintMismatch(["oscal-metadata-prop-name-values", "oscal-control-prop-name"], bad) === undefined],
-    ["CNS-020.01: a reportable entry without a case fails the check, one message for each entry", () => uncoveredEntries(constraints.entries, new Set()).length === reportable.length && uncoveredEntries(constraints.entries, new Set(reportable)).length === 0 && uncoveredEntries(constraints.entries, new Set(reportable.slice(1))).length === 1],
-    ["CNS-020: an entry that is not reportable needs no case", () => reportable.length < constraints.entries.length && uncoveredEntries(constraints.entries, new Set(reportable)).length === 0],
-    ["CNS-020: a wrong identifier fails the check", () => constraintMismatch(["oscal-metadata-prop-name-values", "oscal-control-prop-names"], bad) !== undefined],
-    ["CNS-020: a missing repeat of an identifier fails the check", () => constraintMismatch(["oscal-control-prop-name"], bad) !== undefined && constraintMismatch(["oscal-control-prop-name", "oscal-control-prop-name", "oscal-metadata-prop-name-values"], bad) !== undefined],
-    ["CNS-020: an identifier repeated for two failures passes", () => constraintMismatch(["a", "a"], [{ entry: 0, id: "a", location: "$" }, { entry: 1, id: "a", location: "$" }]) === undefined && constraintMismatch(["a"], [{ entry: 0, id: "a", location: "$" }, { entry: 1, id: "a", location: "$" }]) !== undefined],
-    ["CNS-020: a case with failures that lists none fails the check", () => constraintMismatch(undefined, bad) !== undefined],
-    ["CNS-020.02: a valid input that fails an entry fails the check", () => run(expectNone, {}, bad) === 1 && run(expectNone, {}, []) === 0],
-    ["CNS-020: a listed failure that does not occur fails the check", () => run(expectFailures, { "expected-constraints": ["oscal-control-prop-name"] }, []) === 1],
+    ["STO-014: the listed pairs equal the failures, and the location of each failure is the name of the property", () => constraintMismatch(both, bad) === undefined && bad.every((f) => f.location === propName) || JSON.stringify(bad)],
+    ["STO-014.01: a reportable entry without a case fails the check, one message for each entry", () => uncoveredEntries(constraints.entries, new Set()).length === reportable.length && uncoveredEntries(constraints.entries, new Set(reportable)).length === 0 && uncoveredEntries(constraints.entries, new Set(reportable.slice(1))).length === 1],
+    ["STO-014: an entry that is not reportable needs no case", () => reportable.length < constraints.entries.length && uncoveredEntries(constraints.entries, new Set(reportable)).length === 0],
+    ["STO-014: a wrong identifier fails the check", () => constraintMismatch([pair("oscal-metadata-prop-name-values"), pair("oscal-control-prop-names")], bad) !== undefined],
+    ["STO-014.03: a failure at another location than the case lists fails the check, and the order of the list does not matter", () =>
+      constraintMismatch([pair("oscal-metadata-prop-name-values"), pair("oscal-control-prop-name", "$['catalog']['controls'][0]['props'][0]")], bad) !== undefined &&
+      constraintMismatch([pair("oscal-control-prop-name"), pair("oscal-metadata-prop-name-values")], bad) === undefined],
+    ["STO-014: a missing repeat of a pair fails the check", () => constraintMismatch([pair("oscal-control-prop-name")], bad) !== undefined && constraintMismatch([pair("oscal-control-prop-name"), pair("oscal-control-prop-name"), pair("oscal-metadata-prop-name-values")], bad) !== undefined],
+    ["STO-014: a pair repeated for two failures passes", () => constraintMismatch([pair("a", "$"), pair("a", "$")], twice) === undefined && constraintMismatch([pair("a", "$")], twice) !== undefined],
+    ["STO-014: two failures with the same id at two locations are two pairs", () => constraintMismatch([pair("a", "$"), pair("a", "$['x']")], [{ entry: 0, id: "a", location: "$['x']" }, { entry: 0, id: "a", location: "$" }]) === undefined],
+    ["STO-014: an item that is a string, or lacks the location, is not an expected failure", () =>
+      [["oscal-control-prop-name"], [{ id: "a" }], [{ id: "a", location: "$", entry: 0 }], []].every((listed) => expectedConstraintsProblem(listed) !== undefined) &&
+      expectedConstraintsProblem([{ id: "a", location: "$" }]) === undefined],
+    ["STO-014: a case with failures that lists none fails the check", () => constraintMismatch(undefined, bad) !== undefined],
+    ["STO-014.02: a valid input that fails an entry fails the check", () => run(expectNone, {}, bad) === 1 && run(expectNone, {}, []) === 0],
+    ["STO-014: a listed failure that does not occur fails the check", () => run(expectFailures, { "expected-constraints": [pair("oscal-control-prop-name")] }, []) === 1],
     ["CNS-018.02: a hash element with a short value fails the entry of its algorithm", () => hashFailures.map((f) => f.id).join() === "oscal-check-hash-length-SHA2-3-256" || JSON.stringify(hashFailures)],
     ["FAC-005: an Assessment Plan with only at-frequency timing has empty bounds", () => {
       const plan = { "assessment-plan": { tasks: [{ timing: { "at-frequency": { period: 1, unit: "days" } }, tasks: [{ timing: { "at-frequency": { period: 2, unit: "days" } } }] }] } };
@@ -966,7 +1486,104 @@ function selfTest(): number {
       keysPresent({ a: { b: [{ c: 1 }] } }, ["c", "z"]).join() === "c" && keysPresent({ a: 1 }, ["b"]).length === 0 && keysPresent({ a: null }, ["a"]).join() === "a"],
     ["YML-007: a typed parse case needs an OSCAL type that is not the root key of the input", () =>
       typeMismatch("catalog", { profile: {} }) === undefined && typeMismatch("catalog", { catalog: {} }) !== undefined && typeMismatch("book", { profile: {} }) !== undefined && typeMismatch(undefined, { profile: {} }) !== undefined],
+    ["PRS-020: readJsonInput throws for a duplicate key, including an escaped one, and returns the value otherwise", () => {
+      const throwsFor = (text: string) => {
+        try {
+          readJsonInput(text);
+          return false;
+        } catch {
+          return true;
+        }
+      };
+      return throwsFor('{"a":1,"a":2}') && throwsFor('{"a":1,"\\u0061":2}') && JSON.stringify(readJsonInput('{"a":1,"b":{"a":2}}')) === '{"a":1,"b":{"a":2}}';
+    }],
+    ["PRS-020: a valid document with a duplicate key has no problem", () => {
+      const text = JSON.stringify(catalog([{ name: "label", value: "1" }])).replace('"title":"t","last-modified"', '"title":"x","title":"t","last-modified"');
+      return text.includes('"title":"x","title":"t"') && duplicateKeyCaseProblem(text, validateDocument as (d: unknown) => boolean) === undefined;
+    }],
+    ["PRS-020: a duplicate-key case with a syntax error has a problem", () => duplicateKeyCaseProblem('{"a":1,"a":2', () => true) !== undefined],
+    ["PRS-020: a duplicate-key case with no duplicate key has a problem", () => duplicateKeyCaseProblem(JSON.stringify(catalog([])), () => true) !== undefined],
+    ["PRS-020: a duplicate-key case that is not valid when read with the last value has a problem", () => duplicateKeyCaseProblem('{"a":1,"a":2}', () => false) !== undefined],
+    ["PRS-023: parseStrict rejects a lone surrogate escape and accepts a pair", () => {
+      const throwsFor = (text: string) => {
+        try {
+          parseStrict(text);
+          return false;
+        } catch {
+          return true;
+        }
+      };
+      return throwsFor('"\\ud800"') && throwsFor('"\\udc00"') && !throwsFor('"\\ud83d\\ude00"') && !throwsFor('"\\\\ud800"');
+    }],
+    ["PRS-023: a conformant document with a lone surrogate escape has no problem", () => {
+      const text = JSON.stringify(catalog([{ name: "label", value: "1" }])).replace('"title":"t"', '"title":"\\ud800"');
+      return text.includes('\\ud800') && loneSurrogateCaseProblem(text, (d) => (validateDocument(d) as boolean) && constraints.ofDocument(d).length === 0) === undefined;
+    }],
+    ["PRS-023: a lone-surrogate case with a syntax error has a problem", () => loneSurrogateCaseProblem('{"a":"\\ud800"', () => true) !== undefined],
+    ["PRS-023: a lone-surrogate case with no lone surrogate escape has a problem", () => loneSurrogateCaseProblem(JSON.stringify(catalog([])), () => true) !== undefined],
+    ["PRS-023: a lone-surrogate case with a duplicate key has a problem", () => loneSurrogateCaseProblem('{"a":"\\ud800","a":1}', () => true) !== undefined],
+    ["PRS-023: a lone-surrogate case that does not conform to the schema has a problem", () => loneSurrogateCaseProblem('{"a":"\\ud800"}', (d) => validateDocument(d) as boolean) !== undefined],
+    ["PRS-023: a lone-surrogate case that fails a manifest entry has a problem", () => {
+      const text = JSON.stringify(catalog([{ name: "bogus", value: "1" }])).replace('"title":"t"', '"title":"\\ud800"');
+      return text.includes("\\ud800") && loneSurrogateCaseProblem(text, (d) => (validateDocument(d) as boolean) && constraints.ofDocument(d).length === 0) !== undefined;
+    }],
     ["CNS-018: an element type without a definition gives no failure", () => constraints.ofElement("no-such-type", {}).length === 0],
+    ["PRS-021.01: the fault of a rejected value is at the value", () => {
+      const faults = faultsOf(catalogOf({}, { ...metadata, "last-modified": "2026-01-01T00:00:00z" }));
+      return (faults.join() === lastModified && locationsMismatch([lastModified], faults) === undefined) || JSON.stringify(faults);
+    }],
+    ["PRS-021.02: the fault of a member that the schema does not define is at the object that holds it", () => faultsOf(catalogOf({ extra: 1 })).join() === "$['catalog']" || JSON.stringify(faultsOf(catalogOf({ extra: 1 })))],
+    ["PRS-021.03: the fault of an absent required member is at the object that lacks it", () => faultsOf(catalogOf({}, withoutTitle)).join() === "$['catalog']['metadata']" || JSON.stringify(faultsOf(catalogOf({}, withoutTitle)))],
+    ["PRS-021.04: a value that fails two keywords is one fault", () => {
+      const validate = branchOf(noTimezone);
+      validate(noTimezone);
+      const faults = schemaFaults(validate.errors ?? [], noTimezone, "$");
+      return ((validate.errors?.length ?? 0) >= 2 && faults.join() === lastModified) || `${validate.errors?.length} errors, faults ${JSON.stringify(faults)}`;
+    }],
+    ["PRS-022.01: two absent members of one object are two faults at one location, and the list repeats the location", () => {
+      const faults = faultsOf(catalogOf({}, withoutTitleAndVersion));
+      const here = "$['catalog']['metadata']";
+      return (faults.length === 2 && locationsMismatch([here, here], faults) === undefined && locationsMismatch([here], faults) !== undefined) || JSON.stringify(faults);
+    }],
+    ["PRS-014.01: the fault of a selected branch is at the value, not at the object that holds it, and the unselected branch gives no fault", () => {
+      const faults = faultsOf(unionDocument);
+      const value = "$['catalog']['params'][0]['select']['how-many']";
+      const holder = "$['catalog']['params'][0]";
+      const validate = branchOf(unionDocument);
+      validate(unionDocument);
+      return (
+        (validate.errors?.length ?? 0) > 1 && locationsMismatch([value], faults) === undefined && locationsMismatch([holder], faults) !== undefined && locationsMismatch([value, holder], faults) !== undefined
+      ) || JSON.stringify(faults);
+    }],
+    ["PRS-021: a list that holds the root fails the check for a document with a fault elsewhere", () => locationsMismatch(["$"], faultsOf(noTimezone)) !== undefined],
+    ["ELV-006.03: the location of a fault of an element starts with $[0]", () => {
+      const faults = schemaFaults(backMatter.errors ?? [], emptyResources, "$[0]");
+      return (faults.join() === "$[0]['resources']" && locationsMismatch(["$['resources']"], faults) !== undefined) || JSON.stringify(faults);
+    }],
+    ["PRS-021: a name with a quote, a slash or a control character is escaped as RFC 9535 states", () => {
+      const root = { "a/b": { "c'd": [{ "e\u001f\\": 1 }] } };
+      return normalizedPath("/a~1b/c'd/0/e\u001f\\", root, "$") === "$['a/b']['c\\'d'][0]['e\\u001f\\\\']" || normalizedPath("/a~1b/c'd/0/e\u001f\\", root, "$");
+    }],
+    ["PRS-021: a path that is not a Normalized Path fails the check, and an escaped name passes", () =>
+      ["catalog", "$.catalog", "$['a']['b", '$["a"]', "$[01]", "$[-1]", "$['a\\x']", "$[*]", "$['a'] "].every((text) => !isNormalizedPath(text)) &&
+      ["$", "$['a']", "$[0]['a\\'b'][12]", "$['\\u001f']", "$['\\\\']"].every((text) => isNormalizedPath(text))],
+    ["PRS-021: a list with an item that is not a Normalized Path fails the case", () => problemOf({ "expected-locations": ["$.catalog"] }) !== undefined && problemOf({ "expected-locations": [] }) !== undefined && problemOf({ "expected-locations": ["$['a']"] }) === undefined],
+    ["PRS-013: a list with more items than expected-max-failures, or fewer than expected-min-failures, fails the case", () =>
+      problemOf({ "expected-locations": ["$['a']", "$['b']"], "expected-max-failures": 1 }) !== undefined &&
+      problemOf({ "expected-locations": ["$['a']"], "expected-min-failures": 2, "expected-max-failures": 2 }) !== undefined &&
+      problemOf({ "expected-locations": ["$['a']", "$['a']"], "expected-min-failures": 2, "expected-max-failures": 2 }) === undefined],
+    ["PRS-015.02: a list with expected-constraints fails the case", () => problemOf({ "expected-locations": ["$['a']"], "expected-constraints": [{ id: "x", location: "$" }] }) !== undefined],
+    ["STO-005.01: a listed key pair that no valid document uses fails the check, and a pair that a document uses passes", () => {
+      const documents = [{ catalog: { controls: [{ id: "c", controls: [{ id: "d" }] }], metadata: { props: [] } } }];
+      return (
+        unusedKeyPairs(["controls>controls", "metadata>props", "catalog>controls"], documents).length === 0 &&
+        unusedKeyPairs(["controls>controls", "metadata>links"], documents).join() === "metadata>links" &&
+        unusedKeyPairs(["controls>controls"], [{ catalog: { controls: [{ id: "c" }] } }]).join() === "controls>controls"
+      );
+    }],
+    ["PRS-021: a case that expects faults of the schema and has no list fails, and a list in a case that expects none fails", () =>
+      problemOf({}) !== undefined && problemOf({}, false) === undefined && problemOf({ "expected-locations": ["$['a']"] }, false) !== undefined],
+    ...resolutionSelfTests(),
   ];
   let failed = 0;
   for (const [name, fn] of cases) {

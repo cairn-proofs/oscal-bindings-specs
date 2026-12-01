@@ -1,16 +1,19 @@
 /**
- * Builds the spec artifact: a .tar.gz of the contract at a git ref, plus SHA256SUMS. The archive holds the main specs,
- * the requirement index, the traceability record JSON Schema, the vendored schemas and metaschema, the manifest, the corpus, the
- * shared rule documents, VERSION, and LICENSE, under one directory named for the artifact version.
+ * Builds the spec artifact: a .tar.gz of the contract at a git ref, plus SHA256SUMS. The archive holds the main specs of
+ * the capabilities that a binding implements (STO-066), the requirement index, the traceability record JSON Schema, the
+ * vendored schemas and metaschema, the manifest, the corpus, the shared rule documents, VERSION, and LICENSE, under one
+ * directory named for the artifact version.
  *
  *   npm run archive              build from HEAD into dist/
- *   npm run archive -- <ref>     build from <ref>, for example a release tag
+ *   npm run archive -- <ref>     build from <ref>, for example a release tag, with the CONTENTS of that ref
  *   npm run archive:self-test    run the scenarios of the contents on HEAD
  */
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+
+import { LEDGER, parseLedger } from "./spec-ids.js";
 
 /**
  * The paths the artifact holds. Tooling, the changes, and CI config stay out. scripts/verify-release.sh reads this
@@ -25,10 +28,71 @@ export const CONTENTS = [
   "metaschema",
   "openspec/requirements.json",
   "openspec/spec-ids.yaml",
-  "openspec/specs",
+  "openspec/specs/backmatter-builders",
+  "openspec/specs/binding-surface",
+  "openspec/specs/constraint-validation",
+  "openspec/specs/document-facade",
+  "openspec/specs/document-parsing",
+  "openspec/specs/element-validation",
+  "openspec/specs/error-model",
+  "openspec/specs/generated-models",
+  "openspec/specs/reference-resolution",
+  "openspec/specs/schema-versioning",
+  "openspec/specs/serialization",
+  "openspec/specs/yaml-documents",
   "openspec/traceability.schema.json",
   "schemas",
+  "templates",
 ];
+
+const SPEC_FILE = /^openspec\/specs\/(?:([^/]+)\/)?[^/]+/;
+
+/**
+ * A failure for each difference between the spec files of the archive and the capabilities that the ledger text gives
+ * `implemented-by` `binding` (STO-066). `paths` are the files of the archive, as `archivePaths` lists them, so each
+ * spelling of a CONTENTS entry gives the same result. The archive holds the spec of each such capability, and no other
+ * file under openspec/specs/.
+ */
+export function checkSpecContents(paths: string[], ledgerText: string | undefined): string[] {
+  const failures: string[] = [];
+  const ledger = parseLedger(ledgerText, failures, true);
+  if (!ledger) return failures;
+  const wanted = new Set([...ledger.prefixes.values()].filter((p) => p.implementedBy === "binding").map((p) => p.capability));
+  const listed = new Set<string>();
+  const other = new Set<string>();
+  for (const file of paths) {
+    const m = SPEC_FILE.exec(file);
+    if (!m) continue;
+    if (m[1] !== undefined && wanted.has(m[1])) listed.add(m[1]);
+    else other.add(m[1] === undefined ? file : `openspec/specs/${m[1]}/`);
+  }
+  for (const entry of [...other].sort()) {
+    failures.push(`[contents] the archive holds ${entry}, which is not the spec of a capability that a binding implements. Fix CONTENTS.`);
+  }
+  for (const capability of [...wanted].sort()) {
+    if (!listed.has(capability)) {
+      failures.push(`[contents] the archive has no openspec/specs/${capability}/ for the capability ${capability}, which a binding implements. Fix CONTENTS.`);
+    }
+  }
+  return failures;
+}
+
+/**
+ * The quoted strings of `export const CONTENTS = [...]` in the text of a build-archive.ts, as scripts/verify-release.sh
+ * reads them. The text is read, not run, so a ref of an older release gives the list of that release.
+ */
+export function contentsOf(text: string): string[] {
+  const block = /^export const CONTENTS = \[[\s\S]*?\];/m.exec(text)?.[0] ?? "";
+  return [...block.matchAll(/"([^"]*)"/g)].map((m) => m[1]);
+}
+
+/**
+ * The failures of the spec paths of a ref (STO-066). A ledger without `implemented-by` is from a release before STO-066,
+ * which shipped every spec, so the check does not apply to it.
+ */
+export function refSpecFailures(paths: string[], ledgerText: string): string[] {
+  return /^\s+implemented-by:/m.test(ledgerText) ? checkSpecContents(paths, ledgerText) : [];
+}
 
 const git = (...args: string[]) => execFileSync("git", args, { encoding: "utf8" });
 
@@ -40,12 +104,22 @@ export function archivePaths(ref: string, contents: string[]): string[] {
 }
 
 function build(ref: string): void {
+  const contents = contentsOf(git("show", `${ref}:scripts/build-archive.ts`));
+  if (contents.length === 0) {
+    console.error(`[contents] scripts/build-archive.ts at ${ref} holds no CONTENTS.`);
+    process.exit(1);
+  }
+  const mismatch = refSpecFailures(archivePaths(ref, contents), git("show", `${ref}:${LEDGER}`));
+  if (mismatch.length) {
+    for (const failure of mismatch) console.error(failure);
+    process.exit(1);
+  }
   const version = git("show", `${ref}:VERSION`).trim();
   const name = `oscal-bindings-specs-${version}`;
   fs.mkdirSync("dist", { recursive: true });
   const archive = `dist/${name}.tar.gz`;
   // git archive sets each file time to the commit time, so the same ref and git version give the same bytes.
-  git("archive", "--format=tar.gz", `--prefix=${name}/`, "-o", archive, ref, "--", ...CONTENTS);
+  git("archive", "--format=tar.gz", `--prefix=${name}/`, "-o", archive, ref, "--", ...contents);
   const digest = createHash("sha256").update(fs.readFileSync(archive)).digest("hex");
   fs.writeFileSync("dist/SHA256SUMS", `${digest}  ${name}.tar.gz\n`);
   console.log(`${digest}  ${archive}`);
@@ -56,8 +130,8 @@ function selfTest(): number {
   const test = (name: string, fn: () => boolean | string) => cases.push([name, fn]);
   const releases = fs.readdirSync("metaschema", { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name);
   const inArchive = archivePaths("HEAD", CONTENTS);
-  test("CNS-001.02: the archive holds each file of metaschema/<release>/, with each module, the datatypes file and SHA256SUMS", () => {
-    if (releases.length === 0) return "the store holds no metaschema release";
+  test("STO-006.02: the archive holds each file of metaschema/<release>/, with each module, the datatypes file and SHA256SUMS", () => {
+    if (releases.length === 0) return "the contract store holds no metaschema release";
     for (const release of releases) {
       const dir = `metaschema/${release}`;
       const listed = fs
@@ -71,10 +145,50 @@ function selfTest(): number {
     }
     return true;
   });
-  test("CNS-001.02: the archive of a list without metaschema holds no metaschema file", () =>
+  test("STO-006.02: the archive of a list without metaschema holds no metaschema file", () =>
     archivePaths("HEAD", CONTENTS.filter((c) => c !== "metaschema")).every((p) => !p.startsWith("metaschema/")) && inArchive.some((p) => p.startsWith("metaschema/")));
-  test("SRF-006.04 the spec artifact holds the requirement index", () => inArchive.includes("openspec/requirements.json"));
-  test("SRF-007.03 the spec artifact holds the traceability JSON Schema", () => inArchive.includes("openspec/traceability.schema.json"));
+  test("STO-053.04 the spec artifact holds the requirement index", () => inArchive.includes("openspec/requirements.json"));
+  test("STO-054.03 the spec artifact holds the traceability JSON Schema", () => inArchive.includes("openspec/traceability.schema.json"));
+  test("STO-062.01 the spec artifact holds the sticker file", () => inArchive.includes("docs/sticker.md"));
+  test("STO-062.02 the sticker file holds one badge that reads the record", () => {
+    const sticker = fs.readFileSync("docs/sticker.md", "utf8");
+    const badges = sticker.match(/https:\/\/img\.shields\.io\//g) ?? [];
+    return (
+      (badges.length === 1 && sticker.includes("https://img.shields.io/badge/dynamic/json?") && sticker.includes("query=%24.badge") && !sticker.includes("spec-pin.json")) ||
+      `${badges.length} badges`
+    );
+  });
+  const ledgerText = fs.readFileSync(LEDGER, "utf8");
+  const bindingSpecs = [...ledgerText.matchAll(/capability: (\S+)\n\s+next: \d+\n\s+implemented-by: binding/g)].map((m) => m[1]);
+  test("STO-066.01 the spec artifact holds the spec of each binding capability", () =>
+    (bindingSpecs.length > 0 && bindingSpecs.every((c) => inArchive.includes(`openspec/specs/${c}/spec.md`)) && inArchive.includes("openspec/specs/document-parsing/spec.md")) ||
+    `the archive lacks a spec of ${bindingSpecs.join(", ")}`);
+  test("STO-066.02 the spec artifact holds no spec of a contract store capability", () =>
+    !inArchive.some((p) => p.startsWith("openspec/specs/contract-store/")) && checkSpecContents(inArchive, ledgerText).length === 0);
+  test("STO-066.03 the build fails when the list lacks the spec of a new binding capability", () => {
+    const withNew = `${ledgerText.replace("\nretired:", "\n  NEW:\n    capability: new-capability\n    next: 1\n    implemented-by: binding\n\nretired:")}`;
+    const out = checkSpecContents(inArchive, withNew);
+    return (out.length === 1 && out[0].includes("new-capability")) || out.join("; ");
+  });
+  test("STO-066: the build fails for each spelling of a CONTENTS entry that ships the contract store spec", () => {
+    const spellings = ["openspec/specs/contract-store", "openspec/specs", "openspec/specs/", "openspec", "./openspec/specs/contract-store", "openspec/specs/contract-store/spec.md"];
+    const passed = spellings.filter((extra) => !checkSpecContents(archivePaths("HEAD", [...CONTENTS, extra]), ledgerText).some((f) => f.includes("openspec/specs/contract-store/")));
+    return passed.length === 0 || `no failure for ${passed.join(", ")}`;
+  });
+  test("the build reads CONTENTS as text, as verify-release.sh does", () => {
+    const read = contentsOf(fs.readFileSync("scripts/build-archive.ts", "utf8"));
+    return JSON.stringify(read) === JSON.stringify(CONTENTS) || JSON.stringify(read);
+  });
+  test("the build of a ref before STO-066 skips the spec path check, and the build of a later ref runs it", () => {
+    const older = "prefixes:\n  PRS:\n    capability: document-parsing\n    next: 2\nretired: []\n";
+    const all = archivePaths("HEAD", ["openspec/specs"]);
+    return (refSpecFailures(all, older).length === 0 && refSpecFailures(all, ledgerText).length > 0) || "the gate is wrong";
+  });
+  test("STO-055.01 the archive holds each file of templates/binding/", () => {
+    const files = git("ls-files", "templates/binding").split("\n").filter((f) => f.length > 0);
+    const lacking = files.filter((f) => !inArchive.includes(f));
+    return (files.length > 0 && lacking.length === 0) || `the archive lacks ${lacking.join(", ") || "templates/binding/"}. Commit the templates before the self-test, because it reads HEAD.`;
+  });
   test("the archive holds VERSION, LICENSE, the specs, the schemas, the manifest and the corpus", () =>
     ["VERSION", "LICENSE"].every((f) => inArchive.includes(f)) && ["openspec/specs/", "schemas/", "manifest/", "corpus/"].every((d) => inArchive.some((p) => p.startsWith(d))));
   let failed = 0;

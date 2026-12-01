@@ -29,6 +29,66 @@ extra decode step. Such byte-sources include an HTTP response body, an object-st
 - **WHEN** the caller passes bytes that are not valid UTF-8
 - **THEN** the operation reports a parse error and does not surface a lower-level decoding error
 
+### Requirement: PRS-020 A JSON object has no two members with the same key
+
+A parse operation of [PRS-001], or an operation that the contract defines through it, SHALL report a parse error when
+one object in a JSON input has two members with the same key. Two keys are the same when their text is the same after
+the JSON escapes in them are decoded. The operation MUST NOT keep one of the members and drop the other. The validity
+check of [ERR-002] returns false for such an input.
+
+#### Scenario: PRS-020.01 Two members with the same key
+
+- **WHEN** a JSON input holds an object with two members that both have the key `name`
+- **THEN** the operation reports a parse error and does not return a document value
+
+#### Scenario: PRS-020.02 Keys that differ only in an escape
+
+- **WHEN** a JSON input holds an object with the key `name` and, in the same object, the key `\u006eame`
+- **THEN** the operation reports a parse error and does not return a document value
+
+#### Scenario: PRS-020.03 The validity check of a duplicate key
+
+- **WHEN** the caller runs the validity check on a JSON input in which one object has two members with the same key,
+  and the input is otherwise a conformant document
+- **THEN** it returns false and does not surface an error
+
+### Requirement: PRS-023 A JSON string has no lone surrogate escape
+
+A parse operation of [PRS-001], or an operation that the contract defines through it, SHALL report
+a parse error when a JSON input holds a string with a lone surrogate escape. A lone surrogate escape
+is one of these:
+
+1. An escape of a high surrogate (U+D800 to U+DBFF) that no escape of a low surrogate follows
+   immediately.
+2. An escape of a low surrogate (U+DC00 to U+DFFF) that no escape of a high surrogate precedes
+   immediately.
+
+The validity check of [ERR-002] returns false for such an input.
+
+#### Scenario: PRS-023.01 A lone high surrogate escape
+
+- **WHEN** a JSON input is a conformant document, except that one string value is the
+  escape `\ud800` and nothing else
+- **THEN** the operation reports a parse error and does not return a document value
+
+#### Scenario: PRS-023.02 A lone low surrogate escape
+
+- **WHEN** a JSON input is a conformant document, except that one string value is the
+  escape `\udc00` and nothing else
+- **THEN** the operation reports a parse error and does not return a document value
+
+#### Scenario: PRS-023.03 A surrogate pair
+
+- **WHEN** a JSON input is a conformant document in which one string value is the escape `\ud83d`
+  and then the escape `\ude00`
+- **THEN** the operation returns the document value, and that string is the one character U+1F600
+
+#### Scenario: PRS-023.04 The validity check of a lone surrogate escape
+
+- **WHEN** the caller runs the validity check on a JSON input that is a conformant document, except
+  that one string value is the escape `\ud800` and nothing else
+- **THEN** it returns false and does not surface an error
+
 ### Requirement: PRS-002 Parse an OSCAL document from a file path
 
 The implementation SHALL provide a parse-from-file operation that reads a document from a path and returns the typed
@@ -65,8 +125,7 @@ reaches the body through the wrapper.
 ### Requirement: PRS-004 Unknown fields are rejected during parsing
 
 Parsing SHALL reject any field that the vendored schema release does not define, at any depth. An implementation MUST
-NOT silently ignore unknown fields. This ties the accepted input to the vendored release, consistent with the
-strict-coverage rule in the model-derivation capability.
+NOT silently ignore unknown fields. This ties the accepted input to the vendored release, as [VER-002] states.
 
 #### Scenario: PRS-004.01 Unknown field at the top level is rejected
 
@@ -130,8 +189,8 @@ write them as the serialization capability requires.
 
 ### Requirement: PRS-009 Enum values are checked by the kind of the enum
 
-Parsing SHALL check each enum value by the kind of its enum, as [MDL-011] defines. The rules apply at every depth of
-the document. Element validation applies the same rules to an element.
+Parsing SHALL check each enum value by the kind of its enum, open or closed, as `names.json` records it. The rules
+apply at every depth. Element validation applies them to an element.
 
 1. For a closed enum, parsing MUST reject a value that is not in the enum, with a parse error of [ERR-001].
 2. For an open enum, parsing MUST accept a value that is not in the enum when the value is valid for the base datatype.
@@ -190,13 +249,13 @@ schema. A binding MUST NOT reject an input for a limit that it does not document
 
 When a document fails the schema or the constraint manifest of [CNS-017], the parse error SHALL carry structured detail about the failures. The detail SHALL cover each failure, unless
 the parse error identifies a limit of [PRS-010]. A caller can then report which locations failed and why. The detail
-format is language-specific, but each entry MUST identify the failing location. A later requirement states when
-several entries identify the same location.
+format is language-specific, but each entry MUST identify the failing location. Later requirements state which
+location an entry identifies, and when several entries identify the same location.
 
 #### Scenario: PRS-006.01 Validation failure lists failing locations
 
-- **WHEN** a document fails schema validation at two locations
-- **THEN** the parse error carries one structured entry per failing location
+- **WHEN** a document fails schema validation with two faults
+- **THEN** the parse error carries one structured entry for each fault
 
 ### Requirement: PRS-011 A binding can limit the structured entries of a parse error
 
@@ -252,8 +311,8 @@ A parse error that identifies no limit SHALL NOT state that the list is incomple
 
 ### Requirement: PRS-013 The root key selects the document type of the parse failures
 
-The root key of a document type is the body field of its wrapper ([MDL-002]). A parse error of the parse operation of
-[PRS-001], or of an operation that the contract defines through it, SHALL meet these conditions:
+The root key of a document type is the `body-field` of its `document` entry in `names.json`. A parse error of [PRS-001], or of an operation defined through it, SHALL meet these
+conditions:
 
 1. For an object whose root keys name exactly one document type, each structured entry is a failure of that type.
 2. For an input that is not an object or has no root key, the error states that the input names no OSCAL document
@@ -261,8 +320,10 @@ The root key of a document type is the body field of its wrapper ([MDL-002]). A 
 
 #### Scenario: PRS-013.01 One fault gives one entry
 
-- **WHEN** the caller parses a catalog in which one resource link carries `media_type` in place of `media-type`
-- **THEN** the parse error carries exactly one structured entry, and the entry identifies that resource link
+- **WHEN** the caller parses a catalog in which the first resource link of the first resource of the back matter
+  carries `media_type` in place of `media-type`
+- **THEN** the parse error carries exactly one structured entry, and its location is
+  `$['catalog']['back-matter']['resources'][0]['rlinks'][0]`
 
 #### Scenario: PRS-013.02 An object with no root key
 
@@ -271,25 +332,75 @@ The root key of a document type is the body field of its wrapper ([MDL-002]). A 
   document type
 
 ### Requirement: PRS-014 A distinguishing property selects the nested-union branch of parse failures
-A parse error of [PRS-001] SHALL meet this condition when its document root names exactly one
- document type. The condition also applies to an operation that the contract defines through a
-parse operation.
-1. If an object holds the distinguishing property of exactly one nested-union branch, that object
-   selects the branch. Each structured entry for a failure of the object is a failure of that
-   branch ([NAM-020]).
+
+A parse error of [PRS-001] SHALL meet this condition when its document root names exactly one document type. The
+condition also applies to an operation that the contract defines through a parse operation.
+
+1. If an object holds the distinguishing property that `names.json` records for exactly one nested-union
+   branch (the `property` of a variant of a `union` entry), that object selects the branch. Each structured entry for a failure of the object is a failure of that
+   branch.
+
 #### Scenario: PRS-014.01 Invalid closed enum in a selected parameter branch
-- **WHEN** the caller parses a catalog in which a parameter selection sets `how-many` to
+
+- **WHEN** the caller parses a catalog in which the selection of the first parameter sets `how-many` to
   `seven`
-- **THEN** the parse error carries exactly one structured entry, and the entry identifies that
-  parameter selection
+- **THEN** the parse error carries exactly one structured entry, and its location is
+  `$['catalog']['params'][0]['select']['how-many']`
+
+### Requirement: PRS-021 A fault of the schema has the location of its failing node
+
+A fault of the schema SHALL have one failing node. The location of the fault is the Normalized Path
+of [CNS-024] of that node. The faults and their failing nodes are:
+
+1. A value that the schema rejects: the value. A value is one fault, also when it fails several
+   keywords.
+2. A member that the schema does not define: the object that holds it.
+3. A required member that is absent: the object that lacks it.
+4. Any other fault of one node, for example an array with too few items: that node.
+
+#### Scenario: PRS-021.01 A value that the schema rejects
+
+- **WHEN** the caller parses a catalog whose `last-modified` is `2026-01-01T00:00:00z`
+- **THEN** the location of the fault is `$['catalog']['metadata']['last-modified']`
+
+#### Scenario: PRS-021.02 A member that the schema does not define
+
+- **WHEN** the caller parses a catalog that holds an undefined member next to a known member of the
+  catalog
+- **THEN** the location of the fault is `$['catalog']`
+
+#### Scenario: PRS-021.03 A required member that is absent
+
+- **WHEN** the caller parses a catalog whose metadata has no `title`
+- **THEN** the location of the fault is `$['catalog']['metadata']`
+
+#### Scenario: PRS-021.04 A value that fails two keywords
+
+- **WHEN** the caller parses a catalog whose `last-modified` is `2024-01-02T03:04:05`, with no
+  timezone
+- **THEN** the value is one fault, and its location is `$['catalog']['metadata']['last-modified']`
+
+### Requirement: PRS-022 Each fault of the selected failures gives one structured entry
+
+A parse error SHALL carry one structured entry of [PRS-006] for each fault of [PRS-021] in the
+failures that [PRS-013] and [PRS-014] select. The location of the entry is the location of the
+fault. [PRS-010] and [PRS-012] state when the error carries fewer entries. Several entries can
+have the same location.
+
+#### Scenario: PRS-022.01 Two faults of one object
+
+- **WHEN** the caller parses a catalog whose metadata has no `title` and no `version`
+- **THEN** the parse error carries two structured entries, and the location of each entry is
+  `$['catalog']['metadata']`
 
 ### Requirement: PRS-015 A constraint failure is a parse failure that names its constraint
 
-A parse operation SHALL report a parse error for a document that conforms to the schema and does
-not meet the constraint manifest of [CNS-017]. The parse error SHALL carry one structured entry
-of [PRS-006] for each constraint failure, so several entries can identify the same location. Each
-of these entries SHALL also carry the `id` of the manifest entry that fails. A parse error for a
-document that does not conform to the schema SHALL carry no entry for a constraint failure.
+A parse operation SHALL report a parse error for a document that conforms to the schema and fails
+the constraint manifest of [CNS-017]. The parse error SHALL carry one structured entry of [PRS-006]
+for each constraint failure, so several entries can identify the same location. Each of these
+entries SHALL also carry the `id` of its manifest entry and its location as the Normalized Path of
+[CNS-024]. A parse error for a document that fails the schema SHALL carry no constraint failure
+entry.
 
 #### Scenario: PRS-015.01 A document that fails one constraint
 
@@ -309,6 +420,13 @@ document that does not conform to the schema SHALL carry no entry for a constrai
 - **WHEN** the caller runs the validity check on a document that conforms to the schema and does
   not meet the constraint manifest
 - **THEN** it returns false and does not surface an error
+
+#### Scenario: PRS-015.04 The location of a constraint failure
+
+- **WHEN** the caller parses a catalog that conforms to the schema, and the first property of the
+  first control in it has a name that the manifest entry `oscal-control-prop-name` rejects
+- **THEN** the structured entry with the `id` `oscal-control-prop-name` carries the location
+  `$['catalog']['controls'][0]['props'][0]['name']`
 
 ### Requirement: PRS-016 The patterns of the schema decide a value, not its format keyword
 
@@ -445,3 +563,16 @@ MUST NOT apply another rule for the format of an email address.
 - **WHEN** the caller parses a catalog in which a party has the email address `a@b`, the character
   U+007F and `.org`, in this order
 - **THEN** parsing reports a parse error
+
+### Requirement: PRS-024 An object without an optional distinguishing property conforms to each branch
+
+An object of a nested union conforms to a branch when it meets the schema of that branch. When each branch defines its
+distinguishing property as optional, an object that holds none of them conforms to each branch. Parsing SHALL accept
+such an object when it meets the other rules of the schema, and SHALL NOT select a branch for it ([PRS-014]).
+
+#### Scenario: PRS-024.01 Group without a distinguishing property
+
+- **WHEN** each branch of the catalog group union defines its distinguishing property as optional, and a group object
+  holds `title` and neither `groups` nor `controls`
+- **THEN** the object conforms to both `CatalogGroupWithGroups` and `CatalogGroupWithControls`, and parsing reports no
+  failure for it

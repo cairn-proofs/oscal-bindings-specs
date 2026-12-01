@@ -9,7 +9,7 @@ binding then reports the same conditions, even though each language surfaces err
 
 ### Requirement: ERR-001 Error situations map to a fixed taxonomy
 
-The implementation SHALL distinguish eight error categories. Each category is the same in each
+The implementation SHALL distinguish ten error categories. Each category is the same in each
 language, whether the error is an exception, a returned result, or an error value:
 
 1. Parse error.
@@ -20,6 +20,8 @@ language, whether the error is an exception, a returned result, or an error valu
 6. Limit exceeded.
 7. Read error.
 8. Builder error.
+9. Reference error.
+10. Integrity error.
 
 Each error situation MUST map to exactly one category.
 
@@ -58,21 +60,22 @@ other input. A conformant document conforms to the schema and meets the constrai
 A parse error for a document that does not conform to the schema, or does not meet the constraint manifest of
 [CNS-017], SHALL carry a structured list of the individual validation failures, each identifying the failing location.
 This lets a caller present each failure, except as [PRS-012] permits, rather than only the first. The container shape
-is language-specific, but the per-failure location MUST be present. [PRS-015] states when several failures identify
-the same location.
+is language-specific, but the per-failure location MUST be present. [PRS-015] and [PRS-022] state when several
+failures identify the same location.
 
 #### Scenario: ERR-003.01 Multiple failures are all exposed
 
-- **WHEN** a document fails schema validation at several locations, and the parse error identifies no limit
-- **THEN** the parse error exposes one structured entry per failing location
+- **WHEN** a document fails schema validation with several faults, and the parse error identifies no limit
+- **THEN** the parse error exposes one structured entry for each fault
 
 ### Requirement: ERR-004 Inputs that are not a valid document are a parse error
 
 The parse-error category of [ERR-001] SHALL apply to these inputs:
 
 1. An input that is not valid JSON, not valid UTF-8, or not conformant to the schema or to the constraint manifest.
-2. A YAML input that [YML-002], [YML-003], [YML-004], or [YML-009] in the yaml-documents capability rejects.
-3. An input that exceeds a documented limit of [PRS-010] in the document-parsing capability.
+2. A YAML input that [YML-002], [YML-003], [YML-004], or [YML-009] rejects.
+3. An input that exceeds a documented limit of [PRS-010].
+4. A JSON input that [PRS-020] or [PRS-023] rejects.
 
 A parse error for an input that fails the schema or the manifest carries the structured detail of [ERR-003].
 
@@ -103,6 +106,15 @@ A parse error for an input that fails the schema or the manifest carries the str
   for it
 - **THEN** the binding reports the parse-error category
 
+#### Scenario: ERR-004.06 A duplicate key in a JSON input maps to parse error
+
+- **WHEN** a parse operation receives a JSON input in which one object has two members with the same key
+- **THEN** the binding reports the parse-error category
+
+#### Scenario: ERR-004.07 A lone surrogate escape in a JSON input maps to parse error
+
+- **WHEN** a parse operation receives a JSON input in which a string holds the escape of a lone surrogate
+- **THEN** the binding reports the parse-error category
 ### Requirement: ERR-005 A document of another type is a document-type mismatch
 
 A typed parser that receives a document of another type SHALL report the document-type mismatch category of
@@ -247,3 +259,28 @@ builder-error category of [ERR-001]. It is not a parse error.
 - **WHEN** the caller builds a resource with a key and an identifier
 - **THEN** the binding reports the builder-error category, and a test for the parse-error category
   is false
+
+### Requirement: ERR-014 A reference error has no parent category
+
+The reference-error category of [ERR-001] SHALL have no parent category. The reference-resolution
+capability states each situation that reports it. A reference error is not a parse error and not a
+not-found error.
+
+#### Scenario: ERR-014.01 A reference error is not a parse error
+
+- **WHEN** the caller resolves an import whose `href` is relative and gives no base URI
+- **THEN** the binding reports the reference-error category, and a test for the parse-error category
+  is false, and a test for the not-found category is false
+
+### Requirement: ERR-015 An integrity error has no parent category
+
+The integrity-error category of [ERR-001] SHALL have no parent category. The reference-resolution
+capability states each situation that reports it. An integrity error is not a parse error and not a
+reference error.
+
+#### Scenario: ERR-015.01 An integrity error is not a parse error
+
+- **WHEN** a binding supports SHA-256, the caller resolves an import whose `rlink` has a SHA-256
+  hash, and the resolver gives other bytes
+- **THEN** the binding reports the integrity-error category, and a test for the parse-error category
+  is false, and a test for the reference-error category is false

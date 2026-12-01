@@ -28,8 +28,9 @@ message. The operation validates the element against the named OSCAL type's cons
 
 ### Requirement: ELV-002 Element-type names are kebab-case and derived from the type names
 
-The element-type names SHALL be the kebab-case forms of the canonical type names from the model-derivation capability.
-Each type of the naming manifest SHALL have an element-type name, whatever its kind of [NAM-010]. For example, the
+The element-type names SHALL be the kebab-case forms of the canonical type names of the naming manifest.
+Each type of the naming manifest SHALL have an element-type name, whatever its kind in the manifest
+(`names.json`). For example, the
 back-matter type has the element-type name `back-matter`, the `Parameter` union has `parameter`, and the
 `HashAlgorithm` enum has `hash-algorithm`. The implementation SHALL provide an operation that returns the full sorted
 list of supported element-type names.
@@ -55,6 +56,7 @@ type.
 
 - **WHEN** the caller validates an element against a type name the binding does not recognize
 - **THEN** the operation reports the unknown-element-type error
+
 ### Requirement: ELV-004 A binding can limit the resources that element validation uses
 
 A binding SHALL document each resource limit that it applies to element validation, as [PRS-010]
@@ -87,10 +89,10 @@ limit:
 
 ### Requirement: ELV-005 Element validation applies the constraints that the element can decide
 
-Element validation SHALL return an invalid result for an element that conforms to the schema of
-the named type and does not meet the constraint manifest as an element of that type, as
-[CNS-018] states. Each failure of the result SHALL also carry the `id` of the manifest entry that
-fails. A result for an element that does not conform to the schema SHALL list no constraint
+Element validation SHALL return an invalid result for an element that conforms to the schema of the
+named type and does not meet the constraint manifest as an element of that type, as [CNS-018]
+states. Each failure SHALL also carry the `id` of its manifest entry and its location as the
+Normalized Path of [CNS-024]. A result for an element that fails the schema SHALL list no constraint
 failure. [ELV-004] applies to the constraint failures as to the schema failures.
 
 #### Scenario: ELV-005.01 A hash with the wrong length
@@ -105,3 +107,45 @@ failure. [ELV-004] applies to the constraint failures as to the schema failures.
 - **WHEN** the caller validates a `responsible-party` element whose party identifier names no party
   in the element
 - **THEN** the result reports valid, if no other manifest entry fails for the element
+
+#### Scenario: ELV-005.03 The location of a failure of an element
+
+- **WHEN** the caller validates a `hash` element with the algorithm `SHA-256` and a value of 63
+  hexadecimal digits
+- **THEN** the failure with the `id` `oscal-check-hash-length-SHA2-3-256` carries the location
+  `$[0]['value']`
+
+#### Scenario: ELV-005.04 The location of a failure in a list element
+
+- **WHEN** the caller validates an element of the type `mapping-collection-mappings` that is a list
+  of two mappings, and the second mapping holds a property with the name `bogus`
+- **THEN** the failure with the `id` `oscal-metadata-prop-name-values` carries the location
+  `$[0][1]['props'][0]['name']`
+
+### Requirement: ELV-006 The location of a schema failure of an element is the location of the failing node
+
+Each fault of the schema in the result of [ELV-001] SHALL give one failure with the location of its
+failing node, as [PRS-021] states. The input is the array that holds only the element, as [CNS-024]
+states. [PRS-014] applies to the failures of an element as to the entries of a parse error.
+[ELV-004] states when the result lists fewer failures.
+
+#### Scenario: ELV-006.01 A value that the schema rejects
+
+- **WHEN** the caller validates a `parameter-selection` element whose `how-many` is `seven`
+- **THEN** the result reports invalid, and its one failure carries the location `$[0]['how-many']`
+
+#### Scenario: ELV-006.02 A required member that is absent
+
+- **WHEN** the caller validates an `observation` element that has no `collected`
+- **THEN** the result reports invalid, and its one failure carries the location `$[0]`
+
+#### Scenario: ELV-006.03 An array with too few items
+
+- **WHEN** the caller validates a `back-matter` element whose `resources` is an empty array
+- **THEN** the result reports invalid, and its one failure carries the location `$[0]['resources']`
+
+#### Scenario: ELV-006.04 A failure in a selected nested-union branch
+
+- **WHEN** the caller validates a `parameter` element whose `select` sets `how-many` to `seven`
+- **THEN** the result reports invalid, and it lists exactly one failure, with the location
+  `$[0]['select']['how-many']`

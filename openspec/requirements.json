@@ -27,49 +27,19 @@
       "title": "A builder input is invalid when its element fails the constraint manifest"
     },
     {
-      "id": "CNS-001",
-      "capability": "constraint-validation",
-      "title": "The store vendors the metaschema of each vendored OSCAL release"
-    },
-    {
-      "id": "CNS-002",
-      "capability": "constraint-validation",
-      "title": "A constraint that cannot work as written is defective"
-    },
-    {
-      "id": "CNS-003",
-      "capability": "constraint-validation",
-      "title": "The exclusion list names each defective constraint with its issue"
-    },
-    {
-      "id": "CNS-004",
-      "capability": "constraint-validation",
-      "title": "The store publishes a constraint manifest for each release"
-    },
-    {
-      "id": "CNS-005",
-      "capability": "constraint-validation",
-      "title": "The manifest holds each constraint that can decide validity"
-    },
-    {
       "id": "CNS-006",
       "capability": "constraint-validation",
-      "title": "The manifest selects nodes with RFC 9535 queries"
+      "title": "A binding evaluates the queries of the manifest as RFC 9535 defines"
     },
     {
       "id": "CNS-007",
       "capability": "constraint-validation",
-      "title": "Each entry selects context nodes and target nodes"
+      "title": "A binding runs each query of an entry on its own input"
     },
     {
       "id": "CNS-008",
       "capability": "constraint-validation",
       "title": "An allowed-values entry checks the value against its applicable set"
-    },
-    {
-      "id": "CNS-009",
-      "capability": "constraint-validation",
-      "title": "An element decides an allowed-values entry only with its applicable set"
     },
     {
       "id": "CNS-010",
@@ -117,26 +87,6 @@
       "title": "An element meets the manifest when no entry that it can decide fails"
     },
     {
-      "id": "CNS-019",
-      "capability": "constraint-validation",
-      "title": "The store checks the queries against a reference evaluator"
-    },
-    {
-      "id": "CNS-020",
-      "capability": "constraint-validation",
-      "title": "The corpus has a failing case for each reportable entry"
-    },
-    {
-      "id": "CNS-021",
-      "capability": "constraint-validation",
-      "title": "An entry is reportable unless it cannot fail"
-    },
-    {
-      "id": "CNS-022",
-      "capability": "constraint-validation",
-      "title": "The store checks the failures of the manifest against the reference evaluator"
-    },
-    {
       "id": "CNS-023",
       "capability": "constraint-validation",
       "title": "The element queries of a single-or-many type are those of its item type"
@@ -150,6 +100,11 @@
       "id": "CNS-025",
       "capability": "constraint-validation",
       "title": "An allowed-values entry compares values character for character"
+    },
+    {
+      "id": "CNS-026",
+      "capability": "constraint-validation",
+      "title": "Locations are in a fixed order"
     },
     {
       "id": "ELV-001",
@@ -175,6 +130,11 @@
       "id": "ELV-005",
       "capability": "element-validation",
       "title": "Element validation applies the constraints that the element can decide"
+    },
+    {
+      "id": "ELV-006",
+      "capability": "element-validation",
+      "title": "The location of a schema failure of an element is the location of the failing node"
     },
     {
       "id": "ERR-001",
@@ -242,6 +202,16 @@
       "title": "Invalid input to a back-matter builder is a builder error"
     },
     {
+      "id": "ERR-014",
+      "capability": "error-model",
+      "title": "A reference error has no parent category"
+    },
+    {
+      "id": "ERR-015",
+      "capability": "error-model",
+      "title": "An integrity error has no parent category"
+    },
+    {
       "id": "FAC-001",
       "capability": "document-facade",
       "title": "A uniform facade wraps any document type"
@@ -277,214 +247,34 @@
       "title": "The bounds of the assessment period are datetime values ordered by instant"
     },
     {
-      "id": "MDL-001",
-      "capability": "model-derivation",
-      "title": "Canonical type names derive from OSCAL name scopes, not from generator ordinals"
-    },
-    {
-      "id": "MDL-002",
-      "capability": "model-derivation",
-      "title": "Document wrapper names derive from each wrapper's single body field"
-    },
-    {
-      "id": "MDL-003",
-      "capability": "model-derivation",
-      "title": "Scalar root wrappers collapse to plain aliased types"
-    },
-    {
-      "id": "MDL-005",
-      "capability": "model-derivation",
-      "title": "Definitions that share a local name across modules get module-prefixed names"
-    },
-    {
-      "id": "MDL-006",
-      "capability": "model-derivation",
-      "title": "Union branches are named from the union and the property that only the branch has"
-    },
-    {
-      "id": "MDL-007",
-      "capability": "model-derivation",
-      "title": "Derivation guards abort on ambiguity, count mismatch, or uncovered collision"
-    },
-    {
-      "id": "MDL-008",
-      "capability": "model-derivation",
-      "title": "Models reject unknown fields (strict coverage)"
-    },
-    {
-      "id": "MDL-009",
-      "capability": "model-derivation",
-      "title": "The naming manifest is the shared source of truth across languages"
-    },
-    {
-      "id": "MDL-010",
-      "capability": "model-derivation",
-      "title": "Inline types are named from the canonical name of their parent and their own local name"
-    },
-    {
-      "id": "MDL-011",
-      "capability": "model-derivation",
-      "title": "Each enum site is a named type, marked open or closed"
-    },
-    {
-      "id": "MDL-012",
-      "capability": "model-derivation",
-      "title": "A property that holds one item or a list of items is a single-or-many type"
-    },
-    {
-      "id": "MDL-013",
-      "capability": "model-derivation",
-      "title": "Types deduplicate only for union-branch copies and explicit merges"
-    },
-    {
-      "id": "MDL-014",
-      "capability": "model-derivation",
-      "title": "Each place in the schema has a local name"
-    },
-    {
-      "id": "MDL-015",
-      "capability": "model-derivation",
-      "title": "A definition is named from its local name"
-    },
-    {
-      "id": "MDL-016",
-      "capability": "model-derivation",
-      "title": "The root schema is named OscalDocument"
-    },
-    {
-      "id": "MDL-017",
-      "capability": "model-derivation",
-      "title": "An override name has the status of a rule-derived name"
-    },
-    {
-      "id": "MDL-018",
-      "capability": "model-derivation",
-      "title": "An enum is named from its owner type and its property"
-    },
-    {
-      "id": "MDL-019",
-      "capability": "model-derivation",
-      "title": "Merged places are structurally identical"
-    },
-    {
-      "id": "MDL-020",
-      "capability": "model-derivation",
-      "title": "A merge is not a name collision"
-    },
-    {
-      "id": "MDL-021",
-      "capability": "model-derivation",
-      "title": "Derivation guards abort on a missing singular name, an ambiguous branch, or an unequal merge"
-    },
-    {
-      "id": "NAM-001",
-      "capability": "naming-manifest",
-      "title": "A type is identified by JSON pointers into the complete schema"
-    },
-    {
-      "id": "NAM-002",
-      "capability": "naming-manifest",
-      "title": "The manifest records each canonical type with its name, kind, and kind data"
-    },
-    {
-      "id": "NAM-003",
-      "capability": "naming-manifest",
-      "title": "Canonical names are unique PascalCase identifiers"
-    },
-    {
-      "id": "NAM-004",
-      "capability": "naming-manifest",
-      "title": "The store publishes a JSON Schema for each manifest file"
-    },
-    {
-      "id": "NAM-005",
-      "capability": "naming-manifest",
-      "title": "The override data is the only hand-edited naming input"
-    },
-    {
-      "id": "NAM-006",
-      "capability": "naming-manifest",
-      "title": "The manifest is generated from fixed inputs and is reproducible"
-    },
-    {
-      "id": "NAM-007",
-      "capability": "naming-manifest",
-      "title": "Published names stay the same in later releases"
-    },
-    {
-      "id": "NAM-008",
-      "capability": "naming-manifest",
-      "title": "A changed released name needs a breaking version increment"
-    },
-    {
-      "id": "NAM-009",
-      "capability": "naming-manifest",
-      "title": "Each pointer of an entry resolves and belongs to that entry only"
-    },
-    {
-      "id": "NAM-010",
-      "capability": "naming-manifest",
-      "title": "Each kind of manifest entry adds fixed data"
-    },
-    {
-      "id": "NAM-011",
-      "capability": "naming-manifest",
-      "title": "The manifest records no field names, enum values, or enum member names"
-    },
-    {
-      "id": "NAM-012",
-      "capability": "naming-manifest",
+      "id": "GEN-001",
+      "capability": "generated-models",
       "title": "The manifest matches the format version and the OSCAL release of the consumer"
     },
     {
-      "id": "NAM-013",
-      "capability": "naming-manifest",
-      "title": "The JSON Schemas of the manifest files constrain every string"
-    },
-    {
-      "id": "NAM-014",
-      "capability": "naming-manifest",
+      "id": "GEN-002",
+      "capability": "generated-models",
       "title": "A consumer writes a manifest string into code only as a name or an escaped literal"
     },
     {
-      "id": "NAM-015",
-      "capability": "naming-manifest",
-      "title": "Each override resolves and has an effect"
-    },
-    {
-      "id": "NAM-016",
-      "capability": "naming-manifest",
-      "title": "The generation checks the manifest of the previous release before use"
-    },
-    {
-      "id": "NAM-017",
-      "capability": "naming-manifest",
-      "title": "The generation reports each dropped name"
-    },
-    {
-      "id": "NAM-018",
-      "capability": "naming-manifest",
-      "title": "The latest released artifact is the release tag with the highest precedence"
-    },
-    {
-      "id": "NAM-019",
-      "capability": "naming-manifest",
-      "title": "The name check fails when it cannot read the release tags"
-    },
-    {
-      "id": "NAM-020",
-      "capability": "naming-manifest",
-      "title": "A distinguishing property identifies a branch only when an object holds it"
-    },
-    {
-      "id": "NAM-021",
-      "capability": "naming-manifest",
-      "title": "Each manifest format holds its format version in the member `format`"
-    },
-    {
-      "id": "NAM-022",
-      "capability": "naming-manifest",
+      "id": "GEN-003",
+      "capability": "generated-models",
       "title": "A consumer checks the format version before the other checks of the manifest"
+    },
+    {
+      "id": "GEN-004",
+      "capability": "generated-models",
+      "title": "A consumer rejects an invalid naming manifest"
+    },
+    {
+      "id": "GEN-005",
+      "capability": "generated-models",
+      "title": "A consumer takes each canonical name from the manifest"
+    },
+    {
+      "id": "GEN-006",
+      "capability": "generated-models",
+      "title": "Scalar root wrappers collapse to plain aliased types"
     },
     {
       "id": "PRS-001",
@@ -582,6 +372,101 @@
       "title": "A date-time value matches the grammar of RFC 3339"
     },
     {
+      "id": "PRS-020",
+      "capability": "document-parsing",
+      "title": "A JSON object has no two members with the same key"
+    },
+    {
+      "id": "PRS-021",
+      "capability": "document-parsing",
+      "title": "A fault of the schema has the location of its failing node"
+    },
+    {
+      "id": "PRS-022",
+      "capability": "document-parsing",
+      "title": "Each fault of the selected failures gives one structured entry"
+    },
+    {
+      "id": "PRS-023",
+      "capability": "document-parsing",
+      "title": "A JSON string has no lone surrogate escape"
+    },
+    {
+      "id": "PRS-024",
+      "capability": "document-parsing",
+      "title": "An object without an optional distinguishing property conforms to each branch"
+    },
+    {
+      "id": "REF-001",
+      "capability": "reference-resolution",
+      "title": "A resolver from the caller reads each target"
+    },
+    {
+      "id": "REF-002",
+      "capability": "reference-resolution",
+      "title": "The caller gives the base URI of a document"
+    },
+    {
+      "id": "REF-003",
+      "capability": "reference-resolution",
+      "title": "An href resolves against the base URI"
+    },
+    {
+      "id": "REF-004",
+      "capability": "reference-resolution",
+      "title": "Each import reference allows document types"
+    },
+    {
+      "id": "REF-005",
+      "capability": "reference-resolution",
+      "title": "A fragment reference names a back-matter resource"
+    },
+    {
+      "id": "REF-006",
+      "capability": "reference-resolution",
+      "title": "The binding reads the first candidate of a resource"
+    },
+    {
+      "id": "REF-007",
+      "capability": "reference-resolution",
+      "title": "The bytes of a candidate are its content"
+    },
+    {
+      "id": "REF-008",
+      "capability": "reference-resolution",
+      "title": "The binding checks each hash of an rlink"
+    },
+    {
+      "id": "REF-009",
+      "capability": "reference-resolution",
+      "title": "The first byte selects JSON or YAML"
+    },
+    {
+      "id": "REF-010",
+      "capability": "reference-resolution",
+      "title": "Resolve an import reference"
+    },
+    {
+      "id": "REF-011",
+      "capability": "reference-resolution",
+      "title": "Resolve a link to a back-matter resource"
+    },
+    {
+      "id": "REF-012",
+      "capability": "reference-resolution",
+      "title": "A resolver that a binding offers reports a refused URI as a read error"
+    },
+    {
+      "id": "REF-013",
+      "capability": "reference-resolution",
+      "title": "An earlier component definition import resolves when the search reaches it"
+    },
+    {
+      "id": "REF-014",
+      "capability": "reference-resolution",
+      "title": "A media type names JSON or YAML"
+    },
+    {
       "id": "SER-001",
       "capability": "serialization",
       "title": "Serialization emits OSCAL property keys"
@@ -632,14 +517,34 @@
       "title": "A binding-local operation that the contract defines conforms or is deprecated"
     },
     {
-      "id": "SRF-006",
+      "id": "SRF-010",
       "capability": "binding-surface",
-      "title": "The store publishes a requirement index"
+      "title": "A binding-local requirement does not use a contract store prefix"
     },
     {
-      "id": "SRF-007",
+      "id": "SRF-015",
       "capability": "binding-surface",
-      "title": "The store publishes a JSON Schema for the traceability record"
+      "title": "The traceability record holds the pin, the statuses, the badge and a corpus result"
+    },
+    {
+      "id": "SRF-016",
+      "capability": "binding-surface",
+      "title": "Each requirement that a binding implements has a status in the record"
+    },
+    {
+      "id": "SRF-017",
+      "capability": "binding-surface",
+      "title": "The badge text states the version, the implemented share and the pass share"
+    },
+    {
+      "id": "SRF-018",
+      "capability": "binding-surface",
+      "title": "A binding shows the sticker only when it meets the sticker conditions"
+    },
+    {
+      "id": "SRF-019",
+      "capability": "binding-surface",
+      "title": "The corpus result names only cases of the pinned corpus"
     },
     {
       "id": "VER-001",
@@ -652,34 +557,14 @@
       "title": "A binding is generated from exactly one active OSCAL release"
     },
     {
-      "id": "VER-003",
-      "capability": "schema-versioning",
-      "title": "The shared spec artifact uses Semantic Versioning for its own compatibility"
-    },
-    {
-      "id": "VER-004",
-      "capability": "schema-versioning",
-      "title": "The OSCAL release is recorded as Semantic Versioning build metadata"
-    },
-    {
       "id": "VER-005",
       "capability": "schema-versioning",
       "title": "Spec artifacts are distributed pinned and hash-verified"
     },
     {
-      "id": "VER-006",
-      "capability": "schema-versioning",
-      "title": "Dependencies run from bindings to the store, never back"
-    },
-    {
       "id": "VER-007",
       "capability": "schema-versioning",
       "title": "Each binding keeps its own expected conformance failures"
-    },
-    {
-      "id": "VER-008",
-      "capability": "schema-versioning",
-      "title": "The version is the latest release or one step above it"
     },
     {
       "id": "YML-001",

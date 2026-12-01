@@ -1,5 +1,5 @@
 /**
- * The reference evaluation of the constraints of the vendored metaschema (openspec/specs/constraint-validation, CNS-019).
+ * The reference evaluation of the constraints of the vendored metaschema (openspec/specs/constraint-validation, STO-012).
  * It applies the rule of each constraint kind (CNS-008 to CNS-017) to the nodes that the Metapath evaluator of
  * scripts/metapath.ts selects, and it gives the failures of a document.
  *
@@ -9,6 +9,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { datatypePattern, loadModel, metaschemaDir, readModuleText, type Constraint, type Def, type KeyField } from "./metaschema.js";
+import { CorpusConstraints } from "./corpus-constraints.js";
+import { inLocationOrder } from "./location-order.js";
 import {
   allNodes,
   atomize,
@@ -160,7 +162,7 @@ export function evaluate(constraints: Constraint[], tree: MNode, release = "1.2.
   for (const phase of ["index", "other"] as const) {
     for (const c of constraints) {
       if ((c.kind === "index") !== (phase === "index")) continue;
-      const { expr, dropped } = localPart(parse(c.target)); // CNS-007.01: the nodes of the same document
+      const { expr, dropped } = localPart(parse(c.target)); // STO-060.02: the nodes of the same document
       if (c.kind === "index" && dropped) partial.add(c.indexName!);
       const matcher = c.kind === "matches" ? valueMatcher(release, c) : undefined;
       const keyExprs = (c.keyFields ?? []).map((kf) => parse(kf.target));
@@ -185,9 +187,10 @@ export function evaluate(constraints: Constraint[], tree: MNode, release = "1.2.
             break;
           }
           case "is-unique": {
-            // CNS-013: the target nodes of one context node with the same key give one failure fewer than their number.
+            // CNS-013: the nodes with the same key are in the order of their locations (CNS-026). The first node gives no
+            // failure, and each other node gives one.
             const seen = new Set<string>();
-            for (const t of targets) {
+            for (const t of inLocationOrder(targets, (x) => x.path)) {
               const keys = guard(c, t.path, () => keysOf(c, keyExprs, t, false));
               for (const key of keys ?? []) {
                 const k = JSON.stringify(key);
@@ -234,9 +237,10 @@ export function evaluate(constraints: Constraint[], tree: MNode, release = "1.2.
     }
   }
 
-  // CNS-014: the target nodes with the same key in one index give one failure fewer than their number.
+  // CNS-014: the target nodes with the same key in one index are in the order of their locations (CNS-026). The first
+  // node gives no failure, and each other node gives one.
   for (const index of indexes.values())
-    for (const [key, members] of index) for (const m of members.slice(1)) add(m.c, m.node.path, key);
+    for (const [key, members] of index) for (const m of inLocationOrder(members, (x) => x.node.path).slice(1)) add(m.c, m.node.path, key);
 
   // CNS-008: a node fails for each closed constraint of its applicable set when no constraint of the set lists the value.
   for (const [node, { value, set }] of closedSets) {
@@ -353,9 +357,9 @@ function selfTest(): number {
   test("CNS-016.01: a parameter with the flag depends-on gives one failure", () =>
     same(run(byId("oscal-parameter-depends-on-deprecated"), catalog({ params: [{ id: "a", "depends-on": "b" }, { id: "b" }] })).failures.map((f) => f.location), ["$['catalog']['params'][0]"]));
 
-  // CNS-002: the defective constraints of the exclusion list show each rule.
+  // STO-007: the defective constraints of the exclusion list show each rule.
   const excluded = (JSON.parse(fs.readFileSync("manifest/1.2.3/constraint-exclusions.json", "utf8")) as { excluded: Array<{ id?: string }> }).excluded.map((x) => x.id);
-  test("CNS-002.01: a constraint that targets a child `type` of `action`, where `type` is a flag, selects nothing and is excluded", () => {
+  test("STO-007.01: a constraint that targets a child `type` of `action`, where `type` is a flag, selects nothing and is excluded", () => {
     const c = byId("oscal-metadata-action-type-values")[0];
     const json = catalog({ metadata: { actions: [{ uuid: "u", date: "2020-01-01T00:00:00Z", type: "bogus", system: "s" }] } });
     const contexts = allNodes(loadDoc(json, model.roots)).filter((n) => n.def === c.def && n.kind !== "doc");
@@ -365,7 +369,7 @@ function selfTest(): number {
       JSON.stringify([contexts.length, selected.length, excluded.includes(c.id!)])
     );
   });
-  test("CNS-002.02: a has-cardinality constraint with a filter on @name='objective' fails for an assessment part with another name, and is excluded", () => {
+  test("STO-007.02: a has-cardinality constraint with a filter on @name='objective' fails for an assessment part with another name, and is excluded", () => {
     const c = byId("oscal-assesment-part-objective-cardinality")[0];
     const part = (name: string) => run(c, { "assessment-plan": { "terms-and-conditions": { parts: [{ name }] } } }).failures.map((f) => f.location);
     return (
@@ -374,7 +378,7 @@ function selfTest(): number {
       JSON.stringify(part("other"))
     );
   });
-  test("CNS-002.03: a has-cardinality constraint on local objectives fails for each local objective, and no other constraint allows its target", () => {
+  test("STO-007.03: a has-cardinality constraint on local objectives fails for each local objective, and no other constraint allows its target", () => {
     const c = byId("oscal-assessment-method-id-cardinality")[0];
     const all = model.constraints.filter((x) => x.level === "ERROR" || x.level === "CRITICAL");
     const document = (parts: object[], count = 2) => ({ "assessment-plan": { "local-definitions": { "objectives-and-methods": Array.from({ length: count }, (_, i) => ({ uuid: `u${i}`, "control-id": "c", parts })) } } });
@@ -445,10 +449,37 @@ function selfTest(): number {
     same(run(sspConstraints, ssp([byComponent("a", [{ href: "#only-in-the-leveraged-ssp", rel: "provided-by" }])])).failures.length, 0));
   test("D9: a constraint of an index without a part in another document is not partial", () =>
     same(run(byId("oscal-index-metadata-party-uuid", "index"), withMeta({})).partialIndexes, []));
-  test("CNS-007.01: the target of a constraint with a doc() branch selects the nodes of the same document only", () => {
+  test("STO-060.02: the target of a constraint with a doc() branch selects the nodes of the same document only", () => {
     const e = parseMetapath(byId("oscal-ssp-by-component-uuid-index")[0].target);
     const { expr, dropped } = localPart(e);
     return (dropped && expr !== null && !callsDoc(expr)) || "doc() branch not dropped";
+  });
+
+  // The three inputs of design D5. Their failures and locations are derived by hand from CNS-026, not from an evaluator.
+  const catalogIndexes = ["oscal-catalog-parts", "oscal-catalog-controls", "oscal-catalog-groups-controls-parts"].flatMap((id) => byId(id, "index"));
+  const orderCase = (file: string, expected: string[]) => () => {
+    const json = JSON.parse(fs.readFileSync(`corpus/1.2.3/documents/invalid/${file}`, "utf8"));
+    const got = run(catalogIndexes, json).failures.map((f) => `${f.id} ${f.location}`).sort();
+    return same(got, expected);
+  };
+  test(
+    "CNS-014.04: a control inside the first control, with the id of the second control, gives the failure at the second control",
+    orderCase("index-nested-control-id.json", ["oscal-catalog-controls $['catalog']['controls'][1]", "oscal-catalog-groups-controls-parts $['catalog']['controls'][1]"]),
+  );
+  test(
+    "CNS-014.03: parts in the members `groups` and `controls` give the failure at the part in `groups`, where `controls` comes first by code point",
+    orderCase("index-parts-in-two-members.json", ["oscal-catalog-groups-controls-parts $['catalog']['groups'][0]['parts'][0]", "oscal-catalog-parts $['catalog']['groups'][0]['parts'][0]"]),
+  );
+  test(
+    "CNS-026.01: two controls with the same id at the indexes 2 and 10 give the failure at the index 10",
+    orderCase("index-control-ids-2-and-10.json", ["oscal-catalog-controls $['catalog']['controls'][10]", "oscal-catalog-groups-controls-parts $['catalog']['controls'][10]"]),
+  );
+
+  // CNS-023: the location of a failure in an item of a list element.
+  test("CNS-023.02: a failure in the second item of a list has the location of the item in the list, then the rest of its location", () => {
+    const list = [{ uuid: "a" }, { uuid: "b", props: [{ name: "bogus", value: "v" }] }];
+    const failures = CorpusConstraints.load("1.2.3").ofElement("mapping-collection-mappings", list);
+    return same(failures.filter((f) => f.id === "oscal-metadata-prop-name-values").map((f) => f.location), ["$[0][1]['props'][0]['name']"]);
   });
 
   // CNS-017: at most one failure for one location.

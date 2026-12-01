@@ -1,0 +1,45 @@
+{
+  "catalog": {
+    "uuid": "00000000-0000-4000-8000-000000000003",
+    "metadata": {
+      "title": "t",
+      "last-modified": "2024-01-02T03:04:05Z",
+      "version": "1.0.0",
+      "oscal-version": "1.2.3"
+    },
+    "controls": [
+      {
+        "id": "c1",
+        "title": "Control",
+        "parts": [
+          {
+            "name": "statement"
+          }
+        ],
+        "links": [
+          {
+            "href": "#00000000-0000-4000-8000-000000000012",
+            "rel": "reference"
+          },
+          {
+            "href": "https://example.org/policy.pdf",
+            "rel": "reference"
+          }
+        ]
+      }
+    ],
+    "back-matter": {
+      "resources": [
+        {
+          "uuid": "00000000-0000-4000-8000-000000000012",
+          "title": "Policy",
+          "rlinks": [
+            {
+              "href": "https://example.org/policy.pdf"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

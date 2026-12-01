@@ -17,9 +17,12 @@ A binding that fails a case records the expected failure in its own repository, 
    the constraint manifest. Each document conforms to the schema and fails that entry. The command
    `npm run corpus:cases` writes these documents and the `parse/constraint/` cases that use them.
    Do not edit them by hand.
-4. `elements/`: standalone OSCAL elements for element validation.
-5. `expected/`: the canonical form of each `round-trip` and `yaml-round-trip` input. It also holds the list of
-   element-type names of the `element-types` case. `npm run corpus:write` generates these files. Do not edit them.
+4. `documents/resolution/`: the documents of the `resolve-import` and `resolve-link` cases that no other directory
+   holds: a document that holds a reference, a document that a resolver gives as a target, and a file that is not OSCAL.
+5. `elements/`: standalone OSCAL elements for element validation.
+6. `expected/`: the canonical form of each `round-trip` and `yaml-round-trip` input, and of each target that a
+   `resolve-import` case returns. It also holds the list of element-type names of the `element-types` case.
+   `npm run corpus:write` generates these files. Do not edit them.
 
 ## Cases
 
@@ -31,7 +34,7 @@ Each case has these fields:
 4. `requirements`: the requirement and scenario identifiers that the case tests.
 5. One expected result:
    1. `expected`: the path of the expected canonical form, for a round trip. For `element-types`, it is the path of the
-      expected list.
+      expected list. For `resolve-import`, it is the path of the canonical form of the target.
    2. `expected-category`: the error category, from the `categories` list. The list holds each category of the
       error-model capability that a portable case can reach. It does not hold the limit-exceeded category, because
       only a documented limit of a binding reaches it.
@@ -42,8 +45,9 @@ Each case has these fields:
       present.
    5. `expected-uuid`: the identifier that the resource builder derives from the key, in lowercase, for a
       `build-resource` case.
-   6. `expected-element`: the JSON of the element that a builder returns. The canonical form of the JSON of the result
-      must be the same bytes as the canonical form of `expected-element`.
+   6. `expected-element`: the JSON of the element that a builder returns, or of the resource that `resolve-link`
+      returns. The canonical form of the JSON of the result must be the same bytes as the canonical form of
+      `expected-element`.
 6. `arguments`: for a builder case, an object with these keys:
    1. `build-hash`: `value` (a string, required) and `algorithm` (a string).
    2. `build-rlink`: `href` (a string, required), `media-type` (a string), and `hashes` (an array of hash objects).
@@ -66,10 +70,23 @@ Each case has these fields:
       ([PRS-013](../../openspec/specs/document-parsing/spec.md#requirement-prs-013-the-root-key-selects-the-document-type-of-the-parse-failures)).
       An input with two or more root keys has no `expected-max-failures`, because PRS-013 sets no rule for its
       failures.
-   6. `expected-constraints`: the `id` of each constraint failure that the input gives, in any order,
-      once for each failure. An `id` occurs more than once when the input gives more than one
-      failure of the entries with that `id`. The field applies to a `parse`, `validate-element`, or
-      builder case ([CNS-020](../../openspec/specs/constraint-validation/spec.md#requirement-cns-020-the-corpus-has-a-failing-case-for-each-reportable-entry)).
+   6. `expected-constraints`: a list that holds one object for each constraint failure that the input gives. Each
+      object has two strings: `id` is the `id` of the manifest entry that fails, and `location` is the location of the
+      failure as the Normalized Path of [CNS-024](../../openspec/specs/constraint-validation/spec.md#requirement-cns-024-the-location-of-a-node-says-when-two-selections-are-the-same-node). The list is in any order. Two failures with the same `id` and
+      the same location are two objects, because one location can have more than one failure. The runner compares the
+      list of pairs with the failures of the binding as multisets. A failure at another location than the list gives
+      is a different failure. The field applies to a `parse`, `validate-element`, or builder case.
+      The location of a failure follows these rules:
+      1. For a `parse` case, the location is the Normalized Path in the document, for example
+         `$['catalog']['controls'][0]['props'][0]['name']`.
+      2. For a `validate-element` case with an element that is one item, the location is the Normalized Path in an
+         array that holds only the element, so it starts with `$[0]`, for example `$[0]['value']`.
+      3. For an element that is a list of items, the location of a failure in item k is `$[0][k]`, followed by the
+         part of its location after `$[0]` in an array that holds only the item.
+      4. For an `is-unique` or `index` entry, the nodes with the same key are in the order of their locations
+         ([CNS-026](../../openspec/specs/constraint-validation/spec.md#requirement-cns-026-locations-are-in-a-fixed-order)).
+         The first node gives no failure. Each other node gives one failure, at its location.
+
       The input conforms to the JSON Schema. These cases have the field:
       1. A `parse` case whose input conforms to the schema.
       2. A `validate-element` case with `expected-valid` `false` whose input conforms to the schema.
@@ -78,12 +95,49 @@ Each case has these fields:
       A case whose input does not conform to the schema has no `expected-constraints`.
       An input conforms to the schema only when each of its values also meets the datatype rules of
       [PRS-016](../../openspec/specs/document-parsing/spec.md#requirement-prs-016-the-patterns-of-the-schema-decide-a-value-not-its-format-keyword).
-   7. `source`: the repository, commit, path, and `sha256` of a document copied from another repository.
-   8. `notes`: an explanation for people. For a `yaml-parse` case, the notes name the fault code of the reference
+   7. `expected-locations`: a list of the Normalized Paths of the faults of the schema that the input gives
+      ([PRS-021](../../openspec/specs/document-parsing/spec.md#requirement-prs-021-a-fault-of-the-schema-has-the-location-of-its-failing-node),
+      [PRS-022](../../openspec/specs/document-parsing/spec.md#requirement-prs-022-each-fault-of-the-selected-failures-gives-one-structured-entry),
+      [ELV-006](../../openspec/specs/element-validation/spec.md#requirement-elv-006-the-location-of-a-schema-failure-of-an-element-is-the-location-of-the-failing-node)). The list is in any
+      order. Two faults at one location are two items, because one object can have more than one fault. The runner
+      compares the list with the locations of the schema failures of the binding as multisets. A failure at another
+      location than the list gives is a different failure. These cases have the field, and no other case has it:
+      1. A `parse` case with `expected-max-failures` whose input names one document type.
+      2. A `validate-element` case with `expected-valid` `false`.
+
+      The location of a fault is the location of its failing node, as the Normalized Path of
+      [CNS-024](../../openspec/specs/constraint-validation/spec.md#requirement-cns-024-the-location-of-a-node-says-when-two-selections-are-the-same-node). It starts with `$` for a
+      `parse` case and with `$[0]` for a `validate-element` case, as for `expected-constraints`. For a rejected value,
+      the failing node is the value, for example `$['catalog']['metadata']['last-modified']`. For an absent member or
+      a member that the schema does not define, it is the object, for example `$['catalog']['metadata']`.
+      The field is not present with `expected-constraints`, because a fault of the schema gives no constraint
+      failure. The number of items is not less than `expected-min-failures` and not more than `expected-max-failures`.
+   8. `source`: the repository, commit, path, and `sha256` of a document copied from another repository.
+   9. `notes`: an explanation for people. For a `yaml-parse` case, the notes name the fault code of the reference
       YAML reader in backticks, for example `` `grammar` ``.
-   9. `expected-absent-keys`: for a `yaml-round-trip` case, the keys that the serialized YAML must not hold at any
+   10. `expected-absent-keys`: for a `yaml-round-trip` case, the keys that the serialized YAML must not hold at any
       depth ([YML-008](../../openspec/specs/yaml-documents/spec.md#requirement-yml-008-serialize-an-oscal-document-to-yaml)).
       Each key is absent from the input, so a serializer that writes it has written an absent field.
+   11. `reference`: for `resolve-import`, the Normalized Path of the `href` of the import in the input, for example
+      `$['profile']['imports'][0]['href']`. For `resolve-link`, the Normalized Path of the `link`. A case of these two
+      operations has it.
+   12. `base-uri`: for `resolve-import`, the base URI of the input. The field is absent when the input has no base URI.
+   13. `resolver`: for `resolve-import`, the table that the runner uses as the resolver. The table maps each absolute
+      URI, with no fragment, to one of these results:
+      1. `{"input": <path>}`: the bytes of the corpus file at `<path>`. The retrieval URI is the URI of the key.
+      2. `{"input": <path>, "retrieval-uri": <URI>}`: the same bytes, with another retrieval URI, as after a redirect.
+      3. `{"category": <category>}`: the category `not-found` or `read-error`.
+
+      A URI that is not in the table gives not-found. Each `input` of the table is a file that the case uses. A
+      `resolve-import` case always has `resolver`. The table `{}` has no entry, for a case that gives nothing to the
+      resolver.
+   14. `yaml`: `true` when only a binding that offers YAML runs the case, and `false` when only a binding that offers no
+      YAML runs it. A runner skips a case whose `yaml` field does not match the binding. A case with no `yaml` field
+      has the same result in each binding.
+   15. `expected-base-uri`: for `resolve-import` with `expected`, the base URI of the target, or `null` when the target
+      has no base URI. A target that comes from a `base64` object of a document with no base URI has none.
+   16. `expected-requests`: for `resolve-import`, the URIs that the operation gives to the resolver, in order. An empty
+      list states that the operation does not call the resolver.
 
 ## Operations
 
@@ -127,9 +181,11 @@ what each form means for them.
    canonical form is defined in [Canonical JSON for conformance comparison](../../docs/canonical-json.md).
 2. `parse`: parse the input with the generic parser. The parser must report `expected-category`. The parse error must
    carry no more structured entries than `expected-max-failures`. The non-raising validity check must return false for
-   the same input. With `expected-constraints`, the `id` values of the constraint failures in the parse error must
-   equal the list, with each repeat. The exception is a parse error that identifies a limit of
+   the same input. With `expected-constraints`, the pairs of `id` and location of the constraint failures in the parse error
+   must equal the list, with each repeat. The exception is a parse error that identifies a limit of
    [PRS-010](../../openspec/specs/document-parsing/spec.md#requirement-prs-010-a-binding-can-limit-the-resources-that-a-parse-uses).
+   With `expected-locations`, the locations of the structured entries of the parse error must equal the list, with
+   each repeat, in the same way.
 3. `parse-typed`: parse the input with the typed parser of `document-type`. The parser must report
    `expected-category`.
 4. `parse-file`: parse the file at the input path. For the not-found category, the path does not exist.
@@ -143,10 +199,12 @@ what each form means for them.
    match a datetime. The binding chooses how the facade returns an empty bound, for example as a null value or an
    absent optional value. A string with no characters is not an empty bound.
 6. `validate-element`: validate the input against `element-type`. The result must be `expected-valid`, or the
-   operation must report `expected-category`. With `expected-constraints`, the `id` values of the
+   operation must report `expected-category`. With `expected-constraints`, the pairs of `id` and location of the
    constraint failures in the result must equal the list, with each repeat, unless the result
    identifies a limit of
    [ELV-004](../../openspec/specs/element-validation/spec.md#requirement-elv-004-a-binding-can-limit-the-resources-that-element-validation-uses).
+   With `expected-locations`, the locations of the failures in the result must equal the list, with each repeat, in the
+   same way.
 7. `yaml-round-trip`: parse the YAML input with the YAML parse operation. Serialize the parsed document to JSON. The
    canonical form of the output must be the same bytes as `expected`. Then serialize the parsed document to YAML,
    parse that output with the YAML parse operation, and serialize the result to JSON. Its canonical form must also be
@@ -193,9 +251,25 @@ what each form means for them.
 
     With `expected-category`, the category is `not-found`, the form is `path`, and the input path does not exist. The
     facade must report the category and name the path, as `parse-file` does.
+16. `resolve-import`: parse the input with the generic parser. Call the operation of
+    [REF-010](../../openspec/specs/reference-resolution/spec.md#requirement-ref-010-resolve-an-import-reference) for
+    the import whose `href` is at `reference`, with the parsed input, `base-uri` or no base URI, and a resolver that
+    the runner builds from `resolver`. For a URI of the table, the resolver gives the bytes and the retrieval URI of its
+    entry, or reports its category. For another URI, it reports not-found. The operation must report
+    `expected-category`, or return a target. The canonical form of the target must be the same bytes as `expected`, and
+    its base URI must be `expected-base-uri`. In each case, the URIs that the operation gives to the resolver must be
+    equal to `expected-requests`, in the same order. The case has no `input-form`. A case expects the category
+    `integrity-error` only for a SHA-256 hash: a binding checks the algorithms that it supports
+    ([REF-008](../../openspec/specs/reference-resolution/spec.md#requirement-ref-008-the-binding-checks-each-hash-of-an-rlink)),
+    and every binding supports SHA-256.
+17. `resolve-link`: parse the input with the generic parser. Call the operation of
+    [REF-011](../../openspec/specs/reference-resolution/spec.md#requirement-ref-011-resolve-a-link-to-a-back-matter-resource)
+    for the `link` at `reference`. The operation reads no target, so the case has no resolver and no base URI. The
+    operation must report `expected-category`, or return a resource. The canonical form of the resource must be the same
+    bytes as the canonical form of `expected-element`. The case has no `input-form`.
 
 For a builder case with `expected-constraints`, the runner checks only that the builder reports
-the validation error. It does not compare the `id` values of the failures.
+the validation error. It does not compare the `id` values or the locations of the failures.
 
 For each case with `expected-category`, the runner also tests the category tree of
 [ERR-009](../../openspec/specs/error-model/spec.md#requirement-err-009-error-categories-form-a-tree). A test for a
@@ -220,14 +294,26 @@ optional.
 `npm run corpus:check` checks the corpus without any binding. It uses the vendored schema and an independent JSON
 Schema validator. For a YAML input, it uses the reference YAML reader, `scripts/yaml-reader.ts`. For example, it
 confirms that each valid document is valid, that each invalid document fails in the stated way, and that each expected
-file is the canonical form of its input. It also runs the reference evaluator of the constraint manifest, as
-[CNS-020](../../openspec/specs/constraint-validation/spec.md#requirement-cns-020-the-corpus-has-a-failing-case-for-each-reportable-entry) states:
+file is the canonical form of its input. It also runs the reference evaluator of the constraint manifest:
 
-1. For each input with `expected-constraints`, the evaluator gives the failures that the field lists.
+1. For each input with `expected-constraints`, the evaluator gives the failures that the field lists, each with its
+   `id` and its location.
 2. Each reportable entry of `manifest/1.2.3/constraints.json` has a case whose input fails it.
 3. No input that a case expects to be valid, and no element that a builder case expects, fails an
    entry.
 
+For a `resolve-import` or `resolve-link` case, it runs the reference resolver, `scripts/reference-resolver.ts`. The
+resolver reads the `resolver` table of the case. The checker fails when the result differs from the expected result or
+from `expected-requests`. It runs a case with no `yaml` field with each value of the YAML flag, and fails when the two
+results differ. It also checks that the input of the case, and each target that the case returns, is valid against the
+schema and meets the constraint manifest.
+
+It also checks that the valid corpus uses each key pair that `required-keys.json` lists.
+A pair `a>b` is used when a JSON document in `documents/valid/` has the key `b` in an object that is the value of the key
+`a`, or in an item of an array that is the value of `a`. The check reads the key names only. It does not look at where
+in the document the pair is, so `props>class` is used by any `props` item that has a `class`. It reads each JSON file
+under `documents/valid/`, in subdirectories too.
+
 A YAML input that copies a NIST example uses the expected file of its JSON twin. Each document in
-`documents/valid/` that has a `source` is a public-domain example from NIST `usnistgov/oscal-content`.
-The other documents were written for this corpus.
+`documents/valid/` or `documents/resolution/` that has a `source` is a public-domain example from NIST
+`usnistgov/oscal-content`. The other documents were written for this corpus.
