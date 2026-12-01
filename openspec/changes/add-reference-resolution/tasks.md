@@ -14,7 +14,7 @@ syncs the specs that the cases of group 4 cite. The groups run in order.
 
 ## 1. Branch and planning commit
 
-- [ ] 1.1 Create the feature branch from #167 with `gh issue develop 167 --base main`, with the
+- [x] 1.1 Create the feature branch from #167 with `gh issue develop 167 --base main`, with the
       user's approval, and check it out. Commit the planning artifacts of this change as the first
       commit, with `#167` in the message. Verify `git branch --show-current` is not `main`,
       `openspec list` shows only this change, and
@@ -22,7 +22,7 @@ syncs the specs that the cases of group 4 cite. The groups run in order.
 
 ## 2. Reference resolver
 
-- [ ] 2.1 Add `scripts/reference-resolver.ts` (design.md, [D9]). It exports one function that takes
+- [x] 2.1 Add `scripts/reference-resolver.ts` (design.md, [D9]). It exports one function that takes
       the document, the Normalized Path of the reference, the base URI or none, the resolver table
       of [D7], and the YAML flag. It returns the parsed target, its base URI and the list of
       requested URIs, or an error category with the list of requested URIs. It follows [REF-001]
@@ -30,7 +30,7 @@ syncs the specs that the cases of group 4 cite. The groups run in order.
       strict parser in its own code, and not with the WHATWG `URL` parser. It parses JSON and YAML
       targets with the parsers that `scripts/check-corpus.ts` already uses. Verify
       `npm run typecheck` passes.
-- [ ] 2.2 Add `--self-test` to the resolver, and the script `reference-resolver:self-test` to
+- [x] 2.2 Add `--self-test` to the resolver, and the script `reference-resolver:self-test` to
       `package.json` before `corpus:check` in `npm run check`. The self-test covers the normal and
       the abnormal examples of RFC 3986, Sections 5.4.1 and 5.4.2, with `http:g` as the strict
       example, the base URI check of [REF-002], the media-type rule of [REF-014] with a parameter
@@ -41,9 +41,9 @@ syncs the specs that the cases of group 4 cite. The groups run in order.
       hold a document that fails the constraint manifest. Verify
       `npm run reference-resolver:self-test` passes, and that it fails when one expected result of
       RFC 3986, Section 5.4.2 changes.
-- [ ] 2.3 Add the resolver self-test to the check list in `README.md`. Verify each command that the
+- [x] 2.3 Add the resolver self-test to the check list in `README.md`. Verify each command that the
       README names exists in `package.json`.
-- [ ] 2.4 Commit group 2 with `#167` in the message, and state that `npm run check` passed. Verify
+- [x] 2.4 Commit group 2 with `#167` in the message, and state that `npm run check` passed. Verify
       `npm run check` passes before the commit.
 
 ## 3. Corpus operations
