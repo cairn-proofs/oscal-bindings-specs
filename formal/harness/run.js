@@ -1,5 +1,6 @@
 // JS harness: loads the manifest and the document-level corpus cases, runs the compiled Dafny checker, and
-// compares the allowed-values failure ids (with multiplicity) with the expected ones.
+// compares the allowed-values failures with the expected ones. A failure is a pair of the `id` of its entry and
+// its location as an RFC 9535 Normalized Path (CNS-017, CNS-024). Pairs compare as multisets.
 // Usage: node harness/run.js [--out build/results-js.json]
 "use strict";
 const fs = require("fs");
@@ -38,11 +39,28 @@ function buildEntries(manifest) {
   return { entries: seqOf(entries), meta };
 }
 
-const failureIds = (fs_) => {
+// The RFC 9535 Normalized Path of a Dafny Path (section 2.7): `$`, then ['name'] or [index] for each step. In a
+// name, `'` and `\\` get a backslash, and each control character below U+0020 is written as \\b \\f \\n \\r \\t or
+// \\u00xx with lower-case hex digits. Nothing else is escaped.
+const SHORT_ESCAPES = { "\b": "\\b", "\f": "\\f", "\n": "\\n", "\r": "\\r", "\t": "\\t", "'": "\\'", "\\": "\\\\" };
+const normalizedName = (name) =>
+  name.replace(/[\\'\u0000-\u001f]/g, (c) => SHORT_ESCAPES[c] ?? "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
+const normalizedPath = (path) => {
+  let out = "$";
+  for (let i = 0; i < path.length; i++) {
+    const seg = path[i];
+    out += seg.is_SKey ? `['${normalizedName(fromStr(seg.dtor_k))}']` : `[${seg.dtor_i.toString()}]`;
+  }
+  return out;
+};
+
+// One string for each failure, `id TAB location`; an entry without an id gives `<null-id>`.
+const pairOf = (id, location) => `${id}\t${location}`;
+const failurePairs = (fs_) => {
   const out = [];
   for (let i = 0; i < fs_.length; i++) {
     const id = fs_[i].dtor_id;
-    out.push(id.is_Some ? fromStr(id.dtor_v) : null);
+    out.push(pairOf(id.is_Some ? fromStr(id.dtor_v) : "<null-id>", normalizedPath(fs_[i].dtor_location)));
   }
   return out;
 };
@@ -58,7 +76,7 @@ const cases = JSON.parse(fs.readFileSync(path.join(CORPUS, "cases.json"), "utf8"
 const work = [];
 for (const c of cases) {
   if (c.operation === "parse" && c["expected-constraints"]) {
-    work.push({ id: c.id, kind: "failing", input: c.input, expected: c["expected-constraints"].filter((i) => avIds.has(i)) });
+    work.push({ id: c.id, kind: "failing", input: c.input, expected: c["expected-constraints"].filter((x) => avIds.has(x.id)).map((x) => pairOf(x.id, x.location)) });
   } else if (c.operation === "round-trip" && c.input.endsWith(".json")) {
     work.push({ id: c.id, kind: "valid", input: c.input, expected: [] });
   }
@@ -70,9 +88,9 @@ for (const f of fs.readdirSync(path.join(CORPUS, "documents/valid")).sort()) {
   if (f.endsWith(".json") && !covered.has(rel)) work.push({ id: "extra/" + f, kind: "valid-extra", input: rel, expected: [] });
 }
 
-// Directed cases written for the pilot (not corpus cases): union rule, filter edge cases, non-string values.
+// Directed cases written for this harness (not corpus cases): union rule, filter edge cases, non-string values.
 for (const c of JSON.parse(fs.readFileSync(path.join(__dirname, "extra-cases.json"), "utf8")))
-  work.push({ id: "directed/" + c.id, kind: "directed", doc: c.document, expected: c.expected });
+  work.push({ id: "directed/" + c.id, kind: "directed", doc: c.document, expected: c.expected.map((x) => pairOf(x.id, x.location)) });
 
 const results = [];
 for (const w of work) {
@@ -80,7 +98,7 @@ for (const w of work) {
   const ts = process.hrtime.bigint();
   const fails = Api.__default.Check(entries, toJson(doc));
   const ms = Number(process.hrtime.bigint() - ts) / 1e6;
-  const got = failureIds(fails).map((x) => (x === null ? "<null-id>" : x)).sort();
+  const got = failurePairs(fails).sort();
   const exp = [...w.expected].sort();
   const ok = got.length === exp.length && got.every((x, i) => x === exp[i]);
   results.push({ id: w.id, kind: w.kind, ok, ms, got, exp });
@@ -94,7 +112,7 @@ for (const r of results) {
   if (r.ok) summary[r.kind].agree++;
 }
 // Reportable entries that no run exercises (CNS-020 coverage): reportable ids of the manifest seen in expected lists.
-const seenExpected = new Set(results.flatMap((r) => r.exp));
+const seenExpected = new Set(results.flatMap((r) => r.exp.map((p) => p.split("\t")[0])));
 const reportable = meta.filter((e) => e.reportable).map((e) => e.id);
 const uncovered = [...new Set(reportable)].filter((i) => !seenExpected.has(i));
 

@@ -1,5 +1,14 @@
 # Feasibility pilot: verified Dafny evaluator for the `allowed-values` kind
 
+> **Update, after the corpus recorded the location of each constraint failure (#140).** The harnesses now compare each
+> failure as an `id` and a location, the RFC 9535 Normalized Path of [CNS-024], and no longer as an `id` alone. On the
+> merged corpus they run 278 documents (20 valid, 239 failing, 6 other valid documents, 13 directed cases) and compare
+> 207 expected failures as pairs. The proofs still verify (89 and 6 symbols, 0 errors), and the compiled checker agrees
+> on every run in JavaScript and Python, with identical results. A copy of the checker that reports the right `id` at
+> a wrong location is caught: 132 runs disagree, and in each of them the ids are identical and only the location
+> differs. The sections below describe the corpus as it was when the report was written. Gaps 1 and 3 of section 5.4
+> are closed since then (#68 and #140), and the run counts are those of that corpus.
+
 A subagent wrote this report. The parent session saved it here and re-ran the checks:
 
 1. `build.sh` gives 89 verified and 6 verified, with 0 errors.
