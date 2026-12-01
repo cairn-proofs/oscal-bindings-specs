@@ -209,7 +209,11 @@ export function selectFormat(bytes: Uint8Array): "json" | "yaml" {
   return bytes[i] === 0x7b ? "json" : "yaml";
 }
 
-/** REF-008: false when a SHA-256 hash of the list differs from the digest of the bytes. A hash of another algorithm is not checked. */
+/**
+ * REF-008: false when a SHA-256 hash of the list differs from the digest of the bytes. A hash of another algorithm is not
+ * checked, on purpose: REF-008 checks only the algorithms that a binding supports, and the corpus states one result for
+ * every binding, so a case cannot expect an integrity-error for an algorithm other than SHA-256 (README, Operations).
+ */
 export function hashesMatch(bytes: Uint8Array, hashes: unknown): boolean {
   if (!Array.isArray(hashes)) return true;
   const digest = createHash("sha256").update(bytes).digest("hex");
@@ -390,7 +394,7 @@ function resolveImport(ctx: Context, imp: ImportRef): Failure | Loaded {
 
 /** The segments of a Normalized Path (RFC 9535, Section 2.7). It throws for text that is not one. */
 export function pathSegments(normalized: string): Array<string | number> {
-  const escapes: Record<string, string> = { b: "\b", f: "\f", n: "\n", r: "\r", t: "\t", "'": "'", "\\": "\\", "/": "/" };
+  const escapes: Record<string, string> = { b: "\b", f: "\f", n: "\n", r: "\r", t: "\t", "'": "'", "\\": "\\" };
   if (!normalized.startsWith("$")) throw new Error(`${normalized} is not a Normalized Path`);
   const segments: Array<string | number> = [];
   const token = /\[(0|[1-9][0-9]*)\]|\['((?:[^'\\]|\\.)*)'\]/gy;
@@ -398,7 +402,11 @@ export function pathSegments(normalized: string): Array<string | number> {
   let end = 1;
   for (let m = token.exec(normalized); m; m = token.exec(normalized)) {
     end = token.lastIndex;
-    segments.push(m[1] !== undefined ? Number(m[1]) : m[2].replace(/\\(u[0-9a-f]{4}|.)/g, (_, e: string) => (e.length > 1 ? String.fromCharCode(parseInt(e.slice(1), 16)) : (escapes[e] ?? e))));
+    segments.push(m[1] !== undefined ? Number(m[1]) : m[2].replace(/\\(?:u([0-9a-f]{4})|(.))/g, (_, hex: string | undefined, e: string | undefined) => {
+          if (hex !== undefined) return String.fromCharCode(parseInt(hex, 16));
+          if (e === undefined || !Object.hasOwn(escapes, e)) throw new Error(`${normalized} is not a Normalized Path`);
+          return escapes[e];
+        }));
   }
   if (end !== normalized.length) throw new Error(`${normalized} is not a Normalized Path`);
   return segments;
@@ -566,6 +574,19 @@ function selfTest(): number {
   const linkAt = "$['catalog']['metadata']['links'][0]";
   check("REF-011.02 a reference link with no resource", equal(summary(resolveReference(catalog("#no-such-resource"), linkAt, undefined, {}, false)), ["not-found", []]));
   check("a reference link to another document is an access error", equal(summary(resolveReference(catalog("https://example.org/policy.pdf"), linkAt, undefined, {}, false)), ["access-error", []]));
+
+  // A Normalized Path takes only the escapes of RFC 9535, Section 2.7.
+  const throws = (path: string) => {
+    try {
+      pathSegments(path);
+      return false;
+    } catch {
+      return true;
+    }
+  };
+  check("pathSegments: the escapes of RFC 9535 decode", equal(pathSegments("$['a\\u000ab\\'c\\\\']"), ["a\nb'c\\"]));
+  check("pathSegments: a malformed or unknown escape throws", equal(['a\\u00zzb', 'a\\u00Ab', 'a\\/b', 'a\\xb'].map((x) => throws(`$['${x}']`)), [true, true, true, true]));
+  check("REF-008: a hash of an algorithm other than SHA-256 is not checked", equal(hashesMatch(Buffer.from("x"), [{ algorithm: "SHA-512", value: "00" }]), true));
 
   console.log(failed ? `\n${failed} FAILED` : "\nall reference-resolver cases pass");
   return failed ? 1 : 0;

@@ -94,6 +94,9 @@ The store proves its own artifacts without a binding by using two independent pa
    `datatype-rules.ts` in place of a format library.
 4. **YAML.** `yaml-reader.ts` is a reference reader so YAML corpus cases are provable. A binding need not read YAML
    this way.
+5. **Reference resolution.** `reference-resolver.ts` is a reference implementation of `resolve-import` and
+   `resolve-link` so the resolution cases are provable. `check-corpus.ts` runs it with each value of the YAML flag.
+   It checks SHA-256 hashes only. It is store tooling and is not in the archive.
 
 ## Design patterns in the tooling
 

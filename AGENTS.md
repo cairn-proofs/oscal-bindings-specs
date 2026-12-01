@@ -31,7 +31,10 @@ This repository is an OpenSpec store. It holds the language-neutral contract for
 
 The contract store holds no runtime code and no binding. The TypeScript in `scripts/` is contract store tooling only. It checks and
 generates contract files, and it is not part of the release archive. The binding checker in the archive is a bundle
-that `npm run templates:write` builds from `scripts/`. Do not add an implementation of an operation here.
+that `npm run templates:write` builds from `scripts/`. Do not add an implementation of an operation here. One kind of
+file looks like an exception: a reference oracle, such as `metapath.ts`, `yaml-reader.ts` or `reference-resolver.ts`.
+The corpus checker runs it to prove a corpus case without a binding. It is not part of the archive, and no binding
+calls it.
 
 ## Who consumes the contract store
 

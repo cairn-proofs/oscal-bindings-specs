@@ -128,7 +128,9 @@ Each case has these fields:
       2. `{"input": <path>, "retrieval-uri": <URI>}`: the same bytes, with another retrieval URI, as after a redirect.
       3. `{"category": <category>}`: the category `not-found` or `read-error`.
 
-      A URI that is not in the table gives not-found. Each `input` of the table is a file that the case uses.
+      A URI that is not in the table gives not-found. Each `input` of the table is a file that the case uses. A
+      `resolve-import` case always has `resolver`. The table `{}` has no entry, for a case that gives nothing to the
+      resolver.
    14. `yaml`: `true` when only a binding that offers YAML runs the case, and `false` when only a binding that offers no
       YAML runs it. A runner skips a case whose `yaml` field does not match the binding. A case with no `yaml` field
       has the same result in each binding.
@@ -256,7 +258,10 @@ what each form means for them.
     entry, or reports its category. For another URI, it reports not-found. The operation must report
     `expected-category`, or return a target. The canonical form of the target must be the same bytes as `expected`, and
     its base URI must be `expected-base-uri`. In each case, the URIs that the operation gives to the resolver must be
-    equal to `expected-requests`, in the same order. The case has no `input-form`.
+    equal to `expected-requests`, in the same order. The case has no `input-form`. A case expects the category
+    `integrity-error` only for a SHA-256 hash: a binding checks the algorithms that it supports
+    ([REF-008](../../openspec/specs/reference-resolution/spec.md#requirement-ref-008-the-binding-checks-each-hash-of-an-rlink)),
+    and every binding supports SHA-256.
 17. `resolve-link`: parse the input with the generic parser. Call the operation of
     [REF-011](../../openspec/specs/reference-resolution/spec.md#requirement-ref-011-resolve-a-link-to-a-back-matter-resource)
     for the `link` at `reference`. The operation reads no target, so the case has no resolver and no base URI. The

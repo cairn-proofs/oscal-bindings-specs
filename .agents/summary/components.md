@@ -60,6 +60,7 @@ graph TD
     subgraph corpus[Corpus]
         canonical-json --> check-corpus
         yaml-reader --> check-corpus
+        reference-resolver --> check-corpus
         datatype-rules --> check-corpus
         corpus-constraints --> check-corpus
         constraint-reference --> corpus-constraints
@@ -106,6 +107,7 @@ The graph shows the main imports, not every one.
 | `canonical-json.ts` | library | Canonical form: no duplicate keys, datetime normalization, RFC 8785 JCS |
 | `check-canonical-json.ts` | `canonical:self-test` | Self-test of the canonical form |
 | `yaml-reader.ts` | `yaml-reader:self-test` | Reference reader for YAML corpus inputs |
+| `reference-resolver.ts` | `reference-resolver:self-test` | Reference `resolve-import` and `resolve-link` (REF-010, REF-011): RFC 3986 resolution, fragment search, candidate choice, base64 decoding, SHA-256 check. Used by `check-corpus.ts` for the resolution cases. Store tooling only |
 | `check-corpus.ts` | `corpus:check`, `corpus:write`, `corpus:self-test` | Proves every corpus case without a binding. Writes `expected/` |
 | `corpus-constraints.ts` | library | Expected constraint failures of a corpus input |
 | `corpus-constraint-cases.ts` | `corpus:cases`, `corpus:cases:self-test` | Generates one `parse` case per reportable constraint entry |

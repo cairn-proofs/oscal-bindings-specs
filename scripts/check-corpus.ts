@@ -956,7 +956,7 @@ function main(write: boolean): number {
     if (resolutionProblem) fail(c.id, resolutionProblem);
     if (!isBuilder) {
       if (c.arguments !== undefined) fail(c.id, "only a builder case has arguments");
-      if (c["expected-element"] !== undefined && !expectedElementAllowed(c.operation)) fail(c.id, "only a builder case or a resolve-link case has expected-element");
+      if (!RESOLUTION_OPERATIONS.includes(c.operation) && c["expected-element"] !== undefined && !expectedElementAllowed(c.operation)) fail(c.id, "only a builder case or a resolve-link case has expected-element");
     }
     if (c.operation !== "build-resource" && c["expected-uuid"] !== undefined)
       fail(c.id, "only a build-resource case has expected-uuid");
@@ -1231,7 +1231,7 @@ function main(write: boolean): number {
         if (resolutionProblem) break;
         const input = documentInput(c, validateDocument);
         if (!input) {
-          fail(c.id, `input is not valid: ${ajv.errorsText(validateDocument.errors)}`);
+          fail(c.id, fs.statSync(inputPath).isFile() ? `input is not valid: ${ajv.errorsText(validateDocument.errors)}` : `input ${c.input} is not a file`);
           break;
         }
         expectNone(c, constraints.ofDocument(input.document));
@@ -1247,7 +1247,7 @@ function main(write: boolean): number {
         const runs: Resolution[] = [];
         try {
           for (const yaml of c.yaml === undefined ? [false, true] : [c.yaml])
-            runs.push(resolveReference(input.document, c.reference as string, c["base-uri"], c.resolver ?? {}, yaml));
+            runs.push(resolveReference(input.document, c.reference as string, c["base-uri"], c.resolver as ResolverTable, yaml));
         } catch (error) {
           fail(c.id, `the reference resolver cannot run the case: ${(error as Error).message}`);
           break;
