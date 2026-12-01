@@ -115,7 +115,7 @@ syncs the specs that the cases of group 4 cite. The groups run in order.
       for example "eight error categories", and update each one to ten. Update the capability list
       and count in `.agents/summary/codebase_info.md`. Verify `npm run check` passes, including
       `releases:check`. `VERSION` stays `0.11.0+oscal.1.2.3`.
-- [ ] 5.3 Archive the change in the same pull request, after the required review. Verify
+- [x] 5.3 Archive the change in the same pull request, after the required review. Verify
       `npm run check` passes and `openspec list` shows no active change.
 
 ## Workflow follow-up
