@@ -9,7 +9,7 @@
 > differs. The sections below describe the corpus as it was when the report was written. Gaps 1 and 3 of section 5.4
 > are closed since then (#68 and #140), and the run counts are those of that corpus.
 
-A subagent wrote this report. The parent session saved it here and re-ran the checks:
+Checks run on this report's claims:
 
 1. `build.sh` gives 89 verified and 6 verified, with 0 errors.
 2. Both harnesses agree on all 261 runs.
@@ -72,7 +72,7 @@ Everything worked first time.
    `--include-runtime` each output stands alone, so the Python runtime is the `_dafny/` copy Dafny emits. The
    `DafnyRuntimePython` 4.11.0 wheel downloads from PyPI but was not needed.
 4. **Strings:** the Dafny 4 default `--unicode-char` was not overridden.
-5. **TS tooling:** the repo's own TS tooling pins Node 26.13.0, and `npm ci` refuses Node 22. The subagent used it only
+5. **TS tooling:** the repo's own TS tooling pins Node 26.13.0, and `npm ci` refuses Node 22. It was used only
    in a scratch copy of the repo, with `npm ci --engine-strict=false --ignore-scripts`, for the cross-check in 5.3.
 
 ## 2. Size
