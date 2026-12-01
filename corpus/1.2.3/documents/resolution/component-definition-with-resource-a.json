@@ -1,0 +1,23 @@
+{
+  "component-definition": {
+    "uuid": "00000000-0000-4000-8000-000000000055",
+    "metadata": {
+      "title": "t",
+      "last-modified": "2024-01-02T03:04:05Z",
+      "version": "1.0.0",
+      "oscal-version": "1.2.3"
+    },
+    "back-matter": {
+      "resources": [
+        {
+          "uuid": "00000000-0000-4000-8000-000000000031",
+          "rlinks": [
+            {
+              "href": "second.json"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

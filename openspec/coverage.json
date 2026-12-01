@@ -1007,6 +1007,20 @@
       "id": "ERR-013.02"
     },
     {
+      "capability": "error-model",
+      "corpus": [
+        "resolve-import/relative-href-no-base-uri"
+      ],
+      "id": "ERR-014.01"
+    },
+    {
+      "capability": "error-model",
+      "corpus": [
+        "resolve-import/hash-differs"
+      ],
+      "id": "ERR-015.01"
+    },
+    {
       "capability": "document-facade",
       "corpus": [
         "facade/catalog"
@@ -2256,6 +2270,448 @@
         "round-trip/group-without-distinguishing-property"
       ],
       "id": "PRS-024.01"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/absolute-href",
+        "resolve-import/nist-rev5-low-baseline"
+      ],
+      "id": "REF-001.01"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/resolver-not-found"
+      ],
+      "id": "REF-001.02"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/resolver-read-error"
+      ],
+      "id": "REF-001.03"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/base-uri-relative"
+      ],
+      "id": "REF-002.01"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/base-uri-relative-absolute-href"
+      ],
+      "id": "REF-002.02"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/base-uri-with-fragment"
+      ],
+      "id": "REF-002.03"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/relative-href"
+      ],
+      "id": "REF-003.01"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/absolute-href"
+      ],
+      "id": "REF-003.02"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/relative-href-no-base-uri"
+      ],
+      "id": "REF-003.03"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/href-with-fragment"
+      ],
+      "id": "REF-003.04"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/absolute-href-dot-segments"
+      ],
+      "id": "REF-003.05"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/absolute-href-host-case"
+      ],
+      "id": "REF-003.06"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/more-dot-segments-than-base-path"
+      ],
+      "id": "REF-003.07"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/strict-parser"
+      ],
+      "id": "REF-003.08"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/ssp-imports-catalog"
+      ],
+      "id": "REF-004.01"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/ap-imports-profile"
+      ],
+      "id": "REF-004.02"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/relative-href"
+      ],
+      "id": "REF-004.03"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/ar-imports-ssp"
+      ],
+      "id": "REF-004.04"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/component-definition-imports-component-definition"
+      ],
+      "id": "REF-004.05"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/profile-imports-ssp"
+      ],
+      "id": "REF-004.06"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/nist-rev5-low-baseline"
+      ],
+      "id": "REF-005.01"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/fragment-no-resource"
+      ],
+      "id": "REF-005.02"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/fragment-in-another-import"
+      ],
+      "id": "REF-005.03"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/component-definition-fragment-in-earlier-import"
+      ],
+      "id": "REF-005.04"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/fragment-uuid-case"
+      ],
+      "id": "REF-005.05"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/nist-rev5-low-baseline"
+      ],
+      "id": "REF-006.01"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/ssp-resource-with-zip-rlink"
+      ],
+      "id": "REF-006.02"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/first-candidate-fails"
+      ],
+      "id": "REF-006.03"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/xml-rlink-then-base64",
+        "resolve-import/xml-rlink-then-base64-no-base-uri"
+      ],
+      "id": "REF-006.04"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/yaml-rlink-before-json-rlink"
+      ],
+      "id": "REF-006.05"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/yaml-rlink-without-yaml"
+      ],
+      "id": "REF-006.06"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/yaml-rlink-and-base64-with-yaml"
+      ],
+      "id": "REF-006.07"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/yaml-rlink-and-base64-without-yaml"
+      ],
+      "id": "REF-006.08"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/yaml-base64-without-yaml"
+      ],
+      "id": "REF-006.09"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/nist-rev5-low-baseline"
+      ],
+      "id": "REF-007.01"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/xml-rlink-then-base64",
+        "resolve-import/xml-rlink-then-base64-no-base-uri"
+      ],
+      "id": "REF-007.02"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/base64-without-padding"
+      ],
+      "id": "REF-007.03"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/base64-pad-bits"
+      ],
+      "id": "REF-007.04"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/rlink-href-fragment"
+      ],
+      "id": "REF-007.05"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/hash-matches"
+      ],
+      "id": "REF-008.01"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/hash-differs"
+      ],
+      "id": "REF-008.02"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/hash-uppercase"
+      ],
+      "id": "REF-008.03"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/json-after-line-feed"
+      ],
+      "id": "REF-009.01"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/yaml-target"
+      ],
+      "id": "REF-009.02"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/ap-xml-target",
+        "resolve-import/ar-xml-target",
+        "resolve-import/poam-xml-target"
+      ],
+      "id": "REF-009.03"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/yaml-target-without-yaml"
+      ],
+      "id": "REF-009.04"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/retrieval-uri-after-redirect"
+      ],
+      "id": "REF-010.01"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/xml-rlink-then-base64",
+        "resolve-import/xml-rlink-then-base64-no-base-uri"
+      ],
+      "id": "REF-010.02"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/retrieval-uri-relative"
+      ],
+      "id": "REF-010.03"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-link/reference-link-to-resource"
+      ],
+      "id": "REF-011.01"
+    },
+    {
+      "capability": "reference-resolution",
+      "id": "REF-011.02",
+      "self-test": [
+        {
+          "script": "scripts/reference-resolver.ts",
+          "test": "REF-011.02 a reference link with no resource"
+        }
+      ]
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-link/ssp-link-to-component"
+      ],
+      "id": "REF-011.03"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-link/reference-link-to-another-document"
+      ],
+      "id": "REF-011.04"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-link/diagram-link"
+      ],
+      "id": "REF-011.05"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-link/diagram-link-at-component"
+      ],
+      "id": "REF-011.06"
+    },
+    {
+      "by-design": "Each binding offers its own resolvers, so no store script can observe the rule.",
+      "capability": "reference-resolution",
+      "id": "REF-012.01"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/component-definition-search-stops-at-first-match"
+      ],
+      "id": "REF-013.01"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/component-definition-earlier-import-fails"
+      ],
+      "id": "REF-013.02"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/component-definition-fragment-in-earlier-import"
+      ],
+      "id": "REF-013.03"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/component-definition-earlier-import-resolves-once"
+      ],
+      "id": "REF-013.04"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/media-type-with-parameter"
+      ],
+      "id": "REF-014.01"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/oscal-yaml-media-type-with-yaml",
+        "resolve-import/oscal-yaml-media-type-without-yaml"
+      ],
+      "id": "REF-014.02"
     },
     {
       "capability": "serialization",

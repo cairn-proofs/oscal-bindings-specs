@@ -17,9 +17,12 @@ A binding that fails a case records the expected failure in its own repository, 
    the constraint manifest. Each document conforms to the schema and fails that entry. The command
    `npm run corpus:cases` writes these documents and the `parse/constraint/` cases that use them.
    Do not edit them by hand.
-4. `elements/`: standalone OSCAL elements for element validation.
-5. `expected/`: the canonical form of each `round-trip` and `yaml-round-trip` input. It also holds the list of
-   element-type names of the `element-types` case. `npm run corpus:write` generates these files. Do not edit them.
+4. `documents/resolution/`: the documents of the `resolve-import` and `resolve-link` cases that no other directory
+   holds: a document that holds a reference, a document that a resolver gives as a target, and a file that is not OSCAL.
+5. `elements/`: standalone OSCAL elements for element validation.
+6. `expected/`: the canonical form of each `round-trip` and `yaml-round-trip` input, and of each target that a
+   `resolve-import` case returns. It also holds the list of element-type names of the `element-types` case.
+   `npm run corpus:write` generates these files. Do not edit them.
 
 ## Cases
 
@@ -31,7 +34,7 @@ Each case has these fields:
 4. `requirements`: the requirement and scenario identifiers that the case tests.
 5. One expected result:
    1. `expected`: the path of the expected canonical form, for a round trip. For `element-types`, it is the path of the
-      expected list.
+      expected list. For `resolve-import`, it is the path of the canonical form of the target.
    2. `expected-category`: the error category, from the `categories` list. The list holds each category of the
       error-model capability that a portable case can reach. It does not hold the limit-exceeded category, because
       only a documented limit of a binding reaches it.
@@ -42,8 +45,9 @@ Each case has these fields:
       present.
    5. `expected-uuid`: the identifier that the resource builder derives from the key, in lowercase, for a
       `build-resource` case.
-   6. `expected-element`: the JSON of the element that a builder returns. The canonical form of the JSON of the result
-      must be the same bytes as the canonical form of `expected-element`.
+   6. `expected-element`: the JSON of the element that a builder returns, or of the resource that `resolve-link`
+      returns. The canonical form of the JSON of the result must be the same bytes as the canonical form of
+      `expected-element`.
 6. `arguments`: for a builder case, an object with these keys:
    1. `build-hash`: `value` (a string, required) and `algorithm` (a string).
    2. `build-rlink`: `href` (a string, required), `media-type` (a string), and `hashes` (an array of hash objects).
@@ -114,6 +118,26 @@ Each case has these fields:
    10. `expected-absent-keys`: for a `yaml-round-trip` case, the keys that the serialized YAML must not hold at any
       depth ([YML-008](../../openspec/specs/yaml-documents/spec.md#requirement-yml-008-serialize-an-oscal-document-to-yaml)).
       Each key is absent from the input, so a serializer that writes it has written an absent field.
+   11. `reference`: for `resolve-import`, the Normalized Path of the `href` of the import in the input, for example
+      `$['profile']['imports'][0]['href']`. For `resolve-link`, the Normalized Path of the `link`. A case of these two
+      operations has it.
+   12. `base-uri`: for `resolve-import`, the base URI of the input. The field is absent when the input has no base URI.
+   13. `resolver`: for `resolve-import`, the table that the runner uses as the resolver. The table maps each absolute
+      URI, with no fragment, to one of these results:
+      1. `{"input": <path>}`: the bytes of the corpus file at `<path>`. The retrieval URI is the URI of the key.
+      2. `{"input": <path>, "retrieval-uri": <URI>}`: the same bytes, with another retrieval URI, as after a redirect.
+      3. `{"category": <category>}`: the category `not-found` or `read-error`.
+
+      A URI that is not in the table gives not-found. Each `input` of the table is a file that the case uses. A
+      `resolve-import` case always has `resolver`. The table `{}` has no entry, for a case that gives nothing to the
+      resolver.
+   14. `yaml`: `true` when only a binding that offers YAML runs the case, and `false` when only a binding that offers no
+      YAML runs it. A runner skips a case whose `yaml` field does not match the binding. A case with no `yaml` field
+      has the same result in each binding.
+   15. `expected-base-uri`: for `resolve-import` with `expected`, the base URI of the target, or `null` when the target
+      has no base URI. A target that comes from a `base64` object of a document with no base URI has none.
+   16. `expected-requests`: for `resolve-import`, the URIs that the operation gives to the resolver, in order. An empty
+      list states that the operation does not call the resolver.
 
 ## Operations
 
@@ -227,6 +251,22 @@ what each form means for them.
 
     With `expected-category`, the category is `not-found`, the form is `path`, and the input path does not exist. The
     facade must report the category and name the path, as `parse-file` does.
+16. `resolve-import`: parse the input with the generic parser. Call the operation of
+    [REF-010](../../openspec/specs/reference-resolution/spec.md#requirement-ref-010-resolve-an-import-reference) for
+    the import whose `href` is at `reference`, with the parsed input, `base-uri` or no base URI, and a resolver that
+    the runner builds from `resolver`. For a URI of the table, the resolver gives the bytes and the retrieval URI of its
+    entry, or reports its category. For another URI, it reports not-found. The operation must report
+    `expected-category`, or return a target. The canonical form of the target must be the same bytes as `expected`, and
+    its base URI must be `expected-base-uri`. In each case, the URIs that the operation gives to the resolver must be
+    equal to `expected-requests`, in the same order. The case has no `input-form`. A case expects the category
+    `integrity-error` only for a SHA-256 hash: a binding checks the algorithms that it supports
+    ([REF-008](../../openspec/specs/reference-resolution/spec.md#requirement-ref-008-the-binding-checks-each-hash-of-an-rlink)),
+    and every binding supports SHA-256.
+17. `resolve-link`: parse the input with the generic parser. Call the operation of
+    [REF-011](../../openspec/specs/reference-resolution/spec.md#requirement-ref-011-resolve-a-link-to-a-back-matter-resource)
+    for the `link` at `reference`. The operation reads no target, so the case has no resolver and no base URI. The
+    operation must report `expected-category`, or return a resource. The canonical form of the resource must be the same
+    bytes as the canonical form of `expected-element`. The case has no `input-form`.
 
 For a builder case with `expected-constraints`, the runner checks only that the builder reports
 the validation error. It does not compare the `id` values or the locations of the failures.
@@ -262,6 +302,12 @@ file is the canonical form of its input. It also runs the reference evaluator of
 3. No input that a case expects to be valid, and no element that a builder case expects, fails an
    entry.
 
+For a `resolve-import` or `resolve-link` case, it runs the reference resolver, `scripts/reference-resolver.ts`. The
+resolver reads the `resolver` table of the case. The checker fails when the result differs from the expected result or
+from `expected-requests`. It runs a case with no `yaml` field with each value of the YAML flag, and fails when the two
+results differ. It also checks that the input of the case, and each target that the case returns, is valid against the
+schema and meets the constraint manifest.
+
 It also checks that the valid corpus uses each key pair that `required-keys.json` lists.
 A pair `a>b` is used when a JSON document in `documents/valid/` has the key `b` in an object that is the value of the key
 `a`, or in an item of an array that is the value of `a`. The check reads the key names only. It does not look at where
@@ -269,5 +315,5 @@ in the document the pair is, so `props>class` is used by any `props` item that h
 under `documents/valid/`, in subdirectories too.
 
 A YAML input that copies a NIST example uses the expected file of its JSON twin. Each document in
-`documents/valid/` that has a `source` is a public-domain example from NIST `usnistgov/oscal-content`.
-The other documents were written for this corpus.
+`documents/valid/` or `documents/resolution/` that has a `source` is a public-domain example from NIST
+`usnistgov/oscal-content`. The other documents were written for this corpus.

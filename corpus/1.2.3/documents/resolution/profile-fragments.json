@@ -1,0 +1,223 @@
+{
+  "profile": {
+    "uuid": "00000000-0000-4000-8000-000000000001",
+    "metadata": {
+      "title": "t",
+      "last-modified": "2024-01-02T03:04:05Z",
+      "version": "1.0.0",
+      "oscal-version": "1.2.3"
+    },
+    "imports": [
+      {
+        "href": "https://example.org/c/catalog.json",
+        "include-all": {}
+      },
+      {
+        "href": "#00000000-0000-4000-8000-000000000011",
+        "include-all": {}
+      },
+      {
+        "href": "#00000000-0000-4000-8000-000000000012",
+        "include-all": {}
+      },
+      {
+        "href": "#0A1B2C3D-4E5F-4A6B-8C7D-9E0F1A2B3C4D",
+        "include-all": {}
+      },
+      {
+        "href": "#00000000-0000-4000-8000-000000000014",
+        "include-all": {}
+      },
+      {
+        "href": "#00000000-0000-4000-8000-000000000015",
+        "include-all": {}
+      },
+      {
+        "href": "#00000000-0000-4000-8000-000000000016",
+        "include-all": {}
+      },
+      {
+        "href": "#00000000-0000-4000-8000-000000000017",
+        "include-all": {}
+      },
+      {
+        "href": "#00000000-0000-4000-8000-000000000018",
+        "include-all": {}
+      },
+      {
+        "href": "#00000000-0000-4000-8000-000000000019",
+        "include-all": {}
+      },
+      {
+        "href": "#00000000-0000-4000-8000-000000000020",
+        "include-all": {}
+      },
+      {
+        "href": "#00000000-0000-4000-8000-000000000021",
+        "include-all": {}
+      },
+      {
+        "href": "#00000000-0000-4000-8000-000000000022",
+        "include-all": {}
+      },
+      {
+        "href": "#00000000-0000-4000-8000-000000000023",
+        "include-all": {}
+      },
+      {
+        "href": "#00000000-0000-4000-8000-000000000024",
+        "include-all": {}
+      },
+      {
+        "href": "#00000000-0000-4000-8000-000000000025",
+        "include-all": {}
+      },
+      {
+        "href": "#00000000-0000-4000-8000-000000000026",
+        "include-all": {}
+      }
+    ],
+    "back-matter": {
+      "resources": [
+        {
+          "uuid": "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+          "rlinks": [
+            {
+              "href": "https://example.org/c/catalog.json"
+            }
+          ]
+        },
+        {
+          "uuid": "00000000-0000-4000-8000-000000000014",
+          "rlinks": [
+            {
+              "href": "https://example.org/c/one.json"
+            },
+            {
+              "href": "https://example.org/c/two.json"
+            }
+          ]
+        },
+        {
+          "uuid": "00000000-0000-4000-8000-000000000015",
+          "rlinks": [
+            {
+              "href": "https://example.org/c/catalog.xml",
+              "media-type": "application/xml"
+            }
+          ],
+          "base64": {
+            "value": "ewogICJjYXRhbG9nIjogewogICAgInV1aWQiOiAiMmY2ZTVjMmEtNmIwZS00YjhlLTlhM2UtMWM3ZDBiNWY0YTEwIiwKICAgICJtZXRhZGF0YSI6IHsKICAgICAgInRpdGxlIjogIk1pbmltYWwgY2F0YWxvZyIsCiAgICAgICJsYXN0LW1vZGlmaWVkIjogIjIwMjQtMDEtMDJUMDM6MDQ6MDVaIiwKICAgICAgInZlcnNpb24iOiAiMS4wIiwKICAgICAgIm9zY2FsLXZlcnNpb24iOiAiMS4yLjMiCiAgICB9CiAgfQp9Cg=="
+          }
+        },
+        {
+          "uuid": "00000000-0000-4000-8000-000000000016",
+          "rlinks": [
+            {
+              "href": "https://example.org/c/catalog.yaml",
+              "media-type": "application/yaml"
+            },
+            {
+              "href": "https://example.org/c/catalog.json",
+              "media-type": "application/json"
+            }
+          ]
+        },
+        {
+          "uuid": "00000000-0000-4000-8000-000000000017",
+          "rlinks": [
+            {
+              "href": "https://example.org/c/catalog.yaml",
+              "media-type": "application/yaml"
+            }
+          ]
+        },
+        {
+          "uuid": "00000000-0000-4000-8000-000000000018",
+          "rlinks": [
+            {
+              "href": "https://example.org/c/catalog.yaml",
+              "media-type": "application/yaml"
+            }
+          ],
+          "base64": {
+            "value": "ewogICJjYXRhbG9nIjogewogICAgInV1aWQiOiAiMmY2ZTVjMmEtNmIwZS00YjhlLTlhM2UtMWM3ZDBiNWY0YTEwIiwKICAgICJtZXRhZGF0YSI6IHsKICAgICAgInRpdGxlIjogIk1pbmltYWwgY2F0YWxvZyIsCiAgICAgICJsYXN0LW1vZGlmaWVkIjogIjIwMjQtMDEtMDJUMDM6MDQ6MDVaIiwKICAgICAgInZlcnNpb24iOiAiMS4wIiwKICAgICAgIm9zY2FsLXZlcnNpb24iOiAiMS4yLjMiCiAgICB9CiAgfQp9Cg=="
+          }
+        },
+        {
+          "uuid": "00000000-0000-4000-8000-000000000019",
+          "base64": {
+            "value": "ewogICJjYXRhbG9nIjogewogICAgInV1aWQiOiAiMmY2ZTVjMmEtNmIwZS00YjhlLTlhM2UtMWM3ZDBiNWY0YTEwIiwKICAgICJtZXRhZGF0YSI6IHsKICAgICAgInRpdGxlIjogIk1pbmltYWwgY2F0YWxvZyIsCiAgICAgICJsYXN0LW1vZGlmaWVkIjogIjIwMjQtMDEtMDJUMDM6MDQ6MDVaIiwKICAgICAgInZlcnNpb24iOiAiMS4wIiwKICAgICAgIm9zY2FsLXZlcnNpb24iOiAiMS4yLjMiCiAgICB9CiAgfQp9Cg==",
+            "media-type": "application/yaml"
+          }
+        },
+        {
+          "uuid": "00000000-0000-4000-8000-000000000020",
+          "base64": {
+            "value": "QQ"
+          }
+        },
+        {
+          "uuid": "00000000-0000-4000-8000-000000000021",
+          "base64": {
+            "value": "QR=="
+          }
+        },
+        {
+          "uuid": "00000000-0000-4000-8000-000000000022",
+          "rlinks": [
+            {
+              "href": "#top"
+            }
+          ]
+        },
+        {
+          "uuid": "00000000-0000-4000-8000-000000000023",
+          "rlinks": [
+            {
+              "href": "https://example.org/c/catalog.json",
+              "hashes": [
+                {
+                  "algorithm": "SHA-256",
+                  "value": "2b74b56389e1cbb0ecd402805f4988af46b51761b64c6da05b9894264815d37d"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "uuid": "00000000-0000-4000-8000-000000000024",
+          "rlinks": [
+            {
+              "href": "https://example.org/c/catalog.json",
+              "hashes": [
+                {
+                  "algorithm": "SHA-256",
+                  "value": "2B74B56389E1CBB0ECD402805F4988AF46B51761B64C6DA05B9894264815D37D"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "uuid": "00000000-0000-4000-8000-000000000025",
+          "rlinks": [
+            {
+              "href": "https://example.org/c/catalog.json",
+              "media-type": "Application/JSON; charset=utf-8"
+            }
+          ]
+        },
+        {
+          "uuid": "00000000-0000-4000-8000-000000000026",
+          "rlinks": [
+            {
+              "href": "https://example.org/c/catalog.yaml",
+              "media-type": "application/oscal.catalog+yaml"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

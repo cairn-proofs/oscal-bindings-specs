@@ -16,7 +16,7 @@ Exact versions, no install scripts (`.npmrc`).
 | Package | Used by | Why |
 |---|---|---|
 | `ajv` | corpus, names, constraints, exclusions, requirements, traceability, YAML reader, datatype rules | JSON Schema validation, independent of any binding |
-| `@xmldom/xmldom` | `metaschema.ts` | Parse the vendored Metaschema XML |
+| `@xmldom/xmldom` | `metaschema.ts`, `reference-resolver.ts` | Parse the vendored Metaschema XML |
 | `json-p3` | `jsonpath.ts` | RFC 9535 queries in strict mode |
 | `iregexp-check` | `constraints-regex.ts`, `constraints.ts` | Check that generated regexes are RFC 9485 I-Regexp |
 | `github-slugger` | `spec-markdown.ts` | GitHub-compatible anchors for spec links |

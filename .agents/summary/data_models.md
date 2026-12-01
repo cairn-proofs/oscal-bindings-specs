@@ -84,8 +84,12 @@ definition and kind when it has no `id`.
 (scenario identifiers it proves), and `source` (repository, commit, path, `sha256`) for inputs copied from NIST.
 
 Operations: `round-trip`, `parse`, `parse-typed`, `parse-file`, `assessment-period`, `facade`, `validate-element`,
-`element-types`, `build-resource`, `build-hash`, `build-rlink`, `yaml-round-trip`, `yaml-parse`, `yaml-parse-typed`,
-`yaml-parse-file`. `corpus/<release>/README.md` defines each.
+`element-types`, `build-resource`, `build-hash`, `build-rlink`, `resolve-import`, `resolve-link`, `yaml-round-trip`,
+`yaml-parse`, `yaml-parse-typed`, `yaml-parse-file`. `corpus/<release>/README.md` defines each.
+
+A `resolve-import` or `resolve-link` case adds `reference` (the Normalized Path of the `href` or the `link`). A
+`resolve-import` case also has `resolver` (a table of URI to `{input}`, `{input, retrieval-uri}` or `{category}`),
+`expected-requests`, and optionally `base-uri`, `expected-base-uri`. Either case can have `yaml`.
 
 ## `corpus/<release>/required-keys.json`
 
