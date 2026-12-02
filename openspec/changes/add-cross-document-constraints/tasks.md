@@ -51,21 +51,21 @@ cite. The groups run in order.
 
 ## 3. Evaluators
 
-- [ ] 3.1 Add the check of [CNS-028] to the manifest evaluator in
+- [x] 3.1 Add the check of [CNS-028] to the manifest evaluator in
       `scripts/constraints-manifest.ts`. It takes the document, the base URI, the resolver table,
       and the strict flag. It runs the `remote` queries, calls the function of
       `scripts/reference-resolver.ts` that resolves a document link, and applies [CNS-029] and
       [CNS-030]. Verify `npm run typecheck` passes.
-- [ ] 3.2 Add the same check to the reference evaluator in `scripts/constraint-reference.ts` as
+- [x] 3.2 Add the same check to the reference evaluator in `scripts/constraint-reference.ts` as
       [D5] states. Add a `doc()` function to `scripts/metapath.ts` that takes a resolved
       target. Verify the `doc()` call of the metaschema no longer throws in that path, and that
       each other caller of the evaluator keeps its result.
-- [ ] 3.3 Add a self-test for each scenario of [CNS-028], [CNS-029] and [CNS-030], and for
+- [x] 3.3 Add a self-test for each scenario of [CNS-028], [CNS-029] and [CNS-030], and for
       [CNS-015.03]. Name each with the scenario identifier and `:`. Add a test that the two
       evaluators agree on each of these cases. Check `coverage-faults.ts` and add a fault patch if
       the new function in `scripts/constraints-manifest.ts` needs one. Verify each self-test
       fails when its rule changes.
-- [ ] 3.4 Commit group 3 with `#175` in the message, and state that `npm run check` passed. Verify
+- [x] 3.4 Commit group 3 with `#175` in the message, and state that `npm run check` passed. Verify
       `npm run check` passes before the commit.
 
 ## 4. Corpus operation

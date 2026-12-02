@@ -11,6 +11,7 @@ import path from "node:path";
 import { datatypePattern, loadModel, metaschemaDir, readModuleText, type Constraint, type Def, type KeyField } from "./metaschema.js";
 import { CorpusConstraints } from "./corpus-constraints.js";
 import { inLocationOrder } from "./location-order.js";
+import { isUri, resolveDocumentLink, type Category, type Resolution, type ResolverTable } from "./reference-resolver.js";
 import {
   allNodes,
   atomize,
@@ -41,6 +42,13 @@ export interface Result {
   errors: string[];
   /** The names of the indexes that hold a part of another document (CNS-014). */
   partialIndexes: string[];
+  /** The names of the partial indexes that a `doc()` target did not complete, with the `remote` option of `evaluate`. */
+  incompleteIndexes?: string[];
+}
+
+/** CNS-028: the host of `doc()`. It gives the document node of the target that an `href` node names, or undefined. */
+export interface RemoteOption {
+  doc: (href: MNode) => MNode | undefined;
 }
 
 /** The RegExp of a full match of a Java regular expression of a `matches` constraint. */
@@ -116,7 +124,7 @@ function keysOf(c: Constraint, exprs: Expr[], target: MNode, several: boolean): 
  * The failures of the constraints for the tree of a document. `constraints` holds the constraints to apply, in the
  * order of the manifest. An error of a constraint gives no failure for the node that raised it.
  */
-export function evaluate(constraints: Constraint[], tree: MNode, release = "1.2.3"): Result {
+export function evaluate(constraints: Constraint[], tree: MNode, release = "1.2.3", remote?: RemoteOption): Result {
   const failures: Failure[] = [];
   const errors: string[] = [];
   const nodesOf = new Map<Def, MNode[]>();
@@ -157,6 +165,9 @@ export function evaluate(constraints: Constraint[], tree: MNode, release = "1.2.
   const indexes = new Map<string, Map<string, Array<{ node: MNode; c: Constraint }>>>();
   const indexed = new Map<string, Set<MNode>>();
   const partial = new Set<string>();
+  /** CNS-029: the keys of the remote target nodes. They are not members of the index. */
+  const remoteKeys = new Map<string, Set<string>>();
+  const incomplete = new Set<string>();
   const closedSets = new Map<MNode, { value: string; set: Constraint[] }>();
 
   for (const phase of ["index", "other"] as const) {
@@ -214,16 +225,31 @@ export function evaluate(constraints: Constraint[], tree: MNode, release = "1.2.
                 index.set(k, [...(index.get(k) ?? []), { node: t, c }]);
               }
             }
+            if (remote && dropped) {
+              // CNS-028, CNS-029: the nodes of the `doc()` parts add their keys, and give no other result.
+              const parsedTarget = parse(c.target);
+              const docExpr: Expr = { t: "union", parts: (parsedTarget.t === "union" ? parsedTarget.parts : [parsedTarget]).filter(callsDoc) };
+              const keys = remoteKeys.get(name) ?? new Set<string>();
+              remoteKeys.set(name, keys);
+              const hook = (href: MNode) => {
+                const target = remote.doc(href);
+                if (target === undefined) incomplete.add(name);
+                return target;
+              };
+              for (const t of guard(c, ctx.path, () => selectNodes(docExpr, ctx, { doc: hook })) ?? [])
+                for (const key of guard(c, t.path, () => keysOf(c, keyExprs, t, false)) ?? []) keys.add(JSON.stringify(key));
+            }
             break;
           }
           case "index-has-key": {
             // CNS-015: an entry whose index is partial gives no failure.
-            if (constraints.some((x) => x.kind === "index" && x.indexName === c.indexName && partial.has(x.indexName!))) break;
+            if (incomplete.has(c.indexName!)) break; // CNS-030: a document link that does not resolve leaves the index partial
+            if (!remote && constraints.some((x) => x.kind === "index" && x.indexName === c.indexName && partial.has(x.indexName!))) break;
             const index = indexes.get(c.indexName!);
             for (const t of targets)
               for (const key of guard(c, t.path, () => keysOf(c, keyExprs, t, true)) ?? []) {
                 const k = JSON.stringify(key);
-                if (!index?.has(k)) add(c, t.path, k);
+                if (!index?.has(k) && !remoteKeys.get(c.indexName!)?.has(k)) add(c, t.path, k);
               }
             break;
           }
@@ -247,7 +273,52 @@ export function evaluate(constraints: Constraint[], tree: MNode, release = "1.2.
     if (set.some((c) => c.enums!.includes(value))) continue;
     for (const c of set) if (!c.allowOther) add(c, node.valuePath());
   }
-  return { failures, errors, partialIndexes: [...partial].sort() };
+  return { failures, errors, partialIndexes: [...partial].sort(), ...(remote ? { incompleteIndexes: [...incomplete].sort() } : {}) };
+}
+
+/** The result of the operation of CNS-028: the failures, or the error category of a base URI or a document link. */
+export type RemoteResult =
+  | { kind: "failures"; failures: Failure[]; errors: string[]; requests: string[] }
+  | { kind: "error"; category: Category; message: string; requests: string[] };
+
+/**
+ * CNS-028 to CNS-030, design D5: the failures of `document`, as a tree over `roots`, the root definitions of the model of `constraints`, when the `doc()` part of each partial `index` constraint
+ * reads the targets that the resolver table gives. A target that does not resolve leaves its index partial, or gives its
+ * error when `strict` is true. The first error is the error of the first link in the order of CNS-026.
+ */
+export function evaluateWithRemote(
+  constraints: Constraint[],
+  roots: Def[],
+  document: unknown,
+  baseUri: string | undefined,
+  table: ResolverTable,
+  strict: boolean,
+  yaml = false,
+  release = "1.2.3",
+  read?: (input: string) => Uint8Array,
+): RemoteResult {
+  const requests: string[] = [];
+  if (baseUri !== undefined && !isUri(baseUri)) return { kind: "error", category: "reference-error", message: `the base URI ${JSON.stringify(baseUri)} is not a URI`, requests };
+  const outcomes = new Map<string, Resolution>();
+  const doc = (href: MNode): MNode | undefined => {
+    const location = href.path.replace(/\['href'\]$/, "");
+    let outcome = outcomes.get(location);
+    if (!outcome) {
+      outcome = resolveDocumentLink(document, location, baseUri, table, yaml, read);
+      outcomes.set(location, outcome);
+      requests.push(...outcome.requests);
+    }
+    return outcome.kind === "import" ? loadDoc(outcome.target, roots) : undefined;
+  };
+  const result = evaluate(constraints, loadDoc(document, roots), release, { doc });
+  if (strict) {
+    const failed = inLocationOrder(
+      [...outcomes].filter(([, o]) => o.kind === "error").map(([location, o]) => ({ location, outcome: o as Extract<Resolution, { kind: "error" }> })),
+      (x) => x.location,
+    );
+    if (failed.length) return { kind: "error", category: failed[0].outcome.category, message: failed[0].outcome.message, requests };
+  }
+  return { kind: "failures", failures: result.failures, errors: result.errors, requests };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
