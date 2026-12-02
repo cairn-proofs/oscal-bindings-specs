@@ -91,7 +91,7 @@ syncs the spec that the cases of group 4 cite. The groups run in order.
       `npm run requirements:write` and `npm run coverage:write`. Verify `npm run spec-ids` and
       `npm run coverage:check` pass, `openspec show reference-resolution --type spec` lists
       [REF-015] and [REF-016], and `openspec/requirements.json` holds the two new entries.
-- [ ] 5.2 Archive the change in the same pull request, after the required review. Verify
+- [x] 5.2 Archive the change in the same pull request, after the required review. Verify
       `npm run check` passes and `openspec list` shows no active change.
 
 ## Workflow follow-up
