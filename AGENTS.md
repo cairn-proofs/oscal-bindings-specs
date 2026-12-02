@@ -112,6 +112,7 @@ The release steps are in [README.md, Release](README.md#release).
 | `schemas/<release>/` | NIST schema files, byte-for-byte | Never |
 | `metaschema/<release>/` | NIST Metaschema modules and the datatypes XSD, byte-for-byte | Never |
 | `docs/` | Rule documents that specs cite, shipped in the archive | Yes |
+| `formal/` | Dafny pilot of a verified `allowed-values` checker, with JS and Python harnesses. Not part of `npm run check`, CI or the archive. Read `formal/REPORT.md` first. | Yes, with its own toolchain (Dafny, Z3) |
 | `templates/binding/bin/check-binding.mjs`, `templates/binding/openspec/config.yaml`, `templates/binding/README.md` | The binding checker, the binding config and its README | No. Run `npm run templates:write`. |
 | `templates/binding/openspec/spec-ids.yaml`, `openspec/traceability.json`, `hooks/pre-commit`, `AGENTS.md`, `bin/install.sh` | The empty ledger, the empty record, the hook, the agent guide and the install script of a binding | Yes. A change to the boundary or to the rules of a binding changes the agent guide too. |
 
@@ -145,6 +146,9 @@ These rules are not obvious from the code:
     Requirements that the contract store itself runs or publishes use `STO`.
 12. `schemas:verify` and `metaschema:verify` in `package.json` name the release `1.2.3`. A new OSCAL release needs
     them changed.
+13. `formal/` is not type checked or run by any check, so a change to `constraints-manifest.ts` or to the corpus failure
+    format does not fail anything there. Run `formal/build.sh` and both harnesses by hand when such a change touches the
+    `allowed-values` kind.
 
 [STO-055]: openspec/specs/contract-store/spec.md#requirement-sto-055-the-spec-artifact-holds-the-binding-templates
 [STO-005]: openspec/specs/contract-store/spec.md#requirement-sto-005-the-valid-corpus-uses-each-listed-key-pair

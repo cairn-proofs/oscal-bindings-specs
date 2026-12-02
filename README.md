@@ -64,6 +64,9 @@ it (see [Verify a release](#verify-a-release)).
    [README sticker for bindings](docs/sticker.md): one badge that shows the pin, the share of requirements that the binding
    implements, and the share of corpus cases that it passes.
 7. `scripts/`: the contract store tooling.
+8. `formal/`: a pilot of a verified checker, written in Dafny, for the `allowed-values` constraint kind. It is not part of
+   the contract, `npm run check`, CI, or the archive. [formal/REPORT.md](formal/REPORT.md) gives the setup, the results
+   and the steps to reproduce them.
 
 ## Use the contract store
 
@@ -106,6 +109,8 @@ one issue, "Move the spec pin to v<version>", in the binding's tracker. It runs 
    [issue tracker](https://github.com/cairn-proofs/oscal-bindings-python/issues).
 2. `oscal-bindings-typescript`, in TypeScript: [repository](https://github.com/cairn-proofs/oscal-bindings-typescript),
    [issue tracker](https://github.com/cairn-proofs/oscal-bindings-typescript/issues).
+3. `oscal-bindings-go`, in Go: [repository](https://github.com/cairn-proofs/oscal-bindings-go),
+   [issue tracker](https://github.com/cairn-proofs/oscal-bindings-go/issues).
 
 Each binding keeps its own expected conformance failures, in its own repository. This contract store holds no data about the
 state of a binding (see [schema-versioning](openspec/specs/schema-versioning/spec.md)). `npm run binding-links:check`

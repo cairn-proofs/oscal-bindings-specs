@@ -9,6 +9,16 @@
 | mise | `build.yml` (`version:`) | Installs the toolchain from the lockfile |
 | `gh` | not pinned | `verify-release.sh`, `pin-move-check.yml`, release creation |
 
+## Formal pilot toolchain
+
+Used only by `formal/`, not pinned by `mise.toml`, not installed by `npm ci`, not run in CI.
+
+| Tool | Version in `formal/REPORT.md` | Use |
+|---|---|---|
+| Dafny and .NET SDK | 4.11.0, 8.0 | Verify and translate to JS and Python |
+| Z3 | 4.12.1, in `formal/.venv-z3` | Solver, passed with `--solver-path` |
+| `bignumber.js` | 9.1.2 (`formal/package.json`) | Number handling in the JS harness |
+
 ## npm packages
 
 Exact versions, no install scripts (`.npmrc`).

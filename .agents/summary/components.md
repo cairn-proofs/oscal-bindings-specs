@@ -119,6 +119,20 @@ The graph shows the main imports, not every one.
 | `check-parallel.ts` | `check:parallel`, `check:parallel:self-test` | Runs the `check` steps in a worker pool. CI uses it |
 | `verify-release.sh` | none | Verifies each published release against its tag |
 
+## Formal pilot (`formal/`)
+
+A feasibility pilot, not part of the contract. `formal/REPORT.md` is the reference.
+
+| Path | Role |
+|---|---|
+| `dafny/Spec.dfy`, `SpecProps.dfy` | Ghost spec of the `allowed-values` kind (CNS-006, CNS-007, CNS-008, CNS-017) and a lemma on it |
+| `dafny/Impl.dfy`, `Parser.dfy`, `Api.dfy` | Verified compiled checker, query parser and entry builder (the parser is outside the proof claim), entry point `Api.Check` |
+| `harness/run.js`, `harness/run.py` | Run the compiled checker on the corpus and `extra-cases.json`. Compare failures as `id` plus Normalized Path |
+| `harness/xcheck-ts.ts` | Cross-check against `scripts/constraints-manifest.ts` |
+| `build.sh`, `mutants.sh`, `count-lines.py` | Verify and translate to JS and Python, mutation experiments, line counts |
+
+`formal/` is outside `tsconfig.json`, `npm run check`, CI and the archive. CODEOWNERS covers it.
+
 ## CI and repository config
 
 | File | Purpose |

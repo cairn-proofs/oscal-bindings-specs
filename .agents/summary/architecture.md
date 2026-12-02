@@ -97,6 +97,9 @@ The store proves its own artifacts without a binding by using two independent pa
 5. **Reference resolution.** `reference-resolver.ts` is a reference implementation of `resolve-import` and
    `resolve-link` so the resolution cases are provable. `check-corpus.ts` runs it with each value of the YAML flag.
    It checks SHA-256 hashes only. It is store tooling and is not in the archive.
+6. **Verified checker (pilot).** `formal/` holds a Dafny spec and a proved implementation of the `allowed-values` kind.
+   Its JS and Python builds run on the corpus and agree with the expected failures (id and location). It is a
+   third evaluator for one kind and does not gate the store.
 
 ## Design patterns in the tooling
 

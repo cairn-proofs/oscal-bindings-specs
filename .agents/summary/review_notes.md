@@ -3,12 +3,10 @@
 ## Consistency
 
 1. **README check list is incomplete.** `README.md`, section Develop, says `npm run check` "runs these checks" and lists
-   14 items. The `check` script in `package.json` also runs these steps, which the list does not name:
-   `traceability:self-test`, `exclusions:self-test` and `exclusions:check`, `reference:self-test`,
-   `constraints:self-test` and `constraints:check`, `content:self-test`, `datatype-rules:self-test`,
-   `corpus:self-test`, `corpus:cases:self-test`, `templates:self-test` and `templates:check`, and
-   `check:parallel:self-test`. The prose names `constraints:check` and `check:parallel:self-test`, but the numbered
-   list does not.
+   16 items. The `check` script in `package.json` runs more steps. The list does not name these: `exclusions:self-test`
+   and `exclusions:check`, `reference:self-test`, `constraints:self-test`, `content:self-test`,
+   `datatype-rules:self-test`, `corpus:cases:self-test`, and `templates:self-test` and `templates:check`.
+   `constraints:check` and `check:parallel:self-test` appear only in prose.
 2. **README Layout omits `templates/`.** The Layout list names `openspec/`, `schemas/`, `metaschema/`, `manifest/`,
    `corpus/`, `docs/` and `scripts/`. `templates/binding/` is in the archive and is described only under "Use the
    contract store". The list also does not name `openspec/coverage.json` or `openspec/scenario-checks.yaml`.
@@ -28,13 +26,14 @@
 
 1. `docs/` has no index of which requirements cite each document.
 2. `scripts/` has no README. The header comment of each script is the reference. `components.md` gives the map.
-3. `.agents/summary/` is untracked. `.gitignore` ignores `.agents/reviews` and `.agents/tasks` only. Decide whether to
-   commit or ignore the summary.
-4. `tmp/` holds untracked scratch files and logs. It is ignored.
+3. `formal/` is described in `formal/REPORT.md`, with a pointer in `README.md` Layout and `AGENTS.md`. It is outside `tsconfig.json`, `npm run check`, CI and the archive, so no check catches drift between
+   the pilot and a change to `constraints-manifest.ts` or to the corpus failure format. `REPORT.md` carries an update
+   note for the corpus change of #140, and its sections below that note keep the older counts.
+4. `tmp/` holds scratch files and logs. It is ignored.
 
 ## Language support
 
-Every content type (TypeScript, POSIX sh, Bash, Markdown, JSON, YAML, XML, GitHub Actions) was read directly. No gap
+Every content type (TypeScript, POSIX sh, Bash, Markdown, JSON, YAML, XML, GitHub Actions) was read directly. The Dafny files in `formal/dafny/` were not read line by line. They are described from `formal/REPORT.md` and file headers. No gap
 comes from language support. The analysis read script headers, `package.json`, CI files and data samples. It did not
 run `npm run check`, so check behavior is stated from those sources, not from a run.
 
@@ -44,4 +43,5 @@ run `npm run check`, so check behavior is stated from those sources, not from a 
    README point at the `check` script, since `check-parallel.ts` already treats that script as the one list.
 2. Add a comment to `openspec/spec-ids.yaml` that marks `MDL` and `NAM` as prefixes with no spec.
 3. Keep `AGENTS.md` a pointer document. Do not copy README lists into it.
-4. Re-run this summary after a change adds a capability, an OSCAL release, a script, or a new record format.
+4. `formal/` has a README pointer and no CI job. Decided: no CI job for now.
+5. Re-run this summary after a change adds a capability, an OSCAL release, a script, or a new record format.
