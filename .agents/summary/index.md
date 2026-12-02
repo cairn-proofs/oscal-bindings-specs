@@ -17,7 +17,7 @@ manifest, a conformance corpus, and binding templates (installer, pre-commit hoo
 guide). It holds no runtime code and no binding state. Bindings in other repositories pin a tagged release archive by
 `sha256`. TypeScript scripts in `scripts/`, run by `npm run check`, generate the derived files and enforce identifier,
 coverage, corpus, constraint, link, template and release rules. Two independent constraint evaluators (Metapath and
-RFC 9535) check each other.
+RFC 9535) check each other. `formal/` holds an optional Dafny pilot of a verified checker for one constraint kind.
 
 ## Files
 
@@ -25,7 +25,7 @@ RFC 9535) check each other.
 |---|---|---|
 | [codebase_info.md](codebase_info.md) | Identity, content types, directory map, capability prefixes, stack | "Where is X?", "Which prefix is capability Y?" |
 | [architecture.md](architecture.md) | Store-to-binding model, boundary, generation pipeline, reference evaluators, tooling patterns, release chain | "Can the store hold Z?", "How is file X produced?", "Why two evaluators?" |
-| [components.md](components.md) | Each contract file (generated or hand-edited), each script and its npm scripts, CI config | "Which script checks X?", "Can I edit this file?" |
+| [components.md](components.md) | Each contract file (generated or hand-edited), each script and its npm scripts, the `formal/` pilot, CI config | "Which script checks X?", "Can I edit this file?" |
 | [interfaces.md](interfaces.md) | Archive files bindings read, install script, hook, checker, pin-move workflow, gotchas | "What ships in a release?", "How does a binding run the checker?", "Why does a check fail locally?" |
 | [data_models.md](data_models.md) | Identifiers, ledger, requirement index, coverage, record, names, constraints, exclusions, corpus, `VERSION` | "What fields does X have?" |
 | [workflows.md](workflows.md) | Change a requirement, name, constraint or corpus case; binding operations; release; verification | "How do I change X?", "Which files do I regenerate?" |
@@ -59,4 +59,5 @@ graph TD
 7. `templates/binding/README.md` and `templates/binding/AGENTS.md`: binding install and the binding side of the
    boundary.
 8. The header comment of each script in `scripts/`.
-9. `design.md` of archived changes in `openspec/changes/archive/`: scripts cite their decisions (`D1`, `D2`, ...).
+9. `formal/REPORT.md`: setup, results, prose ambiguities found and go/no-go of the Dafny pilot.
+10. `design.md` of archived changes in `openspec/changes/archive/`: scripts cite their decisions (`D1`, `D2`, ...).

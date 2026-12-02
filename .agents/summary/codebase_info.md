@@ -9,7 +9,7 @@
    no runtime code and no binding.
 3. License: Apache-2.0. `package.json` is `private` and the package is never published.
 4. Version: `VERSION` holds the spec artifact version, `MAJOR.MINOR.PATCH+oscal.<release>` (for example
-   `0.10.0+oscal.1.2.3`). The OSCAL release is Semantic Versioning build metadata.
+   `0.11.0+oscal.1.2.3`). The OSCAL release is Semantic Versioning build metadata.
 5. One OSCAL release is vendored: `1.2.3`. Every per-release directory (`schemas/`, `metaschema/`, `manifest/`,
    `corpus/`) is keyed by that release, and most scripts loop over releases.
 
@@ -25,6 +25,7 @@
 | TypeScript (Node, ESM) | `scripts/*.ts` | Contract store tooling. Run with `tsx`. Type checked only (`noEmit`) |
 | JavaScript (generated) | `templates/binding/bin/check-binding.mjs` | esbuild bundle of `scripts/binding-check.ts`, shipped to bindings |
 | POSIX sh / Bash | `templates/binding/hooks/pre-commit`, `templates/binding/bin/install.sh`, `scripts/verify-release.sh` | Binding hook and installer; release verification |
+| Dafny, JavaScript, Python (pilot) | `formal/` | Feasibility pilot: a verified checker of the `allowed-values` constraint kind, with harnesses. Not in `npm run check`, not in the archive |
 | GitHub Actions YAML | `.github/workflows/` | CI, release verification, reusable pin-move workflow for bindings |
 
 Every content type was read directly. No content type was out of scope.
@@ -41,6 +42,7 @@ graph TD
     root --> docs[docs/]
     root --> templates[templates/binding/]
     root --> scripts[scripts/]
+    root --> formal["formal/ (Dafny pilot, outside check and archive)"]
     root --> gh[.github/]
 
     openspec --> specs[specs/ - 13 capability specs]
@@ -103,3 +105,4 @@ the corpus and the manifests make testable.
    `.mise/`.
 3. TypeScript with `tsx`. `tsconfig.json` includes `scripts/**/*.ts` only.
 4. npm packages: see [dependencies.md](dependencies.md).
+5. `formal/` has its own toolchain (Dafny, Z3, .NET) and its own `package.json`. See [dependencies.md](dependencies.md).

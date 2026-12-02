@@ -85,3 +85,10 @@ Releases up to `v0.7.0+oscal.1.2.3` have no provenance. `v0.1.0` and `v0.2.0` ar
 1. `mise install`, `npm ci`.
 2. `npm run check` (serial gate) or `npm run check:parallel` (what CI runs).
 3. Set `SPEC_IDS_BASE=origin/main` to match a PR run.
+
+## Run the formal pilot
+
+Optional, and outside the gate. From `formal/`: `./build.sh` verifies and translates, then
+`node harness/run.js --out build/results-js.json` and `python3 -I harness/run.py --out build/results-py.json` run the
+corpus. Needs Dafny, Z3 and .NET (see [dependencies.md](dependencies.md)). Re-run it after a change to the
+`allowed-values` rules, the corpus format of constraint failures, or `constraints-manifest.ts`.
