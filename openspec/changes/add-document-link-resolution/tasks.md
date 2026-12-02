@@ -85,7 +85,7 @@ syncs the spec that the cases of group 4 cite. The groups run in order.
 
 ## 5. Sync
 
-- [ ] 5.1 Sync the delta of this change into `openspec/specs/` without archiving the change. In the
+- [x] 5.1 Sync the delta of this change into `openspec/specs/` without archiving the change. In the
       same commit, set `next: 17` for `REF` in `openspec/spec-ids.yaml`, and run
       `npm run requirements:write` and `npm run coverage:write`. Verify `npm run spec-ids` and
       `npm run coverage:check` pass, `openspec show reference-resolution --type spec` lists

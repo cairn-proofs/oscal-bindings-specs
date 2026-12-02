@@ -2714,6 +2714,95 @@
       "id": "REF-014.02"
     },
     {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-document-link/absolute-href"
+      ],
+      "id": "REF-015.01"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-document-link/catalog-target"
+      ],
+      "id": "REF-015.02",
+      "self-test": [
+        {
+          "script": "scripts/reference-resolver.ts",
+          "test": "REF-015.02: a leveraged authorization links a catalog"
+        },
+        {
+          "script": "scripts/reference-resolver.ts",
+          "test": "REF-015.02: the message names the allowed type"
+        }
+      ]
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-document-link/absolute-href"
+      ],
+      "id": "REF-016.01",
+      "self-test": [
+        {
+          "script": "scripts/reference-resolver.ts",
+          "test": "REF-016.01: an absolute href"
+        }
+      ]
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-document-link/fragment-href"
+      ],
+      "id": "REF-016.02",
+      "self-test": [
+        {
+          "script": "scripts/reference-resolver.ts",
+          "test": "REF-016.02: a fragment href"
+        }
+      ]
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-document-link/leveraged-authorization-other-rel"
+      ],
+      "id": "REF-016.03",
+      "self-test": [
+        {
+          "script": "scripts/reference-resolver.ts",
+          "test": "REF-016.03: a link of a leveraged authorization with another rel"
+        }
+      ]
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-document-link/component-link"
+      ],
+      "id": "REF-016.04",
+      "self-test": [
+        {
+          "script": "scripts/reference-resolver.ts",
+          "test": "REF-016.04: a link of a component"
+        }
+      ]
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-document-link/base-uri-relative-other-rel"
+      ],
+      "id": "REF-016.05",
+      "self-test": [
+        {
+          "script": "scripts/reference-resolver.ts",
+          "test": "REF-016.05: a relative base URI and a link that is not a document link"
+        }
+      ]
+    },
+    {
       "capability": "serialization",
       "corpus": [
         "round-trip/component-definition"
