@@ -17,11 +17,12 @@ A binding that fails a case records the expected failure in its own repository, 
    the constraint manifest. Each document conforms to the schema and fails that entry. The command
    `npm run corpus:cases` writes these documents and the `parse/constraint/` cases that use them.
    Do not edit them by hand.
-4. `documents/resolution/`: the documents of the `resolve-import`, `resolve-link` and `resolve-document-link` cases that no other
-   directory holds: a document that holds a reference, a document that a resolver gives as a target, and a file that is not OSCAL.
+4. `documents/resolution/`: the documents of the `resolve-import`, `resolve-link`, `resolve-document-link`, and `resolve-profile`
+   cases that no other directory holds: a document that holds a reference, a document that a resolver gives as a
+   target, a profile and the catalogs that it imports, and a file that is not OSCAL.
 5. `elements/`: standalone OSCAL elements for element validation.
 6. `expected/`: the canonical form of each `round-trip` and `yaml-round-trip` input, and of each target that a
-   `resolve-import` or `resolve-document-link` case returns. It also holds the list of element-type names of the `element-types` case.
+   `resolve-import`, `resolve-document-link`, or `resolve-profile` case returns. It also holds the list of element-type names of the `element-types` case.
    `npm run corpus:write` generates these files. Do not edit them.
 
 ## Cases
@@ -35,6 +36,7 @@ Each case has these fields:
 5. One expected result:
    1. `expected`: the path of the expected canonical form, for a round trip. For `element-types`, it is the path of the
       expected list. For `resolve-import` and `resolve-document-link`, it is the path of the canonical form of the target.
+      For `resolve-profile`, it is the path of the canonical form of the resolved catalog.
    2. `expected-category`: the error category, from the `categories` list. The list holds each category of the
       error-model capability that a portable case can reach. It does not hold the limit-exceeded category, because
       only a documented limit of a binding reaches it.
@@ -121,23 +123,27 @@ Each case has these fields:
    11. `reference`: for `resolve-import`, the Normalized Path of the `href` of the import in the input, for example
       `$['profile']['imports'][0]['href']`. For `resolve-link` and `resolve-document-link`, the Normalized Path of the
       `link`. A case of these three operations has it.
-   12. `base-uri`: for `resolve-import` and `resolve-document-link`, the base URI of the input. The field is absent when the input has no base URI.
-   13. `resolver`: for `resolve-import` and `resolve-document-link`, the table that the runner uses as the resolver. The table maps each absolute
-      URI, with no fragment, to one of these results:
+   12. `base-uri`: for `resolve-import`, `resolve-document-link`, and `resolve-profile`, the base URI of the input. The
+    field is absent when the input has no base URI.
+   13. `resolver`: for `resolve-import`, `resolve-document-link`, and `resolve-profile`, the table that the runner uses
+      as the resolver. The table maps each absolute URI, with no fragment, to one of these results:
       1. `{"input": <path>}`: the bytes of the corpus file at `<path>`. The retrieval URI is the URI of the key.
       2. `{"input": <path>, "retrieval-uri": <URI>}`: the same bytes, with another retrieval URI, as after a redirect.
       3. `{"category": <category>}`: the category `not-found` or `read-error`.
 
       A URI that is not in the table gives not-found. Each `input` of the table is a file that the case uses. A
-      `resolve-import` or `resolve-document-link` case always has `resolver`. The table `{}` has no entry, for a case that gives nothing to the
-      resolver.
+      `resolve-import`, `resolve-document-link`, or `resolve-profile` case always has `resolver`. The table `{}` has no
+      entry, for a case that gives nothing to the resolver.
    14. `yaml`: `true` when only a binding that offers YAML runs the case, and `false` when only a binding that offers no
       YAML runs it. A runner skips a case whose `yaml` field does not match the binding. A case with no `yaml` field
       has the same result in each binding.
-   15. `expected-base-uri`: for `resolve-import` and `resolve-document-link` with `expected`, the base URI of the target, or `null` when the target
-      has no base URI. A target that comes from a `base64` object of a document with no base URI has none.
-   16. `expected-requests`: for `resolve-import` and `resolve-document-link`, the URIs that the operation gives to the resolver, in order. An empty
-      list states that the operation does not call the resolver.
+   15. `expected-base-uri`: for `resolve-import` and `resolve-document-link` with `expected`, the base URI of the target,
+      or `null` when the target has no base URI. A target that comes from a `base64` object of a document with no base
+      URI has none.
+   16. `expected-requests`: for `resolve-import`, `resolve-document-link`, and `resolve-profile`, the URIs that the
+      operation gives to the resolver, in order. An empty list states that the operation does not call the resolver.
+   17. `timestamp`: for `resolve-profile`, the `last-modified` value of the resolved catalog, as a
+      `DateTimeWithTimezoneDatatype`. The operation uses it for the metadata and for the content-derived `uuid`.
 
 ## Operations
 
@@ -274,6 +280,14 @@ what each form means for them.
     The canonical form of the target must be the same bytes as `expected`, and its base URI must be
     `expected-base-uri`. In each case, the URIs that the operation gives to the resolver must be equal to
     `expected-requests`, in the same order. The case has no `input-form`.
+19. `resolve-profile`: parse the input with the generic parser. Call the operation of
+    [PRR-001](../../openspec/specs/profile-resolution/spec.md#requirement-prr-001-resolve-a-profile-to-a-catalog)
+    with the parsed input, `base-uri` or no base URI, a resolver that the runner builds from `resolver` as for
+    `resolve-import`, `timestamp`, and the YAML flag. The operation must report `expected-category`, or return a
+    resolved catalog. The canonical form of the catalog must be the same bytes as `expected`. In each case, the URIs
+    that the operation gives to the resolver must be equal to `expected-requests`, in the same order. The case has no
+    `input-form`. A target is schema-valid and can fail the constraint manifest, so the runner checks the target
+    against the schema only.
 
 For a builder case with `expected-constraints`, the runner checks only that the builder reports
 the validation error. It does not compare the `id` values or the locations of the failures.
@@ -314,6 +328,13 @@ resolver reads the `resolver` table of the case. The checker fails when the resu
 from `expected-requests`. It runs a case with no `yaml` field with each value of the YAML flag, and fails when the two
 results differ. It also checks that the input of the case, and each target that the case returns, is valid against the
 schema and meets the constraint manifest.
+
+For a `resolve-profile` case, it runs the reference profile resolver, `scripts/profile-resolver.ts`. The resolver reads
+the `resolver` table of the case. The checker fails when the result differs from the expected result or from
+`expected-requests`. It runs a case with no `yaml` field with each value of the YAML flag, and fails when the two
+results differ. The input of the case is valid against the schema and meets the constraint manifest. A resolved catalog
+is valid against the schema only: a target can fail the constraint manifest, for example when two controls have one
+`id`.
 
 It also checks that the valid corpus uses each key pair that `required-keys.json` lists.
 A pair `a>b` is used when a JSON document in `documents/valid/` has the key `b` in an object that is the value of the key

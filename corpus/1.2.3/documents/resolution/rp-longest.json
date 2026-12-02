@@ -1,0 +1,33 @@
+{
+  "catalog": {
+    "uuid": "00000000-0000-4000-8000-000000001077",
+    "metadata": {
+      "title": "rp-longest",
+      "last-modified": "2024-01-02T03:04:05Z",
+      "version": "1",
+      "oscal-version": "1.2.3"
+    },
+    "params": [
+      {
+        "id": "ac-1",
+        "label": "P"
+      }
+    ],
+    "controls": [
+      {
+        "id": "ac-1",
+        "title": "AC-1"
+      },
+      {
+        "id": "ac-10",
+        "title": "AC-10",
+        "parts": [
+          {
+            "name": "statement",
+            "prose": "#ac-10"
+          }
+        ]
+      }
+    ]
+  }
+}

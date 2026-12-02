@@ -1,0 +1,23 @@
+{
+  "catalog": {
+    "uuid": "00000000-0000-4000-8000-000000001060",
+    "metadata": {
+      "title": "roles",
+      "last-modified": "2024-01-02T03:04:05Z",
+      "version": "1",
+      "oscal-version": "1.2.3",
+      "roles": [
+        {
+          "id": "role",
+          "title": "Role",
+          "props": [
+            {
+              "name": "keep",
+              "value": "always"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

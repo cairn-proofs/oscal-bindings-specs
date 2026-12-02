@@ -37,6 +37,7 @@ export const CONTENTS = [
   "openspec/specs/error-model",
   "openspec/specs/generated-models",
   "openspec/specs/reference-resolution",
+  "openspec/specs/profile-resolution",
   "openspec/specs/schema-versioning",
   "openspec/specs/serialization",
   "openspec/specs/yaml-documents",

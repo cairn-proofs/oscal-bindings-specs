@@ -1,0 +1,30 @@
+{
+  "profile": {
+    "uuid": "00000000-0000-4000-8000-00000000101c",
+    "metadata": {
+      "title": "rp-profile-cumulative",
+      "last-modified": "2024-01-02T03:04:05Z",
+      "version": "1",
+      "oscal-version": "1.2.3"
+    },
+    "imports": [
+      {
+        "href": "https://example.org/rp-basic.json",
+        "include-controls": [
+          {
+            "with-ids": [
+              "ac-1"
+            ]
+          },
+          {
+            "matching": [
+              {
+                "pattern": "ac-*"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

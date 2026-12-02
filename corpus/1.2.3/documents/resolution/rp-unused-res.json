@@ -1,0 +1,19 @@
+{
+  "catalog": {
+    "uuid": "00000000-0000-4000-8000-000000001071",
+    "metadata": {
+      "title": "rp-unused-res",
+      "last-modified": "2024-01-02T03:04:05Z",
+      "version": "1",
+      "oscal-version": "1.2.3"
+    },
+    "back-matter": {
+      "resources": [
+        {
+          "uuid": "00000000-0000-4000-8000-0000000000f1",
+          "title": "Unused"
+        }
+      ]
+    }
+  }
+}

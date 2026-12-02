@@ -105,6 +105,7 @@ import { addDatatypeFormats } from "./datatype-rules.js";
 import { CorpusConstraints, type EntryFailure } from "./corpus-constraints.js";
 import type { Entry } from "./constraints-lib.js";
 import { isUri, resolveDocumentLink, resolveReference, type Resolution, type ResolverTable } from "./reference-resolver.js";
+import { resolveProfile, type ProfileResolution } from "./profile-resolver.js";
 import { checkSchemaForReader, readYaml } from "./yaml-reader.js";
 
 const RELEASE = fs.readFileSync("VERSION", "utf8").trim().split("+oscal.")[1];
@@ -139,8 +140,9 @@ const OPERATIONS = [
   "resolve-import",
   "resolve-link",
   "resolve-document-link",
+  "resolve-profile",
 ];
-const RESOLUTION_OPERATIONS = ["resolve-import", "resolve-link", "resolve-document-link"];
+const RESOLUTION_OPERATIONS = ["resolve-import", "resolve-link", "resolve-document-link", "resolve-profile"];
 const BUILDERS = ["build-hash", "build-rlink", "build-resource"];
 const ARGUMENT_FIELDS: Record<string, string[]> = {
   "build-hash": ["value", "algorithm"],
@@ -224,6 +226,7 @@ export interface Case {
   "base-uri"?: string;
   resolver?: ResolverTable;
   yaml?: boolean;
+  timestamp?: string;
   "expected-base-uri"?: string | null;
   "expected-requests"?: string[];
   requirements: string[];
@@ -553,6 +556,7 @@ export function documentInput(c: Case, validateDocument: ValidateFunction): Docu
       case "round-trip":
       case "parse-typed":
       case "resolve-import":
+      case "resolve-profile":
       case "resolve-link":
       case "resolve-document-link": {
         const document: unknown = JSON.parse(fs.readFileSync(file, "utf8"));
@@ -780,7 +784,9 @@ export function caseBindingData(c: object): string | undefined {
     : undefined;
 }
 
-const RESOLUTION_FIELDS = ["reference", "base-uri", "resolver", "yaml", "expected-base-uri", "expected-requests"] as const;
+const RESOLUTION_FIELDS = ["reference", "base-uri", "resolver", "yaml", "timestamp", "expected-base-uri", "expected-requests"] as const;
+/** PRR-001: the timestamp is a `DateTimeWithTimezoneDatatype`, as the vendored schema defines it. */
+const DATE_TIME_WITH_TIMEZONE = /^(((2000|2400|2800|(19|2[0-9](0[48]|[2468][048]|[13579][26])))-02-29)|(((19|2[0-9])[0-9]{2})-02-(0[1-9]|1[0-9]|2[0-8]))|(((19|2[0-9])[0-9]{2})-(0[13578]|10|12)-(0[1-9]|[12][0-9]|3[01]))|(((19|2[0-9])[0-9]{2})-(0[469]|11)-(0[1-9]|[12][0-9]|30)))T(2[0-3]|[01][0-9]):([0-5][0-9]):([0-5][0-9])(\.[0-9]+)?(Z|(-((0[0-9]|1[0-2]):00|0[39]:30)|\+((0[0-9]|1[0-4]):00|(0[34569]|10):30|(0[58]|12):45)))$/;
 /** The `input` of each entry of a resolver table (README, Operations). An entry with a category has none. */
 export function tableInputs(resolver: unknown): string[] {
   return isObject(resolver) ? Object.values(resolver).flatMap((entry) => (isObject(entry) && typeof entry.input === "string" ? [entry.input] : [])) : [];
@@ -811,6 +817,20 @@ export function resolutionCaseProblem(c: Case): string | undefined {
   if (!RESOLUTION_OPERATIONS.includes(c.operation)) {
     const present = RESOLUTION_FIELDS.filter((name) => c[name] !== undefined);
     return present.length ? `a ${c.operation} case has no ${present.join(", ")}: only a resolve-import, resolve-link or resolve-document-link case has them` : undefined;
+  }
+  if (c.operation === "resolve-profile") {
+    const extra = (["reference", "expected-base-uri", "expected-element"] as const).filter((name) => c[name] !== undefined);
+    if (extra.length) return `a resolve-profile case has no ${extra.join(", ")}`;
+    if (c.yaml !== undefined && typeof c.yaml !== "boolean") return "yaml is not true or false";
+    if (c["base-uri"] !== undefined && typeof c["base-uri"] !== "string") return "base-uri is not a string";
+    const table = resolverTableProblem(c.resolver);
+    if (table) return table;
+    if (typeof c.timestamp !== "string" || !DATE_TIME_WITH_TIMEZONE.test(c.timestamp)) return "timestamp is not a DateTimeWithTimezoneDatatype";
+    const results = [c.expected, c["expected-category"]];
+    if (results.filter((x) => x !== undefined).length !== 1) return "a resolve-profile case needs exactly one of expected and expected-category";
+    const requests = c["expected-requests"];
+    if (!Array.isArray(requests) || !requests.every((x) => typeof x === "string")) return "expected-requests is not a list of strings";
+    return undefined;
   }
   const link = c.operation === "resolve-link";
   const namesLink = c.operation !== "resolve-import";
@@ -846,7 +866,24 @@ export function yamlRunsDifference(withoutYaml: Resolution, withYaml: Resolution
     ? undefined
     : "the results differ for the two values of the YAML flag, so the case needs a yaml field";
 }
-/** A message when the resolution differs from the expected result of the case, or undefined. The expected file is not read. */
+/** The part of a profile resolution that two runs with the two values of the YAML flag must share, and that a case states. */
+function profileResolutionSummary(r: ProfileResolution): unknown {
+  return r.kind === "error" ? [r.category, r.requests] : ["catalog", canonicalize(r.json), r.requests];
+}
+/** PRR-003: a message when a resolve-profile case with no `yaml` field gives another result for the other value of the YAML flag. */
+export function profileYamlRunsDifference(withoutYaml: ProfileResolution, withYaml: ProfileResolution): string | undefined {
+  return JSON.stringify(profileResolutionSummary(withoutYaml)) === JSON.stringify(profileResolutionSummary(withYaml))
+    ? undefined
+    : "the results differ for the two values of the YAML flag, so the case needs a yaml field";
+}
+/** A message when the profile resolution differs from the expected category or requests of the case, or undefined. The expected file is not read. */
+export function profileResolutionMismatch(c: Case, r: ProfileResolution): string | undefined {
+  if (JSON.stringify(c["expected-requests"]) !== JSON.stringify(r.requests))
+    return `expected-requests is ${JSON.stringify(c["expected-requests"])}, but the resolver gets ${JSON.stringify(r.requests)}`;
+  if (c["expected-category"] !== undefined)
+    return r.kind === "error" && r.category === c["expected-category"] ? undefined : `expected-category is ${c["expected-category"]}, but the resolution is ${r.kind === "error" ? `${r.category} (${r.message})` : r.kind}`;
+  return r.kind === "error" ? `the resolution is the category ${r.category} (${r.message}), and the case expects a result` : undefined;
+}
 export function resolutionMismatch(c: Case, r: Resolution): string | undefined {
   if (c.operation !== "resolve-link" && JSON.stringify(c["expected-requests"]) !== JSON.stringify(r.requests))
     return `expected-requests is ${JSON.stringify(c["expected-requests"])}, but the resolver gets ${JSON.stringify(r.requests)}`;
@@ -873,6 +910,7 @@ function main(write: boolean): number {
   const checkBuilder = checkBuilderFactory(constraints, { expectFailures, expectNone }, fail);
 
   const { schema, ajv, validateDocument } = loadSchema();
+  const validateResolvedCatalog = ajv.getSchema(`${schema.$id}#/definitions/oscal-complete-oscal-catalog:catalog`) as ValidateFunction;
   // The root keys of PRS-013 select the branch of their document type.
   const branchOfRootKey = rootKeyBranches(schema, ajv);
   if ([...branchOfRootKey.keys()].sort().join() !== [...DOCUMENT_TYPES].sort().join())
@@ -1279,6 +1317,58 @@ function main(write: boolean): number {
         }
         break;
       }
+      case "resolve-profile": {
+        if (resolutionProblem) break;
+        const input = documentInput(c, validateDocument);
+        if (!input) {
+          fail(c.id, fs.statSync(inputPath).isFile() ? `input is not valid: ${ajv.errorsText(validateDocument.errors)}` : `input ${c.input} is not a file`);
+          break;
+        }
+        expectNone(c, constraints.ofDocument(input.document));
+        if (c.source) {
+          const problem = sourceMismatch(c.source, fs.readFileSync(inputPath));
+          if (problem) fail(c.id, problem);
+        }
+        for (const file of tableInputs(c.resolver)) {
+          used.add(file);
+          if (!fs.existsSync(path.join(ROOT, file))) fail(c.id, `the resolver table names ${file}, which does not exist`);
+        }
+        // A case with no yaml field runs with both values of the flag, and the runs must agree.
+        const runs: ProfileResolution[] = [];
+        try {
+          for (const yaml of c.yaml === undefined ? [false, true] : [c.yaml])
+            runs.push(
+              resolveProfile(input.document, c["base-uri"], c.resolver as ResolverTable, c.timestamp as string, yaml, (file) =>
+                fs.readFileSync(path.join(ROOT, file)),
+              ),
+            );
+        } catch (error) {
+          fail(c.id, `the profile resolver cannot run the case: ${(error as Error).message}`);
+          break;
+        }
+        if (runs.length === 2) {
+          const difference = profileYamlRunsDifference(runs[0], runs[1]);
+          if (difference) fail(c.id, difference);
+        }
+        const resolution = runs[0];
+        const mismatch = profileResolutionMismatch(c, resolution);
+        if (mismatch) fail(c.id, mismatch);
+        if (resolution.kind === "catalog" && c.expected !== undefined) {
+          used.add(c.expected);
+          // PRR-002: the target is schema-valid, and can fail the constraint manifest.
+          if (!validateResolvedCatalog(resolution.catalog))
+            fail(c.id, `the resolved catalog is not valid against the schema: ${ajv.errorsText(validateResolvedCatalog.errors)}`);
+          const canonical = canonicalize(resolution.json);
+          const expectedPath = path.join(ROOT, c.expected);
+          if (write && !jsonExpected.has(c.expected)) {
+            fs.mkdirSync(path.dirname(expectedPath), { recursive: true });
+            fs.writeFileSync(expectedPath, canonical);
+          }
+          if (!fs.existsSync(expectedPath) || fs.readFileSync(expectedPath, "utf8") !== canonical)
+            fail(c.id, `${c.expected} is not the canonical form of the resolved catalog. Run \`npm run corpus:write\`.`);
+        }
+        break;
+      }
       case "yaml-parse": {
         const result = readYaml(fs.readFileSync(inputPath), validateDocument);
         if (result.ok) {
@@ -1338,6 +1428,17 @@ function resolutionSelfTests(): Array<[string, () => boolean | string]> {
   });
   const link = (more: Partial<Case> = {}): Case => ({ ...base, operation: "resolve-link", input: "documents/valid/catalog.json", reference: "$['catalog']['metadata']['links'][0]", "expected-category": "access-error", ...more });
   const docLink = (more: Partial<Case> = {}): Case => ({ ...imp(), operation: "resolve-document-link", reference: "$['system-security-plan']['system-implementation']['leveraged-authorizations'][0]['links'][0]", ...more });
+  const prof = (more: Partial<Case> = {}): Case => ({
+    ...base,
+    operation: "resolve-profile",
+    input: "documents/resolution/profile.json",
+    "base-uri": "https://example.org/p/profile.json",
+    resolver: { [uri]: { input: "documents/valid/catalog.json" } },
+    timestamp: "2026-01-02T00:00:00Z",
+    "expected-requests": [uri],
+    "expected-category": "resolution-error",
+    ...more,
+  });
   const problem = (c: Case) => resolutionCaseProblem(c) !== undefined;
   const fine = (c: Case) => resolutionCaseProblem(c) === undefined || String(resolutionCaseProblem(c));
   const { "expected-category": _category, ...importWithoutCategory } = imp();
@@ -1407,6 +1508,35 @@ function resolutionSelfTests(): Array<[string, () => boolean | string]> {
     ["resolution: the sha256 of a source must match the input", () => {
       const source = { repository: "r", commit: "c", path: "p", sha256: sha256(Buffer.from("x")) };
       return sourceMismatch(source, Buffer.from("x")) === undefined && sourceMismatch(source, Buffer.from("y")) !== undefined;
+    }],
+    ["resolution: resolve-profile is an operation with no input-form", () =>
+      OPERATIONS.includes("resolve-profile") && RESOLUTION_OPERATIONS.includes("resolve-profile") && inputFormAllowed("resolve-profile", undefined) && !inputFormAllowed("resolve-profile", "bytes") && !inputFormAllowed("resolve-profile", "path")],
+    ["resolution: a resolve-profile case has a timestamp, a resolver, expected requests, and one expected result", () =>
+      fine(prof()) === true && problem(prof({ timestamp: "2026-01-02T00:00:00" })) && problem(prof({ timestamp: undefined })) && problem(prof({ resolver: undefined })) &&
+      problem(prof({ "expected-requests": undefined })) && problem(prof({ "expected-requests": [1 as unknown as string] })) &&
+      problem(prof({ reference: "$['profile']['imports'][0]['href']" })) && problem(prof({ "expected-base-uri": null })) && problem(prof({ "expected-element": {} })) &&
+      problem(prof({ "expected-category": undefined })) && problem(prof({ expected: "expected/x.json" }))],
+    ["resolution: a resolve-profile case runs with each value of the YAML flag, and compares the category, the requests and the catalog", () => {
+      const error = (category: "resolution-error" | "parse-error", requests: string[] = []): ProfileResolution => ({ kind: "error", category, message: "m", requests });
+      const catalog = (json: string, requests: string[] = []): ProfileResolution => ({ kind: "catalog", catalog: {}, json, requests });
+      return (
+        profileYamlRunsDifference(error("resolution-error"), error("resolution-error")) === undefined &&
+        profileYamlRunsDifference(error("resolution-error"), error("parse-error")) !== undefined &&
+        profileYamlRunsDifference(catalog('{"a":1}'), catalog('{"a":1}')) === undefined &&
+        profileYamlRunsDifference(catalog('{"a":1}'), catalog('{"a":2}')) !== undefined &&
+        profileYamlRunsDifference(catalog("{}", [uri]), catalog("{}")) !== undefined
+      );
+    }],
+    ["resolution: the category and the requests of a resolve-profile case must equal the resolution", () => {
+      const error = (category: "resolution-error" | "parse-error", requests: string[] = []): ProfileResolution => ({ kind: "error", category, message: "m", requests });
+      const catalog: ProfileResolution = { kind: "catalog", catalog: {}, json: "{}", requests: [uri] };
+      return (
+        profileResolutionMismatch(prof(), error("resolution-error", [uri])) === undefined &&
+        profileResolutionMismatch(prof(), error("parse-error", [uri])) !== undefined &&
+        profileResolutionMismatch(prof(), error("resolution-error")) !== undefined &&
+        profileResolutionMismatch(prof({ "expected-category": undefined, expected: "expected/x.json" }), catalog) === undefined &&
+        profileResolutionMismatch(prof({ "expected-category": undefined, expected: "expected/x.json" }), error("resolution-error", [uri])) !== undefined
+      );
     }],
   ];
 }

@@ -1,0 +1,17 @@
+{
+  "profile": {
+    "uuid": "00000000-0000-4000-8000-0000000000c2",
+    "metadata": {
+      "title": "Cycle A",
+      "last-modified": "2024-01-02T03:04:05Z",
+      "version": "1",
+      "oscal-version": "1.2.3"
+    },
+    "imports": [
+      {
+        "href": "https://example.org/rp-cycle-b.json",
+        "include-all": {}
+      }
+    ]
+  }
+}

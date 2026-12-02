@@ -25,7 +25,7 @@ prefixes:
     implemented-by: binding
   ERR:
     capability: error-model
-    next: 16
+    next: 17
     implemented-by: binding
   MDL:
     capability: model-derivation
@@ -66,6 +66,10 @@ prefixes:
   REF:
     capability: reference-resolution
     next: 17
+    implemented-by: binding
+  PRR:
+    capability: profile-resolution
+    next: 51
     implemented-by: binding
 
 # One entry for each retired identifier: id, reason and, for a relocation, replaced_by.

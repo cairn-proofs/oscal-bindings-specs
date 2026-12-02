@@ -1,0 +1,39 @@
+{
+  "catalog": {
+    "uuid": "00000000-0000-4000-8000-000000001079",
+    "metadata": {
+      "title": "rp-pair",
+      "last-modified": "2024-01-02T03:04:05Z",
+      "version": "1",
+      "oscal-version": "1.2.3"
+    },
+    "params": [
+      {
+        "id": "p1",
+        "label": "P1",
+        "links": [
+          {
+            "href": "#p2",
+            "rel": "reference"
+          }
+        ]
+      },
+      {
+        "id": "p2",
+        "label": "P2",
+        "links": [
+          {
+            "href": "#p1",
+            "rel": "reference"
+          }
+        ]
+      }
+    ],
+    "controls": [
+      {
+        "id": "ac-1",
+        "title": "AC-1"
+      }
+    ]
+  }
+}

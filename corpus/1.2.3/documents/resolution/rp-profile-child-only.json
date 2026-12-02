@@ -1,0 +1,32 @@
+{
+  "profile": {
+    "uuid": "00000000-0000-4000-8000-000000001031",
+    "metadata": {
+      "title": "rp-profile-child-only",
+      "last-modified": "2024-01-02T03:04:05Z",
+      "version": "1",
+      "oscal-version": "1.2.3"
+    },
+    "imports": [
+      {
+        "href": "https://example.org/rp-grouped.json",
+        "include-all": {}
+      }
+    ],
+    "merge": {
+      "custom": {
+        "insert-controls": [
+          {
+            "include-controls": [
+              {
+                "with-ids": [
+                  "ac-2.1"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

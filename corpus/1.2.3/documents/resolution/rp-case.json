@@ -1,0 +1,21 @@
+{
+  "catalog": {
+    "uuid": "00000000-0000-4000-8000-00000000100b",
+    "metadata": {
+      "title": "rp-case",
+      "last-modified": "2024-01-02T03:04:05Z",
+      "version": "1",
+      "oscal-version": "1.2.3"
+    },
+    "controls": [
+      {
+        "id": "ac-1",
+        "title": "a"
+      },
+      {
+        "id": "AC-1",
+        "title": "A"
+      }
+    ]
+  }
+}
