@@ -37,6 +37,7 @@ export const queriesOf = (e: Entry): string[] => [
   ...Object.values(e.context.elements).flat(),
   ...e.target,
   ...(e["key-fields"] ?? []).flatMap((k) => k.target),
+  ...(e.remote ? [...e.remote.link, ...e.remote.target] : []),
   ...(e.test ? [e.test] : []),
 ];
 
@@ -63,7 +64,7 @@ export function checkManifest(schema: object, data: unknown): string[] {
     }
     // CNS-024: a target query runs on an array that holds only the context node, and selects only the context node or
     // nodes in it. On an array, only a query with no segment (`$`) selects the array itself.
-    for (const q of e.target) {
+    for (const q of [...e.target, ...(e.remote?.target ?? [])]) {
       try {
         if (compile(q).segments.length === 0) failures.push(`${at}: the target query ${q} selects the array that holds the context node`);
       } catch {
@@ -203,6 +204,37 @@ function selfTest(): number {
   // D9, CNS-014, CNS-015
   test("CNS-014.02: the index entry with a doc() branch states that its index is partial", () => one("oscal-ssp-by-component-uuid-index").partial === true && one("oscal-index-metadata-party-uuid", "index").partial === false);
   test("STO-060.02: the target queries of that entry select the nodes of the same document", () => !one("oscal-ssp-by-component-uuid-index").target.some((q) => q.includes("doc")));
+
+  // STO-069, CNS-027
+  const remoteEntry = () => one("oscal-ssp-by-component-uuid-index");
+  test("STO-069.01: the manifest has remote on oscal-ssp-by-component-uuid-index only", () =>
+    entries.filter((e) => e.remote !== undefined).map((e) => e.id).join() === "oscal-ssp-by-component-uuid-index" && remoteEntry().remote !== undefined);
+  test("STO-069.02: a partial index entry without remote fails the manifest JSON Schema", () =>
+    checkManifest(schema, edited((m) => delete m.entries.find((e) => e.id === "oscal-ssp-by-component-uuid-index")!.remote)).length > 0);
+  test("STO-069: an index entry that is not partial with remote fails the manifest JSON Schema", () =>
+    checkManifest(schema, edited((m) => (m.entries.find((e) => e.id === "oscal-index-metadata-party-uuid" && e.kind === "index")!.remote = { link: ["$[0]"], target: ["$[0]['x']"] }))).length > 0);
+  test("STO-069: an entry of another kind with remote fails the manifest JSON Schema", () =>
+    checkManifest(schema, edited((m) => (m.entries.find((e) => e.id === "oscal-by-component-uuid-index")!.remote = { link: ["$[0]"], target: ["$[0]['x']"] }))).length > 0);
+  test("CNS-027.01: the link queries select the leveraged authorization link of the system security plan", () => {
+    const link = { rel: "system-security-plan", href: "#a" };
+    const ssp = { "system-implementation": { "leveraged-authorizations": [{ uuid: "u", title: "t", links: [{ rel: "other", href: "#b" }, link] }] } };
+    const hits = remoteEntry().remote!.link.flatMap((q) => run(q, [ssp]));
+    return (hits.length === 1 && hits[0].value === link) || JSON.stringify(hits);
+  });
+  test("CNS-027.02: the target queries select the by-component objects of the requirement and of its statement", () => {
+    const inStatement = { "component-uuid": "c2", uuid: "u2" };
+    const inRequirement = { "component-uuid": "c1", uuid: "u1" };
+    const ssp = { "control-implementation": { "implemented-requirements": [{ "by-components": [inRequirement], statements: [{ "by-components": [inStatement] }] }] } };
+    const hits = remoteEntry().remote!.target.flatMap((q) => run(q, [ssp])).map((h) => h.value);
+    return (hits.length === 2 && hits.includes(inRequirement) && hits.includes(inStatement)) || JSON.stringify(hits);
+  });
+  test("STO-069: a doc() call with a shape that the generation cannot translate fails the generation and names the call", () =>
+    failsBuild(custom("oscal-ssp-by-component-uuid-index", { target: "control-implementation//by-component|doc(system-implementation/leveraged-authorization)/system-security-plan//by-component" }), "doc() call"));
+  test("STO-059: a remote query that is not RFC 9535 fails the check", () =>
+    checkManifest(schema, edited((m) => (m.entries.find((e) => e.id === "oscal-ssp-by-component-uuid-index")!.remote!.link = ["$[0][?"]))).some((f) => f.includes("is not accepted")) &&
+    checkManifest(schema, edited((m) => (m.entries.find((e) => e.id === "oscal-ssp-by-component-uuid-index")!.remote!.target = ["$[0]['a'"]))).some((f) => f.includes("is not accepted")));
+  test("CNS-024: a remote target query that selects the array fails the check", () =>
+    checkManifest(schema, edited((m) => (m.entries.find((e) => e.id === "oscal-ssp-by-component-uuid-index")!.remote!.target = ["$"]))).some((f) => f.includes("selects the array")));
 
   // D7, CNS-012, CNS-013
   test("CNS-012.02: a key field with the pattern #(.*) has the prefix #", () => JSON.stringify(one("oscal-by-component-uuid-index")["key-fields"]![0].prefix) === '"#"');

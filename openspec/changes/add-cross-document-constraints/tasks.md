@@ -15,7 +15,7 @@ cite. The groups run in order.
 
 ## 1. Branch and planning commit
 
-- [ ] 1.1 Create the feature branch from #175 with `gh issue develop 175 --base main`, with the
+- [x] 1.1 Create the feature branch from #175 with `gh issue develop 175 --base main`, with the
       user's approval, and switch to it. Commit the planning artifacts of this change as the first
       commit, with `#175` in the message. Verify `git branch --show-current` is not `main`,
       `openspec list` shows only this change, and
@@ -23,12 +23,12 @@ cite. The groups run in order.
 
 ## 2. The remote member of the manifest
 
-- [ ] 2.1 Add the member `remote` to `manifest/constraints.schema.json`, with `link` and `target`
+- [x] 2.1 Add the member `remote` to `manifest/constraints.schema.json`, with `link` and `target`
       as lists of queries. Require it for an `index` entry with `partial` true, and forbid it
       for each other entry ([STO-069]). Add self-tests for both rules to the script that checks
       the schema. Name the test of the second rule `STO-069.02: ...`. Verify `npm run constraints:check` fails only because `constraints.json` has no
       `remote` member.
-- [ ] 2.2 Write the member in `scripts/constraints-lib.ts` as [D2] states. Keep the `localPart`
+- [x] 2.2 Write the member in `scripts/constraints-lib.ts` as [D2] states. Keep the `localPart`
       of `scripts/metapath.ts` unchanged. Add self-tests to `npm run constraints:self-test`:
       1. `STO-069.01: ...`: the OSCAL 1.2.3 manifest has `remote` on
          `oscal-ssp-by-component-uuid-index` only.
@@ -40,11 +40,11 @@ cite. The groups run in order.
       Name the tests of items 2 and 3 with the scenario identifier and `:`, as the coverage
       check needs. Verify the self-test fails when the generation drops the final step of the
       link argument.
-- [ ] 2.3 Add `remote.link` and `remote.target` to `queriesOf` in `scripts/constraints.ts`, so that
+- [x] 2.3 Add `remote.link` and `remote.target` to `queriesOf` in `scripts/constraints.ts`, so that
       `checkManifest` compiles them and checks their patterns as [STO-059] states. Apply the `$`
       rule of [CNS-024] to `remote.target` if it applies to `target`. Add a self-test in which a
       `remote` query that is not RFC 9535 fails `checkManifest`.
-- [ ] 2.4 Regenerate in the documented order: `npm run constraints:write`, `npm run corpus:cases`,
+- [x] 2.4 Regenerate in the documented order: `npm run constraints:write`, `npm run corpus:cases`,
       `npm run corpus:write`, `npm run coverage:write`. Read the diff of `constraints.json` by hand:
       only the one entry changes, and the `reportable` flags do not change. Commit group 2 with `#175` in the message, and state that
       `npm run check` passed. Verify `npm run check` passes before the commit.

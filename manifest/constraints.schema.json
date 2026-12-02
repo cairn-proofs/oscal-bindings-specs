@@ -421,6 +421,28 @@
             },
             "partial": {
               "type": "boolean"
+            },
+            "remote": {
+              "$ref": "#/definitions/remote"
+            }
+          },
+          "if": {
+            "properties": {
+              "partial": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "remote"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "remote"
+              ]
             }
           }
         },
@@ -541,6 +563,22 @@
           }
         }
       ]
+    },
+    "remote": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "link",
+        "target"
+      ],
+      "properties": {
+        "link": {
+          "$ref": "#/definitions/queries"
+        },
+        "target": {
+          "$ref": "#/definitions/queries"
+        }
+      }
     }
   }
 }
