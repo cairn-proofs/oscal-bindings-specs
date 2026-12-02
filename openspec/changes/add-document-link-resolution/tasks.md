@@ -65,7 +65,7 @@ syncs the spec that the cases of group 4 cite. The groups run in order.
 
 ## 4. Corpus fixtures
 
-- [ ] 4.1 Add a hand-written SSP to `corpus/1.2.3/documents/resolution/` that meets the schema and
+- [x] 4.1 Add a hand-written SSP to `corpus/1.2.3/documents/resolution/` that meets the schema and
       the constraint manifest. It holds a leveraged authorization with these links:
       1. A `system-security-plan` link with an absolute `href`.
       2. A `system-security-plan` link with a fragment `href` to a resource whose `rlink` is
@@ -74,13 +74,13 @@ syncs the spec that the cases of group 4 cite. The groups run in order.
 
       One component holds a link with the `rel` `implements-policy`. Verify `npm run corpus:check`
       fails only because the file has no case.
-- [ ] 4.2 Add one case for each scenario of [REF-015] and [REF-016]. Each case cites the scenarios
+- [x] 4.2 Add one case for each scenario of [REF-015] and [REF-016]. Each case cites the scenarios
       that it tests, and its `notes` name the rule. The targets are existing corpus documents where
       one fits: a valid SSP for [REF-015.01] and [REF-016.01], and the catalog for [REF-015.02].
       [REF-016.03], [REF-016.04] and [REF-016.05] have `expected-requests` `[]`. Run `npm run corpus:write` for
       each new expected file, and read each one by hand. Verify `npm run corpus:check` passes, and
       that each new scenario identifier is in the `requirements` of a case.
-- [ ] 4.3 Commit group 4 with `#175` in the message, and state that `npm run check` passed. Verify
+- [x] 4.3 Commit group 4 with `#175` in the message, and state that `npm run check` passed. Verify
       `npm run check` passes before the commit.
 
 ## 5. Sync
