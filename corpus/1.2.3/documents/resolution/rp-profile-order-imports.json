@@ -1,0 +1,31 @@
+{
+  "profile": {
+    "uuid": "00000000-0000-4000-8000-0000000010c6",
+    "metadata": {
+      "title": "rp-profile-order-imports",
+      "last-modified": "2024-01-02T03:04:05Z",
+      "version": "1",
+      "oscal-version": "1.2.3"
+    },
+    "imports": [
+      {
+        "href": "https://example.org/rp-order-second.json",
+        "include-all": {}
+      },
+      {
+        "href": "https://example.org/rp-order-first.json",
+        "include-all": {}
+      }
+    ],
+    "merge": {
+      "custom": {
+        "insert-controls": [
+          {
+            "include-all": {},
+            "order": "ascending"
+          }
+        ]
+      }
+    }
+  }
+}

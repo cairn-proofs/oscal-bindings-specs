@@ -32,9 +32,11 @@ document of another type SHALL report the access-error category of [ERR-001].
 
 ### Requirement: PRR-002 The resolved catalog is schema-valid
 
-The catalog that the operation returns SHALL conform to the schema of the active release. It can
-fail the constraint manifest. A result that would not conform to the schema SHALL report the
-resolution-error category of [ERR-016].
+The catalog that the operation returns SHALL conform to the schema of the active release. The
+catalog that an imported profile resolves to SHALL conform too, even when the returned catalog
+would not hold the invalid object. Each of these catalogs can fail the constraint manifest. A
+catalog that would not conform to the schema SHALL report the resolution-error category of
+[ERR-016].
 
 #### Scenario: PRR-002.01 Two controls with one id
 
@@ -45,6 +47,12 @@ resolution-error category of [ERR-016].
 #### Scenario: PRR-002.02 A set-parameter that gives a schema-invalid param
 
 - **WHEN** a `set-parameter` adds `values` to a param that has `select`
+- **THEN** the operation reports the resolution-error category
+
+#### Scenario: PRR-002.03 An invalid object that the import excludes
+
+- **WHEN** profile A imports profile B, a `set-parameter` of profile B gives a schema-invalid
+  param, and the import of profile A excludes the control that holds the param
 - **THEN** the operation reports the resolution-error category
 
 ### Requirement: PRR-003 Each import resolves as REF-010 states
@@ -95,6 +103,12 @@ Source: NIST `req-circular-error`.
 - **THEN** the operation reports the resolution-error category, and it does not call the resolver
   for that import
 
+#### Scenario: PRR-042.02 A tracked URI from an rlink
+
+- **WHEN** the `href` of an import is `#` and the `uuid` of a resource, and the `href` of its
+  `rlink` resolves to the base URI of the profile
+- **THEN** the operation reports the resolution-error category, and it does not call the resolver
+
 ### Requirement: PRR-040 A profile that the chain already holds
 
 The `uuid` or the retrieval URI of a target profile can already be tracked on the chain. The
@@ -107,6 +121,12 @@ Source: NIST `req-circular-error`.
 - **WHEN** profile B imports a URI that the resolver reads, and the retrieval URI gives a profile
   with the `uuid` of profile A
 - **THEN** the operation reports the resolution-error category
+
+#### Scenario: PRR-040.02 An embedded profile
+
+- **WHEN** the caller gives a base URI, and an import of the profile reads another profile from a
+  `base64` object
+- **THEN** the operation returns the resolved catalog
 
 ### Requirement: PRR-004 A circular import is a resolution error
 
@@ -305,11 +325,11 @@ Source: NIST `merge-flat`. The contract follows the reference output of
 
 ### Requirement: PRR-014 as-is structuring
 
-An `as-is` of `true` SHALL keep the groups and nested controls of the imported documents. The
-value `false` SHALL have the effect of `flat`. A group appears only with an included control or
-group, or with a `prop` of name `keep` and value `always`. Each group that appears SHALL hold the
-`title`, `param`, `prop`, `link` and `part` objects. Pruning can remove its params.
-An included control with an excluded parent SHALL move up to `catalog` or an included control.
+An `as-is` of `true` SHALL keep the groups and nested controls of the imports. The value `false`
+SHALL act as `flat`. A group SHALL appear if, and only if, it holds an included control or a group
+that appears, or it has a `prop` of name `keep` and value `always`. Such a group SHALL
+hold its `title`, `param`, `prop`, `link` and `part` objects. Pruning can remove its params. An
+included control with an excluded parent SHALL move up to `catalog` or an included control.
 
 Source: NIST `merge-as-is`.
 
@@ -338,6 +358,12 @@ Source: NIST `merge-as-is`.
 
 - **WHEN** a group holds an included control and an empty subgroup, and the `merge` is `as-is`
 - **THEN** the result holds the group, and it does not hold the empty subgroup
+
+#### Scenario: PRR-014.06 A subgroup that is kept
+
+- **WHEN** a group holds only a subgroup with a `prop` of name `keep` and value `always`, and the
+  `merge` is `as-is`
+- **THEN** the result holds the group, and the subgroup inside it
 
 ### Requirement: PRR-043 A control that no import included
 
@@ -437,8 +463,8 @@ A selected control keeps its selected descendants nested inside it. A control th
 ### Requirement: PRR-033 The order of insert-controls
 
 The `order` of an `insert-controls` SHALL be `keep` (the depth-first order of the imports),
-`ascending` or `descending` by `id`. `ascending` and `descending` SHALL compare the `id` values by
-Unicode code point. An absent `order` SHALL be `keep`.
+`ascending` or `descending` by `id`. `ascending` and `descending` SHALL order the controls of all
+the imports together, and SHALL compare the `id` values by Unicode code point. An absent `order` SHALL be `keep`.
 
 Source: NIST `req-custom-select`.
 
@@ -452,6 +478,18 @@ Source: NIST `req-custom-select`.
 
 - **WHEN** the included controls are `ac-1` and `AC-1`, and the `order` is `ascending`
 - **THEN** the result holds `AC-1` and then `ac-1`
+
+#### Scenario: PRR-033.03 Ascending order across imports
+
+- **WHEN** the first import includes `ac-2`, the second import includes `ac-1`, and
+  `insert-controls` has `include-all` and `order` `ascending`
+- **THEN** the result holds `ac-1` and then `ac-2`
+
+#### Scenario: PRR-033.04 A character above U+FFFF
+
+- **WHEN** one control `id` is the character U+1D400, another is the character U+FF21, and the
+  `order` is `ascending`
+- **THEN** the result holds the control U+FF21 first
 
 ### Requirement: PRR-017 No merge directive gives keep and flat
 
@@ -703,6 +741,12 @@ Source: NIST `remove-directive`.
 - **THEN** the operation removes the `prop` of the `part`, and it does not remove the `prop` of
   `ac-2.1`
 
+#### Scenario: PRR-025.04 A param of a control
+
+- **WHEN** a param of a control holds a `prop`, and a `remove` of the control has `by-item-name`
+  `prop`
+- **THEN** the operation removes the `prop` of the param
+
 ### Requirement: PRR-039 The order of alters
 
 The operation SHALL apply the `alters` of a profile in document order. In one `alter`, it SHALL
@@ -924,12 +968,21 @@ A reference SHALL count only when the object that holds it meets one of these co
 4. A `modify` section references it.
 5. It is reachable from an object that meets one of these conditions.
 
+A `custom` section references each `param` of a custom group. This includes each `param` that
+[PRR-032] copies into the group.
+
 Source: NIST `req-prune-ref`.
 
 #### Scenario: PRR-046.01 Two unused objects that reference each other
 
 - **WHEN** two unused objects hold a reference to each other, and no kept object references them
 - **THEN** the result holds neither object
+
+#### Scenario: PRR-046.02 A param that a custom group copies
+
+- **WHEN** a custom group and an included group have the `id` `g1`, no reference names the param
+  `p1` of the included group, and `p1` holds a link to a back-matter resource
+- **THEN** the result holds `p1` in the group `g1`, and it holds the resource
 
 ### Requirement: PRR-050 The objects that pruning covers
 

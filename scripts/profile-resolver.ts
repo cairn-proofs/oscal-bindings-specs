@@ -13,8 +13,8 @@
  * 1. The resolver table is the one of `reference-resolver.ts` (REF-001, REF-010). The reference uses that resolver for
  *    each import, so the request URIs of a resolution are the URIs that it gives to the resolver, in order.
  * 2. The result is a `catalog` JSON value, or an error category of ERR-001 with the resolution-error category.
- * 3. The result must conform to the schema. A duplicate identifier does not make it invalid, so the result can fail
- *    the constraint manifest (PRR-002).
+ * 3. The result, and the catalog of each imported profile, must conform to the schema. A duplicate identifier does not
+ *    make a catalog invalid, so each can fail the constraint manifest (PRR-002).
  *
  *   npm run profile-resolver:self-test     run the self-test
  */
@@ -27,7 +27,8 @@ import { Ajv } from "ajv";
 
 import { canonicalize } from "./canonical-json.js";
 import { addDatatypeFormats } from "./datatype-rules.js";
-import { isUri, resolveReference, resolveUri, type Category, type Resolution, type ResolverTable } from "./reference-resolver.js";
+import { compareNames } from "./location-order.js";
+import { isUri, resolveReference, type Category, type Resolution, type ResolverTable } from "./reference-resolver.js";
 
 const RELEASE = fs.readFileSync("VERSION", "utf8").trim().split("+oscal.")[1];
 const CORPUS = `corpus/${RELEASE}`;
@@ -244,31 +245,20 @@ function resolveImport(
   ctx: Context,
   chain: ChainEntry[],
 ): Outcome<Imported> {
-  const href = str(node.href);
-  if (href === undefined) return fail("reference-error", "the import has no href");
-  let requestUri: string | undefined;
-  if (!href.startsWith("#")) {
-    const resolved = resolveUri(base, href);
-    requestUri = resolved;
-    // PRR-042: a tracked URI reports a resolution error, and the operation does not call the resolver.
-    if (resolved !== undefined && chain.some((entry) => entry.uris.has(resolved))) {
-      return fail("resolution-error", `the import URI ${resolved} is on the profile chain`);
-    }
-  }
-
-  let resolution: Resolution;
-  try {
-    resolution = resolveReference(
-      { profile },
-      `$['profile']['imports'][${index}]['href']`,
-      base,
-      ctx.table,
-      ctx.yaml,
-      ctx.read,
-    );
-  } catch (error) {
-    return fail("reference-error", (error as Error).message);
-  }
+  if (str(node.href) === undefined) return fail("reference-error", "the import has no href");
+  const resolution: Resolution = resolveReference(
+    { profile },
+    `$['profile']['imports'][${index}]['href']`,
+    base,
+    ctx.table,
+    ctx.yaml,
+    ctx.read,
+  );
+  // PRR-042: a tracked URI reports a resolution error, and the operation does not call the resolver. The URI comes from
+  // the `href`, or from an `rlink` for a `#` reference. The reference resolver reads a fixed table, so to drop its
+  // request and its result is the same as no call.
+  const tracked = resolution.requests.find((uri) => chain.some((entry) => entry.uris.has(uri)));
+  if (tracked !== undefined) return fail("resolution-error", `the import URI ${tracked} is on the profile chain`);
   ctx.requests.push(...resolution.requests);
   if (resolution.kind === "error") return fail(resolution.category, resolution.message);
   if (resolution.kind !== "import") return fail("reference-error", "the import did not give a document");
@@ -297,7 +287,11 @@ function resolveImport(
   if (targetUuid !== undefined && chain.some((entry) => entry.uuid === targetUuid)) {
     return fail("resolution-error", `the profile ${targetUuid} is already on the import chain`);
   }
-  const retrieval = resolution.baseUri === null ? undefined : resolution.baseUri.replace(/#.*$/s, "");
+  const targetBase = resolution.baseUri === null ? undefined : resolution.baseUri.replace(/#.*$/s, "");
+  // A `base64` target has no request and no retrieval URI. Its base URI is that of the importing profile (REF-010),
+  // which the chain already tracks.
+  const requestUri = resolution.requests.at(-1);
+  const retrieval = requestUri === undefined ? undefined : targetBase;
   if (retrieval !== undefined && chain.some((entry) => entry.uris.has(retrieval))) {
     return fail("resolution-error", `the retrieval URI ${retrieval} is on the import chain`);
   }
@@ -305,9 +299,11 @@ function resolveImport(
   if (requestUri !== undefined) entry.uris.add(requestUri);
   if (retrieval !== undefined) entry.uris.add(retrieval);
   chain.push(entry);
-  const child = resolveProfileBody(body, retrieval, ctx, chain);
+  const child = resolveProfileBody(body, targetBase, ctx, chain);
   chain.pop();
   if (!child.ok) return child;
+  const checked = assemble(child.value.body);
+  if (!checked.ok) return checked;
   const version = str(asObj(body.metadata)?.["oscal-version"]);
   return {
     ok: true,
@@ -363,7 +359,13 @@ function emitAsIsControls(controls: Obj[], selection: Selection, out: Obj[]): vo
 
 function buildAsIsGroup(group: Obj, imported: Imported, held: Set<PoolParam>): Obj | undefined {
   const { selection } = imported;
-  if (!selection.groupIncluded(group) && !keepAlways(group)) return undefined;
+  const groups: Obj[] = [];
+  for (const child of list<Obj>(group.groups)) {
+    const built = buildAsIsGroup(child, imported, held);
+    if (built !== undefined) groups.push(built);
+  }
+  // PRR-014: a child group that appears, also one with only `keep` `always`, makes its parent appear.
+  if (!groups.length && !selection.groupIncluded(group) && !keepAlways(group)) return undefined;
   for (const entry of imported.loose) if (entry.group === group) held.add(entry);
   const copy = clone(group);
   delete copy.controls;
@@ -372,25 +374,20 @@ function buildAsIsGroup(group: Obj, imported: Imported, held: Set<PoolParam>): O
   emitAsIsControls(list<Obj>(group.controls), selection, controls);
   if (controls.length) copy.controls = controls;
   else delete copy.controls;
-  const groups: Obj[] = [];
-  for (const child of list<Obj>(group.groups)) {
-    const built = buildAsIsGroup(child, imported, held);
-    if (built !== undefined) groups.push(built);
-  }
   if (groups.length) copy.groups = groups;
   else delete copy.groups;
   return copy;
 }
 
+/** PRR-033: the order of two controls by the code points of their `id` values. */
 function compareIds(a: Obj, b: Obj): number {
-  const left = str(a.id) ?? "";
-  const right = str(b.id) ?? "";
-  return left < right ? -1 : left > right ? 1 : 0;
+  return compareNames(str(a.id) ?? "", str(b.id) ?? "");
 }
 
 /** PRR-016, PRR-033, PRR-047: the controls of one `insert-controls`, at one location of a custom result. */
 function runInsertControls(node: Obj, imported: Imported[]): Obj[] {
   const order = str(node.order) ?? "keep";
+  const byId = order === "descending" ? (a: Obj, b: Obj) => compareIds(b, a) : compareIds;
   const out: Obj[] = [];
   for (const item of imported) {
     const { selection } = item;
@@ -410,7 +407,7 @@ function runInsertControls(node: Obj, imported: Imported[]): Obj[] {
     };
     const sort = (controls: Obj[]): Obj[] => {
       if (order === "keep") return controls.sort((a, b) => (index.get(a) ?? 0) - (index.get(b) ?? 0));
-      return controls.sort(order === "descending" ? (a, b) => compareIds(b, a) : compareIds);
+      return controls.sort(byId);
     };
     const build = (control: Obj): Obj => {
       const copy = clone(control);
@@ -422,7 +419,8 @@ function runInsertControls(node: Obj, imported: Imported[]): Obj[] {
     const top = sort([...selected].filter((control) => nearestSelectedAncestor(control) === undefined));
     out.push(...top.map(build));
   }
-  return out;
+  // PRR-033: `keep` is the order of the imports. The other orders sort the controls of all imports together.
+  return order === "keep" ? out : out.sort(byId);
 }
 
 function buildCustomGroup(
@@ -640,6 +638,11 @@ function removeFromControl(control: Obj, removal: Obj): void {
     if (kept.length) holder[key] = kept;
     else delete holder[key];
   };
+  // PRR-025: each object at any depth, so also the props and links of a param.
+  for (const param of list<Obj>(control.params)) {
+    filter(param, "props", "prop");
+    filter(param, "links", "link");
+  }
   filter(control, "params", "param");
   filter(control, "props", "prop");
   filter(control, "links", "link");
@@ -970,7 +973,7 @@ function prune(body: Obj, merged: Merged): void {
 
 let validateCatalog: ((catalog: unknown) => string | undefined) | undefined;
 
-/** PRR-002: the schema check of the result. A result that is not schema-valid is a resolution error. */
+/** PRR-002: the schema check of a resolved catalog. */
 function schemaProblem(catalog: unknown): string | undefined {
   if (validateCatalog === undefined) {
     const schema = JSON.parse(fs.readFileSync(`schemas/${RELEASE}/oscal_complete_schema.json`, "utf8")) as { $id: string };
@@ -1028,6 +1031,15 @@ function resolveProfileBody(profile: Obj, base: string | undefined, ctx: Context
   return { ok: true, value: { body, versions } };
 }
 
+/** The catalog of a resolved body, with its `uuid`. A catalog that is not schema-valid is a resolution error (PRR-002). */
+function assemble(body: Obj): Outcome<Obj> {
+  const canonical = canonicalize(JSON.stringify(body));
+  const catalog = { uuid: uuidV5(RESOLVED_CATALOG_NAMESPACE, canonical), ...body };
+  const problem = schemaProblem(catalog);
+  if (problem !== undefined) return fail("resolution-error", `the resolved catalog is not schema-valid: ${problem}`);
+  return { ok: true, value: catalog };
+}
+
 /**
  * Resolves a profile to a catalog (PRR-001). `document` is the parsed profile, `baseUri` the base URI of the caller or
  * `undefined`, `table` the resolver, `timestamp` the `last-modified` value, and `yaml` the YAML flag. `read` gives the
@@ -1057,10 +1069,9 @@ export function resolveProfile(
   const chain: ChainEntry[] = [{ uuid: str(profile.uuid), uris: rootUri }];
   const result = resolveProfileBody(profile, base, ctx, chain);
   if (!result.ok) return error(result.category, result.message);
-  const canonical = canonicalize(JSON.stringify(result.value.body));
-  const catalog = { uuid: uuidV5(RESOLVED_CATALOG_NAMESPACE, canonical), ...result.value.body };
-  const problem = schemaProblem(catalog);
-  if (problem !== undefined) return error("resolution-error", `the resolved catalog is not schema-valid: ${problem}`);
+  const assembled = assemble(result.value.body);
+  if (!assembled.ok) return error(assembled.category, assembled.message);
+  const catalog = assembled.value;
   return { kind: "catalog", catalog, json: JSON.stringify(catalog), requests: ctx.requests };
 }
 
@@ -1133,6 +1144,10 @@ function selfTest(): number {
   serve("https://example.org/c.json", "select-catalog", catalog({ controls: [{ id: "ac-1", title: "AC-1", params: [{ id: "p", select: { choice: ["a"] } }] }] }));
   const invalid = run(invalidParam, { base: "https://example.org/p.json" });
   check("PRR-002.02: a set-parameter that gives a schema-invalid param", invalid.kind === "error" && invalid.category === "resolution-error" ? [] : [JSON.stringify(invalid)]);
+
+  serve("https://example.org/invalid-child.json", "invalid-child", { profile: { ...invalidParam, uuid: "00000000-0000-4000-8000-0000000000b2" } });
+  const excluding = run(profile({ imports: [{ href: "https://example.org/invalid-child.json", "include-all": {}, "exclude-controls": [{ "with-ids": ["ac-1"] }] }] }), { base: "https://example.org/p.json" });
+  check("PRR-002.03: an invalid object that the import excludes", excluding.kind === "error" && excluding.category === "resolution-error" ? [] : [JSON.stringify(excluding)]);
 
   // PRR-003.02: profile chaining.
   serve("https://example.org/chain-catalog.json", "chain-catalog", catalog({ controls: [{ id: "ac-1", title: "AC-1" }] }));
@@ -1454,6 +1469,30 @@ function selfTest(): number {
   const emptyBack2 = run(profile({ imports: [{ href: "https://example.org/unused-res.json", "include-all": {} }] }), { base: "https://example.org/p.json" });
   check("PRR-037.02: the last resource", emptyBack2.kind === "catalog" && (emptyBack2.catalog as Obj)["back-matter"] === undefined ? [] : [JSON.stringify(emptyBack2)]);
   void emptyBack;
+
+  // Cases that no scenario states.
+  const base = "https://example.org/p.json";
+  const all = (href: string) => ({ href, "include-all": {} });
+  const resultOf = (r: ProfileResolution): Obj => (r.kind === "catalog" ? (r.catalog as Obj) : {});
+  const embedded = "00000000-0000-4000-8000-0000000000c1";
+  const embed = (resource: Obj) => profile({ imports: [all(`#${embedded}`)], "back-matter": { resources: [{ uuid: embedded, ...resource }] } });
+  const inner = { profile: profile({ uuid: "00000000-0000-4000-8000-0000000000c2", imports: [all("https://example.org/small.json")] }) };
+  const fromBase64 = run(embed({ base64: { value: Buffer.from(JSON.stringify(inner)).toString("base64"), "media-type": "application/json" } }), { base });
+  check("PRR-040: a base64 profile has no retrieval URI", list<Obj>(resultOf(fromBase64).controls).length === 1 ? [] : [JSON.stringify(fromBase64)]);
+  const rlinkSelf = run(embed({ rlinks: [{ href: "p.json" }] }), { base });
+  check("PRR-042: an rlink that gives a tracked URI", rlinkSelf.kind === "error" && rlinkSelf.category === "resolution-error" && rlinkSelf.requests.length === 0 ? [] : [JSON.stringify(rlinkSelf)]);
+  serve("https://example.org/astral.json", "astral", catalog({ controls: [{ id: "\u{1D400}", title: "astral" }] }));
+  serve("https://example.org/wide.json", "wide", catalog({ controls: [{ id: "Ａ", title: "wide" }] }));
+  const ordered = (order: string) =>
+    list<Obj>(resultOf(run(profile({ imports: [all("https://example.org/astral.json"), all("https://example.org/wide.json")], merge: { custom: { "insert-controls": [{ "include-all": {}, order }] } } }), { base })).controls).map((c) => c.title);
+  check("PRR-033: ascending order across imports, by code point", equal(ordered("ascending"), ["wide", "astral"]));
+  check("PRR-033: descending order across imports, by code point", equal(ordered("descending"), ["astral", "wide"]));
+  serve("https://example.org/nested-keep.json", "nested-keep", catalog({ groups: [{ id: "outer", title: "O", groups: [{ id: "inner", title: "I", props: [{ name: "keep", value: "always" }] }] }] }));
+  const nestedKeep = run(profile({ imports: [all("https://example.org/nested-keep.json")], merge: { "as-is": true } }), { base });
+  check("PRR-014: a nested group with keep always", list<Obj>(list<Obj>(resultOf(nestedKeep).groups)[0]?.groups)[0]?.id === "inner" ? [] : [JSON.stringify(nestedKeep)]);
+  serve("https://example.org/param-prop.json", "param-prop", catalog({ controls: [{ id: "ac-1", title: "AC-1", params: [{ id: "p", label: "l", props: [{ name: "label", value: "v" }], links: [{ href: "https://example.org/x", rel: "reference" }] }] }] }));
+  const paramProp = run(profile({ imports: [all("https://example.org/param-prop.json")], modify: { alters: [{ "control-id": "ac-1", removes: [{ "by-item-name": "prop" }, { "by-item-name": "link" }] }] } }), { base });
+  check("PRR-025: the props and links of a param", equal(list<Obj>(list<Obj>(resultOf(paramProp).controls)[0]?.params)[0], { id: "p", label: "l" }));
 
   // PRR-026: the provenance of the namespace, and the spec text that states it.
   const namespaceUrl = "https://oscalregistry.org/ns/oscal/resolved-catalog";

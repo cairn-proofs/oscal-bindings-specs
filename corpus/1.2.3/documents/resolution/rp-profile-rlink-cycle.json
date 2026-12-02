@@ -1,0 +1,29 @@
+{
+  "profile": {
+    "uuid": "00000000-0000-4000-8000-0000000010ca",
+    "metadata": {
+      "title": "rp-profile-rlink-cycle",
+      "last-modified": "2024-01-02T03:04:05Z",
+      "version": "1",
+      "oscal-version": "1.2.3"
+    },
+    "imports": [
+      {
+        "href": "#00000000-0000-4000-8000-0000000010c9",
+        "include-all": {}
+      }
+    ],
+    "back-matter": {
+      "resources": [
+        {
+          "uuid": "00000000-0000-4000-8000-0000000010c9",
+          "rlinks": [
+            {
+              "href": "profile.json"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

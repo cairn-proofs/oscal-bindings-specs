@@ -1,0 +1,39 @@
+{
+  "catalog": {
+    "uuid": "00000000-0000-4000-8000-0000000010cb",
+    "metadata": {
+      "title": "rp-kept-subgroup",
+      "last-modified": "2024-01-02T03:04:05Z",
+      "version": "1",
+      "oscal-version": "1.2.3"
+    },
+    "groups": [
+      {
+        "id": "outer",
+        "title": "Outer",
+        "groups": [
+          {
+            "id": "inner",
+            "title": "Inner",
+            "props": [
+              {
+                "name": "keep",
+                "value": "always"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "g2",
+        "title": "G2",
+        "controls": [
+          {
+            "id": "ac-1",
+            "title": "AC-1"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "profile": {
+    "uuid": "00000000-0000-4000-8000-0000000010a2",
+    "metadata": {
+      "title": "rp-profile-custom-params",
+      "last-modified": "2024-01-02T03:04:05Z",
+      "version": "1",
+      "oscal-version": "1.2.3"
+    },
+    "imports": [
+      {
+        "href": "https://example.org/rp-custom-params.json",
+        "include-all": {}
+      }
+    ],
+    "merge": {
+      "custom": {
+        "groups": [
+          {
+            "id": "g1",
+            "title": "Custom",
+            "insert-controls": [
+              {
+                "include-all": {}
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

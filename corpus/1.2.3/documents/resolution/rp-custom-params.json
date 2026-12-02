@@ -1,0 +1,41 @@
+{
+  "catalog": {
+    "uuid": "00000000-0000-4000-8000-0000000010a1",
+    "metadata": {
+      "title": "rp-custom-params",
+      "last-modified": "2024-01-02T03:04:05Z",
+      "version": "1",
+      "oscal-version": "1.2.3"
+    },
+    "groups": [
+      {
+        "id": "g1",
+        "title": "G1",
+        "params": [
+          {
+            "id": "p1",
+            "links": [
+              {
+                "href": "#00000000-0000-4000-8000-0000000010a3"
+              }
+            ]
+          }
+        ],
+        "controls": [
+          {
+            "id": "ac-1",
+            "title": "AC-1"
+          }
+        ]
+      }
+    ],
+    "back-matter": {
+      "resources": [
+        {
+          "uuid": "00000000-0000-4000-8000-0000000010a3",
+          "title": "R1"
+        }
+      ]
+    }
+  }
+}

@@ -1354,6 +1354,19 @@
     {
       "capability": "profile-resolution",
       "corpus": [
+        "resolve-profile/invalid-imported"
+      ],
+      "id": "PRR-002.03",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-002.03: an invalid object that the import excludes"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
         "resolve-profile/basic"
       ],
       "id": "PRR-003.01",
@@ -1718,6 +1731,13 @@
     {
       "capability": "profile-resolution",
       "corpus": [
+        "resolve-profile/as-is-kept-subgroup"
+      ],
+      "id": "PRR-014.06"
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
         "resolve-profile/custom"
       ],
       "id": "PRR-015.01",
@@ -2030,6 +2050,13 @@
     {
       "capability": "profile-resolution",
       "corpus": [
+        "resolve-profile/remove-param-prop"
+      ],
+      "id": "PRR-025.04"
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
         "resolve-profile/basic"
       ],
       "id": "PRR-026.01",
@@ -2291,6 +2318,20 @@
     {
       "capability": "profile-resolution",
       "corpus": [
+        "resolve-profile/order-across-imports"
+      ],
+      "id": "PRR-033.03"
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/order-supplementary"
+      ],
+      "id": "PRR-033.04"
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
         "resolve-profile/prop-start-part"
       ],
       "id": "PRR-034.01",
@@ -2435,6 +2476,13 @@
     {
       "capability": "profile-resolution",
       "corpus": [
+        "resolve-profile/embedded-profile"
+      ],
+      "id": "PRR-040.02"
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
         "resolve-profile/major"
       ],
       "id": "PRR-041.01",
@@ -2457,6 +2505,13 @@
           "test": "PRR-042.01: a profile imports itself"
         }
       ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/cycle-rlink"
+      ],
+      "id": "PRR-042.02"
     },
     {
       "capability": "profile-resolution",
@@ -2509,6 +2564,13 @@
           "test": "PRR-046.01: two unused objects that reference each other"
         }
       ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/custom-group-params"
+      ],
+      "id": "PRR-046.02"
     },
     {
       "capability": "profile-resolution",

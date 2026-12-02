@@ -6028,6 +6028,29 @@
       ]
     },
     {
+      "id": "resolve-profile/invalid-imported",
+      "operation": "resolve-profile",
+      "input": "documents/resolution/rp-profile-invalid-imported.json",
+      "base-uri": "https://example.org/p/profile.json",
+      "resolver": {
+        "https://example.org/rp-profile-invalid-param.json": {
+          "input": "documents/resolution/rp-profile-invalid-param.json"
+        },
+        "https://example.org/rp-select.json": {
+          "input": "documents/resolution/rp-select.json"
+        }
+      },
+      "timestamp": "2026-01-02T00:00:00Z",
+      "expected-category": "resolution-error",
+      "expected-requests": [
+        "https://example.org/rp-profile-invalid-param.json",
+        "https://example.org/rp-select.json"
+      ],
+      "requirements": [
+        "PRR-002.03"
+      ]
+    },
+    {
       "id": "resolve-profile/uuid-small",
       "operation": "resolve-profile",
       "input": "documents/resolution/rp-profile-small.json",
@@ -6478,6 +6501,137 @@
       ],
       "requirements": [
         "PRR-046.01"
+      ]
+    },
+    {
+      "id": "resolve-profile/custom-group-params",
+      "operation": "resolve-profile",
+      "input": "documents/resolution/rp-profile-custom-params.json",
+      "base-uri": "https://example.org/p/profile.json",
+      "resolver": {
+        "https://example.org/rp-custom-params.json": {
+          "input": "documents/resolution/rp-custom-params.json"
+        }
+      },
+      "timestamp": "2026-01-02T00:00:00Z",
+      "expected": "expected/resolve-profile-custom-group-params.json",
+      "expected-requests": [
+        "https://example.org/rp-custom-params.json"
+      ],
+      "requirements": [
+        "PRR-046.02"
+      ]
+    },
+    {
+      "id": "resolve-profile/embedded-profile",
+      "operation": "resolve-profile",
+      "input": "documents/resolution/rp-profile-embedded.json",
+      "base-uri": "https://example.org/p/profile.json",
+      "resolver": {
+        "https://example.org/rp-basic.json": {
+          "input": "documents/resolution/rp-basic.json"
+        }
+      },
+      "timestamp": "2026-01-02T00:00:00Z",
+      "expected": "expected/resolve-profile-embedded-profile.json",
+      "expected-requests": [
+        "https://example.org/rp-basic.json"
+      ],
+      "requirements": [
+        "PRR-040.02"
+      ]
+    },
+    {
+      "id": "resolve-profile/order-across-imports",
+      "operation": "resolve-profile",
+      "input": "documents/resolution/rp-profile-order-imports.json",
+      "base-uri": "https://example.org/p/profile.json",
+      "resolver": {
+        "https://example.org/rp-order-second.json": {
+          "input": "documents/resolution/rp-order-second.json"
+        },
+        "https://example.org/rp-order-first.json": {
+          "input": "documents/resolution/rp-order-first.json"
+        }
+      },
+      "timestamp": "2026-01-02T00:00:00Z",
+      "expected": "expected/resolve-profile-order-across-imports.json",
+      "expected-requests": [
+        "https://example.org/rp-order-second.json",
+        "https://example.org/rp-order-first.json"
+      ],
+      "requirements": [
+        "PRR-033.03"
+      ]
+    },
+    {
+      "id": "resolve-profile/remove-param-prop",
+      "operation": "resolve-profile",
+      "input": "documents/resolution/rp-profile-remove-param-prop.json",
+      "base-uri": "https://example.org/p/profile.json",
+      "resolver": {
+        "https://example.org/rp-param-props.json": {
+          "input": "documents/resolution/rp-param-props.json"
+        }
+      },
+      "timestamp": "2026-01-02T00:00:00Z",
+      "expected": "expected/resolve-profile-remove-param-prop.json",
+      "expected-requests": [
+        "https://example.org/rp-param-props.json"
+      ],
+      "requirements": [
+        "PRR-025.04"
+      ]
+    },
+    {
+      "id": "resolve-profile/cycle-rlink",
+      "operation": "resolve-profile",
+      "input": "documents/resolution/rp-profile-rlink-cycle.json",
+      "base-uri": "https://example.org/p/profile.json",
+      "resolver": {},
+      "timestamp": "2026-01-02T00:00:00Z",
+      "expected-category": "resolution-error",
+      "expected-requests": [],
+      "requirements": [
+        "PRR-042.02"
+      ]
+    },
+    {
+      "id": "resolve-profile/as-is-kept-subgroup",
+      "operation": "resolve-profile",
+      "input": "documents/resolution/rp-profile-kept-subgroup.json",
+      "base-uri": "https://example.org/p/profile.json",
+      "resolver": {
+        "https://example.org/rp-kept-subgroup.json": {
+          "input": "documents/resolution/rp-kept-subgroup.json"
+        }
+      },
+      "timestamp": "2026-01-02T00:00:00Z",
+      "expected": "expected/resolve-profile-as-is-kept-subgroup.json",
+      "expected-requests": [
+        "https://example.org/rp-kept-subgroup.json"
+      ],
+      "requirements": [
+        "PRR-014.06"
+      ]
+    },
+    {
+      "id": "resolve-profile/order-supplementary",
+      "operation": "resolve-profile",
+      "input": "documents/resolution/rp-profile-supplementary.json",
+      "base-uri": "https://example.org/p/profile.json",
+      "resolver": {
+        "https://example.org/rp-supplementary.json": {
+          "input": "documents/resolution/rp-supplementary.json"
+        }
+      },
+      "timestamp": "2026-01-02T00:00:00Z",
+      "expected": "expected/resolve-profile-order-supplementary.json",
+      "expected-requests": [
+        "https://example.org/rp-supplementary.json"
+      ],
+      "requirements": [
+        "PRR-033.04"
       ]
     }
   ]

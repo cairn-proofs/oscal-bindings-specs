@@ -90,6 +90,10 @@
  *     case has the fields of a resolve-import case, and its `reference` is the Normalized Path of a `link`. `--write`
  *     writes the `expected` file of a resolve-import or resolve-document-link case, unless a round-trip case owns it.
  *
+ * 21. A resolve-profile case (profile-resolution capability) has the fields of README, Operations, and one expected
+ *     result. The reference profile resolver (scripts/profile-resolver.ts) runs it, and its category or canonical catalog,
+ *     and its request list, equal the expected ones. A resolved catalog is valid against the schema only.
+ *
  *   npm run corpus:check          check the corpus
  *   npm run corpus:write           regenerate each expected file, then check
  *   npm run corpus:self-test       run the self-tests of the rules
@@ -808,15 +812,16 @@ export function resolverTableProblem(resolver: unknown): string | undefined {
   return undefined;
 }
 /**
- * The rules of the fields of a case that need no resolver (README, Operations): the new fields belong to a resolve-import,
- * resolve-link or resolve-document-link case only, and each of the three operations has its fields and exactly one expected
- * result. A resolve-import case names the `href` of an import, and the two others name a `link`. A resolve-link case reads
- * no target. Undefined when the case meets the rules.
+ * The rules of the fields of a case that need no resolver (README, Operations): the resolution fields belong to a
+ * resolve-import, resolve-link, resolve-document-link or resolve-profile case only, and each of the four operations has
+ * its fields and exactly one expected result. A resolve-import case names the `href` of an import, and a resolve-link or
+ * resolve-document-link case names a `link`. A resolve-link case reads no target. Only a resolve-profile case has a
+ * `timestamp`, and it has no `reference`. Undefined when the case meets the rules.
  */
 export function resolutionCaseProblem(c: Case): string | undefined {
   if (!RESOLUTION_OPERATIONS.includes(c.operation)) {
     const present = RESOLUTION_FIELDS.filter((name) => c[name] !== undefined);
-    return present.length ? `a ${c.operation} case has no ${present.join(", ")}: only a resolve-import, resolve-link or resolve-document-link case has them` : undefined;
+    return present.length ? `a ${c.operation} case has no ${present.join(", ")}: only a resolve-import, resolve-link, resolve-document-link or resolve-profile case has them` : undefined;
   }
   if (c.operation === "resolve-profile") {
     const extra = (["reference", "expected-base-uri", "expected-element"] as const).filter((name) => c[name] !== undefined);
@@ -832,6 +837,7 @@ export function resolutionCaseProblem(c: Case): string | undefined {
     if (!Array.isArray(requests) || !requests.every((x) => typeof x === "string")) return "expected-requests is not a list of strings";
     return undefined;
   }
+  if (c.timestamp !== undefined) return `a ${c.operation} case has no timestamp`;
   const link = c.operation === "resolve-link";
   const namesLink = c.operation !== "resolve-import";
   const results = link ? [c["expected-element"], c["expected-category"]] : [c.expected, c["expected-category"]];
@@ -884,6 +890,7 @@ export function profileResolutionMismatch(c: Case, r: ProfileResolution): string
     return r.kind === "error" && r.category === c["expected-category"] ? undefined : `expected-category is ${c["expected-category"]}, but the resolution is ${r.kind === "error" ? `${r.category} (${r.message})` : r.kind}`;
   return r.kind === "error" ? `the resolution is the category ${r.category} (${r.message}), and the case expects a result` : undefined;
 }
+/** A message when the resolution differs from the expected result of the case, or undefined. The expected file is not read. */
 export function resolutionMismatch(c: Case, r: Resolution): string | undefined {
   if (c.operation !== "resolve-link" && JSON.stringify(c["expected-requests"]) !== JSON.stringify(r.requests))
     return `expected-requests is ${JSON.stringify(c["expected-requests"])}, but the resolver gets ${JSON.stringify(r.requests)}`;
@@ -1509,6 +1516,8 @@ function resolutionSelfTests(): Array<[string, () => boolean | string]> {
       const source = { repository: "r", commit: "c", path: "p", sha256: sha256(Buffer.from("x")) };
       return sourceMismatch(source, Buffer.from("x")) === undefined && sourceMismatch(source, Buffer.from("y")) !== undefined;
     }],
+    ["resolution: only a resolve-profile case has a timestamp", () =>
+      [imp(), link(), docLink()].every((c) => problem({ ...c, timestamp: "2026-01-02T00:00:00Z" }))],
     ["resolution: resolve-profile is an operation with no input-form", () =>
       OPERATIONS.includes("resolve-profile") && RESOLUTION_OPERATIONS.includes("resolve-profile") && inputFormAllowed("resolve-profile", undefined) && !inputFormAllowed("resolve-profile", "bytes") && !inputFormAllowed("resolve-profile", "path")],
     ["resolution: a resolve-profile case has a timestamp, a resolver, expected requests, and one expected result", () =>

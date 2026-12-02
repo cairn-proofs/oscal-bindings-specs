@@ -1,0 +1,21 @@
+{
+  "catalog": {
+    "uuid": "00000000-0000-4000-8000-0000000010cd",
+    "metadata": {
+      "title": "rp-supplementary",
+      "last-modified": "2024-01-02T03:04:05Z",
+      "version": "1",
+      "oscal-version": "1.2.3"
+    },
+    "controls": [
+      {
+        "id": "𝐀",
+        "title": "U+1D400"
+      },
+      {
+        "id": "Ａ",
+        "title": "U+FF21"
+      }
+    ]
+  }
+}
