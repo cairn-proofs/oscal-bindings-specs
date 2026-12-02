@@ -53,7 +53,7 @@ prefixes:
     implemented-by: binding
   STO:
     capability: contract-store
-    next: 69
+    next: 70
     implemented-by: contract-store
   YML:
     capability: yaml-documents
@@ -61,7 +61,7 @@ prefixes:
     implemented-by: binding
   CNS:
     capability: constraint-validation
-    next: 27
+    next: 31
     implemented-by: binding
   REF:
     capability: reference-resolution

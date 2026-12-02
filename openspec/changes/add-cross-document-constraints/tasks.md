@@ -109,7 +109,7 @@ cite. The groups run in order.
 
 ## 6. Sync
 
-- [ ] 6.1 Sync the deltas of this change into `openspec/specs/` without archiving the change. The
+- [x] 6.1 Sync the deltas of this change into `openspec/specs/` without archiving the change. The
       deltas modify CNS-014, CNS-015 and STO-011. Put
       [CNS-027] below CNS-014 and above CNS-015, and [CNS-028] to [CNS-030] below CNS-015. In
       the same commit, set `next: 31` for `CNS` and `next: 70` for `STO` in

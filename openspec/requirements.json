@@ -107,6 +107,26 @@
       "title": "Locations are in a fixed order"
     },
     {
+      "id": "CNS-027",
+      "capability": "constraint-validation",
+      "title": "An index entry that reads another document holds the queries of that part"
+    },
+    {
+      "id": "CNS-028",
+      "capability": "constraint-validation",
+      "title": "Check the entries that read another document"
+    },
+    {
+      "id": "CNS-029",
+      "capability": "constraint-validation",
+      "title": "A remote node adds a key and gives no other result"
+    },
+    {
+      "id": "CNS-030",
+      "capability": "constraint-validation",
+      "title": "An unresolved document link gives no failure, or an error in strict mode"
+    },
+    {
       "id": "ELV-001",
       "capability": "element-validation",
       "title": "Validate a standalone element against a named type"
