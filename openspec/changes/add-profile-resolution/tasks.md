@@ -67,7 +67,7 @@
 - [x] 6.1 Add the `PRR` prefix to `openspec/spec-ids.yaml` with `next: 51` and
   `implemented-by: binding`, and set the `ERR` `next` to 17, in the commit that syncs the deltas.
   Verify `npm run spec-ids`.
-- [ ] 6.2 Add `openspec/specs/profile-resolution/spec.md` to `CONTENTS` in
+- [x] 6.2 Add `openspec/specs/profile-resolution/spec.md` to `CONTENTS` in
   `scripts/build-archive.ts`. Verify `npm run archive:self-test` after the commit, and
   `npm run shipped:check`.
 - [x] 6.3 Sync the deltas by hand into `openspec/specs/profile-resolution/spec.md` and
@@ -76,7 +76,7 @@
 - [x] 6.4 Regenerate `openspec/requirements.json` and `openspec/coverage.json`. Add each
   `by-design` reason that `npm run coverage:check` requires to `openspec/scenario-checks.yaml`.
   Verify `npm run requirements:check` and `npm run coverage:check`.
-- [ ] 6.5 Run `npm run check` with the pinned OpenSpec binary, and `npm run validate`. Verify a
+- [x] 6.5 Run `npm run check` with the pinned OpenSpec binary, and `npm run validate`. Verify a
   clean pass.
 
 ## Workflow follow-up
