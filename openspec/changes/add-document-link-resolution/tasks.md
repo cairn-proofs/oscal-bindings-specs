@@ -14,7 +14,7 @@ syncs the spec that the cases of group 4 cite. The groups run in order.
 
 ## 1. Branch and planning commit
 
-- [ ] 1.1 Create the feature branch from #175 with `gh issue develop 175 --base main`, with the
+- [x] 1.1 Create the feature branch from #175 with `gh issue develop 175 --base main`, with the
       user's approval, and switch to it. Commit the planning artifacts of this change as the first
       commit, with `#175` in the message. Verify `git branch --show-current` is not `main`,
       `openspec list` shows only this change, and
@@ -22,7 +22,7 @@ syncs the spec that the cases of group 4 cite. The groups run in order.
 
 ## 2. Reference resolver
 
-- [ ] 2.1 Add the document links of [D5] to `scripts/reference-resolver.ts`. Export a function that
+- [x] 2.1 Add the document links of [D5] to `scripts/reference-resolver.ts`. Export a function that
       follows [REF-015] and [REF-016]. It takes the document, the Normalized Path of a `link`, the
       base URI or none, the resolver table and the YAML flag. It does these steps in order:
       1. It applies [REF-002] to the base URI ([D3]).
@@ -31,7 +31,7 @@ syncs the spec that the cases of group 4 cite. The groups run in order.
       4. It compares the type of the target with the allowed type.
 
       Verify `npm run typecheck` passes.
-- [ ] 2.2 Add self-tests to `npm run reference-resolver:self-test`:
+- [x] 2.2 Add self-tests to `npm run reference-resolver:self-test`:
       1. The OSCAL 1.2.3 metaschema gives one document link pattern, the `link` with the `rel`
          `system-security-plan` of a `leveraged-authorization`, with the allowed type
          `system-security-plan` ([D5]).
@@ -39,7 +39,7 @@ syncs the spec that the cases of group 4 cite. The groups run in order.
       3. A relative base URI and a `link` that is not a document link give `reference-error`.
 
       Verify the self-test passes, and that it fails when the allowed type in test 1 changes.
-- [ ] 2.3 Commit group 2 with `#175` in the message, and state that `npm run check` passed. Verify
+- [x] 2.3 Commit group 2 with `#175` in the message, and state that `npm run check` passed. Verify
       `npm run check` passes before the commit.
 
 ## 3. Corpus operation
