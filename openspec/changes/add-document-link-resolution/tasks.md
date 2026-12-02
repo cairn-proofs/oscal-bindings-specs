@@ -44,13 +44,13 @@ syncs the spec that the cases of group 4 cite. The groups run in order.
 
 ## 3. Corpus operation
 
-- [ ] 3.1 Add `resolve-document-link` to `OPERATIONS` and `RESOLUTION_OPERATIONS` in
+- [x] 3.1 Add `resolve-document-link` to `OPERATIONS` and `RESOLUTION_OPERATIONS` in
       `scripts/check-corpus.ts`, with the fields of [D4]. Run the function of task 2.1 for each
       case, and fail when its result differs from the expected result or from
       `expected-requests`. Let `--write` write the `expected` file of a case, as for
       `resolve-import`. Add a self-test for each new rule of the script, and update the header
       comment. Verify `npm run corpus:check` passes with no case of the new operation.
-- [ ] 3.2 Update `corpus/1.2.3/README.md`:
+- [x] 3.2 Update `corpus/1.2.3/README.md`:
       1. Add the operation to the operation list.
       2. State that its `reference` is the Normalized Path of the `link`.
       3. State that it has the other fields of a `resolve-import` case.
@@ -60,7 +60,7 @@ syncs the spec that the cases of group 4 cite. The groups run in order.
 
       Verify each operation in `OPERATIONS` has an entry in the README, and that no README
       statement is false for a `resolve-document-link` case.
-- [ ] 3.3 Commit group 3 with `#175` in the message, and state that `npm run check` passed. Verify
+- [x] 3.3 Commit group 3 with `#175` in the message, and state that `npm run check` passed. Verify
       `npm run check` passes before the commit.
 
 ## 4. Corpus fixtures

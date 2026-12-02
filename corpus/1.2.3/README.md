@@ -17,11 +17,11 @@ A binding that fails a case records the expected failure in its own repository, 
    the constraint manifest. Each document conforms to the schema and fails that entry. The command
    `npm run corpus:cases` writes these documents and the `parse/constraint/` cases that use them.
    Do not edit them by hand.
-4. `documents/resolution/`: the documents of the `resolve-import` and `resolve-link` cases that no other directory
-   holds: a document that holds a reference, a document that a resolver gives as a target, and a file that is not OSCAL.
+4. `documents/resolution/`: the documents of the `resolve-import`, `resolve-link` and `resolve-document-link` cases that no other
+   directory holds: a document that holds a reference, a document that a resolver gives as a target, and a file that is not OSCAL.
 5. `elements/`: standalone OSCAL elements for element validation.
 6. `expected/`: the canonical form of each `round-trip` and `yaml-round-trip` input, and of each target that a
-   `resolve-import` case returns. It also holds the list of element-type names of the `element-types` case.
+   `resolve-import` or `resolve-document-link` case returns. It also holds the list of element-type names of the `element-types` case.
    `npm run corpus:write` generates these files. Do not edit them.
 
 ## Cases
@@ -34,7 +34,7 @@ Each case has these fields:
 4. `requirements`: the requirement and scenario identifiers that the case tests.
 5. One expected result:
    1. `expected`: the path of the expected canonical form, for a round trip. For `element-types`, it is the path of the
-      expected list. For `resolve-import`, it is the path of the canonical form of the target.
+      expected list. For `resolve-import` and `resolve-document-link`, it is the path of the canonical form of the target.
    2. `expected-category`: the error category, from the `categories` list. The list holds each category of the
       error-model capability that a portable case can reach. It does not hold the limit-exceeded category, because
       only a documented limit of a binding reaches it.
@@ -119,24 +119,24 @@ Each case has these fields:
       depth ([YML-008](../../openspec/specs/yaml-documents/spec.md#requirement-yml-008-serialize-an-oscal-document-to-yaml)).
       Each key is absent from the input, so a serializer that writes it has written an absent field.
    11. `reference`: for `resolve-import`, the Normalized Path of the `href` of the import in the input, for example
-      `$['profile']['imports'][0]['href']`. For `resolve-link`, the Normalized Path of the `link`. A case of these two
-      operations has it.
-   12. `base-uri`: for `resolve-import`, the base URI of the input. The field is absent when the input has no base URI.
-   13. `resolver`: for `resolve-import`, the table that the runner uses as the resolver. The table maps each absolute
+      `$['profile']['imports'][0]['href']`. For `resolve-link` and `resolve-document-link`, the Normalized Path of the
+      `link`. A case of these three operations has it.
+   12. `base-uri`: for `resolve-import` and `resolve-document-link`, the base URI of the input. The field is absent when the input has no base URI.
+   13. `resolver`: for `resolve-import` and `resolve-document-link`, the table that the runner uses as the resolver. The table maps each absolute
       URI, with no fragment, to one of these results:
       1. `{"input": <path>}`: the bytes of the corpus file at `<path>`. The retrieval URI is the URI of the key.
       2. `{"input": <path>, "retrieval-uri": <URI>}`: the same bytes, with another retrieval URI, as after a redirect.
       3. `{"category": <category>}`: the category `not-found` or `read-error`.
 
       A URI that is not in the table gives not-found. Each `input` of the table is a file that the case uses. A
-      `resolve-import` case always has `resolver`. The table `{}` has no entry, for a case that gives nothing to the
+      `resolve-import` or `resolve-document-link` case always has `resolver`. The table `{}` has no entry, for a case that gives nothing to the
       resolver.
    14. `yaml`: `true` when only a binding that offers YAML runs the case, and `false` when only a binding that offers no
       YAML runs it. A runner skips a case whose `yaml` field does not match the binding. A case with no `yaml` field
       has the same result in each binding.
-   15. `expected-base-uri`: for `resolve-import` with `expected`, the base URI of the target, or `null` when the target
+   15. `expected-base-uri`: for `resolve-import` and `resolve-document-link` with `expected`, the base URI of the target, or `null` when the target
       has no base URI. A target that comes from a `base64` object of a document with no base URI has none.
-   16. `expected-requests`: for `resolve-import`, the URIs that the operation gives to the resolver, in order. An empty
+   16. `expected-requests`: for `resolve-import` and `resolve-document-link`, the URIs that the operation gives to the resolver, in order. An empty
       list states that the operation does not call the resolver.
 
 ## Operations
@@ -267,6 +267,13 @@ what each form means for them.
     for the `link` at `reference`. The operation reads no target, so the case has no resolver and no base URI. The
     operation must report `expected-category`, or return a resource. The canonical form of the resource must be the same
     bytes as the canonical form of `expected-element`. The case has no `input-form`.
+18. `resolve-document-link`: parse the input with the generic parser. Call the operation of
+    [REF-016](../../openspec/specs/reference-resolution/spec.md#requirement-ref-016-resolve-a-document-link)
+    for the `link` at `reference`, with the parsed input, `base-uri` or no base URI, and a resolver that the runner
+    builds from `resolver`, as for `resolve-import`. The operation must report `expected-category`, or return a target.
+    The canonical form of the target must be the same bytes as `expected`, and its base URI must be
+    `expected-base-uri`. In each case, the URIs that the operation gives to the resolver must be equal to
+    `expected-requests`, in the same order. The case has no `input-form`.
 
 For a builder case with `expected-constraints`, the runner checks only that the builder reports
 the validation error. It does not compare the `id` values or the locations of the failures.
@@ -302,7 +309,7 @@ file is the canonical form of its input. It also runs the reference evaluator of
 3. No input that a case expects to be valid, and no element that a builder case expects, fails an
    entry.
 
-For a `resolve-import` or `resolve-link` case, it runs the reference resolver, `scripts/reference-resolver.ts`. The
+For a `resolve-import`, `resolve-link` or `resolve-document-link` case, it runs the reference resolver, `scripts/reference-resolver.ts`. The
 resolver reads the `resolver` table of the case. The checker fails when the result differs from the expected result or
 from `expected-requests`. It runs a case with no `yaml` field with each value of the YAML flag, and fails when the two
 results differ. It also checks that the input of the case, and each target that the case returns, is valid against the

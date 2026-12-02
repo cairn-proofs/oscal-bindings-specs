@@ -78,16 +78,17 @@
  * 19. Each pair `a>b` in `required-keys.json` is used by a JSON document in `documents/valid/` (STO-005): the key `b` is
  *     a member of an object that is the value of the key `a`, or of an item of an array that is the value of `a`.
  *
- * 20. A resolve-import or resolve-link case (REF-001 to REF-014) has the fields of README, Operations, and one expected
- *     result. Its `input` is valid against the schema and meets the constraint manifest. The reference resolver
+ * 20. A resolve-import, resolve-link or resolve-document-link case (REF-001 to REF-016) has the fields of README,
+ *     Operations, and one expected result. Its `input` is valid against the schema and meets the constraint manifest. The reference resolver
  *     (scripts/reference-resolver.ts) runs it with the resolver table of the case, and its result equals the expected
  *     result: the category, the base URI and the canonical form of the target, or the resource of a link. For a
- *     resolve-import case, the list of URIs that the resolver gets equals `expected-requests`. A case with no `yaml`
+ *     resolve-import or resolve-document-link case, the list of URIs that the resolver gets equals `expected-requests`. A case with no `yaml`
  *     field runs with each value of the YAML flag, and the two results and the two request lists are equal. A target that
  *     the case returns is valid against the schema and meets the constraint manifest. Each `input` of the table is a file
- *     that the case uses. The `sha256` of a `source` matches the input. Only these two operations have the fields
- *     `reference`, `base-uri`, `resolver`, `yaml`, `expected-base-uri` and `expected-requests`. `--write` writes the
- *     `expected` file of a resolve-import case, unless a round-trip case owns it.
+ *     that the case uses. The `sha256` of a `source` matches the input. Only these three operations have the fields
+ *     `reference`, `base-uri`, `resolver`, `yaml`, `expected-base-uri` and `expected-requests`. A resolve-document-link
+ *     case has the fields of a resolve-import case, and its `reference` is the Normalized Path of a `link`. `--write`
+ *     writes the `expected` file of a resolve-import or resolve-document-link case, unless a round-trip case owns it.
  *
  *   npm run corpus:check          check the corpus
  *   npm run corpus:write           regenerate each expected file, then check
@@ -103,7 +104,7 @@ import { assertNoDuplicateKeys, canonicalize, findLoneSurrogateEscape, normalize
 import { addDatatypeFormats } from "./datatype-rules.js";
 import { CorpusConstraints, type EntryFailure } from "./corpus-constraints.js";
 import type { Entry } from "./constraints-lib.js";
-import { isUri, resolveReference, type Resolution, type ResolverTable } from "./reference-resolver.js";
+import { isUri, resolveDocumentLink, resolveReference, type Resolution, type ResolverTable } from "./reference-resolver.js";
 import { checkSchemaForReader, readYaml } from "./yaml-reader.js";
 
 const RELEASE = fs.readFileSync("VERSION", "utf8").trim().split("+oscal.")[1];
@@ -137,8 +138,9 @@ const OPERATIONS = [
   "facade",
   "resolve-import",
   "resolve-link",
+  "resolve-document-link",
 ];
-const RESOLUTION_OPERATIONS = ["resolve-import", "resolve-link"];
+const RESOLUTION_OPERATIONS = ["resolve-import", "resolve-link", "resolve-document-link"];
 const BUILDERS = ["build-hash", "build-rlink", "build-resource"];
 const ARGUMENT_FIELDS: Record<string, string[]> = {
   "build-hash": ["value", "algorithm"],
@@ -538,8 +540,8 @@ export function loneSurrogateCaseProblem(text: string, isValid: (document: unkno
 }
 /**
  * The document of a case that the corpus checks against the constraint manifest, with the expected failures. The cases
- * are the round-trip, parse, parse-typed, facade, assessment-period, yaml-round-trip, yaml-parse-typed, resolve-import, and
- * resolve-link cases whose input conforms to the schema. Undefined for any other case, and for an input that cannot be read. `main()` and scripts/coverage-faults.ts
+ * are the round-trip, parse, parse-typed, facade, assessment-period, yaml-round-trip, yaml-parse-typed, resolve-import,
+ * resolve-link, and resolve-document-link cases whose input conforms to the schema. Undefined for any other case, and for an input that cannot be read. `main()` and scripts/coverage-faults.ts
  * both select the cases here, so they select the same cases.
  */
 export function documentInput(c: Case, validateDocument: ValidateFunction): DocumentInput | undefined {
@@ -551,7 +553,8 @@ export function documentInput(c: Case, validateDocument: ValidateFunction): Docu
       case "round-trip":
       case "parse-typed":
       case "resolve-import":
-      case "resolve-link": {
+      case "resolve-link":
+      case "resolve-document-link": {
         const document: unknown = JSON.parse(fs.readFileSync(file, "utf8"));
         return validateDocument(document) ? { document, expected: [] } : undefined;
       }
@@ -799,26 +802,28 @@ export function resolverTableProblem(resolver: unknown): string | undefined {
   return undefined;
 }
 /**
- * The rules of the fields of a case that need no resolver (README, Operations): the new fields belong to a resolve-import
- * or resolve-link case only, and each of the two operations has its fields and exactly one expected result. Undefined
- * when the case meets the rules.
+ * The rules of the fields of a case that need no resolver (README, Operations): the new fields belong to a resolve-import,
+ * resolve-link or resolve-document-link case only, and each of the three operations has its fields and exactly one expected
+ * result. A resolve-import case names the `href` of an import, and the two others name a `link`. A resolve-link case reads
+ * no target. Undefined when the case meets the rules.
  */
 export function resolutionCaseProblem(c: Case): string | undefined {
   if (!RESOLUTION_OPERATIONS.includes(c.operation)) {
     const present = RESOLUTION_FIELDS.filter((name) => c[name] !== undefined);
-    return present.length ? `a ${c.operation} case has no ${present.join(", ")}: only a resolve-import or resolve-link case has them` : undefined;
+    return present.length ? `a ${c.operation} case has no ${present.join(", ")}: only a resolve-import, resolve-link or resolve-document-link case has them` : undefined;
   }
   const link = c.operation === "resolve-link";
+  const namesLink = c.operation !== "resolve-import";
   const results = link ? [c["expected-element"], c["expected-category"]] : [c.expected, c["expected-category"]];
   if (typeof c.reference !== "string" || !isNormalizedPath(c.reference)) return "reference is not a Normalized Path (RFC 9535)";
-  if (c.reference.endsWith("['href']") === link) return `reference is ${link ? "the href of an import: a resolve-link case names a link" : "not an href: a resolve-import case names the href of an import"}`;
+  if (c.reference.endsWith("['href']") === namesLink) return `reference is ${namesLink ? `the href of an import: a ${c.operation} case names a link` : "not an href: a resolve-import case names the href of an import"}`;
   if (c.yaml !== undefined && typeof c.yaml !== "boolean") return "yaml is not true or false";
   if (results.filter((x) => x !== undefined).length !== 1) return `a ${c.operation} case needs exactly one of ${link ? "expected-element" : "expected"} and expected-category`;
   if (link) {
     const extra = (["base-uri", "resolver", "expected-base-uri", "expected-requests", "expected"] as const).filter((name) => c[name] !== undefined);
     return extra.length ? `a resolve-link case has no ${extra.join(", ")}: it reads no target` : undefined;
   }
-  if (c["expected-element"] !== undefined) return "a resolve-import case has no expected-element";
+  if (c["expected-element"] !== undefined) return `a ${c.operation} case has no expected-element`;
   if (c["base-uri"] !== undefined && typeof c["base-uri"] !== "string") return "base-uri is not a string";
   const table = resolverTableProblem(c.resolver);
   if (table) return table;
@@ -843,7 +848,7 @@ export function yamlRunsDifference(withoutYaml: Resolution, withYaml: Resolution
 }
 /** A message when the resolution differs from the expected result of the case, or undefined. The expected file is not read. */
 export function resolutionMismatch(c: Case, r: Resolution): string | undefined {
-  if (c.operation === "resolve-import" && JSON.stringify(c["expected-requests"]) !== JSON.stringify(r.requests))
+  if (c.operation !== "resolve-link" && JSON.stringify(c["expected-requests"]) !== JSON.stringify(r.requests))
     return `expected-requests is ${JSON.stringify(c["expected-requests"])}, but the resolver gets ${JSON.stringify(r.requests)}`;
   if (c["expected-category"] !== undefined)
     return r.kind === "error" && r.category === c["expected-category"] ? undefined : `expected-category is ${c["expected-category"]}, but the resolution is ${r.kind === "error" ? `${r.category} (${r.message})` : r.kind}`;
@@ -1227,7 +1232,8 @@ function main(write: boolean): number {
         break;
       }
       case "resolve-import":
-      case "resolve-link": {
+      case "resolve-link":
+      case "resolve-document-link": {
         if (resolutionProblem) break;
         const input = documentInput(c, validateDocument);
         if (!input) {
@@ -1247,7 +1253,7 @@ function main(write: boolean): number {
         const runs: Resolution[] = [];
         try {
           for (const yaml of c.yaml === undefined ? [false, true] : [c.yaml])
-            runs.push(resolveReference(input.document, c.reference as string, c["base-uri"], c.resolver as ResolverTable, yaml));
+            runs.push((c.operation === "resolve-document-link" ? resolveDocumentLink : resolveReference)(input.document, c.reference as string, c["base-uri"], c.resolver as ResolverTable, yaml));
         } catch (error) {
           fail(c.id, `the reference resolver cannot run the case: ${(error as Error).message}`);
           break;
@@ -1315,7 +1321,7 @@ function main(write: boolean): number {
   return failures.length ? 1 : 0;
 }
 
-/** The self-tests of check 20: the fields of a resolve-import or resolve-link case, and the comparison with its resolution. */
+/** The self-tests of check 20: the fields of a resolve-import, resolve-link or resolve-document-link case, and the comparison with its resolution. */
 function resolutionSelfTests(): Array<[string, () => boolean | string]> {
   const uri = "https://example.org/c/catalog.json";
   const base = { id: "t", requirements: [] as string[] };
@@ -1331,14 +1337,15 @@ function resolutionSelfTests(): Array<[string, () => boolean | string]> {
     ...more,
   });
   const link = (more: Partial<Case> = {}): Case => ({ ...base, operation: "resolve-link", input: "documents/valid/catalog.json", reference: "$['catalog']['metadata']['links'][0]", "expected-category": "access-error", ...more });
+  const docLink = (more: Partial<Case> = {}): Case => ({ ...imp(), operation: "resolve-document-link", reference: "$['system-security-plan']['system-implementation']['leveraged-authorizations'][0]['links'][0]", ...more });
   const problem = (c: Case) => resolutionCaseProblem(c) !== undefined;
   const fine = (c: Case) => resolutionCaseProblem(c) === undefined || String(resolutionCaseProblem(c));
   const { "expected-category": _category, ...importWithoutCategory } = imp();
   const error = (category: "not-found" | "reference-error", requests: string[] = []): Resolution => ({ kind: "error", category, message: "m", requests });
   const target = (baseUri: string | null, requests: string[] = []): Resolution => ({ kind: "import", target: {}, json: "{}", baseUri, requests });
   return [
-    ["resolution: resolve-import and resolve-link are operations, and have no input-form", () => ["resolve-import", "resolve-link"].every((o) => OPERATIONS.includes(o) && inputFormAllowed(o, undefined) && !inputFormAllowed(o, "bytes") && !inputFormAllowed(o, "path"))],
-    ["resolution: a case with the fields of each operation meets the rules", () => fine(imp()) === true && fine(link()) === true],
+    ["resolution: resolve-import, resolve-link and resolve-document-link are operations, and have no input-form", () => ["resolve-import", "resolve-link", "resolve-document-link"].every((o) => OPERATIONS.includes(o) && RESOLUTION_OPERATIONS.includes(o) && inputFormAllowed(o, undefined) && !inputFormAllowed(o, "bytes") && !inputFormAllowed(o, "path"))],
+    ["resolution: a case with the fields of each operation meets the rules", () => fine(imp()) === true && fine(link()) === true && fine(docLink()) === true],
     ["resolution: a case of another operation with a resolution field fails, and the yaml field is one of them", () =>
       RESOLUTION_FIELDS.every((name) => problem({ ...base, operation: "parse", input: "x", [name]: name === "yaml" ? true : "x" } as Case)) && !problem({ ...base, operation: "parse", input: "x" })],
     ["resolution: a reference that is not a Normalized Path, or that names the wrong node, fails", () =>
@@ -1356,6 +1363,18 @@ function resolutionSelfTests(): Array<[string, () => boolean | string]> {
       problem(link({ resolver: {} })) && problem(link({ "base-uri": "https://example.org/" })) && problem(link({ "expected-requests": [] })) && problem(link({ "expected-base-uri": null })) && problem(link({ expected: "expected/x.json" })) && problem(link({ "expected-category": undefined }))],
     ["resolution: a resolve-link case can have expected-element, and a case of another operation cannot", () =>
       !problem(link({ "expected-category": undefined, "expected-element": { uuid: "u" } })) && problem(link({ "expected-element": {} })) && expectedElementAllowed("resolve-link") && expectedElementAllowed("build-hash") && !expectedElementAllowed("parse") && !expectedElementAllowed("resolve-import")],
+    ["resolution: a resolve-document-link case names a link, and a resolve-import case does not", () =>
+      problem(docLink({ reference: "$['system-security-plan']['system-implementation']['leveraged-authorizations'][0]['links'][0]['href']" })) && problem(imp({ reference: docLink().reference })) && problem(docLink({ reference: "$.a" })) && problem(link({ reference: imp().reference }))],
+    ["resolution: a resolve-document-link case has the fields of a resolve-import case", () => {
+      const { "expected-category": _c, ...rest } = docLink();
+      const expected = { ...rest, expected: "expected/x.json", "expected-base-uri": null } as Case;
+      return !problem(expected) && problem({ ...expected, "expected-category": "not-found" }) && problem(docLink({ "expected-category": undefined })) && problem(docLink({ "expected-requests": undefined })) &&
+        problem(docLink({ "expected-requests": [1 as unknown as string] })) && problem(docLink({ resolver: undefined })) && problem(docLink({ "expected-element": {} })) && problem(docLink({ "base-uri": 1 as unknown as string })) &&
+        !problem(docLink({ "base-uri": undefined })) && !problem(docLink({ yaml: true })) && problem(docLink({ yaml: "yes" as unknown as boolean })) && problem({ ...rest, expected: "expected/x.json" } as Case) && problem(docLink({ "expected-base-uri": null }));
+    }],
+    ["resolution: the requests of a resolve-document-link case must equal the requests of the resolver", () =>
+      resolutionMismatch(docLink(), error("not-found", [uri])) === undefined && resolutionMismatch(docLink(), error("not-found")) !== undefined && resolutionMismatch(docLink({ "expected-requests": [] }), error("not-found")) === undefined &&
+      resolutionMismatch(docLink({ "expected-category": undefined, expected: "e", "expected-base-uri": uri }), target(uri, [uri])) === undefined && resolutionMismatch(docLink({ "expected-category": undefined, expected: "e", "expected-base-uri": uri }), target(uri)) !== undefined],
     ["resolution: a resolver table has absolute URIs with no fragment, and an entry with input or a category", () =>
       resolverTableProblem({ [uri]: { input: "a.json" }, "https://example.org/b": { input: "a.json", "retrieval-uri": "https://example.org/c" }, "https://example.org/d": { category: "read-error" } }) === undefined &&
       resolverTableProblem({ "catalog.json": { input: "a.json" } }) !== undefined && resolverTableProblem({ [`${uri}#x`]: { input: "a.json" } }) !== undefined &&
