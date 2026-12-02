@@ -2,12 +2,12 @@
 
 See [proposal.md](proposal.md#why) for the motivation. These facts shape the approach:
 
-1. The vendored metaschema of OSCAL 1.2.3 has two `doc()` calls, each in the target of an `index`
-   constraint:
-   1. `oscal-ssp-by-component-uuid-index`, on `system-security-plan`:
-      `doc(system-implementation/leveraged-authorization/link[@rel='system-security-plan']/@href)/system-security-plan/...`.
-   2. `index-assessment-plan-roles`, on `assessment-plan`: `doc(import-ssp/@href)/metadata/role`.
-      Its argument is the `href` of an import, which [REF-010] already resolves.
+1. The vendored metaschema of OSCAL 1.2.3 has one `doc()` call in effect. It is in the target of
+   the `index` constraint `oscal-ssp-by-component-uuid-index`, on `system-security-plan`:
+   `doc(system-implementation/leveraged-authorization/link[@rel='system-security-plan']/@href)/system-security-plan/...`.
+   The assessment-plan module has a second call, `doc(import-ssp/@href)/metadata/role`, inside an
+   XML comment. It is not a constraint, and its argument is the `href` of an import, which
+   [REF-010] already resolves.
 2. The `leveraged-authorization` assembly allows both forms of the `href` of that `link`. The
    constraint `oscal-leveraged-authorization-link-rel-ssp-datatype-uri` requires an `href` that does
    not start with `#` to be a `uri`. The constraint
@@ -42,8 +42,8 @@ See [proposal.md](proposal.md#why) for the motivation. These facts shape the app
 [REF-015] defines a document link as a `link` whose `href` a `doc()` call of the vendored
 metaschema reads. The spec does not name the location. This follows [REF-004], which takes the
 types of an import from the metaschema. A new OSCAL release that adds a `doc()` call on a `link`
-then needs no spec change. The `doc()` call on `import-ssp/@href` reads an import, not a
-`link`, so the definition excludes it.
+then needs no spec change. A `doc()` call on the `href` of an import, such as `import-ssp/@href`,
+reads an import, not a `link`, so the definition excludes it.
 
 The alternatives were:
 

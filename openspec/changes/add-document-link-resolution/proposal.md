@@ -10,7 +10,8 @@ names its sources with imports, and [REF-010] already resolves an import.
 
 1. Define a document link: a `link` whose `href` a `doc()` call of the vendored metaschema reads.
    In OSCAL 1.2.3, the only document link is the `link` with the `rel` `system-security-plan` of a
-   `leveraged-authorization`. The other `doc()` call reads `import-ssp/@href`, which is an import.
+   `leveraged-authorization`. A `doc()` call on the `href` of an import is not a document link,
+   because [REF-010] resolves an import.
 2. Require the target of a document link to be of the document type that the path after the
    `doc()` call names. For the leveraged SSP, that type is a system security plan. Another type
    reports the document-type mismatch category, as [REF-004] does for an import.

@@ -35,7 +35,8 @@ syncs the spec that the cases of group 4 cite. The groups run in order.
       1. The OSCAL 1.2.3 metaschema gives one document link pattern, the `link` with the `rel`
          `system-security-plan` of a `leveraged-authorization`, with the allowed type
          `system-security-plan` ([D5]).
-      2. The `doc()` call on `import-ssp/@href` gives no document link.
+      2. A constraint target with a `doc()` call on `import-ssp/@href` gives no document link. The
+         test uses the target as a string, because the metaschema holds that call in a comment.
       3. A relative base URI and a `link` that is not a document link give `reference-error`.
 
       Verify the self-test passes, and that it fails when the allowed type in test 1 changes.
