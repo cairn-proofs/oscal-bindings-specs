@@ -1,0 +1,29 @@
+{
+  "catalog": {
+    "uuid": "00000000-0000-4000-8000-000000001007",
+    "metadata": {
+      "title": "rp-props",
+      "last-modified": "2024-01-02T03:04:05Z",
+      "version": "1",
+      "oscal-version": "1.2.3"
+    },
+    "controls": [
+      {
+        "id": "ac-1",
+        "title": "AC-1",
+        "params": [
+          {
+            "id": "p",
+            "props": [
+              {
+                "name": "x",
+                "value": "old",
+                "uuid": "00000000-0000-4000-8000-0000000000a1"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

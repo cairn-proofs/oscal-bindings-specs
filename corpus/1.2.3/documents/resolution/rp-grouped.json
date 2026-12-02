@@ -1,0 +1,71 @@
+{
+  "catalog": {
+    "uuid": "00000000-0000-4000-8000-000000001001",
+    "metadata": {
+      "title": "rp-grouped",
+      "last-modified": "2024-01-02T03:04:05Z",
+      "version": "1",
+      "oscal-version": "1.2.3"
+    },
+    "controls": [
+      {
+        "id": "top",
+        "title": "Top"
+      }
+    ],
+    "groups": [
+      {
+        "id": "g1",
+        "title": "G1",
+        "params": [
+          {
+            "id": "gp",
+            "label": "group param"
+          }
+        ],
+        "props": [
+          {
+            "name": "gp-prop",
+            "value": "1"
+          }
+        ],
+        "controls": [
+          {
+            "id": "ac-1",
+            "title": "AC-1",
+            "parts": [
+              {
+                "name": "statement",
+                "prose": "Use {{ insert: param, gp }}"
+              }
+            ]
+          },
+          {
+            "id": "ac-2",
+            "title": "AC-2",
+            "controls": [
+              {
+                "id": "ac-2.1",
+                "title": "AC-2.1"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "g2",
+        "title": "G2",
+        "controls": [
+          {
+            "id": "au-1",
+            "title": "AU-1"
+          }
+        ]
+      },
+      {
+        "id": "empty",
+        "title": "Empty"
+      }
+    ]
+  }
+}

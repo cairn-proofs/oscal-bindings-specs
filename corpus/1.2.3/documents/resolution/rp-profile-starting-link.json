@@ -1,0 +1,35 @@
+{
+  "profile": {
+    "uuid": "00000000-0000-4000-8000-000000001040",
+    "metadata": {
+      "title": "rp-profile-starting-link",
+      "last-modified": "2024-01-02T03:04:05Z",
+      "version": "1",
+      "oscal-version": "1.2.3"
+    },
+    "imports": [
+      {
+        "href": "https://example.org/rp-modify.json",
+        "include-all": {}
+      }
+    ],
+    "modify": {
+      "alters": [
+        {
+          "control-id": "ac-2",
+          "adds": [
+            {
+              "position": "starting",
+              "links": [
+                {
+                  "href": "https://example.org/ref",
+                  "rel": "reference"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

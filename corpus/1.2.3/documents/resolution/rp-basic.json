@@ -1,0 +1,56 @@
+{
+  "catalog": {
+    "uuid": "00000000-0000-4000-8000-000000001000",
+    "metadata": {
+      "title": "rp-basic",
+      "last-modified": "2024-01-02T03:04:05Z",
+      "version": "1",
+      "oscal-version": "1.2.3"
+    },
+    "controls": [
+      {
+        "id": "ac-1",
+        "title": "AC-1",
+        "params": [
+          {
+            "id": "ac-1_prm_1",
+            "label": "one"
+          }
+        ],
+        "props": [
+          {
+            "name": "label",
+            "value": "x"
+          }
+        ],
+        "links": [
+          {
+            "href": "https://example.org/ref",
+            "rel": "reference"
+          }
+        ],
+        "parts": [
+          {
+            "id": "ac-1_smt",
+            "name": "statement",
+            "prose": "AC-1"
+          }
+        ]
+      },
+      {
+        "id": "ac-2",
+        "title": "AC-2",
+        "controls": [
+          {
+            "id": "ac-2.1",
+            "title": "AC-2.1"
+          }
+        ]
+      },
+      {
+        "id": "au-1",
+        "title": "AU-1"
+      }
+    ]
+  }
+}

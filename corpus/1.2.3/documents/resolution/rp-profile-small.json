@@ -1,0 +1,17 @@
+{
+  "profile": {
+    "uuid": "00000000-0000-4000-8000-000000000001",
+    "metadata": {
+      "title": "P",
+      "last-modified": "2024-01-02T03:04:05Z",
+      "version": "1",
+      "oscal-version": "1.2.3"
+    },
+    "imports": [
+      {
+        "href": "https://example.org/rp-small.json",
+        "include-all": {}
+      }
+    ]
+  }
+}

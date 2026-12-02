@@ -212,6 +212,11 @@
       "title": "An integrity error has no parent category"
     },
     {
+      "id": "ERR-016",
+      "capability": "error-model",
+      "title": "A resolution error has no parent category"
+    },
+    {
       "id": "FAC-001",
       "capability": "document-facade",
       "title": "A uniform facade wraps any document type"
@@ -275,6 +280,256 @@
       "id": "GEN-006",
       "capability": "generated-models",
       "title": "Scalar root wrappers collapse to plain aliased types"
+    },
+    {
+      "id": "PRR-001",
+      "capability": "profile-resolution",
+      "title": "Resolve a profile to a catalog"
+    },
+    {
+      "id": "PRR-002",
+      "capability": "profile-resolution",
+      "title": "The resolved catalog is schema-valid"
+    },
+    {
+      "id": "PRR-003",
+      "capability": "profile-resolution",
+      "title": "Each import resolves as REF-010 states"
+    },
+    {
+      "id": "PRR-004",
+      "capability": "profile-resolution",
+      "title": "A circular import is a resolution error"
+    },
+    {
+      "id": "PRR-005",
+      "capability": "profile-resolution",
+      "title": "include-all includes each control and group"
+    },
+    {
+      "id": "PRR-006",
+      "capability": "profile-resolution",
+      "title": "with-ids includes the named controls"
+    },
+    {
+      "id": "PRR-007",
+      "capability": "profile-resolution",
+      "title": "matching selects controls by glob"
+    },
+    {
+      "id": "PRR-008",
+      "capability": "profile-resolution",
+      "title": "with-child-controls"
+    },
+    {
+      "id": "PRR-009",
+      "capability": "profile-resolution",
+      "title": "exclude-controls"
+    },
+    {
+      "id": "PRR-010",
+      "capability": "profile-resolution",
+      "title": "The selections of one import are cumulative"
+    },
+    {
+      "id": "PRR-011",
+      "capability": "profile-resolution",
+      "title": "A loose param"
+    },
+    {
+      "id": "PRR-012",
+      "capability": "profile-resolution",
+      "title": "keep is the combination rule"
+    },
+    {
+      "id": "PRR-013",
+      "capability": "profile-resolution",
+      "title": "flat structuring"
+    },
+    {
+      "id": "PRR-014",
+      "capability": "profile-resolution",
+      "title": "as-is structuring"
+    },
+    {
+      "id": "PRR-015",
+      "capability": "profile-resolution",
+      "title": "custom groups"
+    },
+    {
+      "id": "PRR-016",
+      "capability": "profile-resolution",
+      "title": "insert-controls"
+    },
+    {
+      "id": "PRR-017",
+      "capability": "profile-resolution",
+      "title": "No merge directive gives keep and flat"
+    },
+    {
+      "id": "PRR-018",
+      "capability": "profile-resolution",
+      "title": "set-parameter finds its target"
+    },
+    {
+      "id": "PRR-019",
+      "capability": "profile-resolution",
+      "title": "set-parameter changes the target"
+    },
+    {
+      "id": "PRR-020",
+      "capability": "profile-resolution",
+      "title": "An alter targets an included control"
+    },
+    {
+      "id": "PRR-021",
+      "capability": "profile-resolution",
+      "title": "An add without by-id applies to the control"
+    },
+    {
+      "id": "PRR-022",
+      "capability": "profile-resolution",
+      "title": "Control contents keep the model order after an add"
+    },
+    {
+      "id": "PRR-023",
+      "capability": "profile-resolution",
+      "title": "An add with by-id applies to one object"
+    },
+    {
+      "id": "PRR-024",
+      "capability": "profile-resolution",
+      "title": "An alter applies to nested controls"
+    },
+    {
+      "id": "PRR-025",
+      "capability": "profile-resolution",
+      "title": "remove"
+    },
+    {
+      "id": "PRR-026",
+      "capability": "profile-resolution",
+      "title": "The uuid of the result"
+    },
+    {
+      "id": "PRR-027",
+      "capability": "profile-resolution",
+      "title": "The oscal-version of the result"
+    },
+    {
+      "id": "PRR-028",
+      "capability": "profile-resolution",
+      "title": "The metadata of the result"
+    },
+    {
+      "id": "PRR-029",
+      "capability": "profile-resolution",
+      "title": "Back-matter"
+    },
+    {
+      "id": "PRR-030",
+      "capability": "profile-resolution",
+      "title": "Pruning"
+    },
+    {
+      "id": "PRR-031",
+      "capability": "profile-resolution",
+      "title": "Cycle identity"
+    },
+    {
+      "id": "PRR-032",
+      "capability": "profile-resolution",
+      "title": "A custom group with an included group"
+    },
+    {
+      "id": "PRR-033",
+      "capability": "profile-resolution",
+      "title": "The order of insert-controls"
+    },
+    {
+      "id": "PRR-034",
+      "capability": "profile-resolution",
+      "title": "The arrays of an explicit add"
+    },
+    {
+      "id": "PRR-035",
+      "capability": "profile-resolution",
+      "title": "The source-profile link and prop"
+    },
+    {
+      "id": "PRR-036",
+      "capability": "profile-resolution",
+      "title": "Roles and parties with keep always"
+    },
+    {
+      "id": "PRR-037",
+      "capability": "profile-resolution",
+      "title": "An emptied array"
+    },
+    {
+      "id": "PRR-038",
+      "capability": "profile-resolution",
+      "title": "A reference"
+    },
+    {
+      "id": "PRR-039",
+      "capability": "profile-resolution",
+      "title": "The order of alters"
+    },
+    {
+      "id": "PRR-040",
+      "capability": "profile-resolution",
+      "title": "A profile that the chain already holds"
+    },
+    {
+      "id": "PRR-041",
+      "capability": "profile-resolution",
+      "title": "A major version that differs"
+    },
+    {
+      "id": "PRR-042",
+      "capability": "profile-resolution",
+      "title": "A tracked URI of the chain"
+    },
+    {
+      "id": "PRR-043",
+      "capability": "profile-resolution",
+      "title": "A control that no import included"
+    },
+    {
+      "id": "PRR-044",
+      "capability": "profile-resolution",
+      "title": "Two groups with one id"
+    },
+    {
+      "id": "PRR-045",
+      "capability": "profile-resolution",
+      "title": "Document order"
+    },
+    {
+      "id": "PRR-046",
+      "capability": "profile-resolution",
+      "title": "A reference that counts"
+    },
+    {
+      "id": "PRR-047",
+      "capability": "profile-resolution",
+      "title": "A selected control in custom"
+    },
+    {
+      "id": "PRR-048",
+      "capability": "profile-resolution",
+      "title": "An explicit add before or after the target"
+    },
+    {
+      "id": "PRR-049",
+      "capability": "profile-resolution",
+      "title": "The criteria of a remove"
+    },
+    {
+      "id": "PRR-050",
+      "capability": "profile-resolution",
+      "title": "The objects that pruning covers"
     },
     {
       "id": "PRS-001",

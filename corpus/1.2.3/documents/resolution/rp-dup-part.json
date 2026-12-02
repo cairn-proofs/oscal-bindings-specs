@@ -1,0 +1,27 @@
+{
+  "catalog": {
+    "uuid": "00000000-0000-4000-8000-000000001009",
+    "metadata": {
+      "title": "rp-dup-part",
+      "last-modified": "2024-01-02T03:04:05Z",
+      "version": "1",
+      "oscal-version": "1.2.3"
+    },
+    "controls": [
+      {
+        "id": "ac-1",
+        "title": "AC-1",
+        "parts": [
+          {
+            "id": "p1",
+            "name": "one"
+          },
+          {
+            "id": "p1",
+            "name": "two"
+          }
+        ]
+      }
+    ]
+  }
+}

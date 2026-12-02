@@ -54,7 +54,7 @@ export function segmentsOf(location: string): Segment[] {
 }
 
 /** The order of two names by code point. `<` on strings compares UTF-16 code units, which differs outside the BMP. */
-function compareNames(a: string, b: string): number {
+export function compareNames(a: string, b: string): number {
   const x = Array.from(a);
   const y = Array.from(b);
   for (let i = 0; i < Math.min(x.length, y.length); i++) {

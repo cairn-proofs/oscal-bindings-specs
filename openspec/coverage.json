@@ -1021,6 +1021,13 @@
       "id": "ERR-015.01"
     },
     {
+      "capability": "error-model",
+      "corpus": [
+        "resolve-profile/self-cycle"
+      ],
+      "id": "ERR-016.01"
+    },
+    {
       "capability": "document-facade",
       "corpus": [
         "facade/catalog"
@@ -1276,6 +1283,1383 @@
         {
           "script": "scripts/names.ts",
           "test": "GEN-006.02 the document union and a single-or-many type keep their entries"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/basic"
+      ],
+      "id": "PRR-001.01",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-001.01: a profile resolves"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/catalog-input"
+      ],
+      "id": "PRR-001.02",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-001.02: a catalog input"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/relative-base"
+      ],
+      "id": "PRR-001.03",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-001.03: a relative base URI"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/keep-duplicate"
+      ],
+      "id": "PRR-002.01",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-002.01: two controls with one id"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/invalid-param"
+      ],
+      "id": "PRR-002.02",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-002.02: a set-parameter that gives a schema-invalid param"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/invalid-imported"
+      ],
+      "id": "PRR-002.03",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-002.03: an invalid object that the import excludes"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/basic"
+      ],
+      "id": "PRR-003.01",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-003.01: a catalog import"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/chain"
+      ],
+      "id": "PRR-003.02",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-003.02: a profile imports a profile"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/cycle-chain"
+      ],
+      "id": "PRR-004.01",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-004.01: a chain that comes back"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/include-all"
+      ],
+      "id": "PRR-005.01",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-005.01: each control and each group with a control"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/with-ids"
+      ],
+      "id": "PRR-006.01",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-006.01: a control with the id"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/glob"
+      ],
+      "id": "PRR-007.01",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-007.01: a glob pattern"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/no-pattern"
+      ],
+      "id": "PRR-007.02",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-007.02: no pattern"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/one-char"
+      ],
+      "id": "PRR-007.03",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-007.03: one character"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/with-children"
+      ],
+      "id": "PRR-008.01",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-008.01: descendants included"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/without-children"
+      ],
+      "id": "PRR-008.02",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-008.02: no with-child-controls"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/exclude-wins"
+      ],
+      "id": "PRR-009.01",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-009.01: exclusion wins"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/exclude-child"
+      ],
+      "id": "PRR-009.02",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-009.02: an excluded child keeps its parent"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/cumulative"
+      ],
+      "id": "PRR-010.01",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-010.01: two inclusions of one control"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/separate-imports"
+      ],
+      "id": "PRR-010.02",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-010.02: two imports of one catalog"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/ancestor"
+      ],
+      "id": "PRR-010.03",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-010.03: an ancestor of an included control"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/loose"
+      ],
+      "id": "PRR-011.01",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-011.01: a loose param of an imported catalog"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/loose-twice"
+      ],
+      "id": "PRR-011.02",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-011.02: two loose params with one id"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/group-param"
+      ],
+      "id": "PRR-011.03",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-011.03: a param of a group"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/discarded-param"
+      ],
+      "id": "PRR-011.04",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-011.04: a param of a discarded group"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/keep-duplicate"
+      ],
+      "id": "PRR-012.01",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-012.01: two imports hold one control"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/combine"
+      ],
+      "id": "PRR-012.02",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-012.02: a combine object"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/flat"
+      ],
+      "id": "PRR-013.01",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-013.01: a grouped catalog becomes flat"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/flat"
+      ],
+      "id": "PRR-013.02",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-013.02: a nested control stays nested"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/as-is"
+      ],
+      "id": "PRR-014.01",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-014.01: groups stay"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/move-up"
+      ],
+      "id": "PRR-014.02",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-014.02: a control moves up"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/as-is-false"
+      ],
+      "id": "PRR-014.03",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-014.03: as-is false"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/empty-group"
+      ],
+      "id": "PRR-014.04",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-014.04: a group with no included control"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/empty-subgroup"
+      ],
+      "id": "PRR-014.05",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-014.05: an empty subgroup"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/as-is-kept-subgroup"
+      ],
+      "id": "PRR-014.06"
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/custom"
+      ],
+      "id": "PRR-015.01",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-015.01: a custom group"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/no-match"
+      ],
+      "id": "PRR-016.01",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-016.01: a selection with no match"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/child-only"
+      ],
+      "id": "PRR-016.02",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-016.02: a selected child has no ancestor"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/no-merge"
+      ],
+      "id": "PRR-017.01",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-017.01: no merge"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/set-control-param"
+      ],
+      "id": "PRR-018.01",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-018.01: a param of a control"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/set-missing"
+      ],
+      "id": "PRR-018.02",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-018.02: no param with the id"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/set-first"
+      ],
+      "id": "PRR-018.03",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-018.03: two params with one id"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/replace-values"
+      ],
+      "id": "PRR-019.01",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-019.01: a value replaces the values"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/replace-prop"
+      ],
+      "id": "PRR-019.02",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-019.02: a prop with the same uuid"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/add-links"
+      ],
+      "id": "PRR-019.03",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-019.03: links add"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/alter"
+      ],
+      "id": "PRR-020.01",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-020.01: an included control"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/alter-missing"
+      ],
+      "id": "PRR-020.02",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-020.02: no included control with the id"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/alter-first"
+      ],
+      "id": "PRR-020.03",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-020.03: two controls with one id"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/starting-link"
+      ],
+      "id": "PRR-021.01",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-021.01: starting"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/ending-prop"
+      ],
+      "id": "PRR-021.02",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-021.02: no position"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/before-part"
+      ],
+      "id": "PRR-021.03",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-021.03: before"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/start-part"
+      ],
+      "id": "PRR-022.01",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-022.01: a part at the start"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/inside-part"
+      ],
+      "id": "PRR-023.01",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-023.01: inside the target"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/no-byid"
+      ],
+      "id": "PRR-023.02",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-023.02: no object with the id"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/dup-part"
+      ],
+      "id": "PRR-023.03",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-023.03: two objects with one id"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/nested-alter"
+      ],
+      "id": "PRR-024.01",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-024.01: an alter of a nested control"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/remove-props"
+      ],
+      "id": "PRR-025.01",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-025.01: all props"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/remove-none"
+      ],
+      "id": "PRR-025.02",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-025.02: no criterion"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/remove-nested"
+      ],
+      "id": "PRR-025.03",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-025.03: a nested control"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/remove-param-prop"
+      ],
+      "id": "PRR-025.04"
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/basic"
+      ],
+      "id": "PRR-026.01",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-026.01: the same resolution gives the same uuid"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/uuid-time"
+      ],
+      "id": "PRR-026.02",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-026.02: the timestamp changes the uuid"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/uuid-content"
+      ],
+      "id": "PRR-026.03",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-026.03: other content gives another uuid"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/uuid-small"
+      ],
+      "id": "PRR-026.04",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-026.04: the uuid of a small catalog"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/version-minor"
+      ],
+      "id": "PRR-027.01",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-027.01: the most recent minor version"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/version-cap"
+      ],
+      "id": "PRR-027.02",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-027.02: a version that is more recent than the binding"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/version-patch"
+      ],
+      "id": "PRR-027.03",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-027.03: a later patch version"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/version-bad"
+      ],
+      "id": "PRR-027.04",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-027.04: a version that is not numeric"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/basic",
+        "resolve-profile/metadata-exact"
+      ],
+      "id": "PRR-028.01",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-028.01: the members of the metadata"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/resources-order"
+      ],
+      "id": "PRR-029.01",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-029.01: the order of the resources"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/resources-replace"
+      ],
+      "id": "PRR-029.02",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-029.02: a resource with the same uuid"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/resources-keep"
+      ],
+      "id": "PRR-029.03",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-029.03: a resource with keep always"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/resources-both-keep"
+      ],
+      "id": "PRR-029.04",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-029.04: both resources with keep always"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/unused-param"
+      ],
+      "id": "PRR-030.01",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-030.01: an unused loose param"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/keep-group"
+      ],
+      "id": "PRR-030.02",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-030.02: a group with keep always"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/two-imports"
+      ],
+      "id": "PRR-031.01",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-031.01: one catalog in two imports"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/custom-title"
+      ],
+      "id": "PRR-032.01",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-032.01: the title of the included group"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/custom-props"
+      ],
+      "id": "PRR-032.02",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-032.02: the props of the two groups"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/ascending"
+      ],
+      "id": "PRR-033.01",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-033.01: ascending order"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/codepoint"
+      ],
+      "id": "PRR-033.02",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-033.02: code point order"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/order-across-imports"
+      ],
+      "id": "PRR-033.03"
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/order-supplementary"
+      ],
+      "id": "PRR-033.04"
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/prop-start-part"
+      ],
+      "id": "PRR-034.01",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-034.01: a prop at the start of a part"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/basic",
+        "resolve-profile/source-link"
+      ],
+      "id": "PRR-035.01",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-035.01: a base URI"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/source-prop"
+      ],
+      "id": "PRR-035.02",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-035.02: no base URI"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/role-keep"
+      ],
+      "id": "PRR-036.01",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-036.01: a role with keep always"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/remove-props"
+      ],
+      "id": "PRR-037.01",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-037.01: the last prop"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/last-resource"
+      ],
+      "id": "PRR-037.02",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-037.02: the last resource"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/marker"
+      ],
+      "id": "PRR-038.01",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-038.01: an insert marker keeps a loose param"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/removed-ref"
+      ],
+      "id": "PRR-038.02",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-038.02: a reference in a removed object"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/longest"
+      ],
+      "id": "PRR-038.03",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-038.03: the longest identifier"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/remove-add"
+      ],
+      "id": "PRR-039.01",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-039.01: a remove before an add"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/same-profile"
+      ],
+      "id": "PRR-040.01",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-040.01: the same profile from another URI"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/embedded-profile"
+      ],
+      "id": "PRR-040.02"
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/major"
+      ],
+      "id": "PRR-041.01",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-041.01: another major version"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/self-cycle"
+      ],
+      "id": "PRR-042.01",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-042.01: a profile imports itself"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/cycle-rlink"
+      ],
+      "id": "PRR-042.02"
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/not-included"
+      ],
+      "id": "PRR-043.01",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-043.01: a child that is not included"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/duplicate-groups"
+      ],
+      "id": "PRR-044.01",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-044.01: one group in two imports"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/set-first"
+      ],
+      "id": "PRR-045.01",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-045.01: a loose param before a control param"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/unused-pair"
+      ],
+      "id": "PRR-046.01",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-046.01: two unused objects that reference each other"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/custom-group-params"
+      ],
+      "id": "PRR-046.02"
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/parent-child"
+      ],
+      "id": "PRR-047.01",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-047.01: a selected parent and child"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/twice-selected"
+      ],
+      "id": "PRR-047.02",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-047.02: two insert-controls select one control"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/after-part"
+      ],
+      "id": "PRR-048.01",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-048.01: after the target"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/prop-after-part"
+      ],
+      "id": "PRR-048.02",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-048.02: a prop after a part"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/remove-ns"
+      ],
+      "id": "PRR-049.01",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-049.01: the default namespace"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/remove-two-criteria"
+      ],
+      "id": "PRR-049.02",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-049.02: two criteria"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/unused-param"
+      ],
+      "id": "PRR-050.01",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-050.01: a prop is not in the scope"
         }
       ]
     },

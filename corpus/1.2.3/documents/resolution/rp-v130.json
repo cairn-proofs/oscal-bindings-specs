@@ -1,0 +1,11 @@
+{
+  "catalog": {
+    "uuid": "00000000-0000-4000-8000-000000001057",
+    "metadata": {
+      "title": "v130",
+      "last-modified": "2024-01-02T03:04:05Z",
+      "version": "1",
+      "oscal-version": "1.3.0"
+    }
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "catalog": {
+    "uuid": "00000000-0000-4000-8000-000000001004",
+    "metadata": {
+      "title": "rp-loose",
+      "last-modified": "2024-01-02T03:04:05Z",
+      "version": "1",
+      "oscal-version": "1.2.3"
+    },
+    "params": [
+      {
+        "id": "p1",
+        "label": "P1",
+        "props": [
+          {
+            "name": "keep",
+            "value": "always"
+          }
+        ]
+      },
+      {
+        "id": "p2",
+        "label": "P2"
+      }
+    ],
+    "controls": [
+      {
+        "id": "ac-1",
+        "title": "AC-1",
+        "parts": [
+          {
+            "name": "statement",
+            "prose": "{{ insert: param, p1 }}"
+          }
+        ]
+      }
+    ]
+  }
+}

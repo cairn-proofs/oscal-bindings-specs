@@ -9,7 +9,7 @@ binding then reports the same conditions, even though each language surfaces err
 
 ### Requirement: ERR-001 Error situations map to a fixed taxonomy
 
-The implementation SHALL distinguish ten error categories. Each category is the same in each
+The implementation SHALL distinguish eleven error categories. Each category is the same in each
 language, whether the error is an exception, a returned result, or an error value:
 
 1. Parse error.
@@ -22,6 +22,7 @@ language, whether the error is an exception, a returned result, or an error valu
 8. Builder error.
 9. Reference error.
 10. Integrity error.
+11. Resolution error.
 
 Each error situation MUST map to exactly one category.
 
@@ -284,3 +285,15 @@ reference error.
   hash, and the resolver gives other bytes
 - **THEN** the binding reports the integrity-error category, and a test for the parse-error category
   is false, and a test for the reference-error category is false
+
+### Requirement: ERR-016 A resolution error has no parent category
+
+The resolution-error category of [ERR-001] SHALL have no parent category. The
+profile-resolution capability states each situation that reports it. A resolution error is not a
+parse error and not a reference error.
+
+#### Scenario: ERR-016.01 A resolution error is not a parse error or a reference error
+
+- **WHEN** a profile imports itself
+- **THEN** the binding reports the resolution-error category, and a test for the parse-error
+  category is false, and a test for the reference-error category is false

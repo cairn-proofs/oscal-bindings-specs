@@ -1,0 +1,28 @@
+{
+  "profile": {
+    "uuid": "00000000-0000-4000-8000-0000000010c3",
+    "metadata": {
+      "title": "rp-profile-embedded",
+      "last-modified": "2024-01-02T03:04:05Z",
+      "version": "1",
+      "oscal-version": "1.2.3"
+    },
+    "imports": [
+      {
+        "href": "#00000000-0000-4000-8000-0000000010c2",
+        "include-all": {}
+      }
+    ],
+    "back-matter": {
+      "resources": [
+        {
+          "uuid": "00000000-0000-4000-8000-0000000010c2",
+          "base64": {
+            "media-type": "application/json",
+            "value": "eyJwcm9maWxlIjogeyJ1dWlkIjogIjAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMTBjMSIsICJtZXRhZGF0YSI6IHsidGl0bGUiOiAicnAtZW1iZWRkZWQiLCAibGFzdC1tb2RpZmllZCI6ICIyMDI0LTAxLTAyVDAzOjA0OjA1WiIsICJ2ZXJzaW9uIjogIjEiLCAib3NjYWwtdmVyc2lvbiI6ICIxLjIuMyJ9LCAiaW1wb3J0cyI6IFt7ImhyZWYiOiAiaHR0cHM6Ly9leGFtcGxlLm9yZy9ycC1iYXNpYy5qc29uIiwgImluY2x1ZGUtYWxsIjoge319XX19"
+          }
+        }
+      ]
+    }
+  }
+}

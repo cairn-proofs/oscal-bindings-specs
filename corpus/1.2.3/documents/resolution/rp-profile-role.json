@@ -1,0 +1,17 @@
+{
+  "profile": {
+    "uuid": "00000000-0000-4000-8000-000000001061",
+    "metadata": {
+      "title": "rp-profile-role",
+      "last-modified": "2024-01-02T03:04:05Z",
+      "version": "1",
+      "oscal-version": "1.2.3"
+    },
+    "imports": [
+      {
+        "href": "https://example.org/rp-roles.json",
+        "include-all": {}
+      }
+    ]
+  }
+}
