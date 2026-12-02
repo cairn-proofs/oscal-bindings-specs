@@ -70,13 +70,13 @@ cite. The groups run in order.
 
 ## 4. Corpus operation
 
-- [ ] 4.1 Add `check-remote-constraints` to `OPERATIONS` and `RESOLUTION_OPERATIONS` in
+- [x] 4.1 Add `check-remote-constraints` to `OPERATIONS` and `RESOLUTION_OPERATIONS` in
       `scripts/check-corpus.ts`, with the fields of [D6]. Run the check of group 3 with both
       evaluators for each case. Fail when a result differs from `expected-constraints`, from
       `expected-category`, or from `expected-requests`. Let `--write` write nothing for it, as no
       expected file exists. Add a self-test for each new rule, and update the header comment.
       Verify `npm run corpus:check` passes with no case of the new operation.
-- [ ] 4.2 Update `corpus/1.2.3/README.md`:
+- [x] 4.2 Update `corpus/1.2.3/README.md`:
       1. Add the operation to the operation list, with its fields.
       2. Change each statement that names only the existing resolution operations and is false for
          the new operation. Examples: the layout entry for `documents/resolution/`, the field
@@ -84,7 +84,7 @@ cite. The groups run in order.
          `reference` is not valid.
 
       Verify each operation in `OPERATIONS` has an entry in the README.
-- [ ] 4.3 Commit group 4 with `#175` in the message, and state that `npm run check` passed. Verify
+- [x] 4.3 Commit group 4 with `#175` in the message, and state that `npm run check` passed. Verify
       `npm run check` passes before the commit.
 
 ## 5. Corpus fixtures

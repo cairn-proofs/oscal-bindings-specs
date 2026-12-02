@@ -17,8 +17,8 @@ A binding that fails a case records the expected failure in its own repository, 
    the constraint manifest. Each document conforms to the schema and fails that entry. The command
    `npm run corpus:cases` writes these documents and the `parse/constraint/` cases that use them.
    Do not edit them by hand.
-4. `documents/resolution/`: the documents of the `resolve-import`, `resolve-link`, `resolve-document-link`, and `resolve-profile`
-   cases that no other directory holds: a document that holds a reference, a document that a resolver gives as a
+4. `documents/resolution/`: the documents of the `resolve-import`, `resolve-link`, `resolve-document-link`, `resolve-profile`, and
+   `check-remote-constraints` cases that no other directory holds: a document that holds a reference, a document that a resolver gives as a
    target, a profile and the catalogs that it imports, and a file that is not OSCAL.
 5. `elements/`: standalone OSCAL elements for element validation.
 6. `expected/`: the canonical form of each `round-trip` and `yaml-round-trip` input, and of each target that a
@@ -77,7 +77,7 @@ Each case has these fields:
       failure as the Normalized Path of [CNS-024](../../openspec/specs/constraint-validation/spec.md#requirement-cns-024-the-location-of-a-node-says-when-two-selections-are-the-same-node). The list is in any order. Two failures with the same `id` and
       the same location are two objects, because one location can have more than one failure. The runner compares the
       list of pairs with the failures of the binding as multisets. A failure at another location than the list gives
-      is a different failure. The field applies to a `parse`, `validate-element`, or builder case.
+      is a different failure. The field applies to a `parse`, `validate-element`, `check-remote-constraints`, or builder case.
       The location of a failure follows these rules:
       1. For a `parse` case, the location is the Normalized Path in the document, for example
          `$['catalog']['controls'][0]['props'][0]['name']`.
@@ -93,6 +93,8 @@ Each case has these fields:
       1. A `parse` case whose input conforms to the schema.
       2. A `validate-element` case with `expected-valid` `false` whose input conforms to the schema.
       3. A builder case whose element conforms to the schema and fails the constraint manifest.
+      4. A `check-remote-constraints` case with no `expected-category`. Its list can be empty, and the list of each other
+         case has one or more objects.
 
       A case whose input does not conform to the schema has no `expected-constraints`.
       An input conforms to the schema only when each of its values also meets the datatype rules of
@@ -122,17 +124,17 @@ Each case has these fields:
       Each key is absent from the input, so a serializer that writes it has written an absent field.
    11. `reference`: for `resolve-import`, the Normalized Path of the `href` of the import in the input, for example
       `$['profile']['imports'][0]['href']`. For `resolve-link` and `resolve-document-link`, the Normalized Path of the
-      `link`. A case of these three operations has it.
-   12. `base-uri`: for `resolve-import`, `resolve-document-link`, and `resolve-profile`, the base URI of the input. The
+      `link`. A case of these three operations has it, and a `check-remote-constraints` case has none.
+   12. `base-uri`: for `resolve-import`, `resolve-document-link`, `resolve-profile`, and `check-remote-constraints`, the base URI of the input. The
     field is absent when the input has no base URI.
-   13. `resolver`: for `resolve-import`, `resolve-document-link`, and `resolve-profile`, the table that the runner uses
+   13. `resolver`: for `resolve-import`, `resolve-document-link`, `resolve-profile`, and `check-remote-constraints`, the table that the runner uses
       as the resolver. The table maps each absolute URI, with no fragment, to one of these results:
       1. `{"input": <path>}`: the bytes of the corpus file at `<path>`. The retrieval URI is the URI of the key.
       2. `{"input": <path>, "retrieval-uri": <URI>}`: the same bytes, with another retrieval URI, as after a redirect.
       3. `{"category": <category>}`: the category `not-found` or `read-error`.
 
       A URI that is not in the table gives not-found. Each `input` of the table is a file that the case uses. A
-      `resolve-import`, `resolve-document-link`, or `resolve-profile` case always has `resolver`. The table `{}` has no
+      `resolve-import`, `resolve-document-link`, `resolve-profile`, or `check-remote-constraints` case always has `resolver`. The table `{}` has no
       entry, for a case that gives nothing to the resolver.
    14. `yaml`: `true` when only a binding that offers YAML runs the case, and `false` when only a binding that offers no
       YAML runs it. A runner skips a case whose `yaml` field does not match the binding. A case with no `yaml` field
@@ -140,10 +142,13 @@ Each case has these fields:
    15. `expected-base-uri`: for `resolve-import` and `resolve-document-link` with `expected`, the base URI of the target,
       or `null` when the target has no base URI. A target that comes from a `base64` object of a document with no base
       URI has none.
-   16. `expected-requests`: for `resolve-import`, `resolve-document-link`, and `resolve-profile`, the URIs that the
-      operation gives to the resolver, in order. An empty list states that the operation does not call the resolver.
+   16. `expected-requests`: for `resolve-import`, `resolve-document-link`, `resolve-profile`, and `check-remote-constraints`, the
+      URIs that the operation gives to the resolver, in order. An empty list states that the operation does not call the
+      resolver. A `check-remote-constraints` case can omit it, and then the runner does not compare the requests.
    17. `timestamp`: for `resolve-profile`, the `last-modified` value of the resolved catalog, as a
       `DateTimeWithTimezoneDatatype`. The operation uses it for the metadata and for the content-derived `uuid`.
+   18. `strict`: for `check-remote-constraints`, `true` or `false`, the strict flag of the operation. A case of this
+      operation always has it.
 
 ## Operations
 
@@ -288,6 +293,13 @@ what each form means for them.
     that the operation gives to the resolver must be equal to `expected-requests`, in the same order. The case has no
     `input-form`. A target is schema-valid and can fail the constraint manifest, so the runner checks the target
     against the schema only.
+20. `check-remote-constraints`: parse the input with the generic parser. Call the operation of
+    [CNS-028](../../openspec/specs/constraint-validation/spec.md#requirement-cns-028-check-the-entries-that-read-another-document)
+    with the parsed input, `base-uri` or no base URI, a resolver that the runner builds from `resolver` as for
+    `resolve-import`, and `strict`. The operation must report `expected-category`, or return failures. The pairs of `id`
+    and location of the failures must equal `expected-constraints`, as multisets. When the case has `expected-requests`,
+    the URIs that the operation gives to the resolver must be equal to it, in the same order. The case has no
+    `input-form`. The parse operation returns no error for the input, because it reads no other document.
 
 For a builder case with `expected-constraints`, the runner checks only that the builder reports
 the validation error. It does not compare the `id` values or the locations of the failures.
@@ -328,6 +340,12 @@ resolver reads the `resolver` table of the case. The checker fails when the resu
 from `expected-requests`. It runs a case with no `yaml` field with each value of the YAML flag, and fails when the two
 results differ. It also checks that the input of the case, and each target that the case returns, is valid against the
 schema and meets the constraint manifest.
+
+For a `check-remote-constraints` case, it runs the operation with the manifest evaluator, `scripts/constraints-manifest.ts`, and
+with the reference evaluator, `scripts/constraint-reference.ts`, each with the `resolver` table of the case. The checker
+fails when the two results differ, or when a result differs from `expected-constraints`, from `expected-category`, or from
+`expected-requests`. It runs a case with no `yaml` field with each value of the YAML flag, and fails when the two results
+differ. The input of the case meets the constraint manifest without the remote keys.
 
 For a `resolve-profile` case, it runs the reference profile resolver, `scripts/profile-resolver.ts`. The resolver reads
 the `resolver` table of the case. The checker fails when the result differs from the expected result or from

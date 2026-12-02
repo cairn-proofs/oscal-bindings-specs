@@ -4,7 +4,9 @@
  * CNS-018: the entries that have element context queries for its type, except the index kinds.
  */
 import fs from "node:fs";
-import { evaluate } from "./constraint-reference.js";
+import { evaluate, evaluateWithRemote } from "./constraint-reference.js";
+import { evaluateRemote } from "./constraints-manifest.js";
+import type { ResolverTable } from "./reference-resolver.js";
 import type { ConstraintManifest, ElementTarget, Entry } from "./constraints-lib.js";
 import { Generator } from "./constraints-lib.js";
 import type { Constraint } from "./metaschema.js";
@@ -17,6 +19,9 @@ export interface EntryFailure {
   /** The location of the failure: the target node, or the context node of a `has-cardinality` entry. */
   location: string;
 }
+
+/** CNS-028: the result of the operation of one evaluator: the failures, or the category of the error, and the requests of the resolver. */
+export type RemoteRun = { failures: EntryFailure[]; requests: string[] } | { category: string; requests: string[] };
 
 export class CorpusConstraints {
   readonly entries: Entry[];
@@ -38,6 +43,18 @@ export class CorpusConstraints {
   /** The failures of a document that conforms to the schema. */
   ofDocument(json: unknown): EntryFailure[] {
     return this.collect(evaluate(this.constraints, loadDoc(json as JsonValue, this.gen.model.roots), this.gen.release).failures);
+  }
+  /**
+   * CNS-028 to CNS-030: the result of the operation that reads the document links, for the manifest evaluator and for the
+   * reference evaluator. The corpus checker compares the two.
+   */
+  ofDocumentRemote(json: unknown, baseUri: string | undefined, table: ResolverTable, strict: boolean, yaml: boolean): { manifest: RemoteRun; reference: RemoteRun } {
+    const m = evaluateRemote(this.entries, json, baseUri, table, strict, yaml);
+    const r = evaluateWithRemote(this.constraints, this.gen.model.roots, json as JsonValue, baseUri, table, strict, yaml, this.gen.release);
+    return {
+      manifest: m.kind === "error" ? { category: m.category, requests: m.requests } : { failures: m.failures.map((f) => ({ entry: f.entry, id: f.id, location: f.location })), requests: m.requests },
+      reference: r.kind === "error" ? { category: r.category, requests: r.requests } : { failures: this.collect(r.failures), requests: r.requests },
+    };
   }
   /**
    * The failures of an element of an element type. An element type that has no definition has no failure. An element of
