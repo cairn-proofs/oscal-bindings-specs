@@ -467,6 +467,16 @@
       "title": "A media type names JSON or YAML"
     },
     {
+      "id": "REF-015",
+      "capability": "reference-resolution",
+      "title": "A document link allows the document type that its doc() call names"
+    },
+    {
+      "id": "REF-016",
+      "capability": "reference-resolution",
+      "title": "Resolve a document link"
+    },
+    {
       "id": "SER-001",
       "capability": "serialization",
       "title": "Serialization emits OSCAL property keys"

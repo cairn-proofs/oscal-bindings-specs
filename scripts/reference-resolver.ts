@@ -1,7 +1,7 @@
 /**
- * The reference resolver of the store (reference-resolution capability, REF-001 to REF-011, REF-013 and REF-014; design.md
- * of the add-reference-resolution change, D9). The corpus checker uses it to prove each `resolve-import` and
- * `resolve-link` case without a binding. The contract does not require a binding to resolve a reference this way, and the
+ * The reference resolver of the store (reference-resolution capability, REF-001 to REF-011 and REF-013 to REF-016; design.md
+ * of the add-reference-resolution change, D9). The corpus checker uses it to prove each `resolve-import`,
+ * `resolve-link` and `resolve-document-link` case without a binding. The contract does not require a binding to resolve a reference this way, and the
  * archive does not ship this file.
  *
  * `resolveReference` takes the parsed document, the Normalized Path (RFC 9535) of the reference, the base URI or
@@ -11,6 +11,9 @@
  * 1. For an import: the parsed target, the base URI of the target (REF-010), and the URIs that it gave to the resolver, in order.
  * 2. For a link: the resource that it names, and no URI (REF-011).
  * 3. An error category (ERR-001) with a message, and the URIs that it gave to the resolver.
+ *
+ * `resolveDocumentLink` takes the same arguments, with the Normalized Path of a `link`. It returns the result of an
+ * import (REF-016), or an error category.
  *
  * Choices of this reference that the spec leaves open:
  *
@@ -38,6 +41,8 @@ import type { ValidateFunction } from "ajv";
 import { parseStrict } from "./canonical-json.js";
 import type { ConstraintManifest } from "./constraints-lib.js";
 import { run } from "./jsonpath.js";
+import { allNodes, loadDoc, parseMetapath, selectNodes, type Expr } from "./metapath.js";
+import { loadModel, type Def, type Model } from "./metaschema.js";
 import { documentValidator, readYaml } from "./yaml-reader.js";
 
 const RELEASE = fs.readFileSync("VERSION", "utf8").trim().split("+oscal.")[1];
@@ -301,6 +306,8 @@ interface ImportRef {
   /** The segments of the path of the array that holds the import. */
   list?: Array<string | number>;
   node: Record<string, unknown>;
+  /** The document types that the target may have, when the metaschema does not name them by `name` (REF-015). */
+  allowed?: string[];
 }
 
 type Resource = { uuid?: string; rlinks?: Array<{ href: string; "media-type"?: string; hashes?: unknown }>; base64?: { value?: string; "media-type"?: string } };
@@ -331,7 +338,7 @@ function fetchTarget(ctx: Context, imp: ImportRef, uri: string, hashes: unknown)
 /** REF-004: the target is of a document type that the import allows. */
 function typed(imp: ImportRef, parsed: Parsed, baseUri: string | null): Failure | Loaded {
   if (!parsed.ok) return fail("parse-error", parsed.message);
-  const allowed = allowedTypes(imp.name);
+  const allowed = imp.allowed ?? allowedTypes(imp.name);
   if (!allowed.includes(parsed.type)) return fail("document-type-mismatch", `the target is a ${parsed.type}, and ${imp.name} allows ${allowed.join(", ")}`);
   return { ok: true, target: parsed.value, json: parsed.json, baseUri };
 }
@@ -425,6 +432,89 @@ function selectedForBackMatter(document: unknown, location: string): boolean {
       e["index-name"] === "index-back-matter-resource" &&
       e.context.document.flatMap((q) => run(q, document)).some((ctx) => e.target.flatMap((q) => run(q, [ctx.value]).map((h) => ctx.path + h.path.slice(4))).includes(location)),
   );
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Document links
+
+/** One kind of document link (REF-015): a `doc()` call in a constraint target of the metaschema whose argument selects the `href` of a `link`. */
+export interface DocumentLinkPattern {
+  /** The definition that declares the constraint. The argument runs from each node of this definition. */
+  def: Def;
+  /** The argument of the `doc()` call. */
+  argument: Expr;
+  /** The document type that the path after the `doc()` call names. */
+  allowed: string;
+}
+
+let model: Model | undefined;
+let patterns: DocumentLinkPattern[] | undefined;
+
+/**
+ * REF-015, design D5: the document links of the vendored metaschema. A part of a constraint target is a pattern when it
+ * starts with a `doc()` call whose argument ends with the `href` flag of a `link`, and the next step names a document
+ * type. A `doc()` call on the `href` of an import, such as `import-ssp/@href`, gives no pattern.
+ */
+export function documentLinkPatterns(): DocumentLinkPattern[] {
+  if (patterns) return patterns;
+  model ??= loadModel(RELEASE);
+  patterns = model.constraints.flatMap((c) => patternsOfTarget(c.def, c.target));
+  return patterns;
+}
+
+/** The patterns in the target of one constraint. */
+export function patternsOfTarget(def: Def, targetText: string): DocumentLinkPattern[] {
+  const target = parseMetapath(targetText);
+  const found: DocumentLinkPattern[] = [];
+  for (const part of target.t === "union" ? target.parts : [target]) {
+    if (part.t !== "path") continue;
+    const call = part.steps[0]?.primary;
+    if (call?.t !== "call" || call.name !== "doc" || call.args.length !== 1) continue;
+    const argument = call.args[0];
+    if (argument.t !== "path" || argument.steps.length < 2) continue;
+    const [last, before] = [...argument.steps].reverse();
+    if (last.axis !== "attr" || last.name !== "href" || before.axis !== "child" || before.name !== "link") continue;
+    const next = part.steps[1];
+    if (next?.axis !== "child" || next.name === undefined || !DOCUMENT_TYPES.includes(next.name)) continue;
+    found.push({ def, argument, allowed: next.name });
+  }
+  return found;
+}
+
+/** REF-015: the pattern whose argument selects the `href` of the `link` at `location` in `document`, or undefined when the `link` is not a document link. */
+function documentLinkPattern(document: unknown, location: string): DocumentLinkPattern | undefined {
+  const all = documentLinkPatterns();
+  const tree = loadDoc(document, model!.roots);
+  const nodes = allNodes(tree);
+  return all.find((p) => nodes.some((n) => n.def === p.def && n.kind !== "doc" && selectNodes(p.argument, n).some((h) => h.path === `${location}['href']`)));
+}
+
+/**
+ * REF-016: resolves the document link at `reference`, the Normalized Path of a `link`. REF-002 runs first. A `link` that is
+ * not a document link gives an access error and no request. The target of an absolute `href` or of a fragment `href`
+ * follows REF-003 and REF-005 to REF-010, and its type is the type that the `doc()` call names (REF-015).
+ */
+export function resolveDocumentLink(
+  document: unknown,
+  reference: string,
+  baseUri: string | undefined,
+  table: ResolverTable,
+  yaml: boolean,
+  read: (input: string) => Uint8Array = (input) => fs.readFileSync(path.join(CORPUS, input)),
+): Resolution {
+  const segments = pathSegments(reference);
+  const link = nodeAt(document, segments) as { href?: unknown } | undefined;
+  if (typeof link?.href !== "string") throw new Error(`${reference} is not a link`);
+  const ctx: Context = { document: document as Record<string, unknown>, baseUri: undefined, table, yaml, read, requests: [], memo: new Map() };
+  const error = (f: Failure): Resolution => ({ kind: "error", category: f.category, message: f.message, requests: ctx.requests });
+  if (baseUri !== undefined) {
+    if (!isUri(baseUri)) return error(fail("reference-error", `the base URI ${JSON.stringify(baseUri)} is not a URI`));
+    ctx.baseUri = baseUri.replace(/#.*$/s, "");
+  }
+  const pattern = documentLinkPattern(document, reference);
+  if (pattern === undefined) return error(fail("access-error", "the link is not a document link"));
+  const outcome = resolveImport(ctx, { name: "document-link", node: link as Record<string, unknown>, allowed: [pattern.allowed] });
+  return outcome.ok ? { kind: "import", target: outcome.target, json: outcome.json, baseUri: outcome.baseUri, requests: ctx.requests } : error(outcome);
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -574,6 +664,40 @@ function selfTest(): number {
   const linkAt = "$['catalog']['metadata']['links'][0]";
   check("REF-011.02 a reference link with no resource", equal(summary(resolveReference(catalog("#no-such-resource"), linkAt, undefined, {}, false)), ["not-found", []]));
   check("a reference link to another document is an access error", equal(summary(resolveReference(catalog("https://example.org/policy.pdf"), linkAt, undefined, {}, false)), ["access-error", []]));
+
+  // REF-015, REF-016: the document links of the vendored metaschema, and the resolution of one.
+  const found = documentLinkPatterns();
+  const stepNames = (e: Expr) => (e.t === "path" ? e.steps.map((st) => st.name) : []);
+  check("REF-015: the metaschema gives one document link pattern, on a leveraged authorization, with the type system-security-plan", equal(found.map((f) => [f.def.name, stepNames(f.argument), f.allowed]), [["system-security-plan", ["system-implementation", "leveraged-authorization", "link", "href"], "system-security-plan"]]));
+  check("REF-015: the doc() call on import-ssp/@href gives no document link", equal(patternsOfTarget(found[0].def, "metadata/role|doc(import-ssp/@href)/metadata/role"), []));
+  const leveraged = (links: unknown[], resources: unknown[] = []) => ({
+    "system-security-plan": {
+      uuid: "2f6e5c2a-6b0e-4b8e-9a3e-1c7d0b5f4a30",
+      metadata,
+      "system-implementation": {
+        "leveraged-authorizations": [{ uuid: "2f6e5c2a-6b0e-4b8e-9a3e-1c7d0b5f4a31", title: "t", "party-uuid": "2f6e5c2a-6b0e-4b8e-9a3e-1c7d0b5f4a32", "date-authorized": "2024-01-02", links }],
+        components: [{ uuid: "2f6e5c2a-6b0e-4b8e-9a3e-1c7d0b5f4a33", type: "this-system", title: "t", description: "d", status: { state: "operational" }, links: [{ href: "https://example.org/policy.json", rel: "implements-policy" }] }],
+      },
+      "back-matter": { resources },
+    },
+  });
+  const sspBytes = fs.readFileSync(path.join(CORPUS, "documents/valid/system-security-plan.json"));
+  files["ssp.json"] = sspBytes;
+  const leveragedAt = (i: number) => `$['system-security-plan']['system-implementation']['leveraged-authorizations'][0]['links'][${i}]`;
+  const sspLink = { href: "https://example.org/l/ssp.json", rel: "system-security-plan" };
+  const sspTable: ResolverTable = { "https://example.org/l/ssp.json": { input: "ssp.json" }, "https://example.org/l/catalog.json": { input: "catalog.json" }, "https://example.org/s/leveraged.json": { input: "ssp.json" } };
+  check("REF-016.01: an absolute href", equal(summary(resolveDocumentLink(leveraged([sspLink]), leveragedAt(0), undefined, sspTable, false, read)), ["import", "https://example.org/l/ssp.json", ["https://example.org/l/ssp.json"]]));
+  check("REF-015.02: a leveraged authorization links a catalog", equal(summary(resolveDocumentLink(leveraged([{ ...sspLink, href: "https://example.org/l/catalog.json" }]), leveragedAt(0), undefined, sspTable, false, read)), ["document-type-mismatch", ["https://example.org/l/catalog.json"]]));
+  const mismatch = resolveDocumentLink(leveraged([{ ...sspLink, href: "https://example.org/l/catalog.json" }]), leveragedAt(0), undefined, sspTable, false, read);
+  check("REF-015.02: the message names the allowed type", equal(mismatch.kind === "error" && mismatch.message.includes("system-security-plan"), true));
+  const byResource = leveraged([{ href: "#11111111-1111-4111-8111-111111111111", rel: "system-security-plan" }], [{ uuid: "11111111-1111-4111-8111-111111111111", rlinks: [{ href: "leveraged.json" }] }]);
+  check("REF-016.02: a fragment href", equal(summary(resolveDocumentLink(byResource, leveragedAt(0), "https://example.org/s/ssp.json", sspTable, false, read)), ["import", "https://example.org/s/leveraged.json", ["https://example.org/s/leveraged.json"]]));
+  const notDocument = leveraged([sspLink, { href: "https://example.org/l/ssp.json", rel: "reference" }]);
+  check("REF-016.03: a link of a leveraged authorization with another rel", equal(summary(resolveDocumentLink(notDocument, leveragedAt(1), undefined, sspTable, false, read)), ["access-error", []]));
+  check("REF-016.04: a link of a component", equal(summary(resolveDocumentLink(notDocument, "$['system-security-plan']['system-implementation']['components'][0]['links'][0]", undefined, sspTable, false, read)), ["access-error", []]));
+  check("REF-016.05: a relative base URI and a link that is not a document link", equal(summary(resolveDocumentLink(notDocument, leveragedAt(1), "p/ssp.json", sspTable, false, read)), ["reference-error", []]));
+  check("REF-002: a relative base URI and a document link", equal(summary(resolveDocumentLink(notDocument, leveragedAt(0), "p/ssp.json", sspTable, false, read)), ["reference-error", []]));
+  check("REF-003: a relative href with no base URI", equal(summary(resolveDocumentLink(leveraged([{ ...sspLink, href: "ssp.json" }]), leveragedAt(0), undefined, sspTable, false, read)), ["reference-error", []]));
 
   // A Normalized Path takes only the escapes of RFC 9535, Section 2.7.
   const throws = (path: string) => {

@@ -1,0 +1,136 @@
+{
+  "system-security-plan": {
+    "uuid": "00000000-0000-4000-8000-000000000051",
+    "metadata": {
+      "title": "t",
+      "last-modified": "2024-01-02T03:04:05Z",
+      "version": "1.0.0",
+      "oscal-version": "1.2.3",
+      "parties": [
+        {
+          "uuid": "00000000-0000-4000-8000-000000000052",
+          "type": "organization",
+          "name": "Provider"
+        }
+      ]
+    },
+    "import-profile": {
+      "href": "https://example.org/c/catalog.json"
+    },
+    "system-characteristics": {
+      "system-ids": [
+        {
+          "id": "s1"
+        }
+      ],
+      "system-name": "System",
+      "description": "A system.",
+      "security-sensitivity-level": "low",
+      "system-information": {
+        "information-types": [
+          {
+            "uuid": "00000000-0000-4000-8000-000000000043",
+            "title": "Type",
+            "description": "A type.",
+            "confidentiality-impact": {
+              "base": "fips-199-low"
+            },
+            "integrity-impact": {
+              "base": "fips-199-low"
+            },
+            "availability-impact": {
+              "base": "fips-199-low"
+            }
+          }
+        ]
+      },
+      "security-impact-level": {
+        "security-objective-confidentiality": "fips-199-low",
+        "security-objective-integrity": "fips-199-low",
+        "security-objective-availability": "fips-199-low"
+      },
+      "status": {
+        "state": "operational"
+      },
+      "authorization-boundary": {
+        "description": "The boundary."
+      }
+    },
+    "system-implementation": {
+      "users": [
+        {
+          "uuid": "00000000-0000-4000-8000-000000000054"
+        }
+      ],
+      "components": [
+        {
+          "uuid": "00000000-0000-4000-8000-000000000055",
+          "type": "this-system",
+          "title": "This System",
+          "description": "The system.",
+          "status": {
+            "state": "operational"
+          },
+          "links": [
+            {
+              "href": "https://example.org/policy.json",
+              "rel": "implements-policy"
+            }
+          ]
+        }
+      ],
+      "leveraged-authorizations": [
+        {
+          "uuid": "00000000-0000-4000-8000-000000000056",
+          "title": "Leveraged System",
+          "party-uuid": "00000000-0000-4000-8000-000000000052",
+          "date-authorized": "2024-01-02",
+          "links": [
+            {
+              "href": "https://example.org/l/ssp.json",
+              "rel": "system-security-plan"
+            },
+            {
+              "href": "#00000000-0000-4000-8000-000000000057",
+              "rel": "system-security-plan"
+            },
+            {
+              "href": "https://example.org/l/ssp.json",
+              "rel": "reference"
+            }
+          ]
+        }
+      ]
+    },
+    "control-implementation": {
+      "description": "Controls.",
+      "implemented-requirements": [
+        {
+          "uuid": "00000000-0000-4000-8000-000000000058",
+          "control-id": "c1",
+          "by-components": [
+            {
+              "component-uuid": "00000000-0000-4000-8000-000000000055",
+              "uuid": "00000000-0000-4000-8000-000000000059",
+              "description": "Implemented."
+            }
+          ]
+        }
+      ]
+    },
+    "back-matter": {
+      "resources": [
+        {
+          "uuid": "00000000-0000-4000-8000-000000000057",
+          "title": "Leveraged system security plan",
+          "rlinks": [
+            {
+              "href": "leveraged.json",
+              "media-type": "application/json"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

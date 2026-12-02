@@ -2161,6 +2161,86 @@
       "notes": "The link of a component has the rel diagram, and its href names a resource. The constraint manifest ties a link with this rel to a resource only for a diagram, so the operation reports an access error (REF-011)."
     },
     {
+      "id": "resolve-document-link/absolute-href",
+      "operation": "resolve-document-link",
+      "input": "documents/resolution/ssp-leveraged-links.json",
+      "reference": "$['system-security-plan']['system-implementation']['leveraged-authorizations'][0]['links'][0]",
+      "resolver": {
+        "https://example.org/l/ssp.json": { "input": "documents/valid/system-security-plan.json" }
+      },
+      "expected": "expected/system-security-plan.json",
+      "expected-base-uri": "https://example.org/l/ssp.json",
+      "expected-requests": ["https://example.org/l/ssp.json"],
+      "requirements": ["REF-015.01", "REF-016.01"],
+      "notes": "The link with the rel system-security-plan of a leveraged authorization is a document link, and its target is a system security plan, the type that the doc() call of the metaschema names. The input has no base URI, and the href is absolute, so the binding gives it to the resolver as it is (REF-015, REF-016)."
+    },
+    {
+      "id": "resolve-document-link/catalog-target",
+      "operation": "resolve-document-link",
+      "input": "documents/resolution/ssp-leveraged-links.json",
+      "reference": "$['system-security-plan']['system-implementation']['leveraged-authorizations'][0]['links'][0]",
+      "resolver": {
+        "https://example.org/l/ssp.json": { "input": "documents/valid/catalog.json" }
+      },
+      "expected-category": "document-type-mismatch",
+      "expected-requests": ["https://example.org/l/ssp.json"],
+      "requirements": ["REF-015.02"],
+      "notes": "The resolver gives a catalog for the link of the leveraged authorization. The doc() call names the system security plan type, so the resolution reports a document-type mismatch, and the message names that type (REF-015)."
+    },
+    {
+      "id": "resolve-document-link/fragment-href",
+      "operation": "resolve-document-link",
+      "input": "documents/resolution/ssp-leveraged-links.json",
+      "reference": "$['system-security-plan']['system-implementation']['leveraged-authorizations'][0]['links'][1]",
+      "base-uri": "https://example.org/s/ssp.json",
+      "resolver": {
+        "https://example.org/s/leveraged.json": { "input": "documents/valid/system-security-plan.json" }
+      },
+      "expected": "expected/system-security-plan.json",
+      "expected-base-uri": "https://example.org/s/leveraged.json",
+      "expected-requests": ["https://example.org/s/leveraged.json"],
+      "requirements": ["REF-016.02"],
+      "notes": "The href names a resource of the back-matter. The first candidate of the resource is its rlink, whose relative href leveraged.json resolves against the base URI of the input (REF-016, REF-005)."
+    },
+    {
+      "id": "resolve-document-link/leveraged-authorization-other-rel",
+      "operation": "resolve-document-link",
+      "input": "documents/resolution/ssp-leveraged-links.json",
+      "reference": "$['system-security-plan']['system-implementation']['leveraged-authorizations'][0]['links'][2]",
+      "resolver": {
+        "https://example.org/l/ssp.json": { "input": "documents/valid/system-security-plan.json" }
+      },
+      "expected-category": "access-error",
+      "expected-requests": [],
+      "requirements": ["REF-016.03"],
+      "notes": "The link of the leveraged authorization has the rel reference, so the doc() call of the metaschema does not read it. The operation reports an access error, and the resolver would give a target for its href, but the binding does not call the resolver (REF-016)."
+    },
+    {
+      "id": "resolve-document-link/component-link",
+      "operation": "resolve-document-link",
+      "input": "documents/resolution/ssp-leveraged-links.json",
+      "reference": "$['system-security-plan']['system-implementation']['components'][0]['links'][0]",
+      "resolver": {
+        "https://example.org/policy.json": { "input": "documents/valid/system-security-plan.json" }
+      },
+      "expected-category": "access-error",
+      "expected-requests": [],
+      "requirements": ["REF-016.04"],
+      "notes": "The link of a component has the rel implements-policy. No doc() call of the metaschema reads it, so the operation reports an access error, and the binding does not call the resolver (REF-016)."
+    },
+    {
+      "id": "resolve-document-link/base-uri-relative-other-rel",
+      "operation": "resolve-document-link",
+      "input": "documents/resolution/ssp-leveraged-links.json",
+      "reference": "$['system-security-plan']['system-implementation']['leveraged-authorizations'][0]['links'][2]",
+      "base-uri": "p/ssp.json",
+      "resolver": {},
+      "expected-category": "reference-error",
+      "expected-requests": [],
+      "requirements": ["REF-016.05"],
+      "notes": "The base URI p/ssp.json has no scheme, so it is not a URI. The check of the base URI comes before the check that the link is a document link, so the operation reports a reference error, and not an access error (REF-016, REF-002)."
+    },
+    {
       "id": "parse/constraint/oscal-assessment-objective-types",
       "operation": "parse",
       "input": "documents/invalid/constraints/oscal-assessment-objective-types.json",

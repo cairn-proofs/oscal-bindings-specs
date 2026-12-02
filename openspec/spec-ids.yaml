@@ -65,7 +65,7 @@ prefixes:
     implemented-by: binding
   REF:
     capability: reference-resolution
-    next: 15
+    next: 17
     implemented-by: binding
 
 # One entry for each retired identifier: id, reason and, for a relocation, replaced_by.
