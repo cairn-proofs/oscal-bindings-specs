@@ -2241,6 +2241,223 @@
       "notes": "The base URI p/ssp.json has no scheme, so it is not a URI. The check of the base URI comes before the check that the link is a document link, so the operation reports a reference error, and not an access error (REF-016, REF-002)."
     },
     {
+      "id": "check-remote-constraints/satisfied",
+      "operation": "check-remote-constraints",
+      "input": "documents/resolution/ssp-remote-satisfied.json",
+      "resolver": {
+        "https://example.org/l/ssp.json": {
+          "input": "documents/resolution/ssp-leveraged-remote-key.json"
+        }
+      },
+      "strict": false,
+      "expected-constraints": [],
+      "expected-requests": [
+        "https://example.org/l/ssp.json"
+      ],
+      "requirements": [
+        "CNS-028.01",
+        "CNS-015.03"
+      ],
+      "notes": "The provided-by link names a by-component that only the leveraged SSP holds. The operation adds the key of that remote node to the index, so the entry oscal-by-component-uuid-index gives no failure (CNS-028, CNS-015). The parse operation gives no failure for this input either, because its index is partial."
+    },
+    {
+      "id": "check-remote-constraints/unsatisfied",
+      "operation": "check-remote-constraints",
+      "input": "documents/resolution/ssp-remote-unsatisfied.json",
+      "resolver": {
+        "https://example.org/l/ssp.json": {
+          "input": "documents/resolution/ssp-leveraged-remote-key.json"
+        }
+      },
+      "strict": false,
+      "expected-constraints": [
+        {
+          "id": "oscal-by-component-uuid-index",
+          "location": "$['system-security-plan']['control-implementation']['implemented-requirements'][0]['by-components'][0]['links'][0]"
+        }
+      ],
+      "expected-requests": [
+        "https://example.org/l/ssp.json"
+      ],
+      "requirements": [
+        "CNS-028.02"
+      ],
+      "notes": "The provided-by link names a uuid that neither the plan nor the leveraged SSP holds. The operation returns one failure of oscal-by-component-uuid-index, at the link (CNS-028)."
+    },
+    {
+      "id": "check-remote-constraints/no-document-link",
+      "operation": "check-remote-constraints",
+      "input": "documents/resolution/ssp-remote-no-link.json",
+      "resolver": {},
+      "strict": false,
+      "expected-constraints": [
+        {
+          "id": "oscal-by-component-uuid-index",
+          "location": "$['system-security-plan']['control-implementation']['implemented-requirements'][0]['by-components'][0]['links'][0]"
+        }
+      ],
+      "expected-requests": [],
+      "requirements": [
+        "CNS-028.03"
+      ],
+      "notes": "The plan has no leveraged authorization, so the index is complete. The provided-by link names a uuid that no by-component holds, and the operation returns one failure and does not call the resolver (CNS-028). The parse operation gives no failure for the same input."
+    },
+    {
+      "id": "check-remote-constraints/local-key-and-remote-key",
+      "operation": "check-remote-constraints",
+      "input": "documents/resolution/ssp-remote-local-key.json",
+      "resolver": {
+        "https://example.org/l/ssp.json": {
+          "input": "documents/resolution/ssp-leveraged-local-key.json"
+        }
+      },
+      "strict": false,
+      "expected-constraints": [],
+      "expected-requests": [
+        "https://example.org/l/ssp.json"
+      ],
+      "requirements": [
+        "CNS-029.01"
+      ],
+      "notes": "A by-component of the plan and a by-component of the leveraged SSP have the same uuid. The remote node adds its key and gives no failure, also for the key that the local node holds (CNS-029)."
+    },
+    {
+      "id": "check-remote-constraints/leveraged-with-document-link",
+      "operation": "check-remote-constraints",
+      "input": "documents/resolution/ssp-remote-satisfied.json",
+      "resolver": {
+        "https://example.org/l/ssp.json": {
+          "input": "documents/resolution/ssp-leveraged-with-link.json"
+        }
+      },
+      "strict": false,
+      "expected-constraints": [],
+      "expected-requests": [
+        "https://example.org/l/ssp.json"
+      ],
+      "requirements": [
+        "CNS-029.02"
+      ],
+      "notes": "The leveraged SSP has a leveraged authorization with a link that has the rel system-security-plan. The operation does not read the document links of a target, so the resolver gets the href of the plan only (CNS-029)."
+    },
+    {
+      "id": "check-remote-constraints/not-found",
+      "operation": "check-remote-constraints",
+      "input": "documents/resolution/ssp-remote-satisfied.json",
+      "resolver": {
+        "https://example.org/l/ssp.json": {
+          "category": "not-found"
+        }
+      },
+      "strict": false,
+      "expected-constraints": [],
+      "expected-requests": [
+        "https://example.org/l/ssp.json"
+      ],
+      "requirements": [
+        "CNS-030.01"
+      ],
+      "notes": "The resolver reports not-found for the leveraged SSP, and the strict flag is not set. The index stays partial, so the operation gives no failure for the uuid that the plan does not hold (CNS-030)."
+    },
+    {
+      "id": "check-remote-constraints/not-found-strict",
+      "operation": "check-remote-constraints",
+      "input": "documents/resolution/ssp-remote-satisfied.json",
+      "resolver": {
+        "https://example.org/l/ssp.json": {
+          "category": "not-found"
+        }
+      },
+      "strict": true,
+      "expected-category": "not-found",
+      "expected-requests": [
+        "https://example.org/l/ssp.json"
+      ],
+      "requirements": [
+        "CNS-030.02"
+      ],
+      "notes": "The input of check-remote-constraints/not-found with the strict flag set. The operation reports the not-found category (CNS-030)."
+    },
+    {
+      "id": "check-remote-constraints/document-type-mismatch-strict",
+      "operation": "check-remote-constraints",
+      "input": "documents/resolution/ssp-remote-satisfied.json",
+      "resolver": {
+        "https://example.org/l/ssp.json": {
+          "input": "documents/valid/catalog.json"
+        }
+      },
+      "strict": true,
+      "expected-category": "document-type-mismatch",
+      "expected-requests": [
+        "https://example.org/l/ssp.json"
+      ],
+      "requirements": [
+        "CNS-030.03"
+      ],
+      "notes": "The resolver gives a catalog for the leveraged SSP. The type that the doc() call names is a system security plan, so the strict operation reports the document-type mismatch category (CNS-030, REF-015)."
+    },
+    {
+      "id": "check-remote-constraints/relative-base-uri",
+      "operation": "check-remote-constraints",
+      "input": "documents/resolution/ssp-remote-satisfied.json",
+      "base-uri": "p/ssp.json",
+      "resolver": {
+        "https://example.org/l/ssp.json": {
+          "input": "documents/resolution/ssp-leveraged-remote-key.json"
+        }
+      },
+      "strict": false,
+      "expected-category": "reference-error",
+      "expected-requests": [],
+      "requirements": [
+        "CNS-030.04"
+      ],
+      "notes": "The base URI p/ssp.json has no scheme, so REF-002 rejects it. The operation reports the reference-error category, also with the strict flag unset, and does not call the resolver (CNS-030)."
+    },
+    {
+      "id": "check-remote-constraints/two-links-one-not-found",
+      "operation": "check-remote-constraints",
+      "input": "documents/resolution/ssp-remote-two-links.json",
+      "resolver": {
+        "https://example.org/l/ssp.json": {
+          "input": "documents/resolution/ssp-leveraged-remote-key.json"
+        },
+        "https://example.org/m/ssp.json": {
+          "category": "not-found"
+        }
+      },
+      "strict": false,
+      "expected-constraints": [],
+      "expected-requests": [
+        "https://example.org/l/ssp.json",
+        "https://example.org/m/ssp.json"
+      ],
+      "requirements": [
+        "CNS-030.05"
+      ],
+      "notes": "The plan has two document links. The first resolves and the second does not. The index lacks the keys of the second document, so the operation gives no failure for a uuid that no resolved document holds (CNS-030)."
+    },
+    {
+      "id": "check-remote-constraints/two-links-not-found-strict",
+      "operation": "check-remote-constraints",
+      "input": "documents/resolution/ssp-remote-two-links.json",
+      "resolver": {
+        "https://example.org/l/ssp.json": {
+          "category": "not-found"
+        },
+        "https://example.org/m/ssp.json": {
+          "category": "read-error"
+        }
+      },
+      "strict": true,
+      "expected-category": "not-found",
+      "requirements": [
+        "CNS-030.06"
+      ],
+      "notes": "Neither of the two document links resolves, and the strict flag is set. The operation reports the category of the first link in the order of locations, not-found (CNS-030, CNS-026)."
+    },
+    {
       "id": "parse/constraint/oscal-assessment-objective-types",
       "operation": "parse",
       "input": "documents/invalid/constraints/oscal-assessment-objective-types.json",

@@ -89,7 +89,7 @@ cite. The groups run in order.
 
 ## 5. Corpus fixtures
 
-- [ ] 5.1 Add hand-written documents to `corpus/1.2.3/documents/resolution/` that meet the schema:
+- [x] 5.1 Add hand-written documents to `corpus/1.2.3/documents/resolution/` that meet the schema:
       1. A system security plan with a leveraged authorization link and `provided-by` links that
          name the keys of the scenarios of [CNS-028].
       2. A leveraged SSP with a `by-component` for the key of [CNS-028.01], a `by-component` with
@@ -98,13 +98,13 @@ cite. The groups run in order.
       3. A system security plan with no leveraged authorization ([CNS-028.03]).
 
       Verify `npm run corpus:check` fails only because the files have no case.
-- [ ] 5.2 Add one case for each scenario of [CNS-028], [CNS-029] and [CNS-030]. Each case cites the
+- [x] 5.2 Add one case for each scenario of [CNS-028], [CNS-029] and [CNS-030]. Each case cites the
       scenarios that it tests, and its `notes` name the rule. Cases for [CNS-030.01] and
       [CNS-030.02] use the same input with the strict flag unset and set. [CNS-030.05] and
       [CNS-030.06] use a plan with two document links. Verify
       `npm run corpus:check` passes, and that each new scenario identifier is in the
       `requirements` of a case.
-- [ ] 5.3 Commit group 5 with `#175` in the message, and state that `npm run check` passed. Verify
+- [x] 5.3 Commit group 5 with `#175` in the message, and state that `npm run check` passed. Verify
       `npm run check` passes before the commit.
 
 ## 6. Sync
