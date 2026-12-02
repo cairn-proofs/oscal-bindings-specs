@@ -116,7 +116,7 @@ cite. The groups run in order.
       `openspec/spec-ids.yaml`, and run `npm run requirements:write` and
       `npm run coverage:write`. Verify `npm run spec-ids` and `npm run coverage:check` pass, and
       that each synced requirement is 500 characters or fewer after the sync.
-- [ ] 6.2 Archive the change in the same pull request, after the required review. Verify
+- [x] 6.2 Archive the change in the same pull request, after the required review. Verify
       `npm run check` passes and `openspec list` shows no active change.
 
 ## Workflow follow-up
