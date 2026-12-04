@@ -92,7 +92,7 @@ this.
 - [ ] 5.1 Change `AGENTS.md`, `README.md` and `CONTRIBUTING.md` as decision 8 of `design.md` states.
   In `AGENTS.md`, add `evaluator/`, `evaluator:write` and the order of regeneration to the table and
   the notes. Check that `grep -n "runtime code"` in these files finds only the reworded rule.
-- [ ] 5.2 Sync the deltas into `openspec/specs/` by hand. Place each new requirement so that it
+- [x] 5.2 Sync the deltas into `openspec/specs/` by hand. Place each new requirement so that it
   cites only requirements above it. Add the `by-design` or `gap` entries that
   `openspec/scenario-checks.yaml` needs. Update `openspec/spec-ids.yaml` (`STO` next 77, `SRF` next
   21). Run `npm run requirements:write` and `npm run coverage:write`. Check `npm run spec-ids`

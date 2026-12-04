@@ -4721,6 +4721,36 @@
       ]
     },
     {
+      "capability": "binding-surface",
+      "id": "SRF-020.01",
+      "self-test": [
+        {
+          "script": "scripts/traceability.ts",
+          "test": "SRF-020.01 a record that names the copy of the evaluator passes"
+        }
+      ]
+    },
+    {
+      "capability": "binding-surface",
+      "id": "SRF-020.02",
+      "self-test": [
+        {
+          "script": "scripts/traceability.ts",
+          "test": "SRF-020.02 a member evaluator without a path fails the JSON Schema"
+        }
+      ]
+    },
+    {
+      "capability": "binding-surface",
+      "id": "SRF-020.03",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "SRF-020.03 a copy that differs from the pinned directory makes the record invalid"
+        }
+      ]
+    },
+    {
       "by-design": "A reviewer decides the kind of each change, and no store script can observe the decision.",
       "capability": "contract-store",
       "id": "STO-001.01"
@@ -6622,6 +6652,220 @@
         {
           "script": "scripts/formal-check.ts",
           "test": "STO-071.02: the scan runs before the skip"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-072.01",
+      "self-test": [
+        {
+          "script": "scripts/build-archive.ts",
+          "test": "STO-072.01 the spec artifact holds one evaluator directory for each language"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-072.02",
+      "self-test": [
+        {
+          "script": "scripts/evaluator.ts",
+          "test": "STO-072.02: a JavaScript copy at another path loads and gives the failures of a corpus case"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-072.03",
+      "self-test": [
+        {
+          "script": "scripts/evaluator.ts",
+          "test": "STO-072.03: a Python copy at another path loads and gives the failures of a corpus case"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-072.04",
+      "self-test": [
+        {
+          "script": "scripts/evaluator.ts",
+          "test": "STO-072.04: a Go copy at the path of docs/evaluator.md in a module builds and passes go vet"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-073.01",
+      "self-test": [
+        {
+          "script": "scripts/evaluator.ts",
+          "test": "STO-073.01: an edit of one file of evaluator/python/ fails the comparison and names the file"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-073.02",
+      "self-test": [
+        {
+          "script": "scripts/evaluator.ts",
+          "test": "STO-073.02: a change of the Dafny source without a new generation fails the comparison"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-073.03",
+      "self-test": [
+        {
+          "script": "scripts/evaluator.ts",
+          "test": "STO-073.03: a new file in evaluator/go/ fails the comparison and names the file"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-074.01",
+      "self-test": [
+        {
+          "script": "scripts/check-evaluator-corpus.ts",
+          "test": "STO-074.01: a copy of the JavaScript evaluator that moves a failure fails the check"
+        },
+        {
+          "script": "scripts/check-evaluator-corpus.ts",
+          "test": "STO-074.01: a failure at another location fails and names the case and the language"
+        },
+        {
+          "script": "scripts/check-evaluator-corpus.ts",
+          "test": "STO-074.01: a failure for a valid document fails and names the document"
+        },
+        {
+          "script": "scripts/check-evaluator-corpus.ts",
+          "test": "STO-074.01: a failure with another identifier at the same location fails"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-074.02",
+      "self-test": [
+        {
+          "script": "scripts/check-evaluator-corpus.ts",
+          "test": "STO-074.02: an evaluator that gives the expected failures reports no failure"
+        },
+        {
+          "script": "scripts/check-evaluator-corpus.ts",
+          "test": "STO-074.02: the JavaScript copy of evaluator/ gives the expected failures for each input"
+        },
+        {
+          "script": "scripts/check-evaluator-corpus.ts",
+          "test": "STO-074.02: the set holds the failing cases and the valid documents"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-074.03",
+      "self-test": [
+        {
+          "script": "scripts/check-evaluator-corpus.ts",
+          "test": "STO-074.03: a runner that runs an unknown input fails"
+        },
+        {
+          "script": "scripts/check-evaluator-corpus.ts",
+          "test": "STO-074.03: a runner that runs one input twice fails"
+        },
+        {
+          "script": "scripts/check-evaluator-corpus.ts",
+          "test": "STO-074.03: a runner that skips one input fails and names the language and the input"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-075.01",
+      "self-test": [
+        {
+          "script": "scripts/check-evaluator-large.ts",
+          "test": "STO-075.01: an evaluator that gives no time fails"
+        },
+        {
+          "script": "scripts/check-evaluator-large.ts",
+          "test": "STO-075.01: an evaluator that takes less than the limit passes and reports its times"
+        },
+        {
+          "script": "scripts/check-evaluator-large.ts",
+          "test": "STO-075.01: an evaluator that takes more than the limit fails and names the language and the size"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-075.02",
+      "self-test": [
+        {
+          "script": "scripts/check-evaluator-large.ts",
+          "test": "STO-075.02: an evaluator that gives a failure that is not planted fails"
+        },
+        {
+          "script": "scripts/check-evaluator-large.ts",
+          "test": "STO-075.02: an evaluator that misses a planted failure fails and names the language and the size"
+        },
+        {
+          "script": "scripts/check-evaluator-large.ts",
+          "test": "STO-075.02: the document plants failures"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-076.01",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-076.01 an identical copy of the evaluator passes"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-076.02",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-076.02 an edited file in a subdirectory fails and names the file"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-076.03",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-076.03 an extra file fails and names the file"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-076.04",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-076.04 a record without the member checks no copy"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-076.05",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-076.05 a path outside the repository fails and names the path"
         }
       ]
     },
