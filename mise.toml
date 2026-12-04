@@ -3,3 +3,5 @@
 # mise.lock records the checksum of each tool. CI installs from the lockfile (mise-action adds --locked).
 node = "26.13.0"
 "npm:@fission-ai/openspec" = "2.0"
+# The Dafny verifier for formal/ (npm run formal:check). The release holds its own .NET runtime and its Z3 builds.
+"github:dafny-lang/dafny" = "4.11.0"

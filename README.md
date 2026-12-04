@@ -65,8 +65,9 @@ it (see [Verify a release](#verify-a-release)).
    implements, and the share of corpus cases that it passes.
 7. `scripts/`: the contract store tooling.
 8. `formal/`: a pilot of a verified checker, written in Dafny, for the `allowed-values` constraint kind. It is not part of
-   the contract, `npm run check`, CI, or the archive. [formal/REPORT.md](formal/REPORT.md) gives the setup, the results
-   and the steps to reproduce them.
+   the contract or the archive. `npm run formal:check` verifies the proofs and runs the checker on the corpus, and
+   `npm run check` and CI run it. [formal/REPORT.md](formal/REPORT.md) gives the results and the steps to reproduce
+   them.
 
 ## Use the contract store
 
@@ -121,7 +122,7 @@ reads this list.
 [CONTRIBUTING.md](CONTRIBUTING.md) describes how to change a requirement and how a binding adds or promotes an
 operation.
 
-[mise](https://mise.jdx.dev) pins Node and the OpenSpec CLI. `package-lock.json` pins the npm dependencies.
+[mise](https://mise.jdx.dev) pins Node, the OpenSpec CLI and the Dafny verifier. `package-lock.json` pins the npm dependencies.
 
 1. `mise install`
 2. `npm ci`
@@ -169,7 +170,12 @@ wall time of a parallel run.
     [CONTRIBUTING.md](CONTRIBUTING.md#change-a-requirement).
 15. `npm run shipped:check` and its self-test. It fails when a Markdown or JSON file of the archive cites a requirement
     of a capability that the contract store implements, or links to or names the path of its spec.
-16. `openspec validate --all --strict`.
+16. The formal checks, `npm run formal:self-test` and `npm run formal:check`. The check scans `formal/dafny/` for
+    `assume`, `{:axiom}`, `{:verify false}` and `{:extern`, verifies every Dafny file with the pinned Dafny, and runs the
+    compiled checker on the corpus. CI fails when `dafny` is missing. On another machine without `dafny`, the check
+    skips the verification and the checker run, and says so. The scan runs everywhere. `formal/harness/run.py` stays a
+    manual check.
+17. `openspec validate --all --strict`.
 
 To change a canonical name, edit `manifest/<release>/overrides.json`, run `npm run names:write`, and commit both
 files.

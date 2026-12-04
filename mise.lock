@@ -2,6 +2,21 @@
 
 lockfile_version = 2
 
+[[tools."github:dafny-lang/dafny"]]
+version = "4.11.0"
+backend = "github:dafny-lang/dafny"
+specifiers = ["4.11.0"]
+
+[tools."github:dafny-lang/dafny"."platforms.linux-x64"]
+checksum = "sha256:a46a9ff7cdd720f7955854c78e95df13f4cfe6b80691b05f8654fe19e8267179"
+url = "https://github.com/dafny-lang/dafny/releases/download/v4.11.0/dafny-4.11.0-x64-ubuntu-22.04.zip"
+url_api = "https://api.github.com/repos/dafny-lang/dafny/releases/assets/286103254"
+
+[tools."github:dafny-lang/dafny"."platforms.macos-arm64"]
+checksum = "sha256:c90c75e7d5db9c6ccbb7127840dfe43f0ac938b039a7ebed146d8ead383a572f"
+url = "https://github.com/dafny-lang/dafny/releases/download/v4.11.0/dafny-4.11.0-arm64-macos-13.zip"
+url_api = "https://api.github.com/repos/dafny-lang/dafny/releases/assets/286103257"
+
 [[tools.node]]
 version = "26.13.0"
 backend = "core:node"

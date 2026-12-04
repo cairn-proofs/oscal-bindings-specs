@@ -52,7 +52,8 @@ python3 -I harness/run.py --out build/results-py.json
 
 ## 1. Setup
 
-Everything worked first time.
+Everything worked first time. The table is the setup of the pilot. `mise.toml` and `mise install` replace it: they
+install Dafny 4.11.0, which holds its own .NET runtime and its Z3 builds.
 
 | Tool | Version | Command |
 |---|---|---|
