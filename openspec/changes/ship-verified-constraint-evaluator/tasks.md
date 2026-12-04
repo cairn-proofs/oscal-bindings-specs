@@ -75,7 +75,7 @@ this.
 
 - [x] 4.1 Add `evaluator` to `CONTENTS` in `scripts/build-archive.ts`, with an archive self-test for
   `STO-072.01`. Check `npm run archive:self-test` passes after you commit the files.
-- [ ] 4.2 Add the optional member `evaluator` (`language`, `path`) to
+- [x] 4.2 Add the optional member `evaluator` (`language`, `path`) to
   `openspec/traceability.schema.json`. `language` is one of the three directory names. Add
   self-tests that start with `SRF-020.01` and `SRF-020.02` to `scripts/traceability.ts`. Check
   `npm run traceability:self-test` passes.
