@@ -454,6 +454,17 @@ The time at 10 MB is 2.14 times (JavaScript) and 2.01 times (Python) the time at
 KB in Python on small documents. That is about 255 s for 10 MB if it had stayed linear. Its time grew faster than
 linear above those sizes.
 
+Time follows the number of values in a document, not its size in bytes. A document with many small objects takes longer
+for each megabyte than the document above, which holds long prose. The table gives the time of `Api.Check` in Python
+for a catalog of one group, in which each control has an identifier, a title and one prop (Python 3.14, one machine):
+
+| Controls | Size of the compact JSON | Python |
+|---|---|---|
+| 10,000 | 0.8 MB | 5.5 s |
+| 20,000 | 1.6 MB | 11.6 s |
+| 40,000 | 3.3 MB | 23.5 s |
+| 80,000 | 6.7 MB | 47.6 s |
+
 ### 9.4 Proof stability
 
 The proofs verify with the Z3 of the Dafny release (4.12.1) and with the pinned 4.14.1, in about 28 s. Three rules kept
