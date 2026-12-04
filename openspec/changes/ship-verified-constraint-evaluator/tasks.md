@@ -31,7 +31,7 @@ this.
 
 ## 2. Generation of the evaluator
 
-- [ ] 2.1 Pin Go 1.27.4, `goimports` 0.53.0 and Python 3.14 in `mise.toml`, and update `mise.lock`.
+- [x] 2.1 Pin Go 1.27.4, `goimports` 0.53.0 and Python 3.14 in `mise.toml`, and update `mise.lock`.
   Check
   `mise install --locked node "npm:@fission-ai/openspec" go "go:golang.org/x/tools/cmd/goimports" python`
   succeeds and CI installs them.
