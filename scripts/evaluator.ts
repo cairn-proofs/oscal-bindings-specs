@@ -28,6 +28,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { Z3_BUILD, realDafnyHome } from "./formal-check.js";
 
 export const SOURCE = "formal/dafny";
 export const EVALUATOR_DIR = "evaluator";
@@ -224,6 +225,8 @@ export interface Options {
   /** Prove the source before the translation. */
   verify: boolean;
   run: Runner;
+  /** The Z3 build for the proof. The default is the pinned build in the Dafny install, as for `formal:check`. */
+  solver?: string;
 }
 
 /** One translation of the source for the three languages. */
@@ -246,11 +249,22 @@ function translateOnce(o: Options, scratch: string, bignumber: { code: Buffer; l
   return new Map([...result].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
 }
 
+/** The pinned Z3 build of the Dafny install, the one that `formal:check` uses. A proof can need that build to finish in 30 s. */
+function pinnedSolver(): string {
+  const home = realDafnyHome();
+  const z3 = home === undefined ? undefined : path.join(home, "z3", "bin", Z3_BUILD);
+  if (z3 === undefined || !fs.existsSync(z3)) throw new Error(`The Z3 build ${Z3_BUILD} is not at ${z3 ?? "any Dafny install"} (z3/bin/ of the Dafny install).`);
+  return z3;
+}
+
 /** The files of `evaluator/`. It proves the source when `verify` is set, and it translates twice and compares. */
 export function generate(o: Options): Files {
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "evaluator-"));
   try {
-    if (o.verify) must(o.run, "dafny verify of the source", "dafny", ["verify", "--unicode-char=true", "--verify-included-files", path.resolve(o.source, "Api.dfy")]);
+    if (o.verify) {
+      const solver = o.solver ?? pinnedSolver();
+      must(o.run, "dafny verify of the source", "dafny", ["verify", "--unicode-char=true", ...(solver === undefined ? [] : ["--solver-path", solver]), "--verify-included-files", path.resolve(o.source, "Api.dfy")]);
+    }
     const bignumber = readBignumber(o.run, scratch);
     const first = translateOnce(o, scratch, bignumber);
     const second = translateOnce(o, scratch, bignumber);
@@ -394,7 +408,7 @@ function selfTest(): number {
       const calls: string[] = [];
       const run: Runner = (command, args) => (calls.push(`${command} ${args[0]}`), command === "dafny" && args[0] === "verify" ? { status: 4, out: "1 error" } : { status: 0, out: "" });
       try {
-        generate({ source: SOURCE, verify: true, run });
+        generate({ source: SOURCE, verify: true, run, solver: "z3" });
         return "the generation went on";
       } catch (error) {
         return (/dafny verify/.test((error as Error).message) && calls.length === 1) || `${(error as Error).message} ${calls.join(",")}`;

@@ -19,6 +19,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 
 /** The file name of the Z3 build in `z3/bin/` of the Dafny install (D2 of the check-formal-in-ci change). */
 export const Z3_BUILD = "z3-4.14.1";
@@ -194,7 +195,7 @@ function onPath(name: string, env: Record<string, string | undefined> = process.
  * The install directory of Dafny: `mise where` when mise is on the PATH, else the directory of the real path of the
  * `dafny` command. The path of a mise shim is not the install directory.
  */
-function realDafnyHome(): string | undefined {
+export function realDafnyHome(): string | undefined {
   if (onPath("mise")) {
     const r = spawnSync("mise", ["where", "github:dafny-lang/dafny"], { encoding: "utf8" });
     const dir = r.status === 0 ? r.stdout.trim() : "";
@@ -391,10 +392,13 @@ function selfTest(): number {
   return failed ? 1 : 0;
 }
 
-if (process.argv.includes("--self-test")) {
-  process.exit(selfTest());
-} else {
-  const outcome = formalCheck(realHost);
-  for (const line of outcome.lines) (outcome.code === 0 ? console.log : console.error)(line);
-  process.exit(outcome.code);
+// scripts/evaluator.ts imports Z3_BUILD and realDafnyHome, so the run starts only when this file is the entry point.
+if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  if (process.argv.includes("--self-test")) {
+    process.exit(selfTest());
+  } else {
+    const outcome = formalCheck(realHost);
+    for (const line of outcome.lines) (outcome.code === 0 ? console.log : console.error)(line);
+    process.exit(outcome.code);
+  }
 }
