@@ -17,7 +17,7 @@ concurrency:
 permissions:
   contents: read
 jobs:
-  build:
+  checks:
     runs-on: ubuntu-latest
     # A bound on every step, including the names generator and the git-based release checks.
     timeout-minutes: 15
@@ -69,7 +69,7 @@ jobs:
           name: spec-artifact
           path: dist/
           if-no-files-found: error
-  # The two slowest groups of steps run as jobs of their own, on their own runners. `build` runs the other steps.
+  # The two slowest groups of steps run as jobs of their own, on their own runners. `checks` runs the other steps.
   formal:
     runs-on: ubuntu-latest
     # The Dafny proofs (npm run formal:check). They need no git history.
@@ -102,8 +102,24 @@ jobs:
         run: npm ci
       - name: Check
         run: npm run check:parallel -- --group large
+  # The one required status check of the main ruleset is `build`. It passes only when `checks`, `formal` and `large` pass.
+  # `if: always()` is needed: a job whose `needs` failed is skipped, and a skipped required check does not block a merge.
+  build:
+    needs: [checks, formal, large]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require the three jobs
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Results: $RESULTS"
+          for result in $RESULTS; do
+            [ "$result" = success ] || { echo "::error::A job of the check did not pass."; exit 1; }
+          done
   draft-release:
-    needs: [build, formal, large]
+    needs: build
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
