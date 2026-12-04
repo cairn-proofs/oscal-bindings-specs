@@ -25,6 +25,8 @@
     "evaluator:write": "tsx scripts/evaluator.ts --write",
     "evaluator:check": "tsx scripts/evaluator.ts --check",
     "evaluator:self-test": "tsx scripts/evaluator.ts --self-test",
+    "evaluator:corpus:check": "tsx scripts/check-evaluator-corpus.ts",
+    "evaluator:corpus:self-test": "tsx scripts/check-evaluator-corpus.ts --self-test",
     "formal:check": "tsx scripts/formal-check.ts",
     "formal:self-test": "tsx scripts/formal-check.ts --self-test",
     "reference:self-test": "tsx scripts/constraint-reference.ts --self-test",

@@ -55,7 +55,7 @@ this.
 
 ## 3. Corpus and large-document checks
 
-- [ ] 3.1 Add the test programs of the three languages. They are store tooling and are not in the
+- [x] 3.1 Add the test programs of the three languages. They are store tooling and are not in the
   archive. Each program reads the corpus cases and prints failures as identifier and location. Add
   `scripts/check-evaluator-corpus.ts`, which runs them on the set of [STO-074] and compares them
   with the expected failures of the corpus. Add the npm script `evaluator:corpus:self-test` with

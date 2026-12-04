@@ -1,0 +1,225 @@
+// Test program of the Go evaluator (STO-074). It is store tooling and is not in the archive.
+// The checker copies this file to cmd/corpus/ of a scratch module with the module path of the Go binding. The module
+// holds a copy of evaluator/go/ at internal/evaluator.
+// Usage: corpus MANIFEST WORK
+//
+//	MANIFEST  manifest/<release>/constraints.json
+//	WORK      a JSON list of { id, input }, where input is the path of a JSON document
+//
+// For each work item it prints one JSON line, { id, failures: [{ id, location }] }. The location is an RFC 9535
+// Normalized Path. A failure of an entry without an identifier has the identifier "<null-id>".
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"strings"
+
+	api "github.com/cairn-proofs/oscal-bindings-go/internal/evaluator/Api"
+	parser "github.com/cairn-proofs/oscal-bindings-go/internal/evaluator/Parser"
+	spec "github.com/cairn-proofs/oscal-bindings-go/internal/evaluator/Spec"
+	_dafny "github.com/cairn-proofs/oscal-bindings-go/internal/evaluator/dafny"
+)
+
+func str(s string) _dafny.Sequence { return _dafny.UnicodeSeqOfUtf8Bytes(s) }
+
+func strs(list []string) _dafny.Sequence {
+	items := make([]interface{}, len(list))
+	for i, s := range list {
+		items[i] = str(s)
+	}
+	return _dafny.SeqOf(items...)
+}
+
+func fromStr(seq _dafny.Sequence) string { return _dafny.SequenceVerbatimString(seq, false) }
+
+// value reads one JSON value and keeps the order of the members and the text of a number.
+func value(dec *json.Decoder) (spec.Json, error) {
+	tok, err := dec.Token()
+	if err != nil {
+		return spec.Json{}, err
+	}
+	switch t := tok.(type) {
+	case nil:
+		return spec.Companion_Json_.Create_JNull_(), nil
+	case bool:
+		return spec.Companion_Json_.Create_JBool_(t), nil
+	case json.Number:
+		return spec.Companion_Json_.Create_JNum_(str(t.String())), nil
+	case string:
+		return spec.Companion_Json_.Create_JStr_(str(t)), nil
+	case json.Delim:
+		var items []interface{}
+		for dec.More() {
+			if t == '{' {
+				keyTok, err := dec.Token()
+				if err != nil {
+					return spec.Json{}, err
+				}
+				v, err := value(dec)
+				if err != nil {
+					return spec.Json{}, err
+				}
+				items = append(items, spec.Companion_Member_.Create_Member_(str(keyTok.(string)), v))
+			} else {
+				v, err := value(dec)
+				if err != nil {
+					return spec.Json{}, err
+				}
+				items = append(items, v)
+			}
+		}
+		if _, err := dec.Token(); err != nil {
+			return spec.Json{}, err
+		}
+		if t == '{' {
+			return spec.Companion_Json_.Create_JObj_(_dafny.SeqOf(items...)), nil
+		}
+		return spec.Companion_Json_.Create_JArr_(_dafny.SeqOf(items...)), nil
+	}
+	return spec.Json{}, fmt.Errorf("unexpected token %v", tok)
+}
+
+func normalizedName(name string) string {
+	var b strings.Builder
+	for _, c := range name {
+		switch {
+		case c == '\b':
+			b.WriteString(`\b`)
+		case c == '\f':
+			b.WriteString(`\f`)
+		case c == '\n':
+			b.WriteString(`\n`)
+		case c == '\r':
+			b.WriteString(`\r`)
+		case c == '\t':
+			b.WriteString(`\t`)
+		case c == '\'':
+			b.WriteString(`\'`)
+		case c == '\\':
+			b.WriteString(`\\`)
+		case c < 0x20:
+			fmt.Fprintf(&b, `\u%04x`, c)
+		default:
+			b.WriteRune(c)
+		}
+	}
+	return b.String()
+}
+
+func normalizedPath(path _dafny.Sequence) string {
+	out := "$"
+	for it := _dafny.Iterate(path); ; {
+		s, ok := it()
+		if !ok {
+			return out
+		}
+		seg := s.(spec.Seg)
+		if seg.Is_SKey() {
+			out += "['" + normalizedName(fromStr(seg.Dtor_k())) + "']"
+		} else {
+			out += "[" + seg.Dtor_i().String() + "]"
+		}
+	}
+}
+
+type entryJSON struct {
+	ID         *string                     `json:"id"`
+	Kind       string                      `json:"kind"`
+	Context    struct{ Document []string } `json:"context"`
+	Target     []string                    `json:"target"`
+	Values     []string                    `json:"values"`
+	AllowOther bool                        `json:"allow-other"`
+}
+
+type failure struct {
+	ID       string `json:"id"`
+	Location string `json:"location"`
+}
+
+type result struct {
+	ID       string    `json:"id"`
+	Failures []failure `json:"failures"`
+}
+
+func main() {
+	if len(os.Args) != 3 {
+		fmt.Fprintln(os.Stderr, "usage: corpus MANIFEST WORK")
+		os.Exit(2)
+	}
+	var manifest struct{ Entries []entryJSON }
+	read(os.Args[1], &manifest)
+	var work []struct{ ID, Input string }
+	read(os.Args[2], &work)
+
+	var entries []interface{}
+	for _, e := range manifest.Entries {
+		if e.Kind != "allowed-values" {
+			continue
+		}
+		id := spec.Companion_Option_.Create_None_()
+		if e.ID != nil {
+			id = spec.Companion_Option_.Create_Some_(str(*e.ID))
+		}
+		r := parser.Companion_Default___.BuildEntry(id, strs(e.Context.Document), strs(e.Target), strs(e.Values), e.AllowOther)
+		ok, isOk := r.Get_().(parser.Result_Ok)
+		if !isOk {
+			fmt.Fprintf(os.Stderr, "entry: %s\n", fromStr(r.Get_().(parser.Result_Err).Msg))
+			os.Exit(1)
+		}
+		entries = append(entries, ok.Value)
+	}
+	entrySeq := _dafny.SeqOf(entries...)
+
+	out := json.NewEncoder(os.Stdout)
+	for _, w := range work {
+		text, err := os.ReadFile(w.Input)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		dec := json.NewDecoder(bytes.NewReader(text))
+		dec.UseNumber()
+		doc, err := value(dec)
+		if err == nil {
+			if _, extra := dec.Token(); extra != io.EOF {
+				err = fmt.Errorf("data after the document")
+			}
+		}
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "%s: %v\n", w.Input, err)
+			os.Exit(1)
+		}
+		res := result{ID: w.ID, Failures: []failure{}}
+		for it := _dafny.Iterate(api.Companion_Default___.Check(entrySeq, doc)); ; {
+			f, ok := it()
+			if !ok {
+				break
+			}
+			fl := f.(spec.Failure)
+			id := "<null-id>"
+			if o := fl.Dtor_id(); o.Is_Some() {
+				id = fromStr(o.Dtor_v().(_dafny.Sequence))
+			}
+			res.Failures = append(res.Failures, failure{ID: id, Location: normalizedPath(fl.Dtor_location())})
+		}
+		if err := out.Encode(res); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+	}
+}
+
+func read(file string, into interface{}) {
+	text, err := os.ReadFile(file)
+	if err == nil {
+		err = json.Unmarshal(text, into)
+	}
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "%s: %v\n", file, err)
+		os.Exit(1)
+	}
+}
