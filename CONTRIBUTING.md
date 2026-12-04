@@ -55,6 +55,9 @@ When a binding needs an operation that the contract does not define:
 2. If the operation does not meet a condition of [SRF-002], open an issue in this repo first. The binding adds the
    operation only after a contract requirement defines it.
 
+The contract store ships one implementation, the verified constraint evaluator in `evaluator/`. A binding does not edit
+it. To change it, change `formal/dafny/` and run `npm run evaluator:write` in this repo.
+
 ## Promote a binding-local operation
 
 A second binding can need an operation that another binding declared binding-local. Then promote the operation to the

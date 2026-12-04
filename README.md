@@ -29,7 +29,8 @@ This repo fixes this by holding the rules once, in a form that does not depend o
 3. **A shared set of test documents** with the expected result for each. A library passes when it gives these results.
 4. **A copy of the official NIST schema**, unchanged, so everyone works from the same source.
 
-The repo holds no software that reads or writes OSCAL. The libraries that do (see
+The repo holds no library that reads or writes OSCAL. It ships one piece of software: the verified evaluator of the
+`allowed-values` constraint kind, in `evaluator/`. The libraries that read and write OSCAL (see
 [Known implementations](#known-implementations)) follow this contract and prove it by passing the test documents.
 Releases are numbered and signed, so a library can name the exact version of the rules it follows and anyone can check
 it (see [Verify a release](#verify-a-release)).
@@ -64,8 +65,11 @@ it (see [Verify a release](#verify-a-release)).
    [README sticker for bindings](docs/sticker.md): one badge that shows the pin, the share of requirements that the binding
    implements, and the share of corpus cases that it passes.
 7. `scripts/`: the contract store tooling.
-8. `formal/`: a pilot of a verified checker, written in Dafny, for the `allowed-values` constraint kind. It is not part of
-   the contract or the archive. `npm run formal:check` verifies the proofs and runs the checker on the corpus, and
+8. `evaluator/`: the verified evaluator of the `allowed-values` constraint kind, as translated output in `javascript/`,
+   `python/` and `go/`. It is generated from `formal/dafny/` by `npm run evaluator:write`, and it is in the archive. A
+   binding copies one directory without change. [docs/evaluator.md](docs/evaluator.md) states the API and the layout.
+9. `formal/`: a pilot of a verified checker, written in Dafny, for the `allowed-values` constraint kind. It is not part of
+   the contract or the archive, and it is the source of `evaluator/`. `npm run formal:check` verifies the proofs and runs the checker on the corpus, and
    `npm run check` and CI run it. [formal/REPORT.md](formal/REPORT.md) gives the results and the steps to reproduce
    them.
 
