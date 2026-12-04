@@ -383,6 +383,7 @@ new `npm run evaluator:write` and a new proof run.
 ## Generation and checks
 
 1. `npm run evaluator:write` proves the source, translates it and writes `evaluator/`.
-2. `npm run evaluator:check` generates the files again and compares them with `evaluator/`. It
-   fails on a file that differs, is missing or is extra.
+2. `npm run evaluator:check` translates the source again and compares the files with `evaluator/`. It
+   fails on a file that differs, is missing or is extra. It does not prove the source again.
+   `npm run formal:check` proves it, and the contract store checks run both.
 3. `npm run evaluator:self-test` runs the scenarios of the generation.

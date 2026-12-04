@@ -2,7 +2,8 @@
  * Generates and checks the shipped constraint evaluator, `evaluator/<language>/` for `javascript`, `python` and `go`
  * (STO-072, STO-073). The source is the Dafny checker in formal/dafny/ (`Api.Check`). The generation has four steps:
  *
- * 1. `dafny verify` proves the source. The generation stops when Dafny does not prove it.
+ * 1. `dafny verify` proves the source. The generation stops when Dafny does not prove it. Only `--write` runs this
+ *    step. `--check` leaves the proof to `npm run formal:check`, which proves the same source in the same run.
  * 2. `dafny translate` writes the translation for `js`, `py` and `go`, with `--unicode-char=true` and
  *    `--include-runtime`. Dafny and Z3 are the versions in mise.toml.
  * 3. The edits of decision 2 of the change ship-verified-constraint-evaluator make each directory self-contained:
@@ -18,7 +19,7 @@
  *    and no path.
  *
  *   npm run evaluator:write       generate evaluator/ and replace the files in it
- *   npm run evaluator:check       generate in memory and compare with evaluator/. A different, missing or extra file
+ *   npm run evaluator:check       translate in memory, with no proof, and compare with evaluator/. A different, missing or extra file
  *                                 fails the check and the check names it.
  *   npm run evaluator:self-test   run the scenarios of STO-072 and STO-073
  *
@@ -455,7 +456,7 @@ function main(argv: string[]): number {
     return 2;
   }
   try {
-    const files = generate({ source: SOURCE, verify: true, run: realRunner });
+    const files = generate({ source: SOURCE, verify: write, run: realRunner });
     if (write) {
       writeTree(files);
       console.log(`evaluator: wrote ${files.size} files to ${EVALUATOR_DIR}/`);
