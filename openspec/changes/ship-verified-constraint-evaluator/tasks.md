@@ -35,13 +35,13 @@ this.
   Check
   `mise install --locked node "npm:@fission-ai/openspec" go "go:golang.org/x/tools/cmd/goimports" python`
   succeeds and CI installs them.
-- [ ] 2.2 Add `scripts/evaluator.ts` with `--write` and `--check`, and the npm scripts
+- [x] 2.2 Add `scripts/evaluator.ts` with `--write` and `--check`, and the npm scripts
   `evaluator:write`, `evaluator:check` and `evaluator:self-test`. It proves the source with Dafny
   and translates it for `js`, `py` and `go`. It uses the versions that #143 pins and
   `--unicode-char=true`. It applies the edits of decision 2 of `design.md`. It writes
   `evaluator/javascript/`, `evaluator/python/` and `evaluator/go/`. Check `npm run evaluator:write`
   twice gives no difference in `git status`.
-- [ ] 2.3 Add self-tests with names that start with `STO-072.02`, `STO-072.03`, `STO-072.04`,
+- [x] 2.3 Add self-tests with names that start with `STO-072.02`, `STO-072.03`, `STO-072.04`,
   `STO-073.01`, `STO-073.02` and `STO-073.03`. They run one corpus case through the JavaScript and
   Python copies at another path. They build the Go copy at the path of `docs/evaluator.md` in a
   scratch module. They edit a shipped file. They change the source without a new generation. They
