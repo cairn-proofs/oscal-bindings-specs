@@ -137,9 +137,10 @@ runs the same steps at the same time, and CI runs it on each pull request. It re
 `package.json`, so the list exists in one place. A step that fails stops the start of new steps, and the output of the
 failed step is the first thing that the run prints. `npm run check:parallel -- --jobs <n>` limits the steps that run at
 once, and `npm run check:parallel:self-test` runs its self-test. `npm run evaluator:large:check` measures time against a
-limit, so a parallel run starts it alone, after the other steps pass. CI runs three groups as three jobs: `--group main` (all
-other steps), `--group formal` (`npm run formal:check`) and `--group large` (`npm run evaluator:large:check`). The longest
-group sets the wall time of CI.
+limit, so a parallel run starts it alone, after the other steps pass. CI runs three groups as three jobs: `--group contract-checks`
+(all other steps), `--group dafny-proofs` (`npm run formal:check`) and `--group evaluator-time-limit`
+(`npm run evaluator:large:check`). The longest group sets the wall time of CI. The job `build` passes only
+when the three jobs pass, and the main ruleset requires it.
 
 1. The TypeScript typecheck.
 2. The identifier checker and its self-test.

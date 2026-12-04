@@ -14,7 +14,7 @@
  *
  *   npm run check:parallel                  run each step of the check script
  *   npm run check:parallel -- --jobs 4      limit the steps that run at once
- *   npm run check:parallel -- --group main  run one group of steps: `main` (all other steps), `formal` or `large`
+ *   npm run check:parallel -- --group dafny-proofs  run one group of steps: `contract-checks` (all other steps), `dafny-proofs` or `evaluator-time-limit`
  *   npm run check:parallel:self-test        run the self-test
  */
 import { spawn } from "node:child_process";
@@ -34,17 +34,17 @@ export type Exec = (step: string) => Promise<StepResult>;
 /** The steps that run alone after the other steps. Each one is a time measurement that load can fail. */
 export const EXCLUSIVE = ["evaluator:large:check"];
 
-/** The groups that CI runs as separate jobs. `main` is every other step of the check script. */
+/** The groups that CI runs as separate jobs. `contract-checks` is every other step of the check script. */
 export const GROUPS: Record<string, string[]> = {
-  formal: ["formal:check"],
-  large: EXCLUSIVE,
+  "dafny-proofs": ["formal:check"],
+  "evaluator-time-limit": EXCLUSIVE,
 };
 
-/** The steps of a group, in the order of the check script. The group `main` holds the steps that no other group holds. */
+/** The steps of a group, in the order of the check script. The group `contract-checks` holds the steps that no other group holds. */
 export function groupSteps(steps: string[], group: string): string[] {
-  if (group !== "main" && GROUPS[group] === undefined) throw new Error(`The group "${group}" is not main, ${Object.keys(GROUPS).join(" or ")}.`);
+  if (group !== "contract-checks" && GROUPS[group] === undefined) throw new Error(`The group "${group}" is not contract-checks, ${Object.keys(GROUPS).join(" or ")}.`);
   const named = Object.values(GROUPS).flat();
-  return steps.filter((step) => (group === "main" ? !named.includes(step) : GROUPS[group].includes(step)));
+  return steps.filter((step) => (group === "contract-checks" ? !named.includes(step) : GROUPS[group].includes(step)));
 }
 
 const STEP = /^npm run ([\w:-]+)$/;
@@ -198,13 +198,13 @@ async function selfTest(): Promise<number> {
     }],
     ["each step of the check script is in exactly one group", async () => {
       const list = parseSteps(fs.readFileSync("package.json", "utf8"));
-      const groups = ["main", ...Object.keys(GROUPS)];
+      const groups = ["contract-checks", ...Object.keys(GROUPS)];
       const counts = list.map((step) => groups.filter((g) => groupSteps(list, g).includes(step)).length);
       const empty = groups.filter((g) => groupSteps(list, g).length === 0);
       return (counts.every((n) => n === 1) && empty.length === 0) || JSON.stringify({ counts, empty });
     }],
     ["a group keeps the order of the check script, and an unknown group is an error", async () => {
-      const ordered = groupSteps(["x", "formal:check", "y", "evaluator:large:check"], "main").join("") === "xy";
+      const ordered = groupSteps(["x", "formal:check", "y", "evaluator:large:check"], "contract-checks").join("") === "xy";
       try {
         groupSteps(["x"], "other");
         return false;

@@ -17,7 +17,7 @@ concurrency:
 permissions:
   contents: read
 jobs:
-  checks:
+  contract-checks:
     runs-on: ubuntu-latest
     # A bound on every step, including the names generator and the git-based release checks.
     timeout-minutes: 15
@@ -56,7 +56,7 @@ jobs:
       - name: Check
         env:
           SPEC_IDS_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || (startsWith(github.ref, 'refs/tags/') && 'HEAD') || github.event.before || 'HEAD' }}
-        run: npm run check:parallel -- --group main
+        run: npm run check:parallel -- --group contract-checks
       - name: Build the spec artifact
         if: startsWith(github.ref, 'refs/tags/v')
         env:
@@ -69,8 +69,8 @@ jobs:
           name: spec-artifact
           path: dist/
           if-no-files-found: error
-  # The two slowest groups of steps run as jobs of their own, on their own runners. `checks` runs the other steps.
-  formal:
+  # The two slowest groups of steps run as jobs of their own, on their own runners. `contract-checks` runs the other steps.
+  dafny-proofs:
     runs-on: ubuntu-latest
     # The Dafny proofs (npm run formal:check). They need no git history.
     timeout-minutes: 15
@@ -85,8 +85,8 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Check
-        run: npm run check:parallel -- --group formal
-  large:
+        run: npm run check:parallel -- --group dafny-proofs
+  evaluator-time-limit:
     runs-on: ubuntu-latest
     # The large-document time check of STO-075. It measures time against a limit, so it runs on a runner that no other step shares.
     timeout-minutes: 15
@@ -101,11 +101,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Check
-        run: npm run check:parallel -- --group large
-  # The one required status check of the main ruleset is `build`. It passes only when `checks`, `formal` and `large` pass.
+        run: npm run check:parallel -- --group evaluator-time-limit
+  # The one required status check of the main ruleset is `build`. It passes only when `contract-checks`, `dafny-proofs` and `evaluator-time-limit` pass.
   # `if: always()` is needed: a job whose `needs` failed is skipped, and a skipped required check does not block a merge.
   build:
-    needs: [checks, formal, large]
+    needs: [contract-checks, dafny-proofs, evaluator-time-limit]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
