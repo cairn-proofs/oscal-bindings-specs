@@ -44,6 +44,9 @@ spec. Do not cite a requirement that the contract store implements.
    optionally the result of the corpus [SRF-019]. `pin` is the only place that holds the pin of this binding. The
    workflow `pin-move-check.yml` compares `pin.sha256` with the hashes that each release publishes.
 5. This binding keeps its expected conformance failures in its own repository [VER-007].
+6. This binding can run the evaluator that the pinned archive ships in `evaluator/<language>/`. It then keeps the files
+   of its copy with no change, and gives the `language` and the `path` of the copy in the member `evaluator` of the
+   record. On each pin move, copy the directory again. Do not edit a file of the copy.
 
 ## Where a change goes
 

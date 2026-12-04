@@ -260,6 +260,20 @@ on a failure, 2 on a usage error, and 0 otherwise.
 3. The options \`--write --results <file>\` also rewrite \`corpus\`. The file is a JSON object with the arrays \`failed\` and
    \`expected\` of case identifiers of the corpus of the archive. Any runner can write it. \`cases\` is the number of
    cases of that corpus.
+4. When the record has the member \`evaluator\`, the checker compares the directory that \`path\` names with
+   \`evaluator/<language>/\` of the archive. It fails in these cases: the directory is outside the repository, the
+   directory does not exist, a file differs, a file is missing, or a file is not in the archive.
+
+## Use the evaluator
+
+The archive holds a verified evaluator for the \`allowed-values\` constraints in \`evaluator/javascript/\`,
+\`evaluator/python/\` and \`evaluator/go/\`. A binding can use one of them. \`docs/evaluator.md\` of the archive gives
+the API and the path for each language. To use it:
+
+1. Copy the directory of one language from the archive, with no change, to a path in the binding repository.
+2. Add the member \`evaluator\` to the record. \`language\` is \`javascript\`, \`python\` or \`go\`. \`path\` is the
+   path of the copy, relative to the root of the repository.
+3. On each pin move, copy the directory again. The checker fails when a file of the copy differs from the archive.
 
 ## Packages in the bundle
 
@@ -517,6 +531,52 @@ async function selfTest(): Promise<number> {
         }),
       );
       return (r.status === 1 && r.stderr.includes("[record-duplicate]")) || `exit ${r.status}: ${r.stderr}`;
+    });
+
+    const withEvaluator = (name: string, evaluatorPath: string, mutate: (copy: string) => void = () => {}) =>
+      fixture(name, (dir) => {
+        const copy = path.resolve(dir, evaluatorPath);
+        if (!path.relative(dir, copy).startsWith("..")) {
+          fs.cpSync(path.join(root, "evaluator/go"), copy, { recursive: true });
+          mutate(copy);
+        }
+        const file = path.join(dir, "openspec/traceability.json");
+        const record = JSON.parse(fs.readFileSync(file, "utf8"));
+        record.evaluator = { language: "go", path: evaluatorPath };
+        fs.writeFileSync(file, JSON.stringify(record, null, 2) + "\n");
+      });
+    const subfile = "dafny/dafny.go";
+    await test("STO-076.01 an identical copy of the evaluator passes", () => {
+      const r = run(withEvaluator("evaluator-same", "internal/evaluator"));
+      return (r.status === 0 && !r.stderr.includes("[evaluator]")) || `exit ${r.status}: ${r.stderr}`;
+    });
+    await test("STO-076.02 an edited file in a subdirectory fails and names the file", () => {
+      const r = run(withEvaluator("evaluator-edited", "internal/evaluator", (copy) => fs.appendFileSync(path.join(copy, subfile), "// edit\n")));
+      return (r.status === 1 && r.stderr.includes("[evaluator]") && r.stderr.includes(`internal/evaluator/${subfile}`)) || `exit ${r.status}: ${r.stderr}`;
+    });
+    await test("STO-076.03 an extra file fails and names the file", () => {
+      const r = run(withEvaluator("evaluator-extra", "internal/evaluator", (copy) => fs.writeFileSync(path.join(copy, "extra.go"), "package x\n")));
+      return (r.status === 1 && r.stderr.includes("[evaluator]") && r.stderr.includes("internal/evaluator/extra.go")) || `exit ${r.status}: ${r.stderr}`;
+    });
+    await test("STO-076.04 a record without the member checks no copy", () => {
+      const r = run(fixture("evaluator-none"));
+      return (r.status === 0 && !r.stderr.includes("[evaluator]")) || `exit ${r.status}: ${r.stderr}`;
+    });
+    await test("STO-076.05 a path outside the repository fails and names the path", () => {
+      const r = run(withEvaluator("evaluator-outside", "../evaluator"));
+      return (r.status === 1 && r.stderr.includes("[evaluator] ../evaluator")) || `exit ${r.status}: ${r.stderr}`;
+    });
+    await test("STO-076: a missing file and a missing directory fail and name the path", () => {
+      const missing = run(withEvaluator("evaluator-missing-file", "internal/evaluator", (copy) => fs.rmSync(path.join(copy, subfile))));
+      const none = run(withEvaluator("evaluator-missing-dir", "internal/other", (copy) => fs.rmSync(copy, { recursive: true })));
+      return (
+        (missing.status === 1 && missing.stderr.includes(`internal/evaluator/${subfile} is missing`) && none.status === 1 && none.stderr.includes("[evaluator] internal/other")) ||
+        `missing ${missing.status}: ${missing.stderr}; none ${none.status}: ${none.stderr}`
+      );
+    });
+    await test("SRF-020.03 a copy that differs from the pinned directory makes the record invalid", () => {
+      const r = run(withEvaluator("evaluator-differs", "internal/evaluator", (copy) => fs.appendFileSync(path.join(copy, "Api/Api.go"), "// edit\n")));
+      return (r.status === 1 && r.stderr.includes("[evaluator] internal/evaluator/Api/Api.go differs")) || `exit ${r.status}: ${r.stderr}`;
     });
 
     const readRecord = (dir: string) => JSON.parse(fs.readFileSync(path.join(dir, "openspec/traceability.json"), "utf8"));

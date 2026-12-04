@@ -79,11 +79,11 @@ this.
   `openspec/traceability.schema.json`. `language` is one of the three directory names. Add
   self-tests that start with `SRF-020.01` and `SRF-020.02` to `scripts/traceability.ts`. Check
   `npm run traceability:self-test` passes.
-- [ ] 4.3 Add the comparison of [STO-076] to `scripts/binding-check.ts`. Add self-tests that start
+- [x] 4.3 Add the comparison of [STO-076] to `scripts/binding-check.ts`. Add self-tests that start
   with `STO-076.01` to `STO-076.05`, with the edited file in a subdirectory for `STO-076.02`, and a
   test for `SRF-020.03`. Run `npm run templates:write`. Check `npm run templates:check` and
   `npm run check:parallel:self-test` pass.
-- [ ] 4.4 Update `templates/binding/AGENTS.md` and `generateReadme` in `scripts/templates.ts` for
+- [x] 4.4 Update `templates/binding/AGENTS.md` and `generateReadme` in `scripts/templates.ts` for
   the member `evaluator`. Run `npm run templates:write`. Check `npm run templates:check` passes and
   `templates/binding/README.md` holds the new text.
 

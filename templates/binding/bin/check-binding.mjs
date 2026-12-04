@@ -15170,6 +15170,20 @@ function selfTest2() {
     { rule: "record-local", needle: "PRS-101 uses a prefix of the contract store" }
   );
   scenario("record-schema: an empty record passes", record(), null);
+  scenario(
+    "SRF-020.01 a record that names the copy of the evaluator passes",
+    make([], { evaluator: { language: "go", path: "internal/evaluator" } }),
+    null
+  );
+  scenario("SRF-020.02 a member evaluator without a path fails the JSON Schema", make([], { evaluator: { language: "go" } }), {
+    rule: "record-schema",
+    needle: "/evaluator"
+  });
+  scenario(
+    "SRF-020: a member evaluator with another language fails the JSON Schema",
+    make([], { evaluator: { language: "java", path: "internal/evaluator" } }),
+    { rule: "record-schema", needle: "/evaluator/language" }
+  );
   console.log("\n## requirement statuses");
   {
     const all = checkRecord(valid, schema, index, files, contractStorePrefixes, cases, version);
@@ -15297,6 +15311,42 @@ function corpusCases(store, version) {
     return void 0;
   }
 }
+function listFiles(dir, prefix = "") {
+  const out = [];
+  for (const entry of fs4.readdirSync(path4.join(dir, prefix), { withFileTypes: true })) {
+    const rel = prefix === "" ? entry.name : `${prefix}/${entry.name}`;
+    if (entry.isDirectory()) out.push(...listFiles(dir, rel));
+    else out.push(rel);
+  }
+  return out.sort();
+}
+function checkEvaluator(record, store, cwd) {
+  const member = record?.evaluator;
+  if (member === null || typeof member !== "object" || typeof member.language !== "string" || typeof member.path !== "string") return [];
+  if (!["javascript", "python", "go"].includes(member.language)) return [];
+  const root = path4.resolve(cwd);
+  const copy = path4.resolve(root, member.path);
+  const inside = path4.relative(root, copy);
+  if (member.path === "" || inside === "" || inside.startsWith("..") || path4.isAbsolute(inside)) {
+    return [`[evaluator] ${member.path} is not a directory inside the repository of the binding (SRF-020)`];
+  }
+  if (!fs4.existsSync(copy) || !fs4.statSync(copy).isDirectory()) return [`[evaluator] ${member.path} does not exist or is not a directory (SRF-020)`];
+  const pinnedDir = path4.join(store, "evaluator", member.language);
+  if (!fs4.existsSync(pinnedDir)) return [`[evaluator] the pinned spec artifact has no evaluator/${member.language}/ (SRF-020)`];
+  const own2 = listFiles(copy);
+  const pinned = listFiles(pinnedDir);
+  const failures = [];
+  for (const file of pinned) {
+    if (!own2.includes(file)) failures.push(`[evaluator] ${member.path}/${file} is missing. The pinned evaluator/${member.language}/ has it (SRF-020)`);
+    else if (!fs4.readFileSync(path4.join(copy, file)).equals(fs4.readFileSync(path4.join(pinnedDir, file)))) {
+      failures.push(`[evaluator] ${member.path}/${file} differs from evaluator/${member.language}/${file} of the pinned spec artifact (SRF-020)`);
+    }
+  }
+  for (const file of own2) {
+    if (!pinned.includes(file)) failures.push(`[evaluator] ${member.path}/${file} is not in the pinned evaluator/${member.language}/ (SRF-020)`);
+  }
+  return failures;
+}
 function derive(record, cases, version, results) {
   const next = { ...record };
   if (results) next.corpus = { cases: cases.length, failed: results.failed, expected: results.expected };
@@ -15385,6 +15435,7 @@ function main(argv, cwd) {
           }
         }
         failures.push(...checkRecord(record, schema, index, files, prefixes, cases, version));
+        failures.push(...checkEvaluator(record, store, cwd));
       }
     }
   }
