@@ -97,7 +97,7 @@ this.
   `openspec/scenario-checks.yaml` needs. Update `openspec/spec-ids.yaml` (`STO` next 77, `SRF` next
   21). Run `npm run requirements:write` and `npm run coverage:write`. Check `npm run spec-ids`
   passes.
-- [ ] 5.3 Set `VERSION` to the next minor version. Check `npm run version:check` passes.
+- [x] 5.3 Set `VERSION` to the next minor version. Check `npm run version:check` passes.
 - [ ] 5.4 Archive the change with
   `openspec archive ship-verified-constraint-evaluator --yes --skip-specs`. Check `npm run check`
   passes, with the pinned `openspec`, and tick this task in the archived `tasks.md`.
