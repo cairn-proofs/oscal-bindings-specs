@@ -1,0 +1,88 @@
+"""Test program of the Python evaluator (STO-074). It is store tooling and is not in the archive.
+Usage: python3 -I run.py LIB MANIFEST WORK
+  LIB       the directory of a copy of evaluator/python/, imported by its directory name
+  MANIFEST  manifest/<release>/constraints.json
+  WORK      a JSON list of { id, input }, where input is the path of a JSON document
+For each work item it prints one JSON line, { id, failures: [{ id, location }], ms }, where ms is the time of
+`Api.Check` alone, in milliseconds. The location is an RFC 9535
+Normalized Path. A failure of an entry without an identifier has the identifier "<null-id>"."""
+import importlib, json, os, sys, time
+
+sys.setrecursionlimit(10000)
+lib, manifest_file, work_file = (os.path.abspath(p) for p in sys.argv[1:4])
+sys.path.insert(0, os.path.dirname(lib))
+_dafny, Spec, Parser, Api = (importlib.import_module(os.path.basename(lib) + "." + m) for m in ("_dafny", "Spec", "Parser", "Api"))
+
+
+def S(s):
+    return _dafny.SeqWithoutIsStrInference(map(_dafny.CodePoint, s))
+
+
+def seq_of(xs):
+    return _dafny.Seq(list(xs))
+
+
+def to_json(v):
+    if v is None:
+        return Spec.Json_JNull()
+    if isinstance(v, bool):
+        return Spec.Json_JBool(v)
+    if isinstance(v, (int, float)):
+        return Spec.Json_JNum(S(repr(v)))
+    if isinstance(v, str):
+        return Spec.Json_JStr(S(v))
+    if isinstance(v, list):
+        return Spec.Json_JArr(seq_of(to_json(x) for x in v))
+    return Spec.Json_JObj(seq_of(Spec.Member_Member(S(k), to_json(x)) for k, x in v.items()))
+
+
+def from_str(seq):
+    return "".join(seq)
+
+
+SHORT_ESCAPES = {"\b": "\\b", "\f": "\\f", "\n": "\\n", "\r": "\\r", "\t": "\\t", "'": "\\'", "\\": "\\\\"}
+
+
+def normalized_name(name):
+    out = []
+    for c in name:
+        if c in SHORT_ESCAPES:
+            out.append(SHORT_ESCAPES[c])
+        elif ord(c) < 0x20:
+            out.append("\\u%04x" % ord(c))
+        else:
+            out.append(c)
+    return "".join(out)
+
+
+def normalized_path(path):
+    out = "$"
+    for seg in path:
+        out += "['%s']" % normalized_name(from_str(seg.k)) if seg.is_SKey else "[%d]" % seg.i
+    return out
+
+
+def load(p):
+    with open(p, encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+entries = []
+for e in load(manifest_file)["entries"]:
+    if e["kind"] != "allowed-values":
+        continue
+    opt = Spec.Option_None() if e["id"] is None else Spec.Option_Some(S(e["id"]))
+    r = Parser.default__.BuildEntry(opt, seq_of(S(q) for q in e["context"]["document"]), seq_of(S(q) for q in e["target"]),
+                                    seq_of(S(v) for v in e["values"]), e["allow-other"])
+    if not r.is_Ok:
+        raise RuntimeError(f"entry {e['id']}: {from_str(r.msg)}")
+    entries.append(r.value)
+entry_seq = seq_of(entries)
+
+for w in load(work_file):
+    doc = to_json(load(w["input"]))
+    start = time.perf_counter()
+    fails = Api.default__.Check(entry_seq, doc)
+    ms = (time.perf_counter() - start) * 1000
+    failures = [{"id": from_str(f.id_.v) if f.id_.is_Some else "<null-id>", "location": normalized_path(f.location)} for f in fails]
+    print(json.dumps({"id": w["id"], "failures": failures, "ms": ms}))

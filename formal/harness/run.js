@@ -2,6 +2,7 @@
 // compares the allowed-values failures with the expected ones. A failure is a pair of the `id` of its entry and
 // its location as an RFC 9535 Normalized Path (CNS-017, CNS-024). Pairs compare as multisets.
 // Usage: node harness/run.js [--out build/results-js.json]
+//        node harness/run.js --doc FILE   run the checker on one JSON document, print its failures and its time
 "use strict";
 const fs = require("fs");
 const path = require("path");
@@ -13,7 +14,12 @@ const CORPUS = path.join(ROOT, "corpus/1.2.3");
 
 // ---- adapters: JS values to Dafny values ------------------------------------------------------------------
 const S = (str) => _dafny.Seq.UnicodeFromString(str);
-const seqOf = (arr) => _dafny.Seq.of(...arr); // fine for the sizes of the corpus
+// Push one by one: spreading a large array into `Seq.of(...)` overflows the stack for documents of megabytes.
+const seqOf = (arr) => {
+  const s = _dafny.Seq.of();
+  for (const x of arr) s.push(x);
+  return s;
+};
 const toJson = (v) => {
   if (v === null) return Spec.Json.create_JNull();
   switch (typeof v) {
@@ -71,6 +77,19 @@ const manifest = JSON.parse(fs.readFileSync(MANIFEST, "utf8"));
 const { entries, meta } = buildEntries(manifest);
 const avIds = new Set(meta.map((e) => e.id).filter((x) => x !== null));
 const t1 = process.hrtime.bigint();
+
+// One document from a path: print the failures (`id TAB location`) and the time of the check, and stop (task 1.3).
+const docIndex = process.argv.indexOf("--doc");
+if (docIndex >= 0) {
+  const file = process.argv[docIndex + 1];
+  if (!file) throw new Error("--doc needs a path");
+  const doc = toJson(JSON.parse(fs.readFileSync(file, "utf8")));
+  const ts = process.hrtime.bigint();
+  const fails = Api.__default.Check(entries, doc);
+  const ms = Number(process.hrtime.bigint() - ts) / 1e6;
+  console.log(JSON.stringify({ language: "js", file, ms, failures: failurePairs(fails).sort() }));
+  process.exit(0);
+}
 
 const cases = JSON.parse(fs.readFileSync(path.join(CORPUS, "cases.json"), "utf8")).cases;
 const work = [];

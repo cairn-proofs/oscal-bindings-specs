@@ -45,7 +45,7 @@ prefixes:
     implemented-by: binding
   SRF:
     capability: binding-surface
-    next: 20
+    next: 21
     implemented-by: binding
   GEN:
     capability: generated-models
@@ -53,7 +53,7 @@ prefixes:
     implemented-by: binding
   STO:
     capability: contract-store
-    next: 72
+    next: 77
     implemented-by: contract-store
   YML:
     capability: yaml-documents
@@ -486,3 +486,7 @@ retired:
     reason: >-
       The rule applies to a binding, so the scenario moved to the generated-models capability.
     replaced_by: GEN-005.01
+  - id: STO-071
+    reason: >-
+      Each machine that runs the contract store checks needs the pinned tools, so a missing Dafny toolchain needs no
+      rule of its own.

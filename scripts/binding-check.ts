@@ -44,6 +44,55 @@ function corpusCases(store: string, version: string): string[] | undefined {
   }
 }
 
+/** The paths of the files under `dir`, at any depth, relative to `dir` and with `/` as separator, in sorted order. */
+function listFiles(dir: string, prefix = ""): string[] {
+  const out: string[] = [];
+  for (const entry of fs.readdirSync(path.join(dir, prefix), { withFileTypes: true })) {
+    const rel = prefix === "" ? entry.name : `${prefix}/${entry.name}`;
+    if (entry.isDirectory()) out.push(...listFiles(dir, rel));
+    else out.push(rel);
+  }
+  return out.sort();
+}
+
+/** Whether `dir` is a directory below `root`, from the two paths alone. */
+function below(root: string, dir: string): boolean {
+  const rel = path.relative(root, dir);
+  return rel !== "" && rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
+}
+
+/**
+ * The failures of the member `evaluator` of `record` (STO-076, SRF-020). A record with no such member, or with a member of
+ * the wrong shape, gets none here: the record schema names a wrong shape.
+ */
+function checkEvaluator(record: unknown, store: string, cwd: string): string[] {
+  const member = (record as { evaluator?: { language?: unknown; path?: unknown } } | null)?.evaluator;
+  if (member === null || typeof member !== "object" || typeof member.language !== "string" || typeof member.path !== "string") return [];
+  if (!["javascript", "python", "go"].includes(member.language)) return [];
+  const root = path.resolve(cwd);
+  const copy = path.resolve(root, member.path);
+  const outside = [`[evaluator] ${member.path} is not a directory inside the repository of the binding (SRF-020)`];
+  if (member.path === "" || !below(root, copy)) return outside;
+  if (!fs.existsSync(copy) || !fs.statSync(copy).isDirectory()) return [`[evaluator] ${member.path} does not exist or is not a directory (SRF-020)`];
+  // A symbolic link on the path can lead out of the repository.
+  if (!below(fs.realpathSync(root), fs.realpathSync(copy))) return outside;
+  const pinnedDir = path.join(store, "evaluator", member.language);
+  if (!fs.existsSync(pinnedDir)) return [`[evaluator] the pinned spec artifact has no evaluator/${member.language}/ (SRF-020)`];
+  const own = listFiles(copy);
+  const pinned = listFiles(pinnedDir);
+  const failures: string[] = [];
+  for (const file of pinned) {
+    if (!own.includes(file)) failures.push(`[evaluator] ${member.path}/${file} is missing. The pinned evaluator/${member.language}/ has it (SRF-020)`);
+    else if (!fs.readFileSync(path.join(copy, file)).equals(fs.readFileSync(path.join(pinnedDir, file)))) {
+      failures.push(`[evaluator] ${member.path}/${file} differs from evaluator/${member.language}/${file} of the pinned spec artifact (SRF-020)`);
+    }
+  }
+  for (const file of own) {
+    if (!pinned.includes(file)) failures.push(`[evaluator] ${member.path}/${file} is not in the pinned evaluator/${member.language}/ (SRF-020)`);
+  }
+  return failures;
+}
+
 /** `record` with `badge`, and with `corpus` when `results` is given, rewritten (STO-063). */
 function derive(record: Record<string, unknown>, cases: string[], version: string, results?: { failed: string[]; expected: string[] }) {
   const next: Record<string, unknown> = { ...record };
@@ -143,6 +192,7 @@ export function main(argv: string[], cwd: string): number {
           }
         }
         failures.push(...checkRecord(record, schema, index, files, prefixes, cases, version));
+        failures.push(...checkEvaluator(record, store, cwd));
       }
     }
   }

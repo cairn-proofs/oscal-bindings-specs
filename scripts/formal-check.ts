@@ -1,10 +1,9 @@
 /**
- * Checks the Dafny specification and checker of formal/ (STO-070, STO-071). The check runs four steps in this order:
+ * Checks the Dafny specification and checker of formal/ (STO-070). The check runs four steps in this order:
  *
  * 1. The scan: a Dafny file of formal/dafny/ must not hold `assume`, `{:axiom}`, `{:verify false}` or an `{:extern`
  *    attribute. The scan ignores comments and string literals. It needs no toolchain and runs on every machine.
- * 2. The tool test: the `dafny` command must be on the PATH. When it is missing, the check fails if the environment
- *    variable `CI` has a value. Otherwise the check reports the skip of steps 3 and 4 and passes.
+ * 2. The tool test: the check fails when the `dafny` command is not on the PATH.
  * 3. `formal/build.sh`: verifies every Dafny file and translates the checker. `Z3` holds the Z3 build of the Dafny
  *    install that Z3_BUILD names.
  * 4. `formal/harness/run.js`: runs the compiled checker on the corpus, and exits with 1 when an `allowed-values` failure
@@ -13,12 +12,13 @@
  * The Dafny version is in mise.toml. The Z3 builds come with the Dafny release.
  *
  *   npm run formal:check       run the four steps
- *   npm run formal:self-test   run the scenarios of STO-070 and STO-071 with no Dafny
+ *   npm run formal:self-test   run the scenarios of STO-070 with no Dafny
  */
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 
 /** The file name of the Z3 build in `z3/bin/` of the Dafny install (D2 of the check-formal-in-ci change). */
 export const Z3_BUILD = "z3-4.14.1";
@@ -124,8 +124,6 @@ export function unverifiedFiles(buildScript: string, files: DafnyFile[]): string
 // ---- the run ----------------------------------------------------------------------------------------------
 
 export interface Host {
-  /** The environment variables. */
-  env: Record<string, string | undefined>;
   /** The Dafny files of formal/dafny/. */
   dafnyFiles(): DafnyFile[];
   /** Whether a command is on the PATH. */
@@ -151,11 +149,7 @@ export function formalCheck(host: Host): Outcome {
   if (found.length) return fail(...found);
   lines.push(`formal: scan ok (${host.dafnyFiles().length} Dafny files)`);
 
-  if (!host.hasCommand("dafny")) {
-    if ((host.env.CI ?? "") !== "") return fail(`formal: the dafny command is not on the PATH. CI needs it. ${INSTALL_HINT}`);
-    lines.push(`formal: skipped the verification and the checker run, because the dafny command is not on the PATH. ${INSTALL_HINT}`);
-    return { code: 0, lines };
-  }
+  if (!host.hasCommand("dafny")) return fail(`formal: the dafny command is not on the PATH. ${INSTALL_HINT}`);
 
   const home = host.dafnyHome();
   const z3 = home === undefined ? undefined : path.join(home, "z3", "bin", Z3_BUILD);
@@ -194,7 +188,7 @@ function onPath(name: string, env: Record<string, string | undefined> = process.
  * The install directory of Dafny: `mise where` when mise is on the PATH, else the directory of the real path of the
  * `dafny` command. The path of a mise shim is not the install directory.
  */
-function realDafnyHome(): string | undefined {
+export function realDafnyHome(): string | undefined {
   if (onPath("mise")) {
     const r = spawnSync("mise", ["where", "github:dafny-lang/dafny"], { encoding: "utf8" });
     const dir = r.status === 0 ? r.stdout.trim() : "";
@@ -208,7 +202,6 @@ function realDafnyHome(): string | undefined {
 }
 
 const realHost: Host = {
-  env: process.env,
   dafnyFiles: () => listDafny(DAFNY_DIR),
   hasCommand: (name) => onPath(name),
   dafnyHome: realDafnyHome,
@@ -257,7 +250,6 @@ function selfTest(): number {
   const fakeHost = (over: Partial<Host> & { files?: DafnyFile[] } = {}) => {
     const calls: string[] = [];
     const host: Host = {
-      env: {},
       dafnyFiles: () => over.files ?? clean,
       hasCommand: (n) => n === "dafny",
       dafnyHome: () => "/opt/dafny",
@@ -333,24 +325,10 @@ function selfTest(): number {
       const out = formalCheck(host);
       return (out.code === 1 && text(out).includes("run.js failed")) || text(out);
     }],
-    ["STO-071.01: CI without dafny fails and names the tool", () => {
-      const { host, calls } = fakeHost({ env: { CI: "true" }, hasCommand: () => false });
-      const out = formalCheck(host);
-      return (out.code === 1 && /dafny command is not on the PATH/.test(text(out)) && calls.length === 0) || text(out);
-    }],
-    ["STO-071.01: an empty CI variable is not CI", () => {
-      const { host } = fakeHost({ env: { CI: "" }, hasCommand: () => false });
-      return formalCheck(host).code === 0;
-    }],
-    ["STO-071.02: a machine without dafny and without CI skips the run and says so", () => {
+    ["a machine without dafny fails and names the tool", () => {
       const { host, calls } = fakeHost({ hasCommand: () => false });
       const out = formalCheck(host);
-      return (out.code === 0 && /skipped the verification and the checker run/.test(text(out)) && calls.length === 0) || text(out);
-    }],
-    ["STO-071.02: the scan runs before the skip", () => {
-      const { host } = fakeHost({ hasCommand: () => false, files: [dafny("C.dfy", "lemma {:axiom} L() {}")] });
-      const out = formalCheck(host);
-      return (out.code === 1 && text(out).includes("C.dfy:1")) || text(out);
+      return (out.code === 1 && /dafny command is not on the PATH/.test(text(out)) && calls.length === 0) || text(out);
     }],
     ["the steps run in order, build.sh with Z3 and then the harness", () => {
       const seen: Array<{ cmd: string; z3?: string }> = [];
@@ -391,10 +369,13 @@ function selfTest(): number {
   return failed ? 1 : 0;
 }
 
-if (process.argv.includes("--self-test")) {
-  process.exit(selfTest());
-} else {
-  const outcome = formalCheck(realHost);
-  for (const line of outcome.lines) (outcome.code === 0 ? console.log : console.error)(line);
-  process.exit(outcome.code);
+// scripts/evaluator.ts imports Z3_BUILD and realDafnyHome, so the run starts only when this file is the entry point.
+if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  if (process.argv.includes("--self-test")) {
+    process.exit(selfTest());
+  } else {
+    const outcome = formalCheck(realHost);
+    for (const line of outcome.lines) (outcome.code === 0 ? console.log : console.error)(line);
+    process.exit(outcome.code);
+  }
 }

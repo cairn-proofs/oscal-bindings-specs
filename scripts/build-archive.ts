@@ -24,6 +24,7 @@ export const CONTENTS = [
   "VERSION",
   "corpus",
   "docs",
+  "evaluator",
   "manifest",
   "metaschema",
   "openspec/requirements.json",
@@ -148,6 +149,11 @@ function selfTest(): number {
   });
   test("STO-006.02: the archive of a list without metaschema holds no metaschema file", () =>
     archivePaths("HEAD", CONTENTS.filter((c) => c !== "metaschema")).every((p) => !p.startsWith("metaschema/")) && inArchive.some((p) => p.startsWith("metaschema/")));
+  test("STO-072.01 the spec artifact holds one evaluator directory for each language", () => {
+    const languages = ["javascript", "python", "go"];
+    const lacking = languages.filter((language) => !inArchive.some((p) => p.startsWith(`evaluator/${language}/`)));
+    return lacking.length === 0 || `the archive lacks evaluator/${lacking.join(", evaluator/")}. Commit the evaluator before the self-test, because it reads HEAD.`;
+  });
   test("STO-053.04 the spec artifact holds the requirement index", () => inArchive.includes("openspec/requirements.json"));
   test("STO-054.03 the spec artifact holds the traceability JSON Schema", () => inArchive.includes("openspec/traceability.schema.json"));
   test("STO-062.01 the spec artifact holds the sticker file", () => inArchive.includes("docs/sticker.md"));

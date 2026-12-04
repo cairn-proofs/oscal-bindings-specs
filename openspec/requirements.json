@@ -832,6 +832,11 @@
       "title": "The corpus result names only cases of the pinned corpus"
     },
     {
+      "id": "SRF-020",
+      "capability": "binding-surface",
+      "title": "A binding that runs the shipped evaluator keeps its files unchanged and records them"
+    },
+    {
       "id": "VER-001",
       "capability": "schema-versioning",
       "title": "Bindings are namespaced by OSCAL major version"

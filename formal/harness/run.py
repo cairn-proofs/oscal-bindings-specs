@@ -1,13 +1,22 @@
 """Python harness: loads the manifest and the document-level corpus cases, runs the compiled Dafny checker, and
 compares the allowed-values failures with the expected ones. A failure is a pair of the `id` of its entry and its
 location as an RFC 9535 Normalized Path (CNS-017, CNS-024). Pairs compare as multisets.
-Usage: python3 -I harness/run.py [--out build/results-py.json]"""
+Usage: python3 -I harness/run.py [--out build/results-py.json]
+       FORMAL_PY_LIB=DIR python3 -I harness/run.py ...   use the package in DIR (a copy of evaluator/python/)
+       python3 -I harness/run.py --doc FILE   run the checker on one JSON document, print its failures and its time"""
 import json, os, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, "../build/py/formal-py"))
 sys.setrecursionlimit(10000)
-import _dafny, Spec, Parser, Api  # noqa: E402  (the generated modules)
+if os.environ.get("FORMAL_PY_LIB"):
+    # A copy of evaluator/python/ at another path: a package, so import it by its directory name.
+    import importlib
+    _lib = os.path.abspath(os.environ["FORMAL_PY_LIB"])
+    sys.path.insert(0, os.path.dirname(_lib))
+    _dafny, Spec, Parser, Api = (importlib.import_module(os.path.basename(_lib) + "." + m) for m in ("_dafny", "Spec", "Parser", "Api"))
+else:
+    sys.path.insert(0, os.path.join(HERE, "../build/py/formal-py"))
+    import _dafny, Spec, Parser, Api  # noqa: E402  (the generated modules)
 
 ROOT = os.path.abspath(os.path.join(HERE, "../.."))
 MANIFEST = os.path.join(ROOT, "manifest/1.2.3/constraints.json")
@@ -96,6 +105,16 @@ manifest = load(MANIFEST)
 entries, meta = build_entries(manifest)
 av_ids = {e["id"] for e in meta if e["id"] is not None}
 t1 = time.perf_counter()
+
+# One document from a path: print the failures (`id TAB location`) and the time of the check, and stop (task 1.3).
+if "--doc" in sys.argv:
+    file = sys.argv[sys.argv.index("--doc") + 1]
+    doc = to_json(load(file))
+    ts = time.perf_counter()
+    fails = Api.default__.Check(entries, doc)
+    ms = (time.perf_counter() - ts) * 1000
+    print(json.dumps({"language": "py", "file": file, "ms": ms, "failures": sorted(failure_pairs(fails))}))
+    sys.exit(0)
 
 cases = load(os.path.join(CORPUS, "cases.json"))["cases"]
 work = []

@@ -1,0 +1,395 @@
+# The verified constraint evaluator
+
+The spec artifact holds one evaluator for the `allowed-values` kind. It is the translation of a
+Dafny checker. Dafny proves that the checker gives the failures that the Dafny specification
+defines. A binding copies one directory of the archive and calls one function. The binding needs no
+Dafny.
+
+## What the evaluator does
+
+The evaluator takes the `allowed-values` entries of `manifest/<release>/constraints.json` and one
+JSON document. It gives the failures of the document for those entries, as the requirements of the
+`constraint-validation` capability define them. It does not check the other kinds. It does not check
+an element. A binding checks those with its own code.
+
+## The API
+
+The function is `Api.Check`. Its Dafny signature is:
+
+```dafny
+method Check(entries: seq<Spec.Entry>, doc: Spec.Json) returns (out: seq<Spec.Failure>)
+  ensures out == Spec.Failures(entries, doc)
+```
+
+The `ensures` line is the theorem that Dafny proves. For each list of entries and each document,
+`Check` returns exactly the failures of `Spec.Failures`.
+
+The values are Dafny datatypes:
+
+1. `Spec.Json` is one of `JNull`, `JBool(b)`, `JNum(lexeme)`, `JStr(s)`, `JArr(items)` or
+   `JObj(members)`. A number keeps its text. An object keeps its members in document order, as a
+   list of `Member(key, value)`.
+2. `Spec.Entry` is the value that `Parser.BuildEntry(id, docContext, target, values, allowOther)`
+   returns. `id` is a `Spec.Option` of a string. The three lists hold the query texts and the
+   allowed values of one manifest entry. The call returns `Ok(entry)` or `Err(message)`.
+3. `Spec.Failure` has an `id` (a `Spec.Option` of the identifier of the entry) and a `location`.
+   The `location` is the list of steps from the root. A step is `SKey(k)` for a member name or
+   `SIdx(i)` for an array index.
+4. A Dafny string is a list of Unicode scalar values. The generation uses `--unicode-char=true`.
+
+The binding builds the entries once, from the manifest, and then calls `Check` for each document.
+
+## Layout and path of each language
+
+Each directory of `evaluator/` holds the translation and the runtime that it needs. A directory has
+no other dependency. The generation edits the translation so that the directory works at the path
+that this table gives. A copy changes no file.
+
+| Language | Directory of the archive | Path in the binding |
+|---|---|---|
+| JavaScript | `evaluator/javascript/` | `src/evaluator/`, or any other path |
+| Python | `evaluator/python/` | `<package>/evaluator/`, or any other path inside a package |
+| Go | `evaluator/go/` | `internal/evaluator/` in the module `github.com/cairn-proofs/oscal-bindings-go` |
+
+1. JavaScript: the directory holds CommonJS files, and a `package.json` that marks them as CommonJS,
+   so that they also load in a project of type `module`. `index.js` exports `_dafny`, `Spec`, `Impl`,
+   `Parser` and `Api`. Loading it runs no code. The directory holds `bignumber.js` (version
+   9.1.2, MIT licence, in `LICENCE.md`). The files load each other with relative paths.
+2. Python: the directory is one package. Each import is a relative import, the `_dafny` runtime
+   included. The binding imports it as a subpackage of its own package. The code recurses to the
+   depth of the document. For a deep document, the binding sets `sys.setrecursionlimit`. An import
+   writes `__pycache__` directories into the copy. Do not commit them. The pre-commit hook checks
+   the staged files only, so an untracked cache does not fail it. A run of the binding checker in the
+   working tree, such as the last step of `install.sh`, reports each cache file as extra. Remove the
+   `__pycache__` directories of the copy before such a run.
+3. Go: the directory is a tree of packages with no `go.mod`. Go ignores a `replace` directive in a
+   dependency, so the directory cannot be a module of its own. The import paths in the files are
+   `github.com/cairn-proofs/oscal-bindings-go/internal/evaluator/...`. For that reason, the path
+   in the Go binding is fixed. The `internal/` directory stops any other module from importing the
+   files.
+
+## Vendor a directory
+
+1. Pin the spec artifact of a release by its `sha256`, as the README states.
+2. Copy the directory of your language from the archive to your path. Copy all files, at all depths.
+   Do not edit a file, and do not add one.
+3. Add the member `evaluator` to your traceability record. `language` is `javascript`, `python` or
+   `go`. `path` is the directory of your copy, relative to the root of your repository.
+4. Write the adapter, as the examples show. The adapter is your code and it is outside the archive.
+5. At each pin move, copy the directory again. The binding checker compares your copy with the
+   pinned directory and fails on a file that differs, is missing or is extra.
+
+## Examples
+
+Each example reads a manifest file and a document file. It prints the identifier and the location of
+each failure. The location is the list of steps joined with `/`. A binding that reports the RFC 9535
+Normalized Path of a location writes that conversion itself.
+
+The commands run in the root of a scratch project. `$STORE` is a checkout of the contract store.
+The document `corpus/1.2.3/documents/invalid/nested-control-part-name.json` gives two failures.
+
+### JavaScript
+
+Copy the directory to `src/evaluator/` and save the program as `check.js` in the root:
+
+```javascript
+const fs = require("fs");
+const { _dafny, Spec, Parser, Api } = require("./src/evaluator");
+
+const str = (s) => _dafny.Seq.UnicodeFromString(s);
+const seq = (items) => {
+  const s = _dafny.Seq.of();
+  for (const x of items) s.push(x);
+  return s;
+};
+const member = (k, x) => Spec.Member.create_Member(str(k), toJson(x));
+const toJson = (v) => {
+  if (v === null) return Spec.Json.create_JNull();
+  if (typeof v === "boolean") return Spec.Json.create_JBool(v);
+  if (typeof v === "number") return Spec.Json.create_JNum(str(String(v)));
+  if (typeof v === "string") return Spec.Json.create_JStr(str(v));
+  if (Array.isArray(v)) return Spec.Json.create_JArr(seq(v.map(toJson)));
+  return Spec.Json.create_JObj(seq(Object.entries(v).map(([k, x]) => member(k, x))));
+};
+const text = (s) => s.toVerbatimString(false);
+
+const [manifestFile, documentFile] = process.argv.slice(2);
+const entries = [];
+for (const e of JSON.parse(fs.readFileSync(manifestFile, "utf8")).entries) {
+  if (e.kind !== "allowed-values") continue;
+  const id = e.id === null ? Spec.Option.create_None() : Spec.Option.create_Some(str(e.id));
+  const r = Parser.__default.BuildEntry(id, seq(e.context.document.map(str)),
+    seq(e.target.map(str)), seq(e.values.map(str)), e["allow-other"]);
+  if (!r.is_Ok) throw new Error(text(r.dtor_msg));
+  entries.push(r.dtor_value);
+}
+const document = toJson(JSON.parse(fs.readFileSync(documentFile, "utf8")));
+for (const f of Api.__default.Check(seq(entries), document)) {
+  const id = f.dtor_id.is_Some ? text(f.dtor_id.dtor_v) : "<no id>";
+  const steps = [...f.dtor_location].map((s) => (s.is_SKey ? text(s.dtor_k) : s.dtor_i.toString()));
+  console.log(id, steps.join("/"));
+}
+```
+
+Run it with the Node version below:
+
+```sh
+node check.js $STORE/manifest/1.2.3/constraints.json \
+  $STORE/corpus/1.2.3/documents/invalid/nested-control-part-name.json
+```
+
+### Python
+
+Copy the directory to `mypkg/evaluator/`, add an empty `mypkg/__init__.py`, and save the program as
+`check.py` in the root:
+
+```python
+import json
+import sys
+
+from mypkg.evaluator import _dafny, Spec, Parser, Api
+
+sys.setrecursionlimit(10000)  # The evaluator recurses to the depth of the document.
+
+
+def string(s):
+    return _dafny.SeqWithoutIsStrInference(map(_dafny.CodePoint, s))
+
+
+def seq(items):
+    return _dafny.Seq(list(items))
+
+
+def to_json(v):
+    if v is None:
+        return Spec.Json_JNull()
+    if isinstance(v, bool):
+        return Spec.Json_JBool(v)
+    if isinstance(v, (int, float)):
+        return Spec.Json_JNum(string(repr(v)))
+    if isinstance(v, str):
+        return Spec.Json_JStr(string(v))
+    if isinstance(v, list):
+        return Spec.Json_JArr(seq(to_json(x) for x in v))
+    return Spec.Json_JObj(seq(Spec.Member_Member(string(k), to_json(x)) for k, x in v.items()))
+
+
+manifest_file, document_file = sys.argv[1:3]
+entries = []
+with open(manifest_file, encoding="utf-8") as f:
+    manifest = json.load(f)
+for e in manifest["entries"]:
+    if e["kind"] != "allowed-values":
+        continue
+    id_ = Spec.Option_None() if e["id"] is None else Spec.Option_Some(string(e["id"]))
+    r = Parser.default__.BuildEntry(
+        id_, seq(map(string, e["context"]["document"])), seq(map(string, e["target"])),
+        seq(map(string, e["values"])), e["allow-other"])
+    if not r.is_Ok:
+        raise RuntimeError("".join(r.msg))
+    entries.append(r.value)
+with open(document_file, encoding="utf-8") as f:
+    document = to_json(json.load(f))
+for failure in Api.default__.Check(seq(entries), document):
+    steps = ["".join(s.k) if s.is_SKey else str(s.i) for s in failure.location]
+    print("".join(failure.id_.v) if failure.id_.is_Some else "<no id>", "/".join(steps))
+```
+
+Run it with the Python version below:
+
+```sh
+python check.py $STORE/manifest/1.2.3/constraints.json \
+  $STORE/corpus/1.2.3/documents/invalid/nested-control-part-name.json
+```
+
+### Go
+
+Create the module, copy the directory to `internal/evaluator/`, and save the program as
+`cmd/check/main.go`:
+
+```sh
+printf 'module github.com/cairn-proofs/oscal-bindings-go\n\ngo 1.27\n' > go.mod
+```
+
+```go
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"sort"
+	"strings"
+
+	"github.com/cairn-proofs/oscal-bindings-go/internal/evaluator/Api"
+	"github.com/cairn-proofs/oscal-bindings-go/internal/evaluator/Parser"
+	"github.com/cairn-proofs/oscal-bindings-go/internal/evaluator/Spec"
+	_dafny "github.com/cairn-proofs/oscal-bindings-go/internal/evaluator/dafny"
+)
+
+func str(s string) _dafny.Sequence { return _dafny.UnicodeSeqOfUtf8Bytes(s) }
+
+func strs(items []string) _dafny.Sequence {
+	values := make([]interface{}, len(items))
+	for i, s := range items {
+		values[i] = str(s)
+	}
+	return _dafny.SeqOf(values...)
+}
+
+// toJSON converts a value that a decoder with UseNumber gives into Spec.Json. The decoder keeps
+// the lexeme of a number. This example sorts the members of an object, because a Go map has no
+// order.
+func toJSON(v interface{}) Spec.Json {
+	switch v := v.(type) {
+	case nil:
+		return Spec.Companion_Json_.Create_JNull_()
+	case bool:
+		return Spec.Companion_Json_.Create_JBool_(v)
+	case json.Number:
+		return Spec.Companion_Json_.Create_JNum_(str(v.String()))
+	case string:
+		return Spec.Companion_Json_.Create_JStr_(str(v))
+	case []interface{}:
+		items := make([]interface{}, len(v))
+		for i, x := range v {
+			items[i] = toJSON(x)
+		}
+		return Spec.Companion_Json_.Create_JArr_(_dafny.SeqOf(items...))
+	}
+	object := v.(map[string]interface{})
+	keys := make([]string, 0, len(object))
+	for k := range object {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	members := make([]interface{}, len(keys))
+	for i, k := range keys {
+		members[i] = Spec.Companion_Member_.Create_Member_(str(k), toJSON(object[k]))
+	}
+	return Spec.Companion_Json_.Create_JObj_(_dafny.SeqOf(members...))
+}
+
+func read(file string, into interface{}) {
+	f, err := os.Open(file)
+	if err != nil {
+		panic(err)
+	}
+	defer f.Close()
+	d := json.NewDecoder(f)
+	d.UseNumber()
+	if err := d.Decode(into); err != nil {
+		panic(err)
+	}
+}
+
+func main() {
+	var manifest struct {
+		Entries []struct {
+			ID      *string `json:"id"`
+			Kind    string  `json:"kind"`
+			Context struct {
+				Document []string `json:"document"`
+			} `json:"context"`
+			Target     []string `json:"target"`
+			Values     []string `json:"values"`
+			AllowOther bool     `json:"allow-other"`
+		} `json:"entries"`
+	}
+	read(os.Args[1], &manifest)
+	var entries []interface{}
+	for _, e := range manifest.Entries {
+		if e.Kind != "allowed-values" {
+			continue
+		}
+		id := Spec.Companion_Option_.Create_None_()
+		if e.ID != nil {
+			id = Spec.Companion_Option_.Create_Some_(str(*e.ID))
+		}
+		r := Parser.Companion_Default___.BuildEntry(
+			id, strs(e.Context.Document), strs(e.Target), strs(e.Values), e.AllowOther)
+		if r.Is_Err() {
+			panic(r.Dtor_msg().VerbatimString(false))
+		}
+		entries = append(entries, r.Dtor_value())
+	}
+	var document interface{}
+	read(os.Args[2], &document)
+	failures := Api.Companion_Default___.Check(_dafny.SeqOf(entries...), toJSON(document))
+	for i := uint32(0); i < failures.Cardinality(); i++ {
+		f := failures.Select(i).(Spec.Failure)
+		id := "<no id>"
+		if f.Dtor_id().Is_Some() {
+			id = f.Dtor_id().Dtor_v().(_dafny.Sequence).VerbatimString(false)
+		}
+		var steps []string
+		location := f.Dtor_location()
+		for j := uint32(0); j < location.Cardinality(); j++ {
+			seg := location.Select(j).(Spec.Seg)
+			if seg.Is_SKey() {
+				steps = append(steps, seg.Dtor_k().VerbatimString(false))
+			} else {
+				steps = append(steps, seg.Dtor_i().String())
+			}
+		}
+		fmt.Println(id, strings.Join(steps, "/"))
+	}
+}
+```
+
+Run it with the Go version below:
+
+```sh
+go vet ./... && go run ./cmd/check $STORE/manifest/1.2.3/constraints.json \
+  $STORE/corpus/1.2.3/documents/invalid/nested-control-part-name.json
+```
+
+Each example prints these two lines:
+
+```text
+oscal-control-part-name catalog/groups/0/controls/0/controls/0/parts/1/name
+oscal-control-statement-part-name catalog/groups/0/controls/0/controls/0/parts/1/name
+```
+
+## What the proof does not cover
+
+Dafny proves that `Api.Check` gives the failures of `Spec.Failures`. The proof does not cover these
+parts:
+
+1. The adapters of the binding. The adapter converts the JSON type of the binding to `Spec.Json`
+   and reads the failures back. A host JSON parser can lose a number lexeme, reorder members or
+   drop a duplicate member name. For the TypeScript binding, the adapter also holds the type
+   declarations of the JavaScript output, because Dafny has no TypeScript target.
+2. The parser (`Parser.dfy`). The directory holds it because a binding needs it to build entries
+   from the manifest. Dafny checks that it ends and that its indexes are safe. No proof relates a
+   query text to the entry that it gives.
+3. The edits to the translation. The generation changes the import paths, cuts the code that runs
+   `Main`, copies `bignumber.js`, replaces each spread of a sequence in the JavaScript output with a
+   loop, and removes the code that `go vet` reports.
+4. The Dafny compilers and the runtimes, the depth of the stack and the memory. A deep document
+   can raise `RecursionError` in the Python evaluator.
+5. The meaning of `Spec.dfy`. Review, the corpus and the properties in `SpecProps.dfy` check that
+   the specification says what the requirements say.
+
+## Pinned toolchain
+
+`mise.toml` and `mise.lock` pin the tools. The contract store generates the directories with them.
+
+| Tool | Version | Use |
+|---|---|---|
+| Dafny | 4.11.0 | proves the source and translates it, with the Z3 build that it holds |
+| Go | 1.27.4 | `go vet`, and the build of the Go copy |
+| goimports | 0.53.0 | formats the Go files |
+| Python | 3.14 | runs the Python copy in the checks |
+| Node | 26.13.0 | runs the JavaScript copy in the checks |
+
+A different version of a tool can change the output. A change of the Dafny or the Z3 version needs a
+new `npm run evaluator:write` and a new proof run.
+
+## Generation and checks
+
+1. `npm run evaluator:write` proves the source, translates it and writes `evaluator/`.
+2. `npm run evaluator:check` translates the source again and compares the files with `evaluator/`. It
+   fails on a file that differs, is missing or is extra. It does not prove the source again.
+   `npm run formal:check` proves it, and the contract store checks run both.
+3. `npm run evaluator:self-test` runs the scenarios of the generation.

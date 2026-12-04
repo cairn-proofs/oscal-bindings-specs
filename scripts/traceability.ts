@@ -254,6 +254,20 @@ function selfTest(): number {
     { rule: "record-local", needle: "PRS-101 uses a prefix of the contract store" },
   );
   scenario("record-schema: an empty record passes", record(), null);
+  scenario(
+    "SRF-020.01 a record that names the copy of the evaluator passes",
+    make([], { evaluator: { language: "go", path: "internal/evaluator" } }),
+    null,
+  );
+  scenario("SRF-020.02 a member evaluator without a path fails the JSON Schema", make([], { evaluator: { language: "go" } }), {
+    rule: "record-schema",
+    needle: "/evaluator",
+  });
+  scenario(
+    "SRF-020: a member evaluator with another language fails the JSON Schema",
+    make([], { evaluator: { language: "java", path: "internal/evaluator" } }),
+    { rule: "record-schema", needle: "/evaluator/language" },
+  );
 
   console.log("\n## requirement statuses");
   {

@@ -6,12 +6,15 @@
  * CI and for a quick local run.
  *
  * 1. A worker pool runs at most `--jobs` steps at a time. The default is the number of CPUs.
- * 2. A step that fails stops the start of new steps. The steps that run already finish. The script prints the output
+ * 2. The steps in `EXCLUSIVE` run alone, one at a time, after all other steps pass. They need an idle machine: the
+ *    large-document check measures time against a limit, and other steps that share the CPUs slow it.
+ * 3. A step that fails stops the start of new steps. The steps that run already finish. The script prints the output
  *    of each failed step, then a table of the steps with their times.
- * 3. A step passes when its process exits with 0. The script prints the output of a passing step only with `--verbose`.
+ * 4. A step passes when its process exits with 0. The script prints the output of a passing step only with `--verbose`.
  *
  *   npm run check:parallel                  run each step of the check script
  *   npm run check:parallel -- --jobs 4      limit the steps that run at once
+ *   npm run check:parallel -- --group dafny-proofs  run one group of steps: `contract-checks` (all other steps), `dafny-proofs` or `evaluator-time-limit`
  *   npm run check:parallel:self-test        run the self-test
  */
 import { spawn } from "node:child_process";
@@ -27,6 +30,22 @@ export interface StepResult {
 
 /** Runs one step and gives its result. The default runs `npm run <step>` and keeps the output of the process. */
 export type Exec = (step: string) => Promise<StepResult>;
+
+/** The steps that run alone after the other steps. Each one is a time measurement that load can fail. */
+export const EXCLUSIVE = ["evaluator:large:check"];
+
+/** The groups that CI runs as separate jobs. `contract-checks` is every other step of the check script. */
+export const GROUPS: Record<string, string[]> = {
+  "dafny-proofs": ["formal:check"],
+  "evaluator-time-limit": EXCLUSIVE,
+};
+
+/** The steps of a group, in the order of the check script. The group `contract-checks` holds the steps that no other group holds. */
+export function groupSteps(steps: string[], group: string): string[] {
+  if (group !== "contract-checks" && GROUPS[group] === undefined) throw new Error(`The group "${group}" is not contract-checks, ${Object.keys(GROUPS).join(" or ")}.`);
+  const named = Object.values(GROUPS).flat();
+  return steps.filter((step) => (group === "contract-checks" ? !named.includes(step) : GROUPS[group].includes(step)));
+}
 
 const STEP = /^npm run ([\w:-]+)$/;
 
@@ -55,6 +74,15 @@ export async function runSteps(steps: string[], jobs: number, exec: Exec): Promi
   };
   await Promise.all(Array.from({ length: Math.max(1, Math.min(jobs, steps.length)) }, worker));
   return { results, skipped: steps.slice(next) };
+}
+
+/** Runs the steps that are not exclusive with `jobs` at a time, then the exclusive steps one at a time. */
+export async function runPhases(steps: string[], jobs: number, exec: Exec, exclusive: string[] = EXCLUSIVE): Promise<{ results: StepResult[]; skipped: string[] }> {
+  const first = await runSteps(steps.filter((s) => !exclusive.includes(s)), jobs, exec);
+  const alone = steps.filter((s) => exclusive.includes(s));
+  if (first.results.some((r) => r.code !== 0)) return { results: first.results, skipped: [...first.skipped, ...alone] };
+  const second = await runSteps(alone, 1, exec);
+  return { results: [...first.results, ...second.results], skipped: second.skipped };
 }
 
 const execNpm: Exec = (step) =>
@@ -157,6 +185,38 @@ async function selfTest(): Promise<number> {
       const b = await runSteps(steps, 0, one.exec);
       return (a.results.length === 6 && b.results.length === 6 && one.state.peak === 1) || JSON.stringify([a.results.length, b.results.length, one.state.peak]);
     }],
+    ["an exclusive step starts after the other steps finish and runs alone", async () => {
+      const { state, exec } = fake();
+      const { results } = await runPhases(steps, 4, exec, ["a", "c"]);
+      const order = state.started.join("");
+      return (results.length === 6 && order.endsWith("ac") && state.peak > 1 && !order.slice(0, 4).includes("a")) || JSON.stringify({ order, peak: state.peak });
+    }],
+    ["a failure before the exclusive steps skips them", async () => {
+      const { exec } = fake(["b"]);
+      const { results, skipped } = await runPhases(steps, 4, exec, ["e", "f"]);
+      return (!results.some((r) => ["e", "f"].includes(r.step)) && skipped.includes("e") && skipped.includes("f")) || JSON.stringify({ skipped });
+    }],
+    ["each step of the check script is in exactly one group", async () => {
+      const list = parseSteps(fs.readFileSync("package.json", "utf8"));
+      const groups = ["contract-checks", ...Object.keys(GROUPS)];
+      const counts = list.map((step) => groups.filter((g) => groupSteps(list, g).includes(step)).length);
+      const empty = groups.filter((g) => groupSteps(list, g).length === 0);
+      return (counts.every((n) => n === 1) && empty.length === 0) || JSON.stringify({ counts, empty });
+    }],
+    ["a group keeps the order of the check script, and an unknown group is an error", async () => {
+      const ordered = groupSteps(["x", "formal:check", "y", "evaluator:large:check"], "contract-checks").join("") === "xy";
+      try {
+        groupSteps(["x"], "other");
+        return false;
+      } catch {
+        return ordered;
+      }
+    }],
+    ["each exclusive step is a step of the check script", async () => {
+      const list = parseSteps(fs.readFileSync("package.json", "utf8"));
+      const missing = EXCLUSIVE.filter((s) => !list.includes(s));
+      return missing.length === 0 || JSON.stringify(missing);
+    }],
     ["the check script of this repository is a list of npm run steps that names no step twice and not this script", async () => {
       const list = parseSteps(fs.readFileSync("package.json", "utf8"));
       const scripts = (JSON.parse(fs.readFileSync("package.json", "utf8")) as { scripts: Record<string, string> }).scripts;
@@ -188,9 +248,18 @@ async function main(args: string[]): Promise<number> {
     console.error("--jobs needs a whole number of 1 or more.");
     return 1;
   }
-  const steps = parseSteps(fs.readFileSync("package.json", "utf8"));
+  let steps = parseSteps(fs.readFileSync("package.json", "utf8"));
+  const group = args.indexOf("--group");
+  if (group >= 0) {
+    try {
+      steps = groupSteps(steps, args[group + 1] ?? "");
+    } catch (error) {
+      console.error((error as Error).message);
+      return 1;
+    }
+  }
   const start = Date.now();
-  const { results, skipped } = await runSteps(steps, jobs, execNpm);
+  const { results, skipped } = await runPhases(steps, jobs, execNpm);
   const verbose = args.includes("--verbose");
   for (const r of results) {
     if (r.code !== 0 || verbose) console.log(`\n===== ${r.code === 0 ? "ok" : "FAIL"}: npm run ${r.step} =====\n${r.output.trimEnd()}`);

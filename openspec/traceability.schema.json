@@ -26,6 +26,15 @@
       }
     },
     "badge": { "type": "string", "minLength": 1 },
+    "evaluator": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["language", "path"],
+      "properties": {
+        "language": { "enum": ["javascript", "python", "go"] },
+        "path": { "type": "string", "minLength": 1 }
+      }
+    },
     "corpus": {
       "type": "object",
       "additionalProperties": false,

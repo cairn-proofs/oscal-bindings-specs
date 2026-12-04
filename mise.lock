@@ -17,6 +17,24 @@ checksum = "sha256:c90c75e7d5db9c6ccbb7127840dfe43f0ac938b039a7ebed146d8ead383a5
 url = "https://github.com/dafny-lang/dafny/releases/download/v4.11.0/dafny-4.11.0-arm64-macos-13.zip"
 url_api = "https://api.github.com/repos/dafny-lang/dafny/releases/assets/286103257"
 
+[[tools.go]]
+version = "1.27.4"
+backend = "core:go"
+specifiers = ["1.27.4"]
+
+[tools.go."platforms.linux-x64"]
+checksum = "sha256:7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840"
+url = "https://dl.google.com/go/go1.27.4.linux-amd64.tar.gz"
+
+[tools.go."platforms.macos-arm64"]
+checksum = "sha256:91a44a2b8a716600ad94a4f143e156116620db8828086a6e3602291be9bd0bb4"
+url = "https://dl.google.com/go/go1.27.4.darwin-arm64.tar.gz"
+
+[[tools."go:golang.org/x/tools/cmd/goimports"]]
+version = "0.53.0"
+backend = "go:golang.org/x/tools/cmd/goimports"
+specifiers = ["0.53.0"]
+
 [[tools.node]]
 version = "26.13.0"
 backend = "core:node"
@@ -35,3 +53,18 @@ version = "2.0.0"
 aube = { path = ".mise/locks/npm-fission-ai-openspec/2.0.0", digest = "sha256:ca8ca0946980e425ac6ef72ef321ca2e872290390c7eec2116f560b6c5438721" }
 backend = "npm:@fission-ai/openspec"
 specifiers = ["2.0"]
+
+[[tools.python]]
+version = "3.14.8"
+backend = "core:python"
+specifiers = ["3.14"]
+
+[tools.python."platforms.linux-x64"]
+checksum = "sha256:b88a4ac994ac55c35a03a3672103618d5c5d5bf342db7b2093b8d328b6516b42"
+url = "https://github.com/astral-sh/python-build-standalone/releases/download/20261020/cpython-3.14.8+20261020-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz"
+provenance = "github-attestations"
+
+[tools.python."platforms.macos-arm64"]
+checksum = "sha256:f0f1402b45a8a655fc78c8ee62462fddcb9dc8717a022e79700d07e44fd18d4a"
+url = "https://github.com/astral-sh/python-build-standalone/releases/download/20261020/cpython-3.14.8+20261020-aarch64-apple-darwin-install_only_stripped.tar.gz"
+provenance = "github-attestations"

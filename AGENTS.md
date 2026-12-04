@@ -6,7 +6,7 @@ copy them. A longer knowledge base is in `.agents/summary/index.md` when it is p
 
 ## Contents
 
-1. [What this contract store is](#what-this-contract-store-is): the contract, and no runtime code.
+1. [What this contract store is](#what-this-contract-store-is): the contract, and no runtime code except the verified evaluator.
 2. [Who consumes the contract store](#who-consumes-the-contract-store): the bindings, and the two ways they read the contract store.
 3. [The boundary between the contract store and a binding](#the-boundary-between-the-contract-store-and-a-binding): what the contract store must
    not hold.
@@ -29,9 +29,11 @@ This repository is an OpenSpec store. It holds the language-neutral contract for
    hook, an agent guide, and a generated binding checker that each binding runs ([STO-055]). The agent guide,
    `templates/binding/AGENTS.md`, is the binding side of this file.
 
-The contract store holds no runtime code and no binding. The TypeScript in `scripts/` is contract store tooling only. It checks and
-generates contract files, and it is not part of the release archive. The binding checker in the archive is a bundle
-that `npm run templates:write` builds from `scripts/`. Do not add an implementation of an operation here. One kind of
+The contract store holds no binding and no runtime code except one implementation: the verified constraint evaluator
+in `evaluator/`. It holds no implementation of any other operation. The evaluator is generated from the proved Dafny source in `formal/dafny/`.
+Do not edit it by hand. The TypeScript in `scripts/` is contract store tooling only. It checks and generates contract
+files, and it is not part of the release archive. The binding checker in the archive is a bundle that
+`npm run templates:write` builds from `scripts/`. Do not add an implementation of another operation here. One kind of
 file looks like an exception: a reference oracle, such as `metapath.ts`, `yaml-reader.ts` or `reference-resolver.ts`.
 The corpus checker runs it to prove a corpus case without a binding. It is not part of the archive, and no binding
 calls it.
@@ -111,6 +113,7 @@ The release steps are in [README.md, Release](README.md#release).
 | `corpus/<release>/expected/` | Canonical expected outputs | No. Run `npm run corpus:write`. |
 | `schemas/<release>/` | NIST schema files, byte-for-byte | Never |
 | `metaschema/<release>/` | NIST Metaschema modules and the datatypes XSD, byte-for-byte | Never |
+| `evaluator/javascript/`, `evaluator/python/`, `evaluator/go/` | The translated, proved evaluator of the `allowed-values` kind, one directory for each language. It is in the archive. | No. Run `npm run evaluator:write`. |
 | `docs/` | Rule documents that specs cite, shipped in the archive | Yes |
 | `formal/` | Dafny pilot of a verified `allowed-values` checker, with JS and Python harnesses. `npm run formal:check` runs it in `npm run check` and CI. It is not part of the archive. Read `formal/REPORT.md` first. | Yes. Dafny is pinned in `mise.toml`. |
 | `templates/binding/bin/check-binding.mjs`, `templates/binding/openspec/config.yaml`, `templates/binding/README.md` | The binding checker, the binding config and its README | No. Run `npm run templates:write`. |
@@ -148,9 +151,14 @@ These rules are not obvious from the code:
     them changed.
 13. `npm run formal:check` verifies `formal/dafny/` and runs the JavaScript harness on the corpus, so a change to
     `constraints-manifest.ts` or to the corpus failure format fails there when it touches the `allowed-values` kind. It
-    skips the verification and the harness run on a machine without `dafny`, and fails in CI. The Python harness,
-    `formal/harness/run.py`, is the only part that stays manual.
+    fails on a machine without `dafny`. The Python harness, `formal/harness/run.py`, is the only part that stays manual.
+14. `evaluator/` comes from `formal/dafny/`, not from the manifests. After a change to a file in `formal/dafny/`, run
+    `npm run evaluator:write` and commit `evaluator/` with it. `npm run evaluator:check` fails until then ([STO-073]).
+    Then run `npm run evaluator:corpus:check` and `npm run evaluator:large:check`. After a naming or constraint input
+    changes, run the order of note 8 first and `npm run evaluator:corpus:check` last. The tools that edit the
+    translation use the Go, `goimports` and Python versions of `mise.toml`.
 
+[STO-073]: openspec/specs/contract-store/spec.md#requirement-sto-073-the-contract-store-generates-the-evaluator-from-the-dafny-source-with-a-pinned-toolchain
 [STO-055]: openspec/specs/contract-store/spec.md#requirement-sto-055-the-spec-artifact-holds-the-binding-templates
 [STO-005]: openspec/specs/contract-store/spec.md#requirement-sto-005-the-valid-corpus-uses-each-listed-key-pair
 [STO-058]: openspec/specs/contract-store/spec.md#requirement-sto-058-the-template-config-follows-the-contract-store-config

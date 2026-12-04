@@ -96,6 +96,20 @@ on a failure, 2 on a usage error, and 0 otherwise.
 3. The options `--write --results <file>` also rewrite `corpus`. The file is a JSON object with the arrays `failed` and
    `expected` of case identifiers of the corpus of the archive. Any runner can write it. `cases` is the number of
    cases of that corpus.
+4. When the record has the member `evaluator`, the checker compares the directory that `path` names with
+   `evaluator/<language>/` of the archive. It fails in these cases: the directory is outside the repository, the
+   directory does not exist, a file differs, a file is missing, or a file is not in the archive.
+
+## Use the evaluator
+
+The archive holds a verified evaluator for the `allowed-values` constraints in `evaluator/javascript/`,
+`evaluator/python/` and `evaluator/go/`. A binding can use one of them. `docs/evaluator.md` of the archive gives
+the API and the path for each language. To use it:
+
+1. Copy the directory of one language from the archive, with no change, to a path in the binding repository.
+2. Add the member `evaluator` to the record. `language` is `javascript`, `python` or `go`. `path` is the
+   path of the copy, relative to the root of the repository.
+3. On each pin move, copy the directory again. The checker fails when a file of the copy differs from the archive.
 
 ## Packages in the bundle
 

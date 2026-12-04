@@ -5,3 +5,8 @@ node = "26.13.0"
 "npm:@fission-ai/openspec" = "2.0"
 # The Dafny verifier for formal/ (npm run formal:check). The release holds its own .NET runtime and its Z3 builds.
 "github:dafny-lang/dafny" = "4.11.0"
+# The tools that scripts/evaluator.ts runs on the Dafny translation (evaluator/). Go and Python are the versions that
+# the Go and Python bindings use. The checks of the evaluator run the Python copy and build the Go copy with them.
+go = "1.27.4"
+"go:golang.org/x/tools/cmd/goimports" = "0.53.0"
+python = "3.14"

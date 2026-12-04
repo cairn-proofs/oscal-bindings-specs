@@ -1,5 +1,9 @@
 # Feasibility pilot: verified Dafny evaluator for the `allowed-values` kind
 
+> **Update, after the linear-time rewrite (ship-verified-constraint-evaluator).** `Impl.dfy` was rewritten so that its time
+> grows with the size of the document. Section 9 gives the changes and the measured times. Sections 1 to 8 describe the
+> pilot as it was, and their line counts and times are those of the first `Impl.dfy`.
+
 > **Update, after the corpus recorded the location of each constraint failure (#140).** The harnesses now compare each
 > failure as an `id` and a location, the RFC 9535 Normalized Path of [CNS-024], and no longer as an `id` alone. On the
 > merged corpus they run 278 documents (20 valid, 239 failing, 6 other valid documents, 13 directed cases) and compare
@@ -35,6 +39,7 @@ All paths are relative to `formal/` (this directory was `pilot/` when the report
 | `dafny/Spec.dfy` | Ghost spec, plus the datatypes (these are compiled) |
 | `dafny/SpecProps.dfy` | Lemma that the spec meets CNS-017 "at most one failure for one location" |
 | `dafny/Impl.dfy` | Compiled implementation and its proofs |
+| `dafny/Data.dfy` | Growable array and hash table that Impl.dfy uses (section 9) |
 | `dafny/Parser.dfy` | Query parser and entry builder. **Outside the claim.** |
 | `dafny/Api.dfy` | Entry point: `Api.Check`, plus an empty `Main` |
 | `harness/run.js`, `harness/run.py` | Harnesses |
@@ -398,3 +403,75 @@ Reasons for caution:
 
 Suggested order: close the corpus gaps, do `has-cardinality`, then the key kinds together, and decide about I-Regexp
 before touching `matches` or `expect`.
+
+## 9. Linear-time rewrite
+
+`Impl.dfy` was rewritten so that the time of a check grows with the size of the document. `Spec.dfy`, the `ensures`
+of `Api.Check` and `SpecProps.dfy` did not change. `Data.dfy` is new.
+
+### 9.1 What was slow
+
+A profile of the first `Impl.dfy` on documents of 23 KB to 69 KB (Python) showed three causes:
+
+1. **Quadratic appends.** Dafny sequences are immutable. Every `out + [x]` in a loop copies `out`, in each target
+   language. The first `VisitAcc` copied its accumulator for every node.
+2. **A set and a map keyed by location.** `set<Path>` and `map<Path, seq<nat>>` copy on update, and the Go runtime
+   keeps both as lists.
+3. **One walk of the document for each query.** The manifest has 92 distinct context queries that start with `..['k']`.
+   Each one visited every node of the document, which is 21 million visits for a 10 MB document. The generated
+   Python needed about 6 microseconds for one visit. A minimal hand-written Python walk needed about 0.1 microsecond.
+
+### 9.2 What changed
+
+| Change | Where |
+|---|---|
+| Growable arrays (`Buf`) replace `out + [x]` in loops | `Data.dfy`, `Impl.dfy` |
+| A hash table with a fixed number of buckets (`HTable`) replaces `set<Path>` and `map<Path, seq<nat>>` | `Data.dfy`, `DedupI`, `AddEntryI` |
+| `DescSelInto` applies a selector while it walks, and builds no list of descendants | `Impl.dfy` |
+| `QIndex` walks the document once and keeps the nodes of each member name that a context query starts with | `Impl.dfy` |
+| `QIndex` keeps the nodes of one name in a linked list, so that adding a node copies no sequence | `Chain`, `ChainSeqI`, `IndexMember` |
+| The context nodes of equal lists of queries are computed once | `TargetsAllI` |
+| A list of at most one node skips the hash table | `DedupI` |
+
+The theorem is unchanged: `Api.Check(entries, doc) == Spec.Failures(entries, doc)`, for every document. `HTable` does not
+depend on the hash function (`HashPath`, `HashStr`). A poor function makes a lookup slower and cannot change a result.
+A document with duplicate member names, which I-JSON forbids, still gives the failures of the spec.
+
+### 9.3 Measured times
+
+The document is the catalog of `scripts/evaluator-large-document.ts`: nested controls, and planted failures of two
+kinds. The time is that of `Api.Check` only, on one machine (Apple silicon, Node 26, Python 3.14), from
+`harness/run.js --doc` and `harness/run.py --doc`. Both harnesses report exactly the planted failures.
+
+| Size | JavaScript before | JavaScript after | Python before | Python after |
+|---|---|---|---|---|
+| 69 KB | 7.9 s | 0.12 s | 1.65 s | 0.13 s |
+| 1 MB | not run | 1.5 s | not run | 1.8 s |
+| 5 MB | not run | 8.4 s | not run | 9.9 s |
+| 10 MB | not run | 18.1 s | not run | 20.0 s |
+
+The time at 10 MB is 2.14 times (JavaScript) and 2.01 times (Python) the time at 5 MB. The first `Impl.dfy` took 25 ms per
+KB in Python on small documents. That is about 255 s for 10 MB if it had stayed linear. Its time grew faster than
+linear above those sizes.
+
+Time follows the number of values in a document, not its size in bytes. A document with many small objects takes longer
+for each megabyte than the document above, which holds long prose. The table gives the time of `Api.Check` in Python
+for a catalog of one group, in which each control has an identifier, a title and one prop (Python 3.14, one machine):
+
+| Controls | Size of the compact JSON | Python |
+|---|---|---|
+| 10,000 | 0.8 MB | 5.5 s |
+| 20,000 | 1.6 MB | 11.6 s |
+| 40,000 | 3.3 MB | 23.5 s |
+| 80,000 | 6.7 MB | 47.6 s |
+
+### 9.4 Proof stability
+
+The proofs verify with the Z3 of the Dafny release (4.12.1) and with the pinned 4.14.1, in about 28 s. Three rules kept
+them stable:
+
+1. A step that joins sequences, `(a + b) + c == a + (b + c)`, needs the lemma `AppendAssoc` in the loops of
+   `IndexMembers`, `IndexArrKids`, `IndexObjKids` and `EntryFailuresI`. Without it, those loops timed out.
+2. `Delta` is `ApplySelAll(SelName(k), ns)` with `{:opaque}`. Without it, the solver unfolded `ApplySelAll` for every key.
+3. Methods with several loops carry `{:isolate_assertions}`. A fact stated inline for a trivial case (a list of one node)
+   made `DedupI` time out under Z3 4.14.1. The same fact as a lemma did not.
