@@ -1,0 +1,400 @@
+/**
+ * Checks the Dafny specification and checker of formal/ (STO-070, STO-071). The check runs four steps in this order:
+ *
+ * 1. The scan: a Dafny file of formal/dafny/ must not hold `assume`, `{:axiom}`, `{:verify false}` or an `{:extern`
+ *    attribute. The scan ignores comments and string literals. It needs no toolchain and runs on every machine.
+ * 2. The tool test: the `dafny` command must be on the PATH. When it is missing, the check fails if the environment
+ *    variable `CI` has a value. Otherwise the check reports the skip of steps 3 and 4 and passes.
+ * 3. `formal/build.sh`: verifies every Dafny file and translates the checker. `Z3` holds the Z3 build of the Dafny
+ *    install that Z3_BUILD names.
+ * 4. `formal/harness/run.js`: runs the compiled checker on the corpus, and exits with 1 when an `allowed-values` failure
+ *    differs from the expected one.
+ *
+ * The Dafny version is in mise.toml. The Z3 builds come with the Dafny release.
+ *
+ *   npm run formal:check       run the four steps
+ *   npm run formal:self-test   run the scenarios of STO-070 and STO-071 with no Dafny
+ */
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+/** The file name of the Z3 build in `z3/bin/` of the Dafny install (D2 of the check-formal-in-ci change). */
+export const Z3_BUILD = "z3-4.14.1";
+
+export const DAFNY_DIR = "formal/dafny";
+export const BUILD_SCRIPT = "formal/build.sh";
+export const HARNESS = "formal/harness/run.js";
+
+const INSTALL_HINT = "Install the tools with `mise install` (Dafny is pinned in mise.toml).";
+
+// ---- the scan ---------------------------------------------------------------------------------------------
+
+/**
+ * The text of a Dafny file with each comment and, unless `keepStrings` is set, the content of each string and
+ * character literal replaced by spaces. Line breaks stay, so a line number of the result is a line number of the file.
+ * A block comment does not nest here: an inner `*` and `/` ends it. That can make a comment look like code, so the scan
+ * can report a false match, but it cannot miss a real one.
+ */
+export function blank(text: string, keepStrings = false): string {
+  let out = "";
+  let i = 0;
+  const fill = (s: string) => s.replace(/[^\n]/g, " ");
+  while (i < text.length) {
+    const rest = text.slice(i);
+    let m: RegExpExecArray | null;
+    if (rest.startsWith("//")) {
+      const end = text.indexOf("\n", i);
+      const stop = end < 0 ? text.length : end;
+      out += fill(text.slice(i, stop));
+      i = stop;
+    } else if (rest.startsWith("/*")) {
+      const end = text.indexOf("*/", i + 2);
+      const stop = end < 0 ? text.length : end + 2;
+      out += fill(text.slice(i, stop));
+      i = stop;
+    } else if ((m = /^@"(?:[^"]|"")*"/.exec(rest)) !== null || (m = /^"(?:[^"\\\n]|\\.)*"/.exec(rest)) !== null) {
+      out += keepStrings ? m[0] : `${m[0][0] === "@" ? "@" : ""}"${fill(m[0].slice(m[0][0] === "@" ? 2 : 1, -1))}"`;
+      i += m[0].length;
+    } else if (!/[\w']/.test(text[i - 1] ?? " ") && (m = /^'(?:\\u\{[0-9a-fA-F]+\}|\\.|[^'\\\n])'/.exec(rest)) !== null) {
+      out += keepStrings ? m[0] : `'${fill(m[0].slice(1, -1))}'`;
+      i += m[0].length;
+    } else {
+      out += text[i];
+      i++;
+    }
+  }
+  return out;
+}
+
+const BANNED: Array<[string, RegExp]> = [
+  ["assume", /\bassume\b/g],
+  ["{:axiom}", /\{\s*:\s*axiom\b/g],
+  ["{:verify false}", /\{\s*:\s*verify\s*\(?\s*false\b/g],
+  ["{:extern", /\{\s*:\s*extern\b/g],
+];
+
+/** The matches of a banned construct in the text of one Dafny file, as `file:line: construct`. */
+export function scanText(file: string, text: string): string[] {
+  const code = blank(text);
+  const found: string[] = [];
+  for (const [name, pattern] of BANNED) {
+    for (const m of code.matchAll(pattern)) {
+      const line = code.slice(0, m.index).split("\n").length;
+      found.push(`${file}:${line}: ${name} is not allowed in a verified Dafny file`);
+    }
+  }
+  return found;
+}
+
+export interface DafnyFile {
+  path: string;
+  text: string;
+}
+
+export const scanFiles = (files: DafnyFile[]): string[] => files.flatMap((f) => scanText(f.path, f.text));
+
+/**
+ * The files of formal/dafny/ that `build.sh` does not verify. A `dafny verify` command verifies its own file. With
+ * `--verify-included-files` it verifies each file that the file includes, directly or not.
+ */
+export function unverifiedFiles(buildScript: string, files: DafnyFile[]): string[] {
+  const byName = new Map(files.map((f) => [path.posix.basename(f.path), f]));
+  const included = (name: string, seen = new Set<string>()): Set<string> => {
+    if (seen.has(name)) return seen;
+    seen.add(name);
+    const text = byName.get(name)?.text ?? "";
+    for (const m of blank(text, true).matchAll(/^\s*include\s+"([^"]+)"/gm)) included(path.posix.basename(m[1]), seen);
+    return seen;
+  };
+  const verified = new Set<string>();
+  // A command may span the lines of a `{ ...; ...; }` group, so split the script at `;` and at line breaks.
+  for (const command of buildScript.split(/[;\n]/)) {
+    if (!/\bdafny\s+verify\b/.test(command)) continue;
+    const target = /([\w./-]+\.dfy)\b/.exec(command)?.[1];
+    if (target === undefined) continue;
+    const name = path.posix.basename(target);
+    const names = /--verify-included-files\b/.test(command) ? included(name) : new Set([name]);
+    for (const n of names) verified.add(n);
+  }
+  return files.map((f) => path.posix.basename(f.path)).filter((n) => !verified.has(n));
+}
+
+// ---- the run ----------------------------------------------------------------------------------------------
+
+export interface Host {
+  /** The environment variables. */
+  env: Record<string, string | undefined>;
+  /** The Dafny files of formal/dafny/. */
+  dafnyFiles(): DafnyFile[];
+  /** Whether a command is on the PATH. */
+  hasCommand(name: string): boolean;
+  /** The install directory of Dafny, or undefined when there is none. */
+  dafnyHome(): string | undefined;
+  exists(file: string): boolean;
+  /** Runs a command, shows its output, and gives its exit code. */
+  run(command: string, args: string[], env: Record<string, string>): number;
+}
+
+export interface Outcome {
+  code: number;
+  lines: string[];
+}
+
+/** The four steps of the check, in order, on a host. */
+export function formalCheck(host: Host): Outcome {
+  const lines: string[] = [];
+  const fail = (...more: string[]): Outcome => ({ code: 1, lines: [...lines, ...more] });
+
+  const found = scanFiles(host.dafnyFiles());
+  if (found.length) return fail(...found);
+  lines.push(`formal: scan ok (${host.dafnyFiles().length} Dafny files)`);
+
+  if (!host.hasCommand("dafny")) {
+    if ((host.env.CI ?? "") !== "") return fail(`formal: the dafny command is not on the PATH. CI needs it. ${INSTALL_HINT}`);
+    lines.push(`formal: skipped the verification and the checker run, because the dafny command is not on the PATH. ${INSTALL_HINT}`);
+    return { code: 0, lines };
+  }
+
+  const home = host.dafnyHome();
+  const z3 = home === undefined ? undefined : path.join(home, "z3", "bin", Z3_BUILD);
+  if (z3 === undefined || !host.exists(z3)) {
+    return fail(`formal: the Z3 build ${Z3_BUILD} is not at ${z3 ?? "any Dafny install"} (z3/bin/ of the Dafny install). Update Z3_BUILD in scripts/formal-check.ts.`);
+  }
+
+  if (host.run("bash", [BUILD_SCRIPT], { Z3: z3 }) !== 0) return fail(`formal: ${BUILD_SCRIPT} failed. Dafny rejects a proof, or a translation failed.`);
+  lines.push("formal: Dafny verified every file");
+  if (host.run(process.execPath, [HARNESS], {}) !== 0) return fail(`formal: ${HARNESS} failed. The checker disagrees with the corpus.`);
+  lines.push("formal: the checker agrees with the corpus");
+  return { code: 0, lines };
+}
+
+function listDafny(dir: string): DafnyFile[] {
+  return fs
+    .readdirSync(dir, { recursive: true, encoding: "utf8" })
+    .filter((f) => f.endsWith(".dfy"))
+    .sort()
+    .map((f) => ({ path: path.posix.join(dir, f.split(path.sep).join("/")), text: fs.readFileSync(path.join(dir, f), "utf8") }));
+}
+
+function onPath(name: string, env: Record<string, string | undefined> = process.env): boolean {
+  return (env.PATH ?? "").split(path.delimiter).some((dir) => {
+    if (dir === "") return false;
+    try {
+      fs.accessSync(path.join(dir, name), fs.constants.X_OK);
+      return fs.statSync(path.join(dir, name)).isFile();
+    } catch {
+      return false;
+    }
+  });
+}
+
+/**
+ * The install directory of Dafny: `mise where` when mise is on the PATH, else the directory of the real path of the
+ * `dafny` command. The path of a mise shim is not the install directory.
+ */
+function realDafnyHome(): string | undefined {
+  if (onPath("mise")) {
+    const r = spawnSync("mise", ["where", "github:dafny-lang/dafny"], { encoding: "utf8" });
+    const dir = r.status === 0 ? r.stdout.trim() : "";
+    if (dir !== "" && fs.existsSync(dir)) return dir;
+  }
+  for (const dir of (process.env.PATH ?? "").split(path.delimiter)) {
+    const candidate = path.join(dir, "dafny");
+    if (dir !== "" && fs.existsSync(candidate)) return path.dirname(fs.realpathSync(candidate));
+  }
+  return undefined;
+}
+
+const realHost: Host = {
+  env: process.env,
+  dafnyFiles: () => listDafny(DAFNY_DIR),
+  hasCommand: (name) => onPath(name),
+  dafnyHome: realDafnyHome,
+  exists: (file) => fs.existsSync(file),
+  run: (command, args, env) => spawnSync(command, args, { stdio: "inherit", env: { ...process.env, ...env } }).status ?? 1,
+};
+
+// ---- the self-test ----------------------------------------------------------------------------------------
+
+/** A module with the shape of the compiled checker that `run.js` loads (FORMAL_JS_LIB). It answers from a recorded list. */
+const STUB = `"use strict";
+const fs = require("fs");
+const text = (s) => ({ toVerbatimString: () => s });
+const unescape = (s) => s.replace(/\\\\(u[0-9a-f]{4}|.)/g, (_, c) => ({ b: "\\b", f: "\\f", n: "\\n", r: "\\r", t: "\\t" })[c] ?? (c[0] === "u" ? String.fromCharCode(parseInt(c.slice(1), 16)) : c));
+const recorded = process.env.STUB_RECORDED ? JSON.parse(fs.readFileSync(process.env.STUB_RECORDED, "utf8")).results.map((r) => r.exp) : [];
+let shifted = process.env.STUB_EXACT === "1";
+let call = 0;
+const path = (loc) => [...loc.matchAll(/\\[(?:'((?:[^'\\\\]|\\\\.)*)'|(\\d+))\\]/g)].map((m) => (m[1] !== undefined ? { is_SKey: true, dtor_k: text(unescape(m[1])) } : { is_SKey: false, dtor_i: { toString: () => m[2] } }));
+const failure = (pair) => { const [id, loc] = pair.split("\\t"); return { dtor_id: { is_Some: true, dtor_v: text(id) }, dtor_location: path(loc) }; };
+module.exports = {
+  _dafny: { Seq: { UnicodeFromString: (s) => s, of: (...a) => a } },
+  Spec: { Json: new Proxy({}, { get: () => () => ({}) }), Member: { create_Member: () => ({}) }, Option: { create_None: () => ({}), create_Some: () => ({}) } },
+  Parser: { __default: { BuildEntry: () => ({ is_Ok: true, dtor_value: {} }) } },
+  Api: { __default: { Check: () => {
+    const pairs = [...(recorded[call++] ?? [])];
+    if (!shifted && pairs.length > 0) { pairs[0] = pairs[0].split("\\t")[0] + "\\t$['moved']"; shifted = true; }
+    return pairs.map(failure);
+  } } },
+};
+`;
+
+type Run = { code: number; out: string };
+
+/** Runs `node formal/harness/run.js` on the stub module. `recorded` is the --out file of an earlier run. */
+function runHarness(dir: string, extra: Record<string, string>, outFile?: string): Run {
+  const stub = path.join(dir, "stub.cjs");
+  fs.writeFileSync(stub, STUB);
+  const args = [HARNESS, ...(outFile ? ["--out", outFile] : [])];
+  const r = spawnSync(process.execPath, args, { encoding: "utf8", env: { ...process.env, FORMAL_JS_LIB: stub, ...extra } });
+  return { code: r.status ?? 1, out: `${r.stdout}${r.stderr}` };
+}
+
+function selfTest(): number {
+  const dafny = (name: string, text: string): DafnyFile => ({ path: `${DAFNY_DIR}/${name}`, text });
+  const clean = [dafny("A.dfy", "include \"B.dfy\"\nlemma L() ensures true {}\n"), dafny("B.dfy", "// assume nothing\nmethod M() {}\n")];
+  const fakeHost = (over: Partial<Host> & { files?: DafnyFile[] } = {}) => {
+    const calls: string[] = [];
+    const host: Host = {
+      env: {},
+      dafnyFiles: () => over.files ?? clean,
+      hasCommand: (n) => n === "dafny",
+      dafnyHome: () => "/opt/dafny",
+      exists: () => true,
+      run: (command, args) => (calls.push(`${path.basename(command)} ${args.join(" ")}`), 0),
+      ...over,
+    };
+    return { host, calls };
+  };
+  const text = (o: Outcome) => o.lines.join("\n");
+  const harnessDir = fs.mkdtempSync(path.join(os.tmpdir(), "formal-check-"));
+
+  const cases: Array<[string, () => boolean | string]> = [
+    ["STO-070.01: an assume statement in code fails and names the file and the line", () => {
+      const out = scanText("f.dfy", "method M() {\n  assume false;\n}\n");
+      return (out.length === 1 && out[0].startsWith("f.dfy:2: assume")) || JSON.stringify(out);
+    }],
+    ["STO-070.01: the other three constructs fail", () => {
+      const src = ["lemma {:axiom} A() {}", "lemma {:verify false} B() {}", "method {:extern} C() {}", 'method {:extern "x"} D() {}', "lemma{:  verify  false}E() {}"].join("\n");
+      const out = scanText("f.dfy", src);
+      return out.length === 5 || JSON.stringify(out);
+    }],
+    ["STO-070.01: the word in a comment, a string or a character literal passes", () => {
+      const src = ['// assume x', "/* assume {:axiom}\n {:verify false} */", 'const s := "assume {:extern"', "const v := @\"a \"\" assume\"", "const c := 'a'", "const q := '\"'", "// {:axiom}"].join("\n");
+      const out = scanText("f.dfy", src);
+      return out.length === 0 || JSON.stringify(out);
+    }],
+    ["STO-070.01: a line number counts the lines of a comment before it", () => {
+      const out = scanText("f.dfy", "/* a\nb\nc */ assume true;\n");
+      return (out.length === 1 && out[0].startsWith("f.dfy:3:")) || JSON.stringify(out);
+    }],
+    ["STO-070.01: the check fails before it looks for Dafny", () => {
+      const { host, calls } = fakeHost({ files: [dafny("C.dfy", "assume false;")] });
+      const out = formalCheck(host);
+      return (out.code === 1 && text(out).includes("formal/dafny/C.dfy:1") && calls.length === 0) || text(out);
+    }],
+    ["STO-070.01: a Dafny file of the repository passes the scan", () => {
+      const files = listDafny(DAFNY_DIR);
+      const out = scanFiles(files);
+      return (files.length > 0 && out.length === 0) || JSON.stringify(out);
+    }],
+    ["STO-070.02: build.sh verifies each file of formal/dafny/ that Api.dfy includes", () => {
+      const files = listDafny(DAFNY_DIR);
+      const left = unverifiedFiles(fs.readFileSync(BUILD_SCRIPT, "utf8"), files);
+      return left.length === 0 || `not verified: ${left.join(", ")}`;
+    }],
+    ["STO-070.02: a build script without --verify-included-files leaves the included files unverified", () => {
+      const script = fs.readFileSync(BUILD_SCRIPT, "utf8").replaceAll("--verify-included-files", "");
+      const left = unverifiedFiles(script, listDafny(DAFNY_DIR));
+      return left.includes("Impl.dfy") || JSON.stringify(left);
+    }],
+    ["STO-070.02: a Dafny file that no verify command reaches is unverified", () => {
+      const files = [...clean, dafny("Z.dfy", "method Z() {}\n")];
+      const left = unverifiedFiles("dafny verify --verify-included-files dafny/A.dfy\n", files);
+      return (left.length === 1 && left[0] === "Z.dfy") || JSON.stringify(left);
+    }],
+    ["STO-070.02: a failing build script fails the check", () => {
+      const { host } = fakeHost({ run: (command) => (command === "bash" ? 1 : 0) });
+      const out = formalCheck(host);
+      return (out.code === 1 && text(out).includes("build.sh failed")) || text(out);
+    }],
+    ["STO-070.03: a failure at another location fails the harness and names the case", () => {
+      const recorded = path.join(harnessDir, "recorded.json");
+      // The first run has no recorded answers: it records what the corpus expects.
+      runHarness(harnessDir, {}, recorded);
+      const exact = runHarness(harnessDir, { STUB_RECORDED: recorded, STUB_EXACT: "1" });
+      if (exact.code !== 0) return `the control run did not pass: ${exact.out.slice(-300)}`;
+      const moved = runHarness(harnessDir, { STUB_RECORDED: recorded });
+      return (moved.code === 1 && /DISAGREE \S+ expected/.test(moved.out) && moved.out.includes("$['moved']")) || `code ${moved.code}: ${moved.out.slice(-300)}`;
+    }],
+    ["STO-070.03: a failing harness fails the check", () => {
+      const { host } = fakeHost({ run: (command) => (command !== "bash" ? 1 : 0) });
+      const out = formalCheck(host);
+      return (out.code === 1 && text(out).includes("run.js failed")) || text(out);
+    }],
+    ["STO-071.01: CI without dafny fails and names the tool", () => {
+      const { host, calls } = fakeHost({ env: { CI: "true" }, hasCommand: () => false });
+      const out = formalCheck(host);
+      return (out.code === 1 && /dafny command is not on the PATH/.test(text(out)) && calls.length === 0) || text(out);
+    }],
+    ["STO-071.01: an empty CI variable is not CI", () => {
+      const { host } = fakeHost({ env: { CI: "" }, hasCommand: () => false });
+      return formalCheck(host).code === 0;
+    }],
+    ["STO-071.02: a machine without dafny and without CI skips the run and says so", () => {
+      const { host, calls } = fakeHost({ hasCommand: () => false });
+      const out = formalCheck(host);
+      return (out.code === 0 && /skipped the verification and the checker run/.test(text(out)) && calls.length === 0) || text(out);
+    }],
+    ["STO-071.02: the scan runs before the skip", () => {
+      const { host } = fakeHost({ hasCommand: () => false, files: [dafny("C.dfy", "lemma {:axiom} L() {}")] });
+      const out = formalCheck(host);
+      return (out.code === 1 && text(out).includes("C.dfy:1")) || text(out);
+    }],
+    ["the steps run in order, build.sh with Z3 and then the harness", () => {
+      const seen: Array<{ cmd: string; z3?: string }> = [];
+      const { host } = fakeHost({ run: (command, args, env) => (seen.push({ cmd: `${path.basename(command)} ${args[0]}`, z3: env.Z3 }), 0) });
+      const out = formalCheck(host);
+      const ok = out.code === 0 && seen.length === 2 && seen[0].cmd === `bash ${BUILD_SCRIPT}` && seen[0].z3 === `/opt/dafny/z3/bin/${Z3_BUILD}` && seen[1].cmd === `node ${HARNESS}`;
+      return ok || JSON.stringify(seen);
+    }],
+    ["a missing Z3 file fails and names the file", () => {
+      const { host, calls } = fakeHost({ exists: () => false });
+      const out = formalCheck(host);
+      return (out.code === 1 && text(out).includes(`/opt/dafny/z3/bin/${Z3_BUILD}`) && calls.length === 0) || text(out);
+    }],
+    ["a Dafny install that cannot be found fails", () => {
+      const { host } = fakeHost({ dafnyHome: () => undefined });
+      const out = formalCheck(host);
+      return (out.code === 1 && text(out).includes(Z3_BUILD)) || text(out);
+    }],
+  ];
+
+  let failed = 0;
+  try {
+    for (const [name, fn] of cases) {
+      let out: boolean | string;
+      try {
+        out = fn();
+      } catch (error) {
+        out = `threw ${(error as Error).message}`;
+      }
+      const ok = out === true;
+      if (!ok) failed++;
+      console.log(`${ok ? "PASS" : "FAIL"}  ${name}${ok || out === false ? "" : `\n      ${out}`}`);
+    }
+  } finally {
+    fs.rmSync(harnessDir, { recursive: true, force: true });
+  }
+  console.log(`\n${cases.length - failed}/${cases.length} passed`);
+  return failed ? 1 : 0;
+}
+
+if (process.argv.includes("--self-test")) {
+  process.exit(selfTest());
+} else {
+  const outcome = formalCheck(realHost);
+  for (const line of outcome.lines) (outcome.code === 0 ? console.log : console.error)(line);
+  process.exit(outcome.code);
+}

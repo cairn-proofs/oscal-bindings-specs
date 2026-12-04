@@ -6532,6 +6532,100 @@
       ]
     },
     {
+      "capability": "contract-store",
+      "id": "STO-070.01",
+      "self-test": [
+        {
+          "script": "scripts/formal-check.ts",
+          "test": "STO-070.01: a Dafny file of the repository passes the scan"
+        },
+        {
+          "script": "scripts/formal-check.ts",
+          "test": "STO-070.01: a line number counts the lines of a comment before it"
+        },
+        {
+          "script": "scripts/formal-check.ts",
+          "test": "STO-070.01: an assume statement in code fails and names the file and the line"
+        },
+        {
+          "script": "scripts/formal-check.ts",
+          "test": "STO-070.01: the check fails before it looks for Dafny"
+        },
+        {
+          "script": "scripts/formal-check.ts",
+          "test": "STO-070.01: the other three constructs fail"
+        },
+        {
+          "script": "scripts/formal-check.ts",
+          "test": "STO-070.01: the word in a comment, a string or a character literal passes"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-070.02",
+      "self-test": [
+        {
+          "script": "scripts/formal-check.ts",
+          "test": "STO-070.02: a Dafny file that no verify command reaches is unverified"
+        },
+        {
+          "script": "scripts/formal-check.ts",
+          "test": "STO-070.02: a build script without --verify-included-files leaves the included files unverified"
+        },
+        {
+          "script": "scripts/formal-check.ts",
+          "test": "STO-070.02: a failing build script fails the check"
+        },
+        {
+          "script": "scripts/formal-check.ts",
+          "test": "STO-070.02: build.sh verifies each file of formal/dafny/ that Api.dfy includes"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-070.03",
+      "self-test": [
+        {
+          "script": "scripts/formal-check.ts",
+          "test": "STO-070.03: a failing harness fails the check"
+        },
+        {
+          "script": "scripts/formal-check.ts",
+          "test": "STO-070.03: a failure at another location fails the harness and names the case"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-071.01",
+      "self-test": [
+        {
+          "script": "scripts/formal-check.ts",
+          "test": "STO-071.01: CI without dafny fails and names the tool"
+        },
+        {
+          "script": "scripts/formal-check.ts",
+          "test": "STO-071.01: an empty CI variable is not CI"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-071.02",
+      "self-test": [
+        {
+          "script": "scripts/formal-check.ts",
+          "test": "STO-071.02: a machine without dafny and without CI skips the run and says so"
+        },
+        {
+          "script": "scripts/formal-check.ts",
+          "test": "STO-071.02: the scan runs before the skip"
+        }
+      ]
+    },
+    {
       "by-design": "The rule applies to the process of a binding repository, which no store script can observe.",
       "capability": "schema-versioning",
       "id": "VER-001.01"

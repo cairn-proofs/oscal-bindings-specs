@@ -5,3 +5,4 @@ tmp/
 .agents/reviews
 .agents/tasks
 private/
+semantic-review/

@@ -1,7 +1,8 @@
 /**
  * Runs the steps of `npm run check` at the same time. The steps are the `npm run <script>` commands that the `check`
  * script of package.json joins with `&&`, so the list exists in one place. Each step reads the repository and writes
- * nothing to it, so the order of the steps does not matter. `npm run check` stays the serial gate. This script is for
+ * no tracked or unignored file, so the order of the steps does not matter. Only the formal check writes: it fills the
+ * ignored directories formal/build/ and formal/node_modules/. `npm run check` stays the serial gate. This script is for
  * CI and for a quick local run.
  *
  * 1. A worker pool runs at most `--jobs` steps at a time. The default is the number of CPUs.
