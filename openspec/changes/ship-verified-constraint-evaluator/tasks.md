@@ -89,7 +89,7 @@ this.
 
 ## 5. Documents and specs
 
-- [ ] 5.1 Change `AGENTS.md`, `README.md` and `CONTRIBUTING.md` as decision 8 of `design.md` states.
+- [x] 5.1 Change `AGENTS.md`, `README.md` and `CONTRIBUTING.md` as decision 8 of `design.md` states.
   In `AGENTS.md`, add `evaluator/`, `evaluator:write` and the order of regeneration to the table and
   the notes. Check that `grep -n "runtime code"` in these files finds only the reworded rule.
 - [x] 5.2 Sync the deltas into `openspec/specs/` by hand. Place each new requirement so that it
