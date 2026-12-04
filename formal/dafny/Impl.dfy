@@ -19,14 +19,21 @@
  *
  * WHY THE CODE DIFFERS FROM THE SPEC
  *
- * Spec.dfy is written to be easy to read, not fast. The program here uses loops, a set and a table, which is
- * how real code is written. Where the program works differently from the spec, Dafny needs help to see that
- * the results are equal; that help is the `invariant`, `assert` and `lemma` lines. Three places differ in a
- * real way, and they are where the proof carries information:
+ * Spec.dfy is written to be easy to read, not fast. The spec joins lists with `+`, searches a list again for
+ * every node, and applies every query to every node of the document. A direct copy of it takes time that
+ * grows as the square of the document size or worse. The program here has the same results and a time that
+ * grows with the size of the document. Where the program works differently from the spec, Dafny needs help to
+ * see that the results are equal; that help is the `invariant`, `assert` and `lemma` lines. Five places
+ * differ in a real way, and they are where the proof carries information:
  *
- *   1. VisitAcc   collects descendants into one growing list instead of joining many small lists.
- *   2. DedupI     remembers the locations it has seen in a set instead of searching the list again.
- *   3. CheckAllowedValues  builds a table from each location to the entries that select it, once, instead
+ *   1. Growable arrays (`Buf` in Data.dfy) collect results one item at a time, where the spec joins lists.
+ *   2. DescSelInto  walks the descendants and applies a selector as it goes, instead of building the list
+ *                 of all descendants first (the spec's `Visit`).
+ *   3. DedupI     remembers the locations it has seen in a hash table (`HTable` in Data.dfy) instead of
+ *                 searching the list again.
+ *   4. QIndex     walks the document once and keeps, for each member name that a context query starts with,
+ *                 the nodes of that member. The spec applies each such query to every node of the document.
+ *   5. CheckAllowedValues  builds a table from each location to the entries that select it, once, instead
  *                 of asking every entry again for every node (the spec's `Applicable`).
  *
  * Everywhere else the program mirrors the spec almost line by line, and the proof is short.
@@ -56,10 +63,16 @@
  * is item i". That is obvious to a person, but Dafny needs it spelled out to connect the loop, which walks
  * forward, to the spec, which is written from the last item (see "A pattern that repeats" in Spec.dfy).
  */
+
 include "Spec.dfy"
+include "Data.dfy"
 
 module Impl {
   import opened Spec
+  import D = Data
+
+  // A node to fill the unused cells of a growable array. It is never read.
+  const dummy: Node := Node([], JNull)
 
   // ---------------------------------------------------------------------------------------------------------
   // Lookup of an object member (Spec section 4: FindKey, Lookup)
@@ -94,61 +107,29 @@ module Impl {
   }
 
   // ---------------------------------------------------------------------------------------------------------
-  // Children and descendants (Spec section 4: Children, VisitJ)
+  // Children (Spec section 4: Children)
   // ---------------------------------------------------------------------------------------------------------
 
-  // The children of a node, built one at a time. Invariant: after i passes, `out` holds the first i children.
-  method ChildrenI(n: Node) returns (out: seq<Node>)
+  // The children of a node, added to a growable array one at a time. Invariant: after i passes, the array
+  // holds the first i children.
+  method {:isolate_assertions} ChildrenI(n: Node) returns (out: seq<Node>)
     ensures out == Children(n)
   {
-    out := [];
+    var b := new D.Buf<Node>(dummy);
     match n.val {
       case JArr(xs) =>
         var i := 0;
         while i < |xs|
-          invariant 0 <= i <= |xs| && out == ArrNodes(n.path, xs, i)
-        { out := out + [Node(n.path + [SIdx(i)], xs[i])]; i := i + 1; }
+          invariant 0 <= i <= |xs| && b.Valid() && fresh(b.Repr) && b.Seq() == ArrNodes(n.path, xs, i)
+        { b.Push(Node(n.path + [SIdx(i)], xs[i])); i := i + 1; }
       case JObj(ms) =>
         var i := 0;
         while i < |ms|
-          invariant 0 <= i <= |ms| && out == ObjNodes(n.path, ms, i)
-        { out := out + [Node(n.path + [SKey(ms[i].key)], ms[i].value)]; i := i + 1; }
+          invariant 0 <= i <= |ms| && b.Valid() && fresh(b.Repr) && b.Seq() == ObjNodes(n.path, ms, i)
+        { b.Push(Node(n.path + [SKey(ms[i].key)], ms[i].value)); i := i + 1; }
       case _ =>
     }
-  }
-
-  // The node and all nodes below it (the spec's VisitJ), added to the end of an existing list `acc`.
-  //
-  // The spec builds a separate list for each subtree and joins them. This method instead passes ONE list down
-  // the tree and adds to it. Its promise, `out == acc + VisitJ(p, j)`, says the result is the same as joining.
-  // The proof needs nothing beyond the loop invariants: Dafny knows that joining lists is associative,
-  // (a + b) + c == a + (b + c).
-  method VisitAcc(p: Path, j: Json, acc: seq<Node>) returns (out: seq<Node>)
-    ensures out == acc + VisitJ(p, j)
-    decreases j
-  {
-    out := acc + [Node(p, j)];
-    match j {
-      case JArr(xs) =>
-        var i := 0;
-        while i < |xs|
-          invariant 0 <= i <= |xs|
-          invariant out == acc + [Node(p, j)] + VisitArr(p, xs, i)
-        {
-          out := VisitAcc(p + [SIdx(i)], xs[i], out);
-          i := i + 1;
-        }
-      case JObj(ms) =>
-        var i := 0;
-        while i < |ms|
-          invariant 0 <= i <= |ms|
-          invariant out == acc + [Node(p, j)] + VisitObj(p, ms, i)
-        {
-          out := VisitAcc(p + [SKey(ms[i].key)], ms[i].value, out);
-          i := i + 1;
-        }
-      case _ =>
-    }
+    out := b.ToSeq();
   }
 
   // ---------------------------------------------------------------------------------------------------------
@@ -210,29 +191,30 @@ module Impl {
     }
   }
 
-  // Keeps the nodes for which the filter is true. Invariant: `out` is the spec's answer for the first i nodes.
-  method FilterNodesI(f: LogExpr, ns: seq<Node>) returns (out: seq<Node>)
+  // Keeps the nodes for which the filter is true. Invariant: the array holds the spec's answer for the first
+  // i nodes.
+  method {:isolate_assertions} FilterNodesI(f: LogExpr, ns: seq<Node>) returns (out: seq<Node>)
     ensures out == FilterNodes(f, ns)
   {
-    out := [];
+    var b := new D.Buf<Node>(dummy);
     var i := 0;
     while i < |ns|
-      invariant 0 <= i <= |ns| && out == FilterNodes(f, ns[..i])
+      invariant 0 <= i <= |ns| && b.Valid() && fresh(b.Repr) && b.Seq() == FilterNodes(f, ns[..i])
     {
-      var b := EvalLogI(f, ns[i]);
+      var t := EvalLogI(f, ns[i]);
       assert ns[..i + 1][..i] == ns[..i];
       assert ns[..i + 1][i] == ns[i];
-      if b { out := out + [ns[i]]; }
+      if t { b.Push(ns[i]); }
       i := i + 1;
     }
     assert ns[..i] == ns;
+    out := b.ToSeq();
   }
 
   // ---------------------------------------------------------------------------------------------------------
   // Selectors, segments and queries (Spec section 5: ApplySel, ApplySeg, RunQuery)
   //
-  // Each `...AllI` method applies a step to each node of a list with a loop; the spec does the same with
-  // recursion. The invariant of each loop is "the result so far is the spec's result for the first i nodes".
+  // Each `...Into` method adds its results to a growable array. The spec joins lists with `+`.
   // ---------------------------------------------------------------------------------------------------------
   method ApplySelI(s: Selector, n: Node) returns (out: seq<Node>)
     ensures out == ApplySel(s, n)
@@ -253,51 +235,120 @@ module Impl {
     }
   }
 
-  method ApplySelAllI(s: Selector, ns: seq<Node>) returns (out: seq<Node>)
+  // A selector applied to a list of nodes joins the results for each node. These two facts let a loop add the
+  // results one node at a time.
+  lemma ApplySelAllOne(s: Selector, x: Node)
+    ensures ApplySelAll(s, [x]) == ApplySel(s, x)
+  {
+    assert [x][..0] == [];
+    assert [x][..1 - 1] == [];
+  }
+
+  lemma ApplySelAllConcat(s: Selector, a: seq<Node>, b: seq<Node>)
+    ensures ApplySelAll(s, a + b) == ApplySelAll(s, a) + ApplySelAll(s, b)
+    decreases |b|
+  {
+    if |b| == 0 {
+      assert a + b == a;
+    } else {
+      var b' := b[..|b| - 1];
+      ApplySelAllConcat(s, a, b');
+      assert (a + b)[..|a + b| - 1] == a + b';
+      assert (a + b)[|a + b| - 1] == b[|b| - 1];
+    }
+  }
+
+  method {:isolate_assertions} ApplySelAllI(s: Selector, ns: seq<Node>) returns (out: seq<Node>)
     ensures out == ApplySelAll(s, ns)
   {
-    out := [];
+    var b := new D.Buf<Node>(dummy);
     var i := 0;
     while i < |ns|
-      invariant 0 <= i <= |ns| && out == ApplySelAll(s, ns[..i])
+      invariant 0 <= i <= |ns| && b.Valid() && fresh(b.Repr) && b.Seq() == ApplySelAll(s, ns[..i])
     {
       var r := ApplySelI(s, ns[i]);
       assert ns[..i + 1][..i] == ns[..i];
       assert ns[..i + 1][i] == ns[i];
-      out := out + r;
+      b.AppendSeq(r);
       i := i + 1;
     }
     assert ns[..i] == ns;
+    out := b.ToSeq();
   }
 
-  // A descendant segment uses VisitAcc with an empty starting list, which equals the spec's Visit.
-  method ApplySegI(g: Segment, n: Node) returns (out: seq<Node>)
-    ensures out == ApplySeg(g, n)
+  // The selector s applied to a node and to every node below it, added to `out`. The spec first builds the list
+  // of all these nodes (Visit) and then applies s to each. This method applies s as it walks, and builds no list.
+  // Dafny proves that the result is the same.
+  method {:isolate_assertions} DescSelInto(s: Selector, p: Path, j: Json, out: D.Buf<Node>)
+    requires out.Valid()
+    modifies out.Repr
+    ensures out.Valid() && fresh(out.Repr - old(out.Repr)) && out.Seq() == old(out.Seq()) + ApplySelAll(s, VisitJ(p, j))
+    decreases j
+  {
+    ghost var s0 := out.Seq();
+    ghost var r0 := out.Repr;
+    var r := ApplySelI(s, Node(p, j));
+    out.AppendSeq(r);
+    ApplySelAllOne(s, Node(p, j));
+    match j {
+      case JArr(xs) =>
+        var i := 0;
+        while i < |xs|
+          invariant 0 <= i <= |xs| && out.Valid() && fresh(out.Repr - r0)
+          invariant out.Seq() == s0 + ApplySel(s, Node(p, j)) + ApplySelAll(s, VisitArr(p, xs, i))
+        {
+          DescSelInto(s, p + [SIdx(i)], xs[i], out);
+          ApplySelAllConcat(s, VisitArr(p, xs, i), VisitJ(p + [SIdx(i)], xs[i]));
+          i := i + 1;
+        }
+        ApplySelAllConcat(s, [Node(p, j)], VisitArr(p, xs, |xs|));
+      case JObj(ms) =>
+        var i := 0;
+        while i < |ms|
+          invariant 0 <= i <= |ms| && out.Valid() && fresh(out.Repr - r0)
+          invariant out.Seq() == s0 + ApplySel(s, Node(p, j)) + ApplySelAll(s, VisitObj(p, ms, i))
+        {
+          DescSelInto(s, p + [SKey(ms[i].key)], ms[i].value, out);
+          ApplySelAllConcat(s, VisitObj(p, ms, i), VisitJ(p + [SKey(ms[i].key)], ms[i].value));
+          i := i + 1;
+        }
+        ApplySelAllConcat(s, [Node(p, j)], VisitObj(p, ms, |ms|));
+      case _ =>
+    }
+  }
+
+  // One segment applied to a node, added to `out`.
+  method ApplySegInto(g: Segment, n: Node, out: D.Buf<Node>)
+    requires out.Valid()
+    modifies out.Repr
+    ensures out.Valid() && fresh(out.Repr - old(out.Repr)) && out.Seq() == old(out.Seq()) + ApplySeg(g, n)
   {
     match g {
-      case Child(s) => out := ApplySelI(s, n);
+      case Child(s) =>
+        var r := ApplySelI(s, n);
+        out.AppendSeq(r);
       case Desc(s) =>
-        var vis := VisitAcc(n.path, n.val, []);
-        assert vis == Visit(n);
-        out := ApplySelAllI(s, vis);
+        DescSelInto(s, n.path, n.val, out);
+        assert Visit(n) == VisitJ(n.path, n.val);
     }
   }
 
-  method ApplySegAllI(g: Segment, ns: seq<Node>) returns (out: seq<Node>)
+  method {:isolate_assertions} ApplySegAllI(g: Segment, ns: seq<Node>) returns (out: seq<Node>)
     ensures out == ApplySegAll(g, ns)
   {
-    out := [];
+    if |ns| == 0 { return []; }
+    var b := new D.Buf<Node>(dummy);
     var i := 0;
     while i < |ns|
-      invariant 0 <= i <= |ns| && out == ApplySegAll(g, ns[..i])
+      invariant 0 <= i <= |ns| && b.Valid() && fresh(b.Repr) && b.Seq() == ApplySegAll(g, ns[..i])
     {
-      var r := ApplySegI(g, ns[i]);
+      ApplySegInto(g, ns[i], b);
       assert ns[..i + 1][..i] == ns[..i];
       assert ns[..i + 1][i] == ns[i];
-      out := out + r;
       i := i + 1;
     }
     assert ns[..i] == ns;
+    out := b.ToSeq();
   }
 
   // Applies the segments of a query one after another.
@@ -321,9 +372,43 @@ module Impl {
   // ---------------------------------------------------------------------------------------------------------
   // CNS-006: union of nodes, each location once (Spec section 6: Dedup, RunAll)
   //
-  // The spec checks each node against the locations of the list built so far. The program keeps a set,
-  // `seen`, of the locations already kept, so the check is one set lookup.
+  // The spec checks each node against the locations of the list built so far. The program keeps a hash table
+  // of the locations already kept, so the check takes constant time. The hash value of a location is a number
+  // that depends on the location. Dafny proves the result for ANY hash function: a poor function only makes
+  // the lookup slower.
   // ---------------------------------------------------------------------------------------------------------
+
+  const MOD: nat := 1_000_000_007
+
+  // A number for one step of a location. A name gives its length and its first character. An index gives itself.
+  function SegHash(g: Seg): nat {
+    match g
+    case SIdx(i) => 2 * (i % MOD)
+    case SKey(k) =>
+      if |k| == 0 then 1
+      else 2 * ((|k| + 31 * (k[0] as int)) % MOD) + 1
+  }
+
+  // A number for a location: the numbers of its steps, combined from the first step to the last.
+  ghost function HashPath(p: Path): nat decreases |p| {
+    if |p| == 0 then 0 else (HashPath(p[..|p| - 1]) * 1_000_003 + SegHash(p[|p| - 1])) % MOD
+  }
+
+  method HashPathI(p: Path) returns (h: nat)
+    ensures h == HashPath(p)
+  {
+    h := 0;
+    var i := 0;
+    while i < |p|
+      invariant 0 <= i <= |p| && h == HashPath(p[..i])
+    {
+      assert p[..i + 1][..i] == p[..i];
+      assert p[..i + 1][i] == p[i];
+      h := (h * 1_000_003 + SegHash(p[i])) % MOD;
+      i := i + 1;
+    }
+    assert p[..i] == p;
+  }
 
   // A fact about sets that the solver does not find by itself: adding a node to the end of a list adds
   // exactly its location to the set of locations.
@@ -344,30 +429,59 @@ module Impl {
     }
   }
 
+  // A list of at most one node has no repeat.
+  lemma DedupSmall(ns: seq<Node>)
+    requires |ns| <= 1
+    ensures Dedup(ns) == ns
+  {
+    if |ns| == 1 {
+      assert ns[..0] == [];
+      assert Dedup(ns[..0]) == [];
+    }
+  }
+
   // Removes repeated locations, keeping the first node of each.
-  // Invariants: `out` is the spec's Dedup of the first i nodes, and `seen` is exactly the set of locations in
-  // `out`. The second invariant is why one set lookup gives the same answer as the spec's search.
+  // Invariants: the array holds the spec's Dedup of the first i nodes, and the table holds exactly the
+  // locations in the array. The second invariant is why one table lookup gives the same answer as the spec's
+  // search.
   method DedupI(ns: seq<Node>) returns (out: seq<Node>)
     ensures out == Dedup(ns)
   {
-    var seen: set<Path> := {};
-    out := [];
+    // A list of at most one node has no repeat. Most lists of the checker are of this kind.
+    if |ns| <= 1 {
+      DedupSmall(ns);
+      return ns;
+    }
+    var tbl := new D.HTable<Path, bool>(HashPath, [], 2 * |ns| + 1);
+    var b := new D.Buf<Node>(dummy);
     var i := 0;
+    assert ns[..0] == [];
+    assert Dedup([]) == [];
     while i < |ns|
       invariant 0 <= i <= |ns|
-      invariant out == Dedup(ns[..i])
-      invariant seen == PathsOf(out)
+      invariant tbl.Valid() && fresh(tbl.Repr) && b.Valid() && fresh(b.Repr) && tbl.Repr !! b.Repr
+      invariant b.Seq() == Dedup(ns[..i])
+      invariant tbl.m.Keys == PathsOf(b.Seq())
     {
       assert ns[..i + 1][..i] == ns[..i];
       assert ns[..i + 1][i] == ns[i];
-      if ns[i].path !in seen {
-        PathsOfSnoc(out, ns[i]);
-        out := out + [ns[i]];
-        seen := seen + {ns[i].path};
+      ghost var d := Dedup(ns[..i]);
+      assert Dedup(ns[..i + 1]) == (if ns[i].path in PathsOf(d) then d else d + [ns[i]]);
+      var h := HashPathI(ns[i].path);
+      var g := tbl.Get(ns[i].path, h);
+      assert (ns[i].path in PathsOf(d)) == (ns[i].path in tbl.m);
+      if g.Nothing? {
+        PathsOfSnoc(b.Seq(), ns[i]);
+        b.Push(ns[i]);
+        tbl.Put(ns[i].path, h, true);
+        assert b.Seq() == d + [ns[i]];
+      } else {
+        assert b.Seq() == d;
       }
       i := i + 1;
     }
     assert ns[..i] == ns;
+    out := b.ToSeq();
   }
 
   method RunAllI(qs: seq<Query>, ns: seq<Node>) returns (out: seq<Node>)
@@ -387,34 +501,461 @@ module Impl {
     assert qs[..i] == qs;
   }
 
+  lemma ApplySegAllOne(g: Segment, n: Node)
+    ensures ApplySegAll(g, [n]) == ApplySeg(g, n)
+  {
+    assert [n][..0] == [];
+  }
+
+  // ---------------------------------------------------------------------------------------------------------
+  // The index of member names
+  //
+  // A context query that starts with `..['k']` selects, in the order of Visit, the member k of every object of
+  // the document. The spec gets it by applying `['k']` to every node of the document, once for each query.
+  // The manifest has about 90 such queries, so that costs about 90 walks of the document. The program instead
+  // walks the document ONCE, and collects the nodes of every member name that some query starts with. A query
+  // then reads its nodes from the index.
+  // ---------------------------------------------------------------------------------------------------------
+
+  // A number for a string: its characters, combined from the first to the last.
+  ghost function HashStr(s: string): nat decreases |s| {
+    if |s| == 0 then 0 else (HashStr(s[..|s| - 1]) * 1_000_003 + ((s[|s| - 1] as int) % MOD)) % MOD
+  }
+
+  method HashStrI(s: string) returns (h: nat)
+    ensures h == HashStr(s)
+  {
+    h := 0;
+    var i := 0;
+    while i < |s|
+      invariant 0 <= i <= |s| && h == HashStr(s[..i])
+    {
+      assert s[..i + 1][..i] == s[..i];
+      assert s[..i + 1][i] == s[i];
+      h := (h * 1_000_003 + ((s[i] as int) % MOD)) % MOD;
+      i := i + 1;
+    }
+    assert s[..i] == s;
+  }
+
+  // The nodes that the index holds for the member name k. A name with no node has no entry in the table.
+  ghost function Held(ix: D.HTable<string, seq<Node>>, k: string): seq<Node> reads ix {
+    if k in ix.m then ix.m[k] else []
+  }
+
+  // The node that `['k']` selects from an object with members ms at location p, if any.
+  ghost function SelPart(k: string, ms: seq<Member>, p: Path): seq<Node> {
+    match FindKey(ms, k)
+    case Some(v) => [Node(p + [SKey(k)], v)]
+    case None => []
+  }
+
+  // The member named k is found exactly when some member has that name.
+  lemma FindKeySome(ms: seq<Member>, k: string)
+    ensures FindKey(ms, k).Some? <==> exists j :: 0 <= j < |ms| && ms[j].key == k
+    decreases |ms|
+  {
+    if |ms| > 0 {
+      FindKeySome(ms[1..], k);
+      if ms[0].key != k {
+        if exists j :: 0 <= j < |ms| && ms[j].key == k {
+          var j :| 0 <= j < |ms| && ms[j].key == k;
+          assert j >= 1 && ms[1..][j - 1] == ms[j];
+        }
+      }
+    }
+  }
+
+  // The first member named k of ms is the first member named k of the members before the last, or else the last.
+  lemma FindKeySnoc(ms: seq<Member>, k: string)
+    requires |ms| > 0
+    ensures FindKey(ms, k) ==
+      (match FindKey(ms[..|ms| - 1], k)
+       case Some(v) => Some(v)
+       case None => if ms[|ms| - 1].key == k then Some(ms[|ms| - 1].value) else None)
+    decreases |ms|
+  {
+    var pre := ms[..|ms| - 1];
+    if |ms| == 1 {
+      assert pre == [];
+    } else {
+      FindKeySnoc(ms[1..], k);
+      assert ms[1..][..|ms[1..]| - 1] == pre[1..];
+      assert pre[0] == ms[0];
+    }
+  }
+
+  // The node that the member i adds to the nodes of the name k: the node of its own name, when no earlier member
+  // has that name.
+  ghost function Piece(k: string, ms: seq<Member>, i: nat, p: Path): seq<Node> requires i < |ms| {
+    if ms[i].key == k && (forall j :: 0 <= j < i ==> ms[j].key != k) then [Node(p + [SKey(k)], ms[i].value)] else []
+  }
+
+  // Adding the member i to the members before it adds that piece.
+  lemma SelPartStep(k: string, ms: seq<Member>, i: nat, p: Path)
+    requires i < |ms|
+    ensures SelPart(k, ms[..i + 1], p) == SelPart(k, ms[..i], p) + Piece(k, ms, i, p)
+  {
+    FindKeySnoc(ms[..i + 1], k);
+    FindKeySome(ms[..i], k);
+    assert ms[..i + 1][..i] == ms[..i];
+    assert ms[..i + 1][i] == ms[i];
+    assert forall j :: 0 <= j < i ==> ms[..i][j] == ms[j];
+  }
+
+  // Whether no member before the member i has the name of the member i.
+  method NoEarlierKeyI(ms: seq<Member>, i: nat) returns (b: bool)
+    requires i < |ms|
+    ensures b == (forall j :: 0 <= j < i ==> ms[j].key != ms[i].key)
+  {
+    var j := 0;
+    while j < i
+      invariant 0 <= j <= i && forall t :: 0 <= t < j ==> ms[t].key != ms[i].key
+    {
+      if ms[j].key == ms[i].key { return false; }
+      j := j + 1;
+    }
+    return true;
+  }
+
+  // Adds the node of the member i of an object, when its name is one that `need` lists and no earlier member has
+  // that name.
+  method {:isolate_assertions} IndexMember(p: Path, ms: seq<Member>, i: nat, need: D.HTable<string, bool>, ix: D.HTable<string, seq<Node>>)
+    requires i < |ms|
+    requires need.Valid() && need.hf == HashStr && ix.Valid() && ix.hf == HashStr && need.Repr !! ix.Repr
+    modifies ix.Repr
+    ensures ix.Valid() && ix.Repr == old(ix.Repr)
+    ensures forall k :: k in need.m ==> Held(ix, k) == old(Held(ix, k)) + Piece(k, ms, i, p)
+  {
+    var key := ms[i].key;
+    var h := HashStrI(key);
+    var nd := need.Get(key, h);
+    if nd.Just? {
+      var first := NoEarlierKeyI(ms, i);
+      if first {
+        var g := ix.Get(key, h);
+        var cur := if g.Just? then g.v else [];
+        ix.Put(key, h, cur + [Node(p + [SKey(key)], ms[i].value)]);
+      }
+    }
+  }
+
+  // Adds, for each name that `need` lists, the node of the first member with that name of an object.
+  method {:isolate_assertions} IndexMembers(p: Path, ms: seq<Member>, need: D.HTable<string, bool>, ix: D.HTable<string, seq<Node>>)
+    requires need.Valid() && need.hf == HashStr && ix.Valid() && ix.hf == HashStr && need.Repr !! ix.Repr
+    modifies ix.Repr
+    ensures ix.Valid() && ix.Repr == old(ix.Repr)
+    ensures forall k :: k in need.m ==> Held(ix, k) == old(Held(ix, k)) + SelPart(k, ms, p)
+  {
+    var i := 0;
+    while i < |ms|
+      invariant 0 <= i <= |ms| && ix.Valid() && ix.Repr == old(ix.Repr)
+      invariant forall k :: k in need.m ==> Held(ix, k) == old(Held(ix, k)) + SelPart(k, ms[..i], p)
+    {
+      IndexMember(p, ms, i, need, ix);
+      forall k | k in need.m
+        ensures Held(ix, k) == old(Held(ix, k)) + SelPart(k, ms[..i + 1], p)
+      {
+        SelPartStep(k, ms, i, p);
+        AppendAssoc(old(Held(ix, k)), SelPart(k, ms[..i], p), Piece(k, ms, i, p));
+      }
+      i := i + 1;
+    }
+    assert ms[..i] == ms;
+  }
+
+  // What `['k']` selects from a node is the part of the members that SelPart gives, for an object.
+  lemma ApplySelIsPart(k: string, p: Path, j: Json)
+    ensures ApplySel(SelName(k), Node(p, j)) == (if j.JObj? then SelPart(k, j.members, p) else [])
+  {}
+
+  // The nodes that `['k']` selects from a list of nodes. This is `ApplySelAll` for a name, with a definition that the
+  // solver does not unfold on its own. The lemmas below give the few facts that the proofs need.
+  ghost function {:opaque} Delta(k: string, ns: seq<Node>): seq<Node> { ApplySelAll(SelName(k), ns) }
+
+  lemma DeltaDef(k: string, ns: seq<Node>)
+    ensures Delta(k, ns) == ApplySelAll(SelName(k), ns)
+  { reveal Delta(); }
+
+  lemma DeltaConcat(k: string, a: seq<Node>, b: seq<Node>)
+    ensures Delta(k, a + b) == Delta(k, a) + Delta(k, b)
+  { reveal Delta(); ApplySelAllConcat(SelName(k), a, b); }
+
+  lemma DeltaNode(k: string, n: Node)
+    ensures Delta(k, [n]) == ApplySel(SelName(k), n)
+  { reveal Delta(); ApplySelAllOne(SelName(k), n); }
+
+  lemma DeltaEmpty(k: string)
+    ensures Delta(k, []) == []
+  { reveal Delta(); }
+
+  // The nodes of a node and of the nodes below it, split into the node and the nodes below its children.
+  lemma VisitArrSnoc(p: Path, xs: seq<Json>, i: nat)
+    requires i < |xs|
+    ensures VisitArr(p, xs, i + 1) == VisitArr(p, xs, i) + VisitJ(p + [SIdx(i)], xs[i])
+  {}
+
+  lemma VisitObjSnoc(p: Path, ms: seq<Member>, i: nat)
+    requires i < |ms|
+    ensures VisitObj(p, ms, i + 1) == VisitObj(p, ms, i) + VisitJ(p + [SKey(ms[i].key)], ms[i].value)
+  {}
+
+  lemma AppendAssoc<T>(a: seq<T>, b: seq<T>, c: seq<T>)
+    ensures (a + b) + c == a + (b + c)
+  {}
+
+  // The nodes of the members below the elements of an array, for each name that `need` lists.
+  method {:isolate_assertions} IndexArrKids(p: Path, j: Json, need: D.HTable<string, bool>, ix: D.HTable<string, seq<Node>>)
+    requires j.JArr?
+    requires need.Valid() && need.hf == HashStr && ix.Valid() && ix.hf == HashStr && need.Repr !! ix.Repr
+    modifies ix.Repr
+    ensures ix.Valid() && ix.Repr == old(ix.Repr)
+    ensures forall k :: k in need.m ==> Held(ix, k) == old(Held(ix, k)) + Delta(k, VisitArr(p, j.items, |j.items|))
+    decreases j, 0
+  {
+    var xs := j.items;
+    var i := 0;
+    forall k | k in need.m ensures Delta(k, VisitArr(p, xs, 0)) == [] { DeltaEmpty(k); }
+    while i < |xs|
+      invariant need.Valid() && need.hf == HashStr && ix.hf == HashStr && need.Repr !! ix.Repr
+      invariant 0 <= i <= |xs| && ix.Valid() && ix.Repr == old(ix.Repr)
+      invariant forall k :: k in need.m ==> Held(ix, k) == old(Held(ix, k)) + Delta(k, VisitArr(p, xs, i))
+    {
+      IndexWalk(p + [SIdx(i)], xs[i], need, ix);
+      VisitArrSnoc(p, xs, i);
+      forall k | k in need.m
+        ensures Held(ix, k) == old(Held(ix, k)) + Delta(k, VisitArr(p, xs, i + 1))
+      {
+        DeltaConcat(k, VisitArr(p, xs, i), VisitJ(p + [SIdx(i)], xs[i]));
+        AppendAssoc(old(Held(ix, k)), Delta(k, VisitArr(p, xs, i)), Delta(k, VisitJ(p + [SIdx(i)], xs[i])));
+      }
+      i := i + 1;
+    }
+  }
+
+  // The same for the members of an object.
+  method {:isolate_assertions} IndexObjKids(p: Path, j: Json, need: D.HTable<string, bool>, ix: D.HTable<string, seq<Node>>)
+    requires j.JObj?
+    requires need.Valid() && need.hf == HashStr && ix.Valid() && ix.hf == HashStr && need.Repr !! ix.Repr
+    modifies ix.Repr
+    ensures ix.Valid() && ix.Repr == old(ix.Repr)
+    ensures forall k :: k in need.m ==> Held(ix, k) == old(Held(ix, k)) + Delta(k, VisitObj(p, j.members, |j.members|))
+    decreases j, 0
+  {
+    var ms := j.members;
+    var i := 0;
+    forall k | k in need.m ensures Delta(k, VisitObj(p, ms, 0)) == [] { DeltaEmpty(k); }
+    while i < |ms|
+      invariant need.Valid() && need.hf == HashStr && ix.hf == HashStr && need.Repr !! ix.Repr
+      invariant 0 <= i <= |ms| && ix.Valid() && ix.Repr == old(ix.Repr)
+      invariant forall k :: k in need.m ==> Held(ix, k) == old(Held(ix, k)) + Delta(k, VisitObj(p, ms, i))
+    {
+      IndexWalk(p + [SKey(ms[i].key)], ms[i].value, need, ix);
+      VisitObjSnoc(p, ms, i);
+      forall k | k in need.m
+        ensures Held(ix, k) == old(Held(ix, k)) + Delta(k, VisitObj(p, ms, i + 1))
+      {
+        DeltaConcat(k, VisitObj(p, ms, i), VisitJ(p + [SKey(ms[i].key)], ms[i].value));
+        AppendAssoc(old(Held(ix, k)), Delta(k, VisitObj(p, ms, i)), Delta(k, VisitJ(p + [SKey(ms[i].key)], ms[i].value)));
+      }
+      i := i + 1;
+    }
+  }
+
+  // Adds to the index, for each name that `need` lists, the nodes of that member in the node and in every node
+  // below it. Dafny proves that the added nodes are what the spec's `ApplySelAll(['k'], VisitJ(p, j))` gives.
+  method {:isolate_assertions} IndexWalk(p: Path, j: Json, need: D.HTable<string, bool>, ix: D.HTable<string, seq<Node>>)
+    requires need.Valid() && need.hf == HashStr && ix.Valid() && ix.hf == HashStr && need.Repr !! ix.Repr
+    modifies ix.Repr
+    ensures ix.Valid() && ix.Repr == old(ix.Repr)
+    ensures forall k :: k in need.m ==> Held(ix, k) == old(Held(ix, k)) + Delta(k, VisitJ(p, j))
+    decreases j, 1
+  {
+    ghost var h0 := map k | k in need.m :: Held(ix, k);
+    match j {
+      case JObj(ms) =>
+        IndexMembers(p, ms, need, ix);
+        IndexObjKids(p, j, need, ix);
+        forall k | k in need.m
+          ensures Held(ix, k) == h0[k] + Delta(k, VisitJ(p, j))
+        {
+          ApplySelIsPart(k, p, j);
+          DeltaNode(k, Node(p, j));
+          DeltaConcat(k, [Node(p, j)], VisitObj(p, ms, |ms|));
+          assert VisitJ(p, j) == [Node(p, j)] + VisitObj(p, ms, |ms|);
+          AppendAssoc(h0[k], SelPart(k, ms, p), Delta(k, VisitObj(p, ms, |ms|)));
+        }
+      case JArr(xs) =>
+        IndexArrKids(p, j, need, ix);
+        forall k | k in need.m
+          ensures Held(ix, k) == h0[k] + Delta(k, VisitJ(p, j))
+        {
+          ApplySelIsPart(k, p, j);
+          DeltaNode(k, Node(p, j));
+          DeltaConcat(k, [Node(p, j)], VisitArr(p, xs, |xs|));
+          assert VisitJ(p, j) == [Node(p, j)] + VisitArr(p, xs, |xs|);
+        }
+      case _ =>
+        forall k | k in need.m
+          ensures Held(ix, k) == h0[k] + Delta(k, VisitJ(p, j))
+        {
+          ApplySelIsPart(k, p, j);
+          DeltaNode(k, Node(p, j));
+          assert VisitJ(p, j) == [Node(p, j)];
+        }
+    }
+  }
+
+  // The index of a document for the member names that `need` lists.
+  class QIndex {
+    var need: D.HTable<string, bool>
+    var ix: D.HTable<string, seq<Node>>
+    ghost var doc: Json
+    ghost var Repr: set<object>
+
+    ghost predicate Valid() reads this, Repr {
+      this in Repr && need in Repr && ix in Repr && need.Repr <= Repr && ix.Repr <= Repr && need.Repr !! ix.Repr &&
+      need.buckets in Repr && ix.buckets in Repr &&
+      this !in need.Repr && this !in ix.Repr &&
+      need.Valid() && ix.Valid() && need.hf == HashStr && ix.hf == HashStr &&
+      forall k :: k in need.m ==> Held(ix, k) == Delta(k, VisitJ([], doc))
+    }
+
+    constructor (need: D.HTable<string, bool>, ix: D.HTable<string, seq<Node>>, ghost doc: Json)
+      requires need.Valid() && ix.Valid() && need.hf == HashStr && ix.hf == HashStr && need.Repr !! ix.Repr
+      requires forall k :: k in need.m ==> Held(ix, k) == Delta(k, VisitJ([], doc))
+      ensures Valid() && this.doc == doc && Repr == {this} + need.Repr + ix.Repr
+    {
+      this.need := need;
+      this.ix := ix;
+      this.doc := doc;
+      this.Repr := {this} + need.Repr + ix.Repr;
+    }
+
+    // The nodes of `['k']` over the whole document, if the index holds them.
+    method Find(k: string) returns (found: bool, r: seq<Node>)
+      requires Valid()
+      ensures found ==> r == ApplySelAll(SelName(k), VisitJ([], doc))
+    {
+      DeltaDef(k, VisitJ([], doc));
+      var h := HashStrI(k);
+      var g := need.Get(k, h);
+      if g.Just? {
+        var v := ix.Get(k, h);
+        found := true;
+        r := if v.Just? then v.v else [];
+      } else {
+        found := false;
+        r := [];
+      }
+    }
+  }
+
+  // The member names that the context queries of the entries start with, as `..['k']`.
+  method {:isolate_assertions} BuildQIndexI(es: seq<Entry>, doc: Json) returns (idx: QIndex)
+    ensures idx.Valid() && idx.doc == doc && fresh(idx.Repr)
+  {
+    var nq: nat := 0;
+    var i := 0;
+    while i < |es|
+      invariant 0 <= i <= |es|
+    {
+      nq := nq + |es[i].docContext|;
+      i := i + 1;
+    }
+    var need := new D.HTable<string, bool>(HashStr, [], 2 * nq + 1);
+    var ix := new D.HTable<string, seq<Node>>(HashStr, [], 2 * nq + 1);
+    i := 0;
+    while i < |es|
+      invariant 0 <= i <= |es| && need.Valid() && fresh(need.Repr) && need.hf == HashStr
+      invariant ix.Valid() && fresh(ix.Repr) && ix.hf == HashStr && ix.m == map[] && need.Repr !! ix.Repr
+    {
+      var qs: seq<Query> := es[i].docContext;
+      var j := 0;
+      while j < |qs|
+        invariant 0 <= j <= |qs| && need.Valid() && fresh(need.Repr) && need.hf == HashStr && need.Repr !! ix.Repr
+        invariant ix.Valid() && fresh(ix.Repr) && ix.hf == HashStr && ix.m == map[]
+      {
+        if |qs[j]| > 0 && qs[j][0].Desc? && qs[j][0].sel.SelName? {
+          var k := qs[j][0].sel.name;
+          var h := HashStrI(k);
+          need.Put(k, h, true);
+        }
+        j := j + 1;
+      }
+      i := i + 1;
+    }
+    IndexWalk([], doc, need, ix);
+    idx := new QIndex(need, ix, doc);
+  }
+
+  // A query on the document, with the index. When the query starts with `..['k']` and the index holds k, the
+  // first segment is read from the index. Otherwise the query runs as in RunQueryI.
+  method RunQueryIdxI(q: Query, doc: Json, idx: QIndex) returns (out: seq<Node>)
+    requires idx.Valid() && idx.doc == doc
+    ensures out == RunQuery(q, [Node([], doc)])
+  {
+    if |q| > 0 && q[0].Desc? && q[0].sel.SelName? {
+      var found, r := idx.Find(q[0].sel.name);
+      if found {
+        ApplySegAllOne(q[0], Node([], doc));
+        assert Visit(Node([], doc)) == VisitJ([], doc);
+        out := RunQueryI(q[1..], r);
+        return;
+      }
+    }
+    out := RunQueryI(q, [Node([], doc)]);
+  }
+
+  method RunAllIdxI(qs: seq<Query>, doc: Json, idx: QIndex) returns (out: seq<Node>)
+    requires idx.Valid() && idx.doc == doc
+    ensures out == RunAll(qs, [Node([], doc)])
+  {
+    out := [];
+    var i := 0;
+    while i < |qs|
+      invariant 0 <= i <= |qs| && out == RunAll(qs[..i], [Node([], doc)])
+    {
+      var r := RunQueryIdxI(qs[i], doc, idx);
+      assert qs[..i + 1][..i] == qs[..i];
+      assert qs[..i + 1][i] == qs[i];
+      out := out + r;
+      i := i + 1;
+    }
+    assert qs[..i] == qs;
+  }
+
   // ---------------------------------------------------------------------------------------------------------
   // CNS-007 and CNS-024: context nodes and target nodes (Spec section 7)
   //
   // These mirror the spec directly: run the queries, move locations into the document (Rebase), remove
   // repeats.
   // ---------------------------------------------------------------------------------------------------------
-  method ContextNodesI(e: Entry, doc: Json) returns (out: seq<Node>)
+  method ContextNodesI(e: Entry, doc: Json, idx: QIndex) returns (out: seq<Node>)
+    requires idx.Valid() && idx.doc == doc
     ensures out == ContextNodes(e, doc)
   {
-    var all := RunAllI(e.docContext, [Node([], doc)]);
+    var all := RunAllIdxI(e.docContext, doc, idx);
     out := DedupI(all);
   }
 
-  method RebaseI(c: Node, ns: seq<Node>) returns (out: seq<Node>)
+  method {:isolate_assertions} RebaseI(c: Node, ns: seq<Node>) returns (out: seq<Node>)
     ensures out == Rebase(c, ns)
   {
-    out := [];
+    if |ns| == 0 { return []; }
+    var b := new D.Buf<Node>(dummy);
     var i := 0;
     while i < |ns|
-      invariant 0 <= i <= |ns| && out == Rebase(c, ns[..i])
+      invariant 0 <= i <= |ns| && b.Valid() && fresh(b.Repr) && b.Seq() == Rebase(c, ns[..i])
     {
       assert ns[..i + 1][..i] == ns[..i];
       assert ns[..i + 1][i] == ns[i];
       var n := ns[i];
-      if |n.path| >= 1 && n.path[0] == SIdx(0) { out := out + [Node(c.path + n.path[1..], n.val)]; }
+      if |n.path| >= 1 && n.path[0] == SIdx(0) { b.Push(Node(c.path + n.path[1..], n.val)); }
       i := i + 1;
     }
     assert ns[..i] == ns;
+    out := b.ToSeq();
   }
 
   method TargetsOfI(e: Entry, c: Node) returns (out: seq<Node>)
@@ -425,41 +966,26 @@ module Impl {
     out := DedupI(rb);
   }
 
-  method TargetsI(e: Entry, doc: Json) returns (out: seq<Node>)
+  // The target nodes of an entry, from its context nodes.
+  method {:isolate_assertions} TargetsFromI(e: Entry, doc: Json, cs: seq<Node>) returns (out: seq<Node>)
+    requires cs == ContextNodes(e, doc)
     ensures out == Targets(e, doc)
   {
-    var cs := ContextNodesI(e, doc);
-    var all: seq<Node> := [];
+    var b := new D.Buf<Node>(dummy);
     var i := 0;
     while i < |cs|
-      invariant 0 <= i <= |cs| && all == TargetsOfAll(e, cs[..i])
+      invariant 0 <= i <= |cs| && b.Valid() && fresh(b.Repr) && b.Seq() == TargetsOfAll(e, cs[..i])
     {
       var t := TargetsOfI(e, cs[i]);
       assert cs[..i + 1][..i] == cs[..i];
       assert cs[..i + 1][i] == cs[i];
-      all := all + t;
+      b.AppendSeq(t);
       i := i + 1;
     }
     assert cs[..i] == cs;
+    var all := b.ToSeq();
     out := DedupI(all);
   }
-
-  // ---------------------------------------------------------------------------------------------------------
-  // CNS-008 and CNS-017: the failures of a document (Spec section 8)
-  //
-  // This is the part where the program and the spec differ most, so the proof is longest here.
-  //
-  // The spec defines the applicable set of a node by asking every entry "do you target this location?".
-  // Done literally, that recomputes every entry's targets for every node. The program instead:
-  //
-  //   1. computes the target nodes of each entry once, into `tg`;
-  //   2. builds a table `app` from each location to the list of entries that target it;
-  //   3. for each target node, reads its applicable set from the table.
-  //
-  // The proof shows that the table holds exactly the applicable sets. It is stated by two predicates,
-  // TableUpTo (the table after i entries are added) and TableMid (the table while entry i is being added),
-  // and a few small lemmas that each prove one step.
-  // ---------------------------------------------------------------------------------------------------------
 
   // The table holds, for each location, exactly the entries j < i whose target nodes include it.
   ghost predicate {:opaque} TableUpTo(app: map<Path, seq<nat>>, tg: seq<seq<Node>>, i: nat)
@@ -583,83 +1109,187 @@ module Impl {
     assert S[..k] == S;
   }
 
-  // THE MAIN METHOD. Its promise is the theorem of this directory: the result equals the spec's Failures.
-  // Api.Check calls it.
-  method CheckAllowedValues(es: seq<Entry>, doc: Json) returns (out: seq<Failure>)
-    ensures out == Failures(es, doc)
+  // The position of the first item of `xs` that equals `x`, or -1.
+  method IndexOfI<T(==)>(xs: seq<T>, x: T) returns (j: int)
+    ensures -1 <= j < |xs| && (j >= 0 ==> xs[j] == x)
   {
-    // 1. The target nodes of each entry.
-    var tg: seq<seq<Node>> := [];
+    j := 0;
+    while j < |xs|
+      invariant 0 <= j <= |xs|
+    {
+      if xs[j] == x { return j; }
+      j := j + 1;
+    }
+    return -1;
+  }
+
+  // Step 1 of the main method: the target nodes of each entry, computed once. `total` is the number of target
+  // nodes of all entries. It sizes the table of step 2. Entries often have the same context queries, so the
+  // context nodes of each list of queries are computed once.
+  method {:isolate_assertions} TargetsAllI(es: seq<Entry>, doc: Json, idx: QIndex) returns (tg: seq<seq<Node>>, total: nat)
+    requires idx.Valid() && idx.doc == doc
+    ensures |tg| == |es| && forall j :: 0 <= j < |es| ==> tg[j] == Targets(es[j], doc)
+  {
+    tg := [];
+    total := 0;
+    var keys: seq<seq<Query>> := [];
+    var vals: seq<seq<Node>> := [];
     var i := 0;
     while i < |es|
       invariant 0 <= i <= |es| && |tg| == i
       invariant forall j :: 0 <= j < i ==> tg[j] == Targets(es[j], doc)
+      invariant |keys| == |vals| && forall j :: 0 <= j < |keys| ==> vals[j] == Dedup(RunAll(keys[j], [Node([], doc)]))
     {
-      var t := TargetsI(es[i], doc);
+      var cs: seq<Node>;
+      var found := IndexOfI(keys, es[i].docContext);
+      if found >= 0 {
+        cs := vals[found];
+      } else {
+        cs := ContextNodesI(es[i], doc, idx);
+        keys := keys + [es[i].docContext];
+        vals := vals + [cs];
+      }
+      var t := TargetsFromI(es[i], doc, cs);
       tg := tg + [t];
+      total := total + |t|;
       i := i + 1;
     }
+  }
 
-    // 2. The table from locations to the entries that select them.
-    var app: map<Path, seq<nat>> := map[];
+  // Step 2: adds the target nodes of entry i to the table.
+  method {:isolate_assertions} AddEntryI(app: D.HTable<Path, seq<nat>>, tg: seq<seq<Node>>, i: nat)
+    requires i < |tg| && app.Valid() && app.hf == HashPath && TableUpTo(app.m, tg, i)
+    modifies app.Repr
+    ensures app.Valid() && fresh(app.Repr - old(app.Repr)) && TableUpTo(app.m, tg, i + 1)
+  {
+    ghost var r0 := app.Repr;
+    TableMidStart(app.m, tg, i);
+    var m := 0;
+    while m < |tg[i]|
+      invariant 0 <= m <= |tg[i]|
+      invariant app.Valid() && app.hf == HashPath && fresh(app.Repr - r0)
+      invariant TableMid(app.m, tg, i, m)
+    {
+      var n := tg[i][m];
+      var h := HashPathI(n.path);
+      var g := app.Get(n.path, h);
+      var cur := if g.Just? then g.v else [];
+      ghost var app2 := app.m[n.path := cur + [i]];
+      TableMidStep(app.m, tg, i, m, app2);
+      app.Put(n.path, h, cur + [i]);
+      m := m + 1;
+    }
+    TableMidDone(app.m, tg, i);
+  }
+
+  // The table from locations to the entries that select them.
+  method {:isolate_assertions} BuildTableI(tg: seq<seq<Node>>, total: nat) returns (app: D.HTable<Path, seq<nat>>)
+    ensures app.Valid() && app.hf == HashPath && fresh(app.Repr) && TableUpTo(app.m, tg, |tg|)
+  {
+    app := new D.HTable<Path, seq<nat>>(HashPath, [], 2 * total + 1);
     TableEmpty(tg);
-    i := 0;
-    while i < |es|
-      invariant 0 <= i <= |es| && |tg| == |es|
-      invariant TableUpTo(app, tg, i)
+    var i := 0;
+    while i < |tg|
+      invariant 0 <= i <= |tg| && app.Valid() && app.hf == HashPath && fresh(app.Repr)
+      invariant TableUpTo(app.m, tg, i)
     {
-      TableMidStart(app, tg, i);
-      var m := 0;
-      while m < |tg[i]|
-        invariant 0 <= m <= |tg[i]|
-        invariant TableMid(app, tg, i, m)
-      {
-        var n := tg[i][m];
-        var cur := if n.path in app then app[n.path] else [];
-        var app2 := app[n.path := cur + [i]];
-        TableMidStep(app, tg, i, m, app2);
-        app := app2;
-        m := m + 1;
-      }
-      TableMidDone(app, tg, i);
+      AddEntryI(app, tg, i);
       i := i + 1;
     }
+  }
 
-    // 3. The failures.
-    out := [];
-    i := 0;
-    while i < |es|
-      invariant 0 <= i <= |es| && |tg| == |es|
-      invariant out == FailuresUpTo(es, doc, i)
+  // The failure of entry i for one of its target nodes, as the program finds it. The table knows the applicable set
+  // of the node: entry i is in it (TableAt), every number in it is a real entry (TableBound), and it is exactly
+  // the spec's applicable set (AppIsApplicable). So "some entry of the table's list lists the value" is the
+  // spec's ValueListed.
+  lemma NodeFailureIs(es: seq<Entry>, doc: Json, tg: seq<seq<Node>>, app: map<Path, seq<nat>>, i: nat, n: Node, listed: bool)
+    requires i < |es| && |tg| == |es| && forall j :: 0 <= j < |es| ==> tg[j] == Targets(es[j], doc)
+    requires n in tg[i] && TableUpTo(app, tg, |es|)
+    requires !es[i].allowOther ==> (n.path in app && listed == exists j: nat :: j in app[n.path] && j < |es| && Lists(es[j], StrValue(n)))
+    ensures n.path in app && i in app[n.path]
+    ensures NodeFailure(es, doc, i, n) == (if !es[i].allowOther && !listed then [Failure(es[i].id, n.path)] else [])
+  {
+    assert n.path in PathsOf(tg[i]) by { assert n in tg[i]; }
+    TableAt(app, tg, |es|, n.path, i);
+    if !es[i].allowOther {
+      TableBound(app, tg, |es|, n.path);
+      AppIsApplicable(es, doc, tg, app, n);
+    }
+  }
+
+  lemma NodeFailuresSnoc(es: seq<Entry>, doc: Json, i: nat, ns: seq<Node>, x: Node)
+    requires i < |es|
+    ensures NodeFailures(es, doc, i, ns + [x]) == NodeFailures(es, doc, i, ns) + NodeFailure(es, doc, i, x)
+  {
+    assert (ns + [x])[..|ns + [x]| - 1] == ns;
+    assert (ns + [x])[|ns + [x]| - 1] == x;
+  }
+
+  // Step 3: the failures of entry i, added to `ob`.
+  method {:isolate_assertions} EntryFailuresI(es: seq<Entry>, doc: Json, tg: seq<seq<Node>>, app: D.HTable<Path, seq<nat>>, i: nat,
+                        ob: D.Buf<Failure>)
+    requires i < |es| && |tg| == |es| && forall j :: 0 <= j < |es| ==> tg[j] == Targets(es[j], doc)
+    requires app.Valid() && app.hf == HashPath && TableUpTo(app.m, tg, |es|)
+    requires ob.Valid() && app.Repr !! ob.Repr
+    modifies ob.Repr
+    ensures ob.Valid() && fresh(ob.Repr - old(ob.Repr))
+    ensures ob.Seq() == old(ob.Seq()) + EntryFailures(es, doc, i)
+  {
+    ghost var s0 := ob.Seq();
+    ghost var r0 := ob.Repr;
+    var m := 0;
+    while m < |tg[i]|
+      invariant 0 <= m <= |tg[i]|
+      invariant ob.Valid() && fresh(ob.Repr - r0)
+      invariant app.Valid() && app.hf == HashPath && app.Repr !! ob.Repr
+      invariant ob.Seq() == s0 + NodeFailures(es, doc, i, tg[i][..m])
     {
-      var fs: seq<Failure> := [];
-      var m := 0;
-      while m < |tg[i]|
-        invariant 0 <= m <= |tg[i]|
-        invariant fs == NodeFailures(es, doc, i, tg[i][..m])
-      {
-        var n := tg[i][m];
-        assert tg[i][..m + 1][..m] == tg[i][..m];
-        assert tg[i][..m + 1][m] == n;
-        // The table knows the applicable set of the node: entry i is in it (TableAt), every number in it is a
-        // real entry (TableBound), and it is exactly the spec's applicable set (AppIsApplicable).
+      var n := tg[i][m];
+      assert tg[i][..m + 1][..m] == tg[i][..m];
+      assert tg[i][..m + 1][m] == n;
+      assert n in tg[i];
+      var listed := false;
+      if !es[i].allowOther {
+        TableAt(app.m, tg, |es|, n.path, i);
         assert n.path in PathsOf(tg[i]) by { assert n in tg[i]; }
-        TableAt(app, tg, |es|, n.path, i);
-        assert n.path in app && i in app[n.path];
-        var listed := false;
-        if !es[i].allowOther {
-          var S := app[n.path];
-          TableBound(app, tg, |es|, n.path);
-          listed := ListedI(es, S, StrValue'(n));
-          AppIsApplicable(es, doc, tg, app, n);
-        }
-        if !es[i].allowOther && !listed { fs := fs + [Failure(es[i].id, n.path)]; }
-        m := m + 1;
+        assert n.path in app.m && i in app.m[n.path];
+        var h := HashPathI(n.path);
+        var g := app.Get(n.path, h);
+        var S := g.v;
+        TableBound(app.m, tg, |es|, n.path);
+        listed := ListedI(es, S, StrValue'(n));
       }
-      assert tg[i][..m] == tg[i];
-      out := out + fs;
+      NodeFailureIs(es, doc, tg, app.m, i, n, listed);
+      if !es[i].allowOther && !listed { ob.Push(Failure(es[i].id, n.path)); }
+      assert tg[i][..m + 1] == tg[i][..m] + [n];
+      NodeFailuresSnoc(es, doc, i, tg[i][..m], n);
+      AppendAssoc(s0, NodeFailures(es, doc, i, tg[i][..m]), NodeFailure(es, doc, i, n));
+      m := m + 1;
+    }
+    assert tg[i][..m] == tg[i];
+    assert tg[i] == Targets(es[i], doc);
+  }
+
+  // THE MAIN METHOD. Its promise is the theorem of this directory: the result equals the spec's Failures.
+  // Api.Check calls it.
+  method {:isolate_assertions} CheckAllowedValues(es: seq<Entry>, doc: Json) returns (out: seq<Failure>)
+    ensures out == Failures(es, doc)
+  {
+    var idx := BuildQIndexI(es, doc);
+    var tg, total := TargetsAllI(es, doc, idx);
+    var app := BuildTableI(tg, total);
+    var ob := new D.Buf<Failure>(Failure(None, []));
+    var i := 0;
+    while i < |es|
+      invariant 0 <= i <= |es|
+      invariant app.Valid() && app.hf == HashPath && fresh(app.Repr) && ob.Valid() && fresh(ob.Repr) && app.Repr !! ob.Repr
+      invariant TableUpTo(app.m, tg, |es|)
+      invariant ob.Seq() == FailuresUpTo(es, doc, i)
+    {
+      EntryFailuresI(es, doc, tg, app, i, ob);
       i := i + 1;
     }
+    out := ob.ToSeq();
   }
 
   // The string value of a node, as code. The spec's StrValue is ghost, so the program needs its own copy;

@@ -65,15 +65,28 @@ second release step, and the binding then holds no copy that the binding checker
 
 ### 3. The checker is rewritten, and the specification stays
 
-1. Nodes get an index in document order. Targets, the seen-set and the applicable set use arrays
-   that the index addresses. The checker uses no `set` or `map` keyed by location and no sequence
-   append in a loop.
-2. `Spec.dfy` does not change. The theorem of `Api.Check` does not change.
-3. The pilot found friction in the proof where the implementation differs from the specification.
+1. Growable arrays collect the results. A hash table with a fixed number of buckets, keyed by location,
+   holds the seen-set and the applicable set. The checker uses no Dafny `set` or `map` keyed by
+   location and no sequence join in a loop that grows with the document. The proof holds for every
+   hash function, so a document with duplicate member names still gives the failures of the
+   specification.
+2. A descendant segment applies its selector while it walks, and builds no list of descendants. A
+   context query that starts with `..['k']` reads its first segment from an index of member names.
+   One walk of the document builds the index, for the names that the queries start with. The
+   manifest has about 90 such queries, and each one walked the whole document before. The context
+   nodes of equal lists of queries are computed once.
+3. `Spec.dfy` does not change. The theorem of `Api.Check` does not change.
+4. The pilot found friction in the proof where the implementation differs from the specification.
    The rewrite is such a place. It is the main risk (see Risks).
 
-Alternative: call the host `HashMap` through `{:extern}`. That puts a host library in the trusted
+Alternative 1: call the host `HashMap` through `{:extern}`. That puts a host library in the trusted
 base and gives a different code path in each language. The proof would not cover it.
+Alternative 2: give each node an index in document order, and address arrays by it. The index equals
+the location only for a document without duplicate member names. The theorem would then need that
+as a condition. Hash tables keep the theorem for every document.
+Alternative 3: walk the document once for each query, as the specification does. The measured time
+for 10 MB was about 21 million node visits, and the generated Python needs about 6 microseconds
+for one visit (`formal/REPORT.md`, section 9).
 
 ### 4. A binding shows an unchanged copy with a record member and a byte comparison
 
@@ -109,7 +122,7 @@ the proof does not cover. The list is:
    output is not the same on a second run, so the output has no date or path.
 2. The tools that edit the translation use the versions that `mise.toml` and `mise.lock` pin: Go,
    `goimports` from `golang.org/x/tools`, and Python. Go and Python are the versions that the Go and
-   Python bindings use. The checks of STO-072 and STO-073 run the Python evaluator on that
+   Python bindings use. The checks of STO-074 and STO-075 run the Python evaluator on that
    interpreter. A different version can change the output. This change does not choose the Dafny and
    Z3 versions. #143 pins them. A change of either version needs a new `evaluator:write`. It also
    needs a new run of the proofs, because a proof can depend on the solver version.
@@ -128,7 +141,7 @@ the proof does not cover. The list is:
    linearity. It fails a checker that is much worse than linear.
 3. The limit stays 60 seconds. Tasks 1.5 and 3.2 also check one rule for each language. Its time at
    10 MB is at most 2.5 times its time at 5 MB. A language that does not meet the rule has a checker
-   that is still superlinear (see Risks). STO-073 does not check the rule. It checks the limit only.
+   that is still superlinear (see Risks). STO-075 does not check the rule. It checks the limit only.
 
 ### 8. Other files
 

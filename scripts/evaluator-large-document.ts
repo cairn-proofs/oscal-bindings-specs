@@ -1,0 +1,215 @@
+/**
+ * The large document of STO-075: a catalog of a chosen size with a known list of planted failures. It checks that the
+ * shipped evaluators stay near linear in the size of a document (task 1.2 of ship-verified-constraint-evaluator). No
+ * large file is stored in the repository. This script builds the document on demand.
+ *
+ *   npm run evaluator:document:self-test                           run the self-test
+ *   tsx scripts/evaluator-large-document.ts --bytes N --out FILE   write a document of at least N bytes (default 10 MB)
+ *                                                                   to FILE, and the planted failures to FILE.failures.json
+ *
+ * The document repeats one group of the shape of corpus/<release>/documents/valid/catalog.json: a group with props, and
+ * controls with props, parts and nested controls, three levels deep. A repeated group changes only its identifiers, so
+ * the output is the same for the same size. The planted failures are props and parts with a name that the manifest does
+ * not list. Each planted node fails the `allowed-values` entries that apply to it, and the list names the identifier of
+ * each entry and the RFC 9535 Normalized Path of the node.
+ */
+import fs from "node:fs";
+import { fileURLToPath } from "node:url";
+import { evaluateManifest } from "./constraints-manifest.js";
+import type { Entry } from "./constraints-lib.js";
+
+export interface PlantedFailure {
+  id: string;
+  location: string;
+}
+
+export interface LargeDocument {
+  document: unknown;
+  /** The failures that the document holds, in the order of the document. */
+  failures: PlantedFailure[];
+  /** The size of the compact JSON text of the document. */
+  bytes: number;
+}
+
+export const DEFAULT_BYTES = 10 * 1024 * 1024;
+
+const PROSE =
+  "Allocation of information security responsibilities should be done in accordance with the information security policies. " +
+  "Responsibilities for the protection of individual assets and for carrying out specific information security processes should be identified.";
+
+/** The failing entries of a node with a name that the manifest does not list, for each kind of planted node. */
+const FAILING = {
+  controlProp: ["oscal-control-prop-name", "oscal-metadata-prop-name-values"],
+  groupProp: ["oscal-group-prop-name", "oscal-metadata-prop-name-values"],
+} as const;
+
+/** One control, with `depth` levels of nested controls below it. */
+function control(id: string, depth: number, path: string, plantProp: boolean, failures: PlantedFailure[]): unknown {
+  const props = [{ name: plantProp ? "planted-prop" : "label", value: id }];
+  if (plantProp) for (const entry of FAILING.controlProp) failures.push({ id: entry, location: `${path}['props'][0]['name']` });
+  const out: Record<string, unknown> = {
+    id,
+    title: `Control ${id}`,
+    params: [{ id: `${id}-prm1`, label: "a duration" }],
+    props,
+    parts: [
+      { id: `${id}_ov`, name: "overview", prose: PROSE },
+      { id: `${id}_stm`, name: "statement", prose: `${PROSE} {{ insert: param, ${id}-prm1 }}` },
+      {
+        id: `${id}_gdn`,
+        name: "guidance",
+        parts: [
+          { id: `${id}_gdn.1`, name: "assessment-objective", prose: PROSE },
+          { id: `${id}_gdn.2`, name: "assessment-objective", prose: PROSE },
+        ],
+      },
+    ],
+  };
+  if (depth > 0) {
+    // Two children at the first level and one below it. The first child of each second-level control carries the plant.
+    const count = depth === 2 ? 2 : 1;
+    out.controls = Array.from({ length: count }, (_, i) =>
+      control(`${id}.${i + 1}`, depth - 1, `${path}['controls'][${i}]`, false, failures),
+    );
+  }
+  return out;
+}
+
+/** The group `g`. Every fifth group plants a prop in a nested control. Every seventh group plants a prop in the group. */
+function group(g: number, path: string, failures: PlantedFailure[]): unknown {
+  const plantGroup = g % 7 === 3;
+  const plantControl = g % 5 === 2;
+  if (plantGroup) for (const entry of FAILING.groupProp) failures.push({ id: entry, location: `${path}['props'][0]['name']` });
+  const controls = [0, 1, 2].map((c) => {
+    const here = `${path}['controls'][${c}]`;
+    // The planted prop sits in the second control, in its first child, so that the failure is in a nested control.
+    const plant = plantControl && c === 1;
+    const id = `g${g}.c${c}`;
+    if (!plant) return control(id, 2, here, false, failures);
+    const tree = control(id, 2, here, false, failures) as { controls: Array<Record<string, unknown>> };
+    const child = tree.controls[0] as { props: Array<{ name: string }> };
+    child.props[0].name = "planted-prop";
+    for (const entry of FAILING.controlProp) failures.push({ id: entry, location: `${here}['controls'][0]['props'][0]['name']` });
+    return tree;
+  });
+  return {
+    id: `g${g}`,
+    title: `Group ${g}`,
+    props: [{ name: plantGroup ? "planted-prop" : "label", value: String(g) }],
+    controls,
+  };
+}
+
+/** The document with `groups` groups, and its planted failures. The locations follow the order of the groups. */
+export function build(groups: number): { document: unknown; failures: PlantedFailure[] } {
+  const failures: PlantedFailure[] = [];
+  const list = Array.from({ length: groups }, (_, g) => {
+    // Failures of one group come in the order of the group, group prop first, then controls. Keep that order.
+    const own: PlantedFailure[] = [];
+    const node = group(g, `$['catalog']['groups'][${g}]`, own);
+    failures.push(...own);
+    return node;
+  });
+  return {
+    document: {
+      catalog: {
+        uuid: "04c02d87-5c63-4dc3-a935-1cd66ff38c92",
+        metadata: {
+          title: "Large catalog for the evaluator time check",
+          "last-modified": "2026-05-12T09:16:10.00000-00:00",
+          version: "1.0.0",
+          "oscal-version": "1.2.3",
+        },
+        groups: list,
+      },
+    },
+    failures,
+  };
+}
+
+/** A document of at least `bytes` bytes of compact JSON. It grows by whole groups. */
+export function largeDocument(bytes: number = DEFAULT_BYTES): LargeDocument {
+  const unit = JSON.stringify(build(1).document).length - JSON.stringify(build(0).document).length;
+  let groups = Math.max(1, Math.ceil(bytes / unit));
+  for (;;) {
+    const built = build(groups);
+    const size = JSON.stringify(built.document).length;
+    if (size >= bytes) return { ...built, bytes: size };
+    groups += Math.max(1, Math.ceil((bytes - size) / unit));
+  }
+}
+
+const key = (f: PlantedFailure) => `${f.id}\t${f.location}`;
+const sameFailures = (a: PlantedFailure[], b: PlantedFailure[]) => {
+  const x = a.map(key).sort();
+  const y = b.map(key).sort();
+  return x.length === y.length && x.every((v, i) => v === y[i]);
+};
+
+function selfTest(): number {
+  const release = fs.readFileSync("VERSION", "utf8").trim().split("+oscal.")[1];
+  const entries = (JSON.parse(fs.readFileSync(`manifest/${release}/constraints.json`, "utf8")) as { entries: Entry[] }).entries;
+  let failed = 0;
+  const check = (name: string, ok: boolean, detail = "") => {
+    if (!ok) failed++;
+    console.log(`${ok ? "PASS" : "FAIL"}  ${name}${ok ? "" : `\n      ${detail}`}`);
+  };
+
+  // The size is at least the size that the parameter gives.
+  const small = largeDocument(300_000);
+  check("the document is at least the requested size", small.bytes >= 300_000 && small.bytes < 340_000, String(small.bytes));
+  const sizeOf = largeDocument(1_000_000).bytes;
+  check("a larger request gives a larger document", sizeOf >= 1_000_000 && sizeOf > small.bytes, String(sizeOf));
+  const tenMb = largeDocument();
+  check("the default size is at least 10 MB", tenMb.bytes >= 10 * 1024 * 1024, String(tenMb.bytes));
+
+  // The output is the same on each run.
+  const again = largeDocument(300_000);
+  check(
+    "the output is deterministic",
+    JSON.stringify(small.document) === JSON.stringify(again.document) && JSON.stringify(small.failures) === JSON.stringify(again.failures),
+  );
+
+  // The nesting reaches three levels of controls, and the document holds planted failures of both kinds.
+  const text = JSON.stringify(small.document);
+  check("the document nests controls three levels deep", text.includes("\"id\":\"g0.c0.1.1\""));
+  check(
+    "the document plants both kinds of failure",
+    small.failures.some((f) => f.id === "oscal-group-prop-name") && small.failures.some((f) => f.id === "oscal-control-prop-name"),
+  );
+
+  // The manifest evaluator in TypeScript reports exactly the planted failures.
+  for (const bytes of [60_000, 300_000]) {
+    const doc = largeDocument(bytes);
+    const reported = evaluateManifest(entries, doc.document, { document: true }).map((f) => ({ id: f.id ?? "<null-id>", location: f.location }));
+    check(
+      `the manifest evaluator reports exactly the planted failures (${bytes} bytes)`,
+      doc.failures.length > 0 && sameFailures(reported, doc.failures),
+      `planted ${doc.failures.length}, reported ${reported.length}`,
+    );
+  }
+  return failed ? 1 : 0;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const args = process.argv.slice(2);
+  if (args.includes("--self-test")) {
+    process.exit(selfTest());
+  } else {
+    const arg = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
+    const out = arg("--out");
+    if (!out) {
+      console.error("usage: tsx scripts/evaluator-large-document.ts [--bytes N] --out FILE");
+      process.exit(2);
+    }
+    const bytes = arg("--bytes") === undefined ? DEFAULT_BYTES : Number(arg("--bytes"));
+    if (!Number.isSafeInteger(bytes) || bytes <= 0) {
+      console.error("--bytes is not a positive integer");
+      process.exit(2);
+    }
+    const doc = largeDocument(bytes);
+    fs.writeFileSync(out, JSON.stringify(doc.document));
+    fs.writeFileSync(`${out}.failures.json`, JSON.stringify(doc.failures));
+    console.log(`${out}: ${doc.bytes} bytes, ${doc.failures.length} planted failures`);
+  }
+}
