@@ -486,3 +486,7 @@ retired:
     reason: >-
       The rule applies to a binding, so the scenario moved to the generated-models capability.
     replaced_by: GEN-005.01
+  - id: STO-071
+    reason: >-
+      Each machine that runs the contract store checks needs the pinned tools, so a missing Dafny toolchain needs no
+      rule of its own.

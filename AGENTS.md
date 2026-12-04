@@ -151,8 +151,7 @@ These rules are not obvious from the code:
     them changed.
 13. `npm run formal:check` verifies `formal/dafny/` and runs the JavaScript harness on the corpus, so a change to
     `constraints-manifest.ts` or to the corpus failure format fails there when it touches the `allowed-values` kind. It
-    skips the verification and the harness run on a machine without `dafny`, and fails in CI. The Python harness,
-    `formal/harness/run.py`, is the only part that stays manual.
+    fails on a machine without `dafny`. The Python harness, `formal/harness/run.py`, is the only part that stays manual.
 14. `evaluator/` comes from `formal/dafny/`, not from the manifests. After a change to a file in `formal/dafny/`, run
     `npm run evaluator:write` and commit `evaluator/` with it. `npm run evaluator:check` fails until then ([STO-073]).
     Then run `npm run evaluator:corpus:check` and `npm run evaluator:large:check`. After a naming or constraint input

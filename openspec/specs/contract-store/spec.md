@@ -1472,25 +1472,6 @@ each JSON `round-trip` case. They SHALL fail when:
   the expected location
 - **THEN** the contract store checks fail and name the case
 
-### Requirement: STO-071 The Dafny checks fail in CI without the toolchain and skip elsewhere
-
-The Dafny checks of [STO-070] SHALL fail in CI when the Dafny toolchain is missing. CI sets the
-environment variable `CI`. On a machine without that variable, the checks SHALL skip the
-proof run and the checker run. They SHALL report the skip and not fail for the missing toolchain.
-The scan of item 2 of [STO-070] SHALL run on every machine.
-
-#### Scenario: STO-071.01 CI without Dafny
-
-- **WHEN** the environment holds the variable `CI` and the `dafny` command is not found
-- **THEN** the contract store checks fail and name the missing tool
-
-#### Scenario: STO-071.02 A developer machine without Dafny
-
-- **WHEN** the environment holds no variable `CI`, the `dafny` command is not found, and no Dafny
-  file holds an `assume` statement
-- **THEN** the Dafny checks report that they skipped the verification and the checker run, and the
-  contract store checks pass
-
 ### Requirement: STO-072 The spec artifact holds the verified constraint evaluator for each language
 
 The spec artifact SHALL hold `evaluator/<language>/` for each of `javascript`, `python` and `go`. A

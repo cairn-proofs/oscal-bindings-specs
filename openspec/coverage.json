@@ -6629,34 +6629,6 @@
     },
     {
       "capability": "contract-store",
-      "id": "STO-071.01",
-      "self-test": [
-        {
-          "script": "scripts/formal-check.ts",
-          "test": "STO-071.01: CI without dafny fails and names the tool"
-        },
-        {
-          "script": "scripts/formal-check.ts",
-          "test": "STO-071.01: an empty CI variable is not CI"
-        }
-      ]
-    },
-    {
-      "capability": "contract-store",
-      "id": "STO-071.02",
-      "self-test": [
-        {
-          "script": "scripts/formal-check.ts",
-          "test": "STO-071.02: a machine without dafny and without CI skips the run and says so"
-        },
-        {
-          "script": "scripts/formal-check.ts",
-          "test": "STO-071.02: the scan runs before the skip"
-        }
-      ]
-    },
-    {
-      "capability": "contract-store",
       "id": "STO-072.01",
       "self-test": [
         {

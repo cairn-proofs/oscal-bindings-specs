@@ -179,9 +179,7 @@ when the three jobs pass, and the main ruleset requires it.
     of a capability that the contract store implements, or links to or names the path of its spec.
 16. The formal checks, `npm run formal:self-test` and `npm run formal:check`. The check scans `formal/dafny/` for
     `assume`, `{:axiom}`, `{:verify false}` and `{:extern`, verifies every Dafny file with the pinned Dafny, and runs the
-    compiled checker on the corpus. CI fails when `dafny` is missing. On another machine without `dafny`, the check
-    skips the verification and the checker run, and says so. The scan runs everywhere. `formal/harness/run.py` stays a
-    manual check.
+    compiled checker on the corpus. It fails when `dafny` is missing. `formal/harness/run.py` stays a manual check.
 17. The evaluator checks and their self-tests. `npm run evaluator:check` fails when `evaluator/` differs from a new
     translation of `formal/dafny/`. `npm run evaluator:corpus:check` and `npm run evaluator:large:check` run each copy
     on the corpus and on a large document. They need the tools of `mise.toml`, and fail on a machine without them.
