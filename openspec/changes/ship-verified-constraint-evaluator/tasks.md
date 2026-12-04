@@ -62,12 +62,12 @@ this.
   self-tests that start with `STO-074.01`, `STO-074.02` and `STO-074.03`. Check
   `npm run evaluator:corpus:check` passes, and fails when a copy of an evaluator reports a failure
   at another location.
-- [ ] 3.2 Add `scripts/check-evaluator-large.ts`. It runs each evaluator on the document of task 1.2
+- [x] 3.2 Add `scripts/check-evaluator-large.ts`. It runs each evaluator on the document of task 1.2
   at 5 MB and at 10 MB, with the limit of [STO-075]. It reports the two times. Add the npm script
   `evaluator:large:self-test` with self-tests that start with `STO-075.01` and `STO-075.02`, with a
   fixture evaluator that sleeps and a fixture evaluator that misses a failure. Check
   `npm run evaluator:large:check` passes, and that the Go time at 10 MB meets the rule of task 1.5.
-- [ ] 3.3 Add the two checks and the three self-tests (`evaluator:document:self-test`,
+- [x] 3.3 Add the two checks and the three self-tests (`evaluator:document:self-test`,
   `evaluator:corpus:self-test`, `evaluator:large:self-test`) to `npm run check` and to
   `check:parallel`. Check `npm run check:parallel:self-test` passes and CI runs the checks.
 

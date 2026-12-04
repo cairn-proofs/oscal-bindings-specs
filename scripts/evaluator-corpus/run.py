@@ -3,9 +3,10 @@ Usage: python3 -I run.py LIB MANIFEST WORK
   LIB       the directory of a copy of evaluator/python/, imported by its directory name
   MANIFEST  manifest/<release>/constraints.json
   WORK      a JSON list of { id, input }, where input is the path of a JSON document
-For each work item it prints one JSON line, { id, failures: [{ id, location }] }. The location is an RFC 9535
+For each work item it prints one JSON line, { id, failures: [{ id, location }], ms }, where ms is the time of
+`Api.Check` alone, in milliseconds. The location is an RFC 9535
 Normalized Path. A failure of an entry without an identifier has the identifier "<null-id>"."""
-import importlib, json, os, sys
+import importlib, json, os, sys, time
 
 sys.setrecursionlimit(10000)
 lib, manifest_file, work_file = (os.path.abspath(p) for p in sys.argv[1:4])
@@ -79,6 +80,9 @@ for e in load(manifest_file)["entries"]:
 entry_seq = seq_of(entries)
 
 for w in load(work_file):
-    fails = Api.default__.Check(entry_seq, to_json(load(w["input"])))
+    doc = to_json(load(w["input"]))
+    start = time.perf_counter()
+    fails = Api.default__.Check(entry_seq, doc)
+    ms = (time.perf_counter() - start) * 1000
     failures = [{"id": from_str(f.id_.v) if f.id_.is_Some else "<null-id>", "location": normalized_path(f.location)} for f in fails]
-    print(json.dumps({"id": w["id"], "failures": failures}))
+    print(json.dumps({"id": w["id"], "failures": failures, "ms": ms}))

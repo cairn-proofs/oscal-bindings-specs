@@ -3,7 +3,8 @@
 //   LIB       the index.js of a copy of evaluator/javascript/
 //   MANIFEST  manifest/<release>/constraints.json
 //   WORK      a JSON list of { id, input }, where input is the path of a JSON document
-// For each work item it prints one JSON line, { id, failures: [{ id, location }] }. The location is an RFC 9535
+// For each work item it prints one JSON line, { id, failures: [{ id, location }], ms }, where ms is the time of
+// `Api.Check` alone, in milliseconds. The location is an RFC 9535
 // Normalized Path. A failure of an entry without an identifier has the identifier "<null-id>".
 "use strict";
 const fs = require("fs");
@@ -50,11 +51,14 @@ for (const e of JSON.parse(fs.readFileSync(manifestFile, "utf8")).entries) {
 const entrySeq = seqOf(entries);
 
 for (const w of JSON.parse(fs.readFileSync(workFile, "utf8"))) {
-  const fails = Api.__default.Check(entrySeq, toJson(JSON.parse(fs.readFileSync(w.input, "utf8"))));
+  const doc = toJson(JSON.parse(fs.readFileSync(w.input, "utf8")));
+  const start = process.hrtime.bigint();
+  const fails = Api.__default.Check(entrySeq, doc);
+  const ms = Number(process.hrtime.bigint() - start) / 1e6;
   const failures = [];
   for (let i = 0; i < fails.length; i++) {
     const id = fails[i].dtor_id;
     failures.push({ id: id.is_Some ? fromStr(id.dtor_v) : "<null-id>", location: normalizedPath(fails[i].dtor_location) });
   }
-  console.log(JSON.stringify({ id: w.id, failures }));
+  console.log(JSON.stringify({ id: w.id, failures, ms }));
 }

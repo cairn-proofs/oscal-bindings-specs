@@ -39,6 +39,8 @@ export interface Input {
 export interface Answer {
   id: string;
   failures: Array<{ id: string; location: string }>;
+  /** The time of `Api.Check` alone, in milliseconds. The programs print it. */
+  ms?: number;
 }
 
 /** Runs the evaluator of one language on the inputs. It throws when the program does not run or its output is bad. */

@@ -6,7 +6,8 @@
 //	MANIFEST  manifest/<release>/constraints.json
 //	WORK      a JSON list of { id, input }, where input is the path of a JSON document
 //
-// For each work item it prints one JSON line, { id, failures: [{ id, location }] }. The location is an RFC 9535
+// For each work item it prints one JSON line, { id, failures: [{ id, location }], ms }, where ms is the time of
+// `Api.Check` alone, in milliseconds. The location is an RFC 9535
 // Normalized Path. A failure of an entry without an identifier has the identifier "<null-id>".
 package main
 
@@ -17,6 +18,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"time"
 
 	api "github.com/cairn-proofs/oscal-bindings-go/internal/evaluator/Api"
 	parser "github.com/cairn-proofs/oscal-bindings-go/internal/evaluator/Parser"
@@ -143,6 +145,7 @@ type failure struct {
 type result struct {
 	ID       string    `json:"id"`
 	Failures []failure `json:"failures"`
+	Ms       float64   `json:"ms"`
 }
 
 func main() {
@@ -194,7 +197,10 @@ func main() {
 			os.Exit(1)
 		}
 		res := result{ID: w.ID, Failures: []failure{}}
-		for it := _dafny.Iterate(api.Companion_Default___.Check(entrySeq, doc)); ; {
+		start := time.Now()
+		fails := api.Companion_Default___.Check(entrySeq, doc)
+		res.Ms = float64(time.Since(start)) / float64(time.Millisecond)
+		for it := _dafny.Iterate(fails); ; {
 			f, ok := it()
 			if !ok {
 				break
