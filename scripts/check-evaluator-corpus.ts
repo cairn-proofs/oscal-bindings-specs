@@ -10,7 +10,7 @@
  * fails when, for an input, the failures differ from the expected ones. It fails when a program runs one input fewer or
  * more than the set holds, and when a program does not run. The failure names the language and the input.
  *
- * The check runs the JavaScript copy with `node`, the Python copy with `python3 -I`, and the Go copy in a scratch module
+ * The check runs the JavaScript copy with `node`, the Python copy with `python3 -I -B`, and the Go copy in a scratch module
  * with the module path of the Go binding (GO_MODULE and GO_PATH of scripts/evaluator.ts). The tools are the ones in
  * mise.toml.
  *
@@ -152,7 +152,8 @@ export function realLanguageRunner(language: Language, root: string, scratch: st
         return parseAnswers(language, outputOf(run, process.execPath, [path.join(programs, "run.cjs"), path.join(copy, "index.js"), manifest, work], scratch));
       }
       case "python":
-        return parseAnswers(language, outputOf(run, "python3", ["-I", path.join(programs, "run.py"), lib, manifest, work], scratch));
+        // `-B`: the import writes no `__pycache__` into the directory of the evaluator.
+        return parseAnswers(language, outputOf(run, "python3", ["-I", "-B", path.join(programs, "run.py"), lib, manifest, work], scratch));
       case "go": {
         const module = path.join(scratch, "go-module");
         fs.mkdirSync(path.join(module, "cmd", "corpus"), { recursive: true });

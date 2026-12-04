@@ -6,3 +6,4 @@ tmp/
 .agents/tasks
 private/
 semantic-review/
+__pycache__/

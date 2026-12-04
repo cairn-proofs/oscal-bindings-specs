@@ -126,7 +126,7 @@ reads this list.
 [CONTRIBUTING.md](CONTRIBUTING.md) describes how to change a requirement and how a binding adds or promotes an
 operation.
 
-[mise](https://mise.jdx.dev) pins Node, the OpenSpec CLI and the Dafny verifier. `package-lock.json` pins the npm dependencies.
+[mise](https://mise.jdx.dev) pins Node, the OpenSpec CLI, the Dafny verifier, Go, `goimports` and Python. `package-lock.json` pins the npm dependencies.
 
 1. `mise install`
 2. `npm ci`
@@ -182,7 +182,10 @@ when the three jobs pass, and the main ruleset requires it.
     compiled checker on the corpus. CI fails when `dafny` is missing. On another machine without `dafny`, the check
     skips the verification and the checker run, and says so. The scan runs everywhere. `formal/harness/run.py` stays a
     manual check.
-17. `openspec validate --all --strict`.
+17. The evaluator checks and their self-tests. `npm run evaluator:check` fails when `evaluator/` differs from a new
+    translation of `formal/dafny/`. `npm run evaluator:corpus:check` and `npm run evaluator:large:check` run each copy
+    on the corpus and on a large document. They need the tools of `mise.toml`, and fail on a machine without them.
+18. `openspec validate --all --strict`.
 
 To change a canonical name, edit `manifest/<release>/overrides.json`, run `npm run names:write`, and commit both
 files.

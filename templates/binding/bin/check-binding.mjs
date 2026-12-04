@@ -15320,17 +15320,20 @@ function listFiles(dir, prefix = "") {
   }
   return out.sort();
 }
+function below(root, dir) {
+  const rel = path4.relative(root, dir);
+  return rel !== "" && rel !== ".." && !rel.startsWith(`..${path4.sep}`) && !path4.isAbsolute(rel);
+}
 function checkEvaluator(record, store, cwd) {
   const member = record?.evaluator;
   if (member === null || typeof member !== "object" || typeof member.language !== "string" || typeof member.path !== "string") return [];
   if (!["javascript", "python", "go"].includes(member.language)) return [];
   const root = path4.resolve(cwd);
   const copy = path4.resolve(root, member.path);
-  const inside = path4.relative(root, copy);
-  if (member.path === "" || inside === "" || inside.startsWith("..") || path4.isAbsolute(inside)) {
-    return [`[evaluator] ${member.path} is not a directory inside the repository of the binding (SRF-020)`];
-  }
+  const outside = [`[evaluator] ${member.path} is not a directory inside the repository of the binding (SRF-020)`];
+  if (member.path === "" || !below(root, copy)) return outside;
   if (!fs4.existsSync(copy) || !fs4.statSync(copy).isDirectory()) return [`[evaluator] ${member.path} does not exist or is not a directory (SRF-020)`];
+  if (!below(fs4.realpathSync(root), fs4.realpathSync(copy))) return outside;
   const pinnedDir = path4.join(store, "evaluator", member.language);
   if (!fs4.existsSync(pinnedDir)) return [`[evaluator] the pinned spec artifact has no evaluator/${member.language}/ (SRF-020)`];
   const own2 = listFiles(copy);

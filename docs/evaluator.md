@@ -51,12 +51,17 @@ that this table gives. A copy changes no file.
 | Python | `evaluator/python/` | `<package>/evaluator/`, or any other path inside a package |
 | Go | `evaluator/go/` | `internal/evaluator/` in the module `github.com/cairn-proofs/oscal-bindings-go` |
 
-1. JavaScript: the directory holds CommonJS files. `index.js` exports `_dafny`, `Spec`, `Impl`,
+1. JavaScript: the directory holds CommonJS files, and a `package.json` that marks them as CommonJS,
+   so that they also load in a project of type `module`. `index.js` exports `_dafny`, `Spec`, `Impl`,
    `Parser` and `Api`. Loading it runs no code. The directory holds `bignumber.js` (version
    9.1.2, MIT licence, in `LICENCE.md`). The files load each other with relative paths.
 2. Python: the directory is one package. Each import is a relative import, the `_dafny` runtime
    included. The binding imports it as a subpackage of its own package. The code recurses to the
-   depth of the document. For a deep document, the binding sets `sys.setrecursionlimit`.
+   depth of the document. For a deep document, the binding sets `sys.setrecursionlimit`. An import
+   writes `__pycache__` directories into the copy. Do not commit them. The pre-commit hook checks
+   the staged files only, so an untracked cache does not fail it. A run of the binding checker in the
+   working tree, such as the last step of `install.sh`, reports each cache file as extra. Remove the
+   `__pycache__` directories of the copy before such a run.
 3. Go: the directory is a tree of packages with no `go.mod`. Go ignores a `replace` directive in a
    dependency, so the directory cannot be a module of its own. The import paths in the files are
    `github.com/cairn-proofs/oscal-bindings-go/internal/evaluator/...`. For that reason, the path
@@ -359,7 +364,8 @@ parts:
    from the manifest. Dafny checks that it ends and that its indexes are safe. No proof relates a
    query text to the entry that it gives.
 3. The edits to the translation. The generation changes the import paths, cuts the code that runs
-   `Main`, copies `bignumber.js`, and removes the code that `go vet` reports.
+   `Main`, copies `bignumber.js`, replaces each spread of a sequence in the JavaScript output with a
+   loop, and removes the code that `go vet` reports.
 4. The Dafny compilers and the runtimes, the depth of the stack and the memory. A deep document
    can raise `RecursionError` in the Python evaluator.
 5. The meaning of `Spec.dfy`. Review, the corpus and the properties in `SpecProps.dfy` check that

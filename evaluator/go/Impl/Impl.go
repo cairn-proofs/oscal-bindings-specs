@@ -682,6 +682,59 @@ func (_static *CompanionStruct_Default___) HashStrI(s _dafny.Sequence) _dafny.In
 	}
 	return h
 }
+func (_static *CompanionStruct_Default___) ChainSeqI(c Chain) _dafny.Sequence {
+	var out _dafny.Sequence = _dafny.EmptySeq
+	_ = out
+	var _0_count _dafny.Int
+	_ = _0_count
+	_0_count = _dafny.Zero
+	var _1_rest Chain
+	_ = _1_rest
+	_1_rest = c
+	for (_1_rest).Is_Link() {
+		_0_count = (_0_count).Plus(_dafny.One)
+		_1_rest = (_1_rest).Dtor_front()
+	}
+	if (_0_count).Sign() == 0 {
+		out = _dafny.SeqOf()
+		return out
+	}
+	var _2_a _dafny.Array
+	_ = _2_a
+	var _len0_0 _dafny.Int = _0_count
+	_ = _len0_0
+	var _nw0 _dafny.Array
+	_ = _nw0
+	if _len0_0.Cmp(_dafny.Zero) == 0 {
+		_nw0 = _dafny.NewArray(_len0_0)
+	} else {
+		var _init0 func(_dafny.Int) m_Spec.Node = func(_3___v4 _dafny.Int) m_Spec.Node {
+			return Companion_Default___.Dummy()
+		}
+		_ = _init0
+		var _element0_0 = _init0(_dafny.Zero)
+		_ = _element0_0
+		_nw0 = _dafny.NewArrayFromExample(_element0_0, nil, _len0_0)
+		(_nw0).ArraySet1(_element0_0, 0)
+		var _nativeLen0_0 = (_len0_0).Int()
+		_ = _nativeLen0_0
+		for _i0_0 := 1; _i0_0 < _nativeLen0_0; _i0_0++ {
+			(_nw0).ArraySet1(_init0(_dafny.IntOf(_i0_0)), _i0_0)
+		}
+	}
+	_2_a = _nw0
+	var _4_i _dafny.Int
+	_ = _4_i
+	_4_i = _0_count
+	_1_rest = c
+	for (_1_rest).Is_Link() {
+		_4_i = (_4_i).Minus(_dafny.One)
+		(_2_a).ArraySet1((_1_rest).Dtor_last(), (_4_i).Int())
+		_1_rest = (_1_rest).Dtor_front()
+	}
+	out = _dafny.ArrayRangeToSeq(_2_a, _dafny.NilInt, _dafny.NilInt)
+	return out
+}
 func (_static *CompanionStruct_Default___) NoEarlierKeyI(ms _dafny.Sequence, i _dafny.Int) bool {
 	var b bool = false
 	_ = b
@@ -728,15 +781,20 @@ func (_static *CompanionStruct_Default___) IndexMember(p _dafny.Sequence, ms _da
 			_ = _out3
 			_out3 = (ix).Get(_0_key, _1_h)
 			_4_g = _out3
-			var _5_cur _dafny.Sequence
+			var _5_cur Chain
 			_ = _5_cur
 			if (_4_g).Is_Just() {
-				_5_cur = (_4_g).Dtor_v().(_dafny.Sequence)
+				_5_cur = (_4_g).Dtor_v().(Chain)
 			} else {
-				_5_cur = _dafny.SeqOf()
+				_5_cur = Companion_Chain_.Create_Empty_()
 			}
-			(ix).Put(_0_key, _1_h, _dafny.Companion_Sequence_.Concatenate(_5_cur, _dafny.SeqOf(m_Spec.Companion_Node_.Create_Node_(_dafny.Companion_Sequence_.Concatenate(p, _dafny.SeqOf(m_Spec.Companion_Seg_.Create_SKey_(_0_key))), ((ms).Select((i).Uint32()).(m_Spec.Member)).Dtor_value()))))
+			var _6_added m_Spec.Node
+			_ = _6_added
+			_6_added = m_Spec.Companion_Node_.Create_Node_(_dafny.Companion_Sequence_.Concatenate(p, _dafny.SeqOf(m_Spec.Companion_Seg_.Create_SKey_(_0_key))), ((ms).Select((i).Uint32()).(m_Spec.Member)).Dtor_value())
+			(ix).Put(_0_key, _1_h, Companion_Chain_.Create_Link_(_6_added, _5_cur))
+		} else {
 		}
+	} else {
 	}
 }
 func (_static *CompanionStruct_Default___) IndexMembers(p _dafny.Sequence, ms _dafny.Sequence, need *m_Data.HTable, ix *m_Data.HTable) {
@@ -1226,6 +1284,131 @@ func (_static *CompanionStruct_Default___) MOD() _dafny.Int {
 
 // End of class Default__
 
+// Definition of datatype Chain
+type Chain struct {
+	Data_Chain_
+}
+
+func (_this Chain) Get_() Data_Chain_ {
+	return _this.Data_Chain_
+}
+
+type Data_Chain_ interface {
+	isChain()
+}
+
+type CompanionStruct_Chain_ struct {
+}
+
+var Companion_Chain_ = CompanionStruct_Chain_{}
+
+type Chain_Empty struct {
+}
+
+func (Chain_Empty) isChain() {}
+
+func (CompanionStruct_Chain_) Create_Empty_() Chain {
+	return Chain{Chain_Empty{}}
+}
+
+func (_this Chain) Is_Empty() bool {
+	_, ok := _this.Get_().(Chain_Empty)
+	return ok
+}
+
+type Chain_Link struct {
+	Last  m_Spec.Node
+	Front Chain
+}
+
+func (Chain_Link) isChain() {}
+
+func (CompanionStruct_Chain_) Create_Link_(Last m_Spec.Node, Front Chain) Chain {
+	return Chain{Chain_Link{Last, Front}}
+}
+
+func (_this Chain) Is_Link() bool {
+	_, ok := _this.Get_().(Chain_Link)
+	return ok
+}
+
+func (CompanionStruct_Chain_) Default() Chain {
+	return Companion_Chain_.Create_Empty_()
+}
+
+func (_this Chain) Dtor_last() m_Spec.Node {
+	return _this.Get_().(Chain_Link).Last
+}
+
+func (_this Chain) Dtor_front() Chain {
+	return _this.Get_().(Chain_Link).Front
+}
+
+func (_this Chain) String() string {
+	switch data := _this.Get_().(type) {
+	case nil:
+		return "null"
+	case Chain_Empty:
+		{
+			return "Impl.Chain.Empty"
+		}
+	case Chain_Link:
+		{
+			return "Impl.Chain.Link" + "(" + _dafny.String(data.Last) + ", " + _dafny.String(data.Front) + ")"
+		}
+	default:
+		{
+			return "<unexpected>"
+		}
+	}
+}
+
+func (_this Chain) Equals(other Chain) bool {
+	switch data1 := _this.Get_().(type) {
+	case Chain_Empty:
+		{
+			_, ok := other.Get_().(Chain_Empty)
+			return ok
+		}
+	case Chain_Link:
+		{
+			data2, ok := other.Get_().(Chain_Link)
+			return ok && data1.Last.Equals(data2.Last) && data1.Front.Equals(data2.Front)
+		}
+	default:
+		{
+			return false // unexpected
+		}
+	}
+}
+
+func (_this Chain) EqualsGeneric(other interface{}) bool {
+	typed, ok := other.(Chain)
+	return ok && _this.Equals(typed)
+}
+
+func Type_Chain_() _dafny.TypeDescriptor {
+	return type_Chain_{}
+}
+
+type type_Chain_ struct {
+}
+
+func (_this type_Chain_) Default() interface{} {
+	return Companion_Chain_.Default()
+}
+
+func (_this type_Chain_) String() string {
+	return "Impl.Chain"
+}
+func (_this Chain) ParentTraits_() []*_dafny.TraitID {
+	return [](*_dafny.TraitID){}
+}
+
+var _ _dafny.TraitOffspring = Chain{}
+
+// End of datatype Chain
+
 // Definition of class QIndex
 type QIndex struct {
 	Need *m_Data.HTable
@@ -1311,7 +1494,10 @@ func (_this *QIndex) Find(k _dafny.Sequence) (bool, _dafny.Sequence) {
 			_2_v = _out2
 			found = true
 			if (_2_v).Is_Just() {
-				r = (_2_v).Dtor_v().(_dafny.Sequence)
+				var _out3 _dafny.Sequence
+				_ = _out3
+				_out3 = Companion_Default___.ChainSeqI((_2_v).Dtor_v().(Chain))
+				r = _out3
 			} else {
 				r = _dafny.SeqOf()
 			}

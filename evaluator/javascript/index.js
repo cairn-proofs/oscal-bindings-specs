@@ -505,8 +505,13 @@ let _dafny = (function() {
     static Create(n, init) {
       return Seq.from({length: n}, (_, i) => init(new BigNumber(i)));
     }
+    static FromArray(a) {
+      const r = new Seq();
+      for (let i = 0; i < a.length; i++) r.push(a[i]);
+      return r;
+    }
     static UnicodeFromString(s) {
-      return new Seq(...([...s].map(c => new _dafny.CodePoint(c.codePointAt(0)))))
+      return Seq.FromArray([...s].map(c => new _dafny.CodePoint(c.codePointAt(0))))
     }
     toString() {
       return "[" + arrayElementsToString(this) + "]";
@@ -574,8 +579,8 @@ let _dafny = (function() {
         return a + b;
       } else {
         // ordinary concatenation
-        let r = Seq.of(...a);
-        r.push(...b);
+        let r = Seq.FromArray(a);
+        for (let i = 0; i < b.length; i++) r.push(b[i]);
         return r;
       }
     }
@@ -1864,7 +1869,7 @@ let Data = (function() {
     ToSeq() {
       let _this = this;
       let s = _dafny.Seq.of();
-      s = _dafny.Seq.of(...(_this.a).slice(0, _this.n));
+      s = _dafny.Seq.FromArray((_this.a).slice(0, _this.n));
       return s;
     }
     AppendSeq(r) {
@@ -2504,6 +2509,40 @@ let Impl = (function() {
       }
       return h;
     }
+    static ChainSeqI(c) {
+      let out = _dafny.Seq.of();
+      let _0_count;
+      _0_count = _dafny.ZERO;
+      let _1_rest;
+      _1_rest = c;
+      while ((_1_rest).is_Link) {
+        _0_count = (_0_count).plus(_dafny.ONE);
+        _1_rest = (_1_rest).dtor_front;
+      }
+      if ((_0_count).isEqualTo(_dafny.ZERO)) {
+        out = _dafny.Seq.of();
+        return out;
+      }
+      let _2_a;
+      let _init0 = function (_3___v4) {
+        return Impl.__default.dummy;
+      };
+      let _nw0 = Array((_0_count).toNumber());
+      for (let _i0_0 = 0; _i0_0 < new BigNumber(_nw0.length); _i0_0++) {
+        _nw0[_i0_0] = _init0(new BigNumber(_i0_0));
+      }
+      _2_a = _nw0;
+      let _4_i;
+      _4_i = _0_count;
+      _1_rest = c;
+      while ((_1_rest).is_Link) {
+        _4_i = (_4_i).minus(_dafny.ONE);
+        (_2_a)[(_4_i)] = (_1_rest).dtor_last;
+        _1_rest = (_1_rest).dtor_front;
+      }
+      out = _dafny.Seq.FromArray((_2_a).slice());
+      return out;
+    }
     static NoEarlierKeyI(ms, i) {
       let b = false;
       let _0_j;
@@ -2544,10 +2583,14 @@ let Impl = (function() {
           if ((_4_g).is_Just) {
             _5_cur = (_4_g).dtor_v;
           } else {
-            _5_cur = _dafny.Seq.of();
+            _5_cur = Impl.Chain.create_Empty();
           }
-          (ix).Put(_0_key, _1_h, _dafny.Seq.Concat(_5_cur, _dafny.Seq.of(Spec.Node.create_Node(_dafny.Seq.Concat(p, _dafny.Seq.of(Spec.Seg.create_SKey(_0_key))), ((ms)[i]).dtor_value))));
+          let _6_added;
+          _6_added = Spec.Node.create_Node(_dafny.Seq.Concat(p, _dafny.Seq.of(Spec.Seg.create_SKey(_0_key))), ((ms)[i]).dtor_value);
+          (ix).Put(_0_key, _1_h, Impl.Chain.create_Link(_6_added, _5_cur));
+        } else {
         }
+      } else {
       }
       return;
     }
@@ -2944,6 +2987,56 @@ let Impl = (function() {
     };
   };
 
+  $module.Chain = class Chain {
+    constructor(tag) {
+      this.$tag = tag;
+    }
+    static create_Empty() {
+      let $dt = new Chain(0);
+      return $dt;
+    }
+    static create_Link(last, front) {
+      let $dt = new Chain(1);
+      $dt.last = last;
+      $dt.front = front;
+      return $dt;
+    }
+    get is_Empty() { return this.$tag === 0; }
+    get is_Link() { return this.$tag === 1; }
+    get dtor_last() { return this.last; }
+    get dtor_front() { return this.front; }
+    toString() {
+      if (this.$tag === 0) {
+        return "Impl.Chain.Empty";
+      } else if (this.$tag === 1) {
+        return "Impl.Chain.Link" + "(" + _dafny.toString(this.last) + ", " + _dafny.toString(this.front) + ")";
+      } else  {
+        return "<unexpected>";
+      }
+    }
+    equals(other) {
+      if (this === other) {
+        return true;
+      } else if (this.$tag === 0) {
+        return other.$tag === 0;
+      } else if (this.$tag === 1) {
+        return other.$tag === 1 && _dafny.areEqual(this.last, other.last) && _dafny.areEqual(this.front, other.front);
+      } else  {
+        return false; // unexpected
+      }
+    }
+    static Default() {
+      return Impl.Chain.create_Empty();
+    }
+    static Rtd() {
+      return class {
+        static get Default() {
+          return Chain.Default();
+        }
+      };
+    }
+  }
+
   $module.QIndex = class QIndex {
     constructor () {
       this._tname = "Impl.QIndex";
@@ -2978,7 +3071,9 @@ let Impl = (function() {
         _2_v = _out2;
         found = true;
         if ((_2_v).is_Just) {
-          r = (_2_v).dtor_v;
+          let _out3;
+          _out3 = Impl.__default.ChainSeqI((_2_v).dtor_v);
+          r = _out3;
         } else {
           r = _dafny.Seq.of();
         }

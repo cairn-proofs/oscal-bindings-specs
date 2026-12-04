@@ -9,7 +9,9 @@
  * 3. The edits of decision 2 of the change ship-verified-constraint-evaluator make each directory self-contained:
  *    1. JavaScript: one CommonJS directory. The last line, which runs `Main`, is cut. `index.js` exports the modules.
  *       The directory holds `bignumber.js` at the version of formal/package-lock.json, with its licence, and loads it
- *       by a relative path.
+ *       by a relative path. A `package.json` marks the directory as CommonJS, so that it also loads in a project of
+ *       type `module`. Each place that spreads a sequence into the arguments of a call is replaced by a loop, because
+ *       such a call overflows the stack for about 100 000 items.
  *    2. Python: one package. Each import of a module of the translation, the `_dafny` runtime included, is a relative
  *       import. The `__main__` module is cut.
  *    3. Go: a package tree with no `go.mod`, for `internal/evaluator` of the Go binding. The import paths use
@@ -42,6 +44,25 @@ export const GO_PATH = "internal/evaluator";
 
 /** The modules that `index.js` exports. The list is the one that formal/build.sh exports. */
 const JS_EXPORTS = "module.exports = { _dafny, Spec, Impl, Parser, Api };";
+
+/** The `package.json` of the JavaScript directory. Without it, a parent `"type": "module"` makes Node read the files as ES modules. */
+const JS_PACKAGE = '{\n  "type": "commonjs"\n}\n';
+
+/**
+ * The places of the Dafny JavaScript runtime that spread a sequence into the arguments of a call. Each one must be in
+ * the translation once. A spread of about 100 000 items overflows the stack.
+ */
+const JS_SPREADS: Array<[string, string]> = [
+  [
+    "static UnicodeFromString(s) {\n      return new Seq(...([...s].map(c => new _dafny.CodePoint(c.codePointAt(0)))))\n    }",
+    "static FromArray(a) {\n      const r = new Seq();\n      for (let i = 0; i < a.length; i++) r.push(a[i]);\n      return r;\n    }\n" +
+      "    static UnicodeFromString(s) {\n      return Seq.FromArray([...s].map(c => new _dafny.CodePoint(c.codePointAt(0))))\n    }",
+  ],
+  ["let r = Seq.of(...a);\n        r.push(...b);", "let r = Seq.FromArray(a);\n        for (let i = 0; i < b.length; i++) r.push(b[i]);"],
+];
+
+/** The translation of an array slice `a[..]` or `a[..n]`, which spreads the items too. */
+const JS_ARRAY_SLICE = /_dafny\.Seq\.of\(\.\.\.(\([\w.]+\)\.slice\([^()]*\))\)/g;
 
 /** The files of a generation or of a directory. A key is a relative path with `/` separators. */
 export type Files = Map<string, Buffer>;
@@ -113,9 +134,17 @@ export function editJavaScript(translation: string, bignumber: { code: Buffer; l
   let text = lines.join("\n") + "\n";
   const require = "require('bignumber.js')";
   if (text.split(require).length !== 2) throw new Error(`The JavaScript translation must hold ${require} once.`);
-  text = text.replace(require, "require('./bignumber.js')") + `${JS_EXPORTS}\n`;
+  text = text.replace(require, "require('./bignumber.js')");
+  for (const [from, to] of JS_SPREADS) {
+    if (text.split(from).length !== 2) throw new Error(`The JavaScript translation must hold this text once:\n${from}`);
+    text = text.replace(from, () => to);
+  }
+  text = text.replace(JS_ARRAY_SLICE, "_dafny.Seq.FromArray($1)");
+  if (text.includes("_dafny.Seq.of(...")) throw new Error("The JavaScript translation spreads a sequence at a place that the edit does not know.");
+  text += `${JS_EXPORTS}\n`;
   return new Map<string, Buffer>([
     ["index.js", Buffer.from(text)],
+    ["package.json", Buffer.from(JS_PACKAGE)],
     ["bignumber.js", bignumber.code],
     ["LICENCE.md", bignumber.licence],
   ]);
@@ -340,16 +369,30 @@ function selfTest(): number {
   const cases: Array<[string, () => boolean | string]> = [
     ["STO-072.02: a JavaScript copy at another path loads and gives the failures of a corpus case", () => {
       const project = sub("js-project");
+      fs.writeFileSync(path.join(project, "package.json"), '{ "type": "module" }\n');
       copyTree(shipped("javascript"), path.join(project, "vendor", "copy"));
       const c = corpusCase();
       const got = runDoc(process.execPath, [path.resolve("formal/harness/run.js"), "--doc", c.file], { FORMAL_JS_LIB: path.join(project, "vendor", "copy", "index.js") }, project);
       return same(got, c.expected);
     }],
+    ["the JavaScript copy takes a string and an array of 200 000 items", () => {
+      const program = `const { _dafny, Spec, Parser, Api } = require(process.argv[1]);
+const S = (s) => _dafny.Seq.UnicodeFromString(s);
+const seq = (a) => { const s = _dafny.Seq.of(); for (const x of a) s.push(x); return s; };
+const items = seq(Array.from({ length: 200000 }, () => Spec.Json.create_JNull()));
+const doc = Spec.Json.create_JObj(seq([
+  Spec.Member.create_Member(S("long"), Spec.Json.create_JStr(S("x".repeat(200000)))),
+  Spec.Member.create_Member(S("many"), Spec.Json.create_JArr(items))]));
+const e = Parser.__default.BuildEntry(Spec.Option.create_None(), seq([S("$")]), seq([S("$[0]['many'][*]")]), seq([]), false);
+if (!e.is_Ok) throw new Error(e.dtor_msg.toVerbatimString(false));
+console.log(JSON.stringify({ failures: [String(Api.__default.Check(seq([e.dtor_value]), doc).length)] }));`;
+      return same(runDoc(process.execPath, ["-e", program, path.resolve(shipped("javascript"), "index.js")], {}, sub("js-large")), ["200000"]);
+    }],
     ["STO-072.03: a Python copy at another path loads and gives the failures of a corpus case", () => {
       const project = sub("py-project");
       copyTree(shipped("python"), path.join(project, "vendor", "evaluator_copy"));
       const c = corpusCase();
-      const got = runDoc("python3", ["-I", path.resolve("formal/harness/run.py"), "--doc", c.file], { FORMAL_PY_LIB: path.join(project, "vendor", "evaluator_copy") }, project);
+      const got = runDoc("python3", ["-I", "-B", path.resolve("formal/harness/run.py"), "--doc", c.file], { FORMAL_PY_LIB: path.join(project, "vendor", "evaluator_copy") }, project);
       return same(got, c.expected);
     }],
     ["STO-072.04: a Go copy at the path of docs/evaluator.md in a module builds and passes go vet", () => {

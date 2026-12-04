@@ -536,7 +536,7 @@ async function selfTest(): Promise<number> {
     const withEvaluator = (name: string, evaluatorPath: string, mutate: (copy: string) => void = () => {}) =>
       fixture(name, (dir) => {
         const copy = path.resolve(dir, evaluatorPath);
-        if (!path.relative(dir, copy).startsWith("..")) {
+        if (path.relative(dir, copy).split(path.sep)[0] !== "..") {
           fs.cpSync(path.join(root, "evaluator/go"), copy, { recursive: true });
           mutate(copy);
         }
@@ -565,6 +565,18 @@ async function selfTest(): Promise<number> {
     await test("STO-076.05 a path outside the repository fails and names the path", () => {
       const r = run(withEvaluator("evaluator-outside", "../evaluator"));
       return (r.status === 1 && r.stderr.includes("[evaluator] ../evaluator")) || `exit ${r.status}: ${r.stderr}`;
+    });
+    await test("STO-076: a symbolic link that leads out of the repository fails and names the path", () => {
+      const dir = withEvaluator("evaluator-link", "internal/evaluator");
+      const away = `${dir}-away`;
+      fs.renameSync(path.join(dir, "internal/evaluator"), away);
+      fs.symlinkSync(away, path.join(dir, "internal/evaluator"));
+      const r = run(dir);
+      return (r.status === 1 && r.stderr.includes("[evaluator] internal/evaluator is not a directory inside")) || `exit ${r.status}: ${r.stderr}`;
+    });
+    await test("STO-076: a directory of the repository with a name that starts with two dots passes", () => {
+      const r = run(withEvaluator("evaluator-dots", "..vendor/evaluator"));
+      return (r.status === 0 && !r.stderr.includes("[evaluator]")) || `exit ${r.status}: ${r.stderr}`;
     });
     await test("STO-076: a missing file and a missing directory fail and name the path", () => {
       const missing = run(withEvaluator("evaluator-missing-file", "internal/evaluator", (copy) => fs.rmSync(path.join(copy, subfile))));

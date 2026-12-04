@@ -538,9 +538,53 @@ module Impl {
     assert s[..i] == s;
   }
 
+  // The nodes of one member name, as a linked list with the last node first. Adding a node takes constant time.
+  // A `seq` would be copied on each addition (in JavaScript and Python), and one name can have very many nodes.
+  datatype Chain = Empty | Link(last: Node, front: Chain)
+
+  // The nodes of a chain, in the order in which they were added.
+  ghost function ChainSeq(c: Chain): seq<Node> decreases c {
+    match c
+    case Empty => []
+    case Link(n, f) => ChainSeq(f) + [n]
+  }
+
+  // The same, as code. The first loop counts the nodes. The second fills an array from its end.
+  method {:isolate_assertions} ChainSeqI(c: Chain) returns (out: seq<Node>)
+    ensures out == ChainSeq(c)
+  {
+    var count: nat := 0;
+    var rest := c;
+    while rest.Link?
+      invariant |ChainSeq(c)| == count + |ChainSeq(rest)|
+      decreases rest
+    {
+      count := count + 1;
+      rest := rest.front;
+    }
+    if count == 0 { return []; }
+    var a := new Node[count](_ => dummy);
+    var i: nat := count;
+    rest := c;
+    while rest.Link?
+      invariant i <= a.Length && |ChainSeq(rest)| == i
+      invariant ChainSeq(c) == ChainSeq(rest) + a[i..]
+      decreases rest
+    {
+      ghost var tail := a[i..];
+      i := i - 1;
+      a[i] := rest.last;
+      assert a[i..] == [rest.last] + tail;
+      AppendAssoc(ChainSeq(rest.front), [rest.last], tail);
+      rest := rest.front;
+    }
+    assert a[0..] == a[..];
+    out := a[..];
+  }
+
   // The nodes that the index holds for the member name k. A name with no node has no entry in the table.
-  ghost function Held(ix: D.HTable<string, seq<Node>>, k: string): seq<Node> reads ix {
-    if k in ix.m then ix.m[k] else []
+  ghost function Held(ix: D.HTable<string, Chain>, k: string): seq<Node> reads ix {
+    if k in ix.m then ChainSeq(ix.m[k]) else []
   }
 
   // The node that `['k']` selects from an object with members ms at location p, if any.
@@ -620,7 +664,7 @@ module Impl {
 
   // Adds the node of the member i of an object, when its name is one that `need` lists and no earlier member has
   // that name.
-  method {:isolate_assertions} IndexMember(p: Path, ms: seq<Member>, i: nat, need: D.HTable<string, bool>, ix: D.HTable<string, seq<Node>>)
+  method {:isolate_assertions} IndexMember(p: Path, ms: seq<Member>, i: nat, need: D.HTable<string, bool>, ix: D.HTable<string, Chain>)
     requires i < |ms|
     requires need.Valid() && need.hf == HashStr && ix.Valid() && ix.hf == HashStr && need.Repr !! ix.Repr
     modifies ix.Repr
@@ -634,14 +678,41 @@ module Impl {
       var first := NoEarlierKeyI(ms, i);
       if first {
         var g := ix.Get(key, h);
-        var cur := if g.Just? then g.v else [];
-        ix.Put(key, h, cur + [Node(p + [SKey(key)], ms[i].value)]);
+        var cur := if g.Just? then g.v else Empty;
+        var added := Node(p + [SKey(key)], ms[i].value);
+        assert ChainSeq(cur) == Held(ix, key);
+        ghost var m0 := ix.m;
+        ix.Put(key, h, Link(added, cur));
+        assert ix.m == m0[key := Link(added, cur)];
+        assert Piece(key, ms, i, p) == [added];
+        assert Held(ix, key) == old(Held(ix, key)) + [added];
+        forall k | k in need.m
+          ensures Held(ix, k) == old(Held(ix, k)) + Piece(k, ms, i, p)
+        {
+          if k != key {
+            assert Piece(k, ms, i, p) == [];
+            assert Held(ix, k) == old(Held(ix, k));
+          }
+        }
+      } else {
+        forall k | k in need.m
+          ensures Held(ix, k) == old(Held(ix, k)) + Piece(k, ms, i, p)
+        {
+          assert Piece(k, ms, i, p) == [];
+        }
+      }
+    } else {
+      forall k | k in need.m
+        ensures Held(ix, k) == old(Held(ix, k)) + Piece(k, ms, i, p)
+      {
+        assert k != key;
+        assert Piece(k, ms, i, p) == [];
       }
     }
   }
 
   // Adds, for each name that `need` lists, the node of the first member with that name of an object.
-  method {:isolate_assertions} IndexMembers(p: Path, ms: seq<Member>, need: D.HTable<string, bool>, ix: D.HTable<string, seq<Node>>)
+  method {:isolate_assertions} IndexMembers(p: Path, ms: seq<Member>, need: D.HTable<string, bool>, ix: D.HTable<string, Chain>)
     requires need.Valid() && need.hf == HashStr && ix.Valid() && ix.hf == HashStr && need.Repr !! ix.Repr
     modifies ix.Repr
     ensures ix.Valid() && ix.Repr == old(ix.Repr)
@@ -705,7 +776,7 @@ module Impl {
   {}
 
   // The nodes of the members below the elements of an array, for each name that `need` lists.
-  method {:isolate_assertions} IndexArrKids(p: Path, j: Json, need: D.HTable<string, bool>, ix: D.HTable<string, seq<Node>>)
+  method {:isolate_assertions} IndexArrKids(p: Path, j: Json, need: D.HTable<string, bool>, ix: D.HTable<string, Chain>)
     requires j.JArr?
     requires need.Valid() && need.hf == HashStr && ix.Valid() && ix.hf == HashStr && need.Repr !! ix.Repr
     modifies ix.Repr
@@ -734,7 +805,7 @@ module Impl {
   }
 
   // The same for the members of an object.
-  method {:isolate_assertions} IndexObjKids(p: Path, j: Json, need: D.HTable<string, bool>, ix: D.HTable<string, seq<Node>>)
+  method {:isolate_assertions} IndexObjKids(p: Path, j: Json, need: D.HTable<string, bool>, ix: D.HTable<string, Chain>)
     requires j.JObj?
     requires need.Valid() && need.hf == HashStr && ix.Valid() && ix.hf == HashStr && need.Repr !! ix.Repr
     modifies ix.Repr
@@ -764,7 +835,7 @@ module Impl {
 
   // Adds to the index, for each name that `need` lists, the nodes of that member in the node and in every node
   // below it. Dafny proves that the added nodes are what the spec's `ApplySelAll(['k'], VisitJ(p, j))` gives.
-  method {:isolate_assertions} IndexWalk(p: Path, j: Json, need: D.HTable<string, bool>, ix: D.HTable<string, seq<Node>>)
+  method {:isolate_assertions} IndexWalk(p: Path, j: Json, need: D.HTable<string, bool>, ix: D.HTable<string, Chain>)
     requires need.Valid() && need.hf == HashStr && ix.Valid() && ix.hf == HashStr && need.Repr !! ix.Repr
     modifies ix.Repr
     ensures ix.Valid() && ix.Repr == old(ix.Repr)
@@ -809,7 +880,7 @@ module Impl {
   // The index of a document for the member names that `need` lists.
   class QIndex {
     var need: D.HTable<string, bool>
-    var ix: D.HTable<string, seq<Node>>
+    var ix: D.HTable<string, Chain>
     ghost var doc: Json
     ghost var Repr: set<object>
 
@@ -821,7 +892,7 @@ module Impl {
       forall k :: k in need.m ==> Held(ix, k) == Delta(k, VisitJ([], doc))
     }
 
-    constructor (need: D.HTable<string, bool>, ix: D.HTable<string, seq<Node>>, ghost doc: Json)
+    constructor (need: D.HTable<string, bool>, ix: D.HTable<string, Chain>, ghost doc: Json)
       requires need.Valid() && ix.Valid() && need.hf == HashStr && ix.hf == HashStr && need.Repr !! ix.Repr
       requires forall k :: k in need.m ==> Held(ix, k) == Delta(k, VisitJ([], doc))
       ensures Valid() && this.doc == doc && Repr == {this} + need.Repr + ix.Repr
@@ -843,7 +914,7 @@ module Impl {
       if g.Just? {
         var v := ix.Get(k, h);
         found := true;
-        r := if v.Just? then v.v else [];
+        if v.Just? { r := ChainSeqI(v.v); } else { r := []; }
       } else {
         found := false;
         r := [];
@@ -864,7 +935,7 @@ module Impl {
       i := i + 1;
     }
     var need := new D.HTable<string, bool>(HashStr, [], 2 * nq + 1);
-    var ix := new D.HTable<string, seq<Node>>(HashStr, [], 2 * nq + 1);
+    var ix := new D.HTable<string, Chain>(HashStr, [], 2 * nq + 1);
     i := 0;
     while i < |es|
       invariant 0 <= i <= |es| && need.Valid() && fresh(need.Repr) && need.hf == HashStr

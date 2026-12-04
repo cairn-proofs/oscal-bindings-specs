@@ -457,6 +457,38 @@ class default__:
         return h
 
     @staticmethod
+    def ChainSeqI(c):
+        out: _dafny.Seq = _dafny.Seq({})
+        d_0_count_: int
+        d_0_count_ = 0
+        d_1_rest_: Chain
+        d_1_rest_ = c
+        while (d_1_rest_).is_Link:
+            d_0_count_ = (d_0_count_) + (1)
+            d_1_rest_ = (d_1_rest_).front
+        if (d_0_count_) == (0):
+            out = _dafny.SeqWithoutIsStrInference([])
+            return out
+        d_2_a_: _dafny.Array
+        def lambda0_(d_3___v4_):
+            return default__.dummy
+
+        init0_ = lambda0_
+        nw0_ = _dafny.Array(None, d_0_count_)
+        for i0_0_ in range(nw0_.length(0)):
+            nw0_[i0_0_] = init0_(i0_0_)
+        d_2_a_ = nw0_
+        d_4_i_: int
+        d_4_i_ = d_0_count_
+        d_1_rest_ = c
+        while (d_1_rest_).is_Link:
+            d_4_i_ = (d_4_i_) - (1)
+            (d_2_a_)[(d_4_i_)] = (d_1_rest_).last
+            d_1_rest_ = (d_1_rest_).front
+        out = _dafny.SeqWithoutIsStrInference((d_2_a_)[::])
+        return out
+
+    @staticmethod
     def NoEarlierKeyI(ms, i):
         b: bool = False
         d_0_j_: int
@@ -492,12 +524,18 @@ class default__:
                 out3_: Data.Maybe
                 out3_ = (ix).Get(d_0_key_, d_1_h_)
                 d_4_g_ = out3_
-                d_5_cur_: _dafny.Seq
+                d_5_cur_: Chain
                 if (d_4_g_).is_Just:
                     d_5_cur_ = (d_4_g_).v
                 elif True:
-                    d_5_cur_ = _dafny.SeqWithoutIsStrInference([])
-                (ix).Put(d_0_key_, d_1_h_, (d_5_cur_) + (_dafny.SeqWithoutIsStrInference([Spec.Node_Node((p) + (_dafny.SeqWithoutIsStrInference([Spec.Seg_SKey(d_0_key_)])), ((ms)[i]).value)])))
+                    d_5_cur_ = Chain_Empty()
+                d_6_added_: Spec.Node
+                d_6_added_ = Spec.Node_Node((p) + (_dafny.SeqWithoutIsStrInference([Spec.Seg_SKey(d_0_key_)])), ((ms)[i]).value)
+                (ix).Put(d_0_key_, d_1_h_, Chain_Link(d_6_added_, d_5_cur_))
+            elif True:
+                pass
+        elif True:
+            pass
 
     @staticmethod
     def IndexMembers(p, ms, need, ix):
@@ -868,6 +906,36 @@ class default__:
     def MOD(instance):
         return 1000000007
 
+class Chain:
+    @classmethod
+    def default(cls, ):
+        return lambda: Chain_Empty()
+    def __ne__(self, __o: object) -> bool:
+        return not self.__eq__(__o)
+    @property
+    def is_Empty(self) -> bool:
+        return isinstance(self, Chain_Empty)
+    @property
+    def is_Link(self) -> bool:
+        return isinstance(self, Chain_Link)
+
+class Chain_Empty(Chain, NamedTuple('Empty', [])):
+    def __dafnystr__(self) -> str:
+        return f'Impl.Chain.Empty'
+    def __eq__(self, __o: object) -> bool:
+        return isinstance(__o, Chain_Empty)
+    def __hash__(self) -> int:
+        return super().__hash__()
+
+class Chain_Link(Chain, NamedTuple('Link', [('last', Any), ('front', Any)])):
+    def __dafnystr__(self) -> str:
+        return f'Impl.Chain.Link({_dafny.string_of(self.last)}, {_dafny.string_of(self.front)})'
+    def __eq__(self, __o: object) -> bool:
+        return isinstance(__o, Chain_Link) and self.last == __o.last and self.front == __o.front
+    def __hash__(self) -> int:
+        return super().__hash__()
+
+
 class QIndex:
     def  __init__(self):
         self.need: Data.HTable = None
@@ -898,7 +966,9 @@ class QIndex:
             d_2_v_ = out2_
             found = True
             if (d_2_v_).is_Just:
-                r = (d_2_v_).v
+                out3_: _dafny.Seq
+                out3_ = default__.ChainSeqI((d_2_v_).v)
+                r = out3_
             elif True:
                 r = _dafny.SeqWithoutIsStrInference([])
         elif True:

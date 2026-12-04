@@ -55,6 +55,12 @@ function listFiles(dir: string, prefix = ""): string[] {
   return out.sort();
 }
 
+/** Whether `dir` is a directory below `root`, from the two paths alone. */
+function below(root: string, dir: string): boolean {
+  const rel = path.relative(root, dir);
+  return rel !== "" && rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
+}
+
 /**
  * The failures of the member `evaluator` of `record` (STO-076, SRF-020). A record with no such member, or with a member of
  * the wrong shape, gets none here: the record schema names a wrong shape.
@@ -65,11 +71,11 @@ function checkEvaluator(record: unknown, store: string, cwd: string): string[] {
   if (!["javascript", "python", "go"].includes(member.language)) return [];
   const root = path.resolve(cwd);
   const copy = path.resolve(root, member.path);
-  const inside = path.relative(root, copy);
-  if (member.path === "" || inside === "" || inside.startsWith("..") || path.isAbsolute(inside)) {
-    return [`[evaluator] ${member.path} is not a directory inside the repository of the binding (SRF-020)`];
-  }
+  const outside = [`[evaluator] ${member.path} is not a directory inside the repository of the binding (SRF-020)`];
+  if (member.path === "" || !below(root, copy)) return outside;
   if (!fs.existsSync(copy) || !fs.statSync(copy).isDirectory()) return [`[evaluator] ${member.path} does not exist or is not a directory (SRF-020)`];
+  // A symbolic link on the path can lead out of the repository.
+  if (!below(fs.realpathSync(root), fs.realpathSync(copy))) return outside;
   const pinnedDir = path.join(store, "evaluator", member.language);
   if (!fs.existsSync(pinnedDir)) return [`[evaluator] the pinned spec artifact has no evaluator/${member.language}/ (SRF-020)`];
   const own = listFiles(copy);

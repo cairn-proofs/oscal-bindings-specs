@@ -429,6 +429,7 @@ A profile of the first `Impl.dfy` on documents of 23 KB to 69 KB (Python) showed
 | A hash table with a fixed number of buckets (`HTable`) replaces `set<Path>` and `map<Path, seq<nat>>` | `Data.dfy`, `DedupI`, `AddEntryI` |
 | `DescSelInto` applies a selector while it walks, and builds no list of descendants | `Impl.dfy` |
 | `QIndex` walks the document once and keeps the nodes of each member name that a context query starts with | `Impl.dfy` |
+| `QIndex` keeps the nodes of one name in a linked list, so that adding a node copies no sequence | `Chain`, `ChainSeqI`, `IndexMember` |
 | The context nodes of equal lists of queries are computed once | `TargetsAllI` |
 | A list of at most one node skips the hash table | `DedupI` |
 
