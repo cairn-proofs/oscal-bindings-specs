@@ -46,11 +46,11 @@ this.
   Python copies at another path. They build the Go copy at the path of `docs/evaluator.md` in a
   scratch module. They edit a shipped file. They change the source without a new generation. They
   add a file to `evaluator/go/`. Check `npm run evaluator:self-test` passes.
-- [ ] 2.4 Write `docs/evaluator.md`: the API (`Api.Check`), the layout and the path of each
+- [x] 2.4 Write `docs/evaluator.md`: the API (`Api.Check`), the layout and the path of each
   language, and how to vendor a directory. State what the proof does not cover (decision 5 of
   `design.md`) and the pinned toolchain. Check that the instructions for each language run as
   written in a scratch project.
-- [ ] 2.5 Add `evaluator:self-test` and `evaluator:check` to `npm run check` and to
+- [x] 2.5 Add `evaluator:self-test` and `evaluator:check` to `npm run check` and to
   `check:parallel`. Check `npm run check:parallel:self-test` passes.
 
 ## 3. Corpus and large-document checks

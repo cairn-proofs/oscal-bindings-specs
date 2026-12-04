@@ -40,7 +40,6 @@ export const GO_PATH = "internal/evaluator";
 
 /** The modules that `index.js` exports. The list is the one that formal/build.sh exports. */
 const JS_EXPORTS = "module.exports = { _dafny, Spec, Impl, Parser, Api };";
-const BIGNUMBER_DIR = "formal/node_modules/bignumber.js";
 
 /** The files of a generation or of a directory. A key is a relative path with `/` separators. */
 export type Files = Map<string, Buffer>;
@@ -201,20 +200,22 @@ export function editGo(files: Files, run: Runner, scratch: string): Files {
 
 // ---- the generation ---------------------------------------------------------------------------------------
 
-/** The files of formal/node_modules/bignumber.js, after a check of the version against formal/package-lock.json. */
-function readBignumber(run: Runner): { code: Buffer; licence: Buffer } {
+/**
+ * The files of bignumber.js at the version of formal/package-lock.json. `npm ci` installs them in a directory of the
+ * scratch space, so that a run of this step at the same time as `formal:check` (`npm run check:parallel`) does not
+ * read formal/node_modules while `formal/build.sh` replaces it.
+ */
+function readBignumber(run: Runner, scratch: string): { code: Buffer; licence: Buffer } {
   const lock = JSON.parse(fs.readFileSync("formal/package-lock.json", "utf8")) as { packages: Record<string, { version: string }> };
   const wanted = lock.packages["node_modules/bignumber.js"]?.version;
-  const installed = (): string | undefined => {
-    try {
-      return (JSON.parse(fs.readFileSync(path.join(BIGNUMBER_DIR, "package.json"), "utf8")) as { version: string }).version;
-    } catch {
-      return undefined;
-    }
-  };
-  if (installed() !== wanted) must(run, "npm ci of formal/", "npm", ["ci", "--ignore-scripts", "--no-audit", "--no-fund", "--silent"], "formal");
-  if (installed() !== wanted) throw new Error(`bignumber.js ${wanted} (formal/package-lock.json) is not in ${BIGNUMBER_DIR}.`);
-  return { code: fs.readFileSync(path.join(BIGNUMBER_DIR, "bignumber.js")), licence: fs.readFileSync(path.join(BIGNUMBER_DIR, "LICENCE.md")) };
+  const dir = path.join(scratch, "bignumber");
+  fs.mkdirSync(dir, { recursive: true });
+  for (const name of ["package.json", "package-lock.json"]) fs.copyFileSync(path.join("formal", name), path.join(dir, name));
+  must(run, "npm ci of formal/package-lock.json", "npm", ["ci", "--ignore-scripts", "--no-audit", "--no-fund", "--silent"], dir);
+  const module = path.join(dir, "node_modules", "bignumber.js");
+  const installed = (JSON.parse(fs.readFileSync(path.join(module, "package.json"), "utf8")) as { version: string }).version;
+  if (installed !== wanted) throw new Error(`bignumber.js ${wanted} (formal/package-lock.json) is not in ${module}.`);
+  return { code: fs.readFileSync(path.join(module, "bignumber.js")), licence: fs.readFileSync(path.join(module, "LICENCE.md")) };
 }
 
 export interface Options {
@@ -250,7 +251,7 @@ export function generate(o: Options): Files {
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "evaluator-"));
   try {
     if (o.verify) must(o.run, "dafny verify of the source", "dafny", ["verify", "--unicode-char=true", "--verify-included-files", path.resolve(o.source, "Api.dfy")]);
-    const bignumber = readBignumber(o.run);
+    const bignumber = readBignumber(o.run, scratch);
     const first = translateOnce(o, scratch, bignumber);
     const second = translateOnce(o, scratch, bignumber);
     const differences = compareFiles(first, second);
