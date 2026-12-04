@@ -7,8 +7,7 @@
  *
  * 1. A worker pool runs at most `--jobs` steps at a time. The default is the number of CPUs.
  * 2. The steps in `EXCLUSIVE` run alone, one at a time, after all other steps pass. They need an idle machine: the
- *    Dafny proofs time out after 30 seconds when other steps share the CPUs, and the large-document check measures
- *    time against a limit.
+ *    large-document check measures time against a limit, and other steps that share the CPUs slow it.
  * 3. A step that fails stops the start of new steps. The steps that run already finish. The script prints the output
  *    of each failed step, then a table of the steps with their times.
  * 4. A step passes when its process exits with 0. The script prints the output of a passing step only with `--verbose`.
@@ -31,8 +30,8 @@ export interface StepResult {
 /** Runs one step and gives its result. The default runs `npm run <step>` and keeps the output of the process. */
 export type Exec = (step: string) => Promise<StepResult>;
 
-/** The steps that run alone after the other steps. Each one is a proof or a time measurement that load can fail. */
-export const EXCLUSIVE = ["formal:check", "evaluator:check", "evaluator:large:check"];
+/** The steps that run alone after the other steps. Each one is a time measurement that load can fail. */
+export const EXCLUSIVE = ["evaluator:large:check"];
 
 const STEP = /^npm run ([\w:-]+)$/;
 
