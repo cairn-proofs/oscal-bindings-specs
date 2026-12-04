@@ -46,7 +46,7 @@ spec. Do not cite a requirement that the contract store implements.
 5. This binding keeps its expected conformance failures in its own repository [VER-007].
 6. This binding can run the evaluator that the pinned archive ships in `evaluator/<language>/`. It then keeps the files
    of its copy with no change, and gives the `language` and the `path` of the copy in the member `evaluator` of the
-   record. On each pin move, copy the directory again. Do not edit a file of the copy.
+   record. On each pin move, copy the directory again. Do not edit a file of the copy [SRF-020].
 
 ## Where a change goes
 
