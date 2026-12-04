@@ -373,6 +373,11 @@ export function ebv(seq: Item[]): boolean {
 export interface EvalOpts {
   /** Ignore the predicates, so that only the structure selects nodes. */
   skipPredicates?: boolean;
+  /**
+   * `doc()` (CNS-028, design D5): gives the document node of the target that the `href` node names, or undefined when the
+   * target does not resolve. Without it, a `doc()` call throws.
+   */
+  doc?: (href: MNode) => MNode | undefined;
 }
 
 export function evalMp(e: Expr, focus: MNode, opts: EvalOpts = {}): Item[] {
@@ -458,8 +463,16 @@ function evalCall(e: Extract<Expr, { t: "call" }>, focus: MNode, opts: EvalOpts)
       // D4.3: the result is true when the namespace is equal to one argument, character for character.
       return [namespaces.includes(ns)];
     }
-    case "doc":
-      throw new MetapathError("doc() selects nodes of another document");
+    case "doc": {
+      if (!opts.doc) throw new MetapathError("doc() selects nodes of another document");
+      const targets: MNode[] = [];
+      for (const it of arg(0)) {
+        if (typeof it !== "object") continue;
+        const target = opts.doc(it);
+        if (target !== undefined) targets.push(target);
+      }
+      return targets;
+    }
   }
   throw new MetapathError(`unsupported function ${e.name}`);
 }

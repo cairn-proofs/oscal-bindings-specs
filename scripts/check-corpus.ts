@@ -58,7 +58,8 @@
  *     form of the input, so the body, the metadata, the OSCAL version, and the identifier that the facade reads come
  *     from a known document. With `expected-category`, the category is not-found, the form is `path`, and the input
  *     does not exist.
- * 17. A case field `expected-constraints` (STO-014) applies to a parse, validate-element, or builder case. Its input
+ * 17. A case field `expected-constraints` (STO-014) applies to a parse, validate-element, check-remote-constraints (rule
+ *     22), or builder case. Its input
  *     conforms to the schema, and the reference evaluator (scripts/constraint-reference.ts) gives the failures that the
  *     field lists. Each item is an object with the strings `id` and `location` (CNS-024). The lists of pairs are equal
  *     as multisets, so a pair that occurs more than once in the failures occurs as often in the field. A parse input that conforms to the schema, a validate-element input
@@ -94,6 +95,15 @@
  *     result. The reference profile resolver (scripts/profile-resolver.ts) runs it, and its category or canonical catalog,
  *     and its request list, equal the expected ones. A resolved catalog is valid against the schema only.
  *
+ * 22. A check-remote-constraints case (CNS-028 to CNS-030) has the fields of a resolve-document-link case, with no
+ *     `reference`, `expected`, `expected-base-uri` or `timestamp`, and with the boolean `strict`. `expected-requests` is
+ *     optional. It has exactly one of `expected-constraints`, a list that can be empty, and `expected-category`. Its input
+ *     is valid against the schema and meets the constraint manifest without the remote keys. The checker runs the
+ *     operation with the manifest evaluator (scripts/constraints-manifest.ts) and with the reference evaluator
+ *     (scripts/constraint-reference.ts), each with the resolver table of the case. The two results are equal, and each
+ *     equals the expected failures or category, and the expected requests when the case lists them. A case with no `yaml`
+ *     field runs with each value of the YAML flag, and the results are equal. `--write` writes nothing for it.
+ *
  *   npm run corpus:check          check the corpus
  *   npm run corpus:write           regenerate each expected file, then check
  *   npm run corpus:self-test       run the self-tests of the rules
@@ -106,7 +116,7 @@ import { Ajv, type ErrorObject, type ValidateFunction } from "ajv";
 
 import { assertNoDuplicateKeys, canonicalize, findLoneSurrogateEscape, normalizeDatetime, parseStrict } from "./canonical-json.js";
 import { addDatatypeFormats } from "./datatype-rules.js";
-import { CorpusConstraints, type EntryFailure } from "./corpus-constraints.js";
+import { CorpusConstraints, type EntryFailure, type RemoteRun } from "./corpus-constraints.js";
 import type { Entry } from "./constraints-lib.js";
 import { isUri, resolveDocumentLink, resolveReference, type Resolution, type ResolverTable } from "./reference-resolver.js";
 import { resolveProfile, type ProfileResolution } from "./profile-resolver.js";
@@ -145,8 +155,9 @@ const OPERATIONS = [
   "resolve-link",
   "resolve-document-link",
   "resolve-profile",
+  "check-remote-constraints",
 ];
-const RESOLUTION_OPERATIONS = ["resolve-import", "resolve-link", "resolve-document-link", "resolve-profile"];
+const RESOLUTION_OPERATIONS = ["resolve-import", "resolve-link", "resolve-document-link", "resolve-profile", "check-remote-constraints"];
 const BUILDERS = ["build-hash", "build-rlink", "build-resource"];
 const ARGUMENT_FIELDS: Record<string, string[]> = {
   "build-hash": ["value", "algorithm"],
@@ -230,6 +241,7 @@ export interface Case {
   "base-uri"?: string;
   resolver?: ResolverTable;
   yaml?: boolean;
+  strict?: boolean;
   timestamp?: string;
   "expected-base-uri"?: string | null;
   "expected-requests"?: string[];
@@ -272,10 +284,12 @@ export function constraintMismatch(listed: ExpectedConstraint[] | undefined, fai
   return `expected-constraints is ${show(want)}, but the reference evaluator gives ${show(got)}`;
 }
 /** STO-014: a message when `listed` is not a list of one or more objects with the strings `id` and `location`. */
-export function expectedConstraintsProblem(listed: unknown): string | undefined {
+export function expectedConstraintsProblem(listed: unknown, allowEmpty = false): string | undefined {
   const isItem = (x: unknown) =>
     typeof x === "object" && x !== null && !Array.isArray(x) && Object.keys(x).sort().join() === "id,location" && typeof (x as ExpectedConstraint).id === "string" && typeof (x as ExpectedConstraint).location === "string";
-  return Array.isArray(listed) && listed.length > 0 && listed.every(isItem) ? undefined : "expected-constraints is not a list of one or more objects with the strings id and location";
+  return Array.isArray(listed) && (allowEmpty || listed.length > 0) && listed.every(isItem)
+    ? undefined
+    : `expected-constraints is not a list of ${allowEmpty ? "" : "one or more "}objects with the strings id and location`;
 }
 /** STO-014: a message for each reportable entry that no case fails. */
 export function uncoveredEntries(entries: Entry[], covered: Set<number>): string[] {
@@ -548,7 +562,8 @@ export function loneSurrogateCaseProblem(text: string, isValid: (document: unkno
 /**
  * The document of a case that the corpus checks against the constraint manifest, with the expected failures. The cases
  * are the round-trip, parse, parse-typed, facade, assessment-period, yaml-round-trip, yaml-parse-typed, resolve-import,
- * resolve-link, and resolve-document-link cases whose input conforms to the schema. Undefined for any other case, and for an input that cannot be read. `main()` and scripts/coverage-faults.ts
+ * resolve-profile, resolve-link, resolve-document-link, and check-remote-constraints cases whose input conforms to the
+ * schema. Undefined for any other case, and for an input that cannot be read. `main()` and scripts/coverage-faults.ts
  * both select the cases here, so they select the same cases.
  */
 export function documentInput(c: Case, validateDocument: ValidateFunction): DocumentInput | undefined {
@@ -562,6 +577,7 @@ export function documentInput(c: Case, validateDocument: ValidateFunction): Docu
       case "resolve-import":
       case "resolve-profile":
       case "resolve-link":
+      case "check-remote-constraints":
       case "resolve-document-link": {
         const document: unknown = JSON.parse(fs.readFileSync(file, "utf8"));
         return validateDocument(document) ? { document, expected: [] } : undefined;
@@ -788,7 +804,7 @@ export function caseBindingData(c: object): string | undefined {
     : undefined;
 }
 
-const RESOLUTION_FIELDS = ["reference", "base-uri", "resolver", "yaml", "timestamp", "expected-base-uri", "expected-requests"] as const;
+const RESOLUTION_FIELDS = ["reference", "base-uri", "resolver", "yaml", "strict", "timestamp", "expected-base-uri", "expected-requests"] as const;
 /** PRR-001: the timestamp is a `DateTimeWithTimezoneDatatype`, as the vendored schema defines it. */
 const DATE_TIME_WITH_TIMEZONE = /^(((2000|2400|2800|(19|2[0-9](0[48]|[2468][048]|[13579][26])))-02-29)|(((19|2[0-9])[0-9]{2})-02-(0[1-9]|1[0-9]|2[0-8]))|(((19|2[0-9])[0-9]{2})-(0[13578]|10|12)-(0[1-9]|[12][0-9]|3[01]))|(((19|2[0-9])[0-9]{2})-(0[469]|11)-(0[1-9]|[12][0-9]|30)))T(2[0-3]|[01][0-9]):([0-5][0-9]):([0-5][0-9])(\.[0-9]+)?(Z|(-((0[0-9]|1[0-2]):00|0[39]:30)|\+((0[0-9]|1[0-4]):00|(0[34569]|10):30|(0[58]|12):45)))$/;
 /** The `input` of each entry of a resolver table (README, Operations). An entry with a category has none. */
@@ -821,8 +837,22 @@ export function resolverTableProblem(resolver: unknown): string | undefined {
 export function resolutionCaseProblem(c: Case): string | undefined {
   if (!RESOLUTION_OPERATIONS.includes(c.operation)) {
     const present = RESOLUTION_FIELDS.filter((name) => c[name] !== undefined);
-    return present.length ? `a ${c.operation} case has no ${present.join(", ")}: only a resolve-import, resolve-link, resolve-document-link or resolve-profile case has them` : undefined;
+    return present.length ? `a ${c.operation} case has no ${present.join(", ")}: only a resolution case or a check-remote-constraints case has them` : undefined;
   }
+  if (c.operation === "check-remote-constraints") {
+    const extra = (["reference", "timestamp", "expected-base-uri", "expected-element", "expected"] as const).filter((name) => c[name] !== undefined);
+    if (extra.length) return `a check-remote-constraints case has no ${extra.join(", ")}`;
+    if (typeof c.strict !== "boolean") return "strict is not true or false";
+    if (c.yaml !== undefined && typeof c.yaml !== "boolean") return "yaml is not true or false";
+    if (c["base-uri"] !== undefined && typeof c["base-uri"] !== "string") return "base-uri is not a string";
+    const table = resolverTableProblem(c.resolver);
+    if (table) return table;
+    const requests = c["expected-requests"];
+    if (requests !== undefined && (!Array.isArray(requests) || !requests.every((x) => typeof x === "string"))) return "expected-requests is not a list of strings";
+    if ((c["expected-constraints"] === undefined) === (c["expected-category"] === undefined)) return "a check-remote-constraints case needs exactly one of expected-constraints and expected-category";
+    return undefined;
+  }
+  if (c.strict !== undefined) return `a ${c.operation} case has no strict`;
   if (c.operation === "resolve-profile") {
     const extra = (["reference", "expected-base-uri", "expected-element"] as const).filter((name) => c[name] !== undefined);
     if (extra.length) return `a resolve-profile case has no ${extra.join(", ")}`;
@@ -871,6 +901,29 @@ export function yamlRunsDifference(withoutYaml: Resolution, withYaml: Resolution
   return JSON.stringify(resolutionSummary(withoutYaml)) === JSON.stringify(resolutionSummary(withYaml))
     ? undefined
     : "the results differ for the two values of the YAML flag, so the case needs a yaml field";
+}
+/** The part of a run of the operation of CNS-028 that the two evaluators share, and that a case states. */
+function remoteSummary(r: RemoteRun): unknown {
+  return "category" in r
+    ? ["error", r.category, r.requests]
+    : ["failures", r.failures.map((f) => JSON.stringify([idOf(f.id), f.location])).sort(), r.requests];
+}
+/** CNS-028: a message when the two evaluators differ, or when a case with no `yaml` field gives another result for the other value of the YAML flag. */
+export function remoteRunsDifference(a: { manifest: RemoteRun; reference: RemoteRun }, other?: { manifest: RemoteRun; reference: RemoteRun }): string | undefined {
+  if (JSON.stringify(remoteSummary(a.manifest)) !== JSON.stringify(remoteSummary(a.reference)))
+    return `the manifest evaluator gives ${JSON.stringify(remoteSummary(a.manifest))}, and the reference evaluator gives ${JSON.stringify(remoteSummary(a.reference))}`;
+  if (other && JSON.stringify(remoteSummary(a.manifest)) !== JSON.stringify(remoteSummary(other.manifest)))
+    return "the results differ for the two values of the YAML flag, so the case needs a yaml field";
+  return undefined;
+}
+/** CNS-028 to CNS-030: a message when the run differs from the expected failures, category, or requests of a check-remote-constraints case. */
+export function remoteMismatch(c: Case, r: RemoteRun): string | undefined {
+  if (c["expected-requests"] !== undefined && JSON.stringify(c["expected-requests"]) !== JSON.stringify(r.requests))
+    return `expected-requests is ${JSON.stringify(c["expected-requests"])}, but the resolver gets ${JSON.stringify(r.requests)}`;
+  if (c["expected-category"] !== undefined)
+    return "category" in r && r.category === c["expected-category"] ? undefined : `expected-category is ${c["expected-category"]}, but the operation gives ${"category" in r ? r.category : "failures"}`;
+  if ("category" in r) return `the operation gives the category ${r.category}, and the case expects failures`;
+  return constraintMismatch(c["expected-constraints"], r.failures);
 }
 /** The part of a profile resolution that two runs with the two values of the YAML flag must share, and that a case states. */
 function profileResolutionSummary(r: ProfileResolution): unknown {
@@ -1012,9 +1065,9 @@ function main(write: boolean): number {
       fail(c.id, "only a build-resource case has expected-uuid");
     const listed = c["expected-constraints"];
     if (listed !== undefined) {
-      if (c.operation !== "parse" && c.operation !== "validate-element" && !isBuilder)
-        fail(c.id, "expected-constraints applies only to a parse, validate-element, or builder case");
-      const problem = expectedConstraintsProblem(listed);
+      if (c.operation !== "parse" && c.operation !== "validate-element" && c.operation !== "check-remote-constraints" && !isBuilder)
+        fail(c.id, "expected-constraints applies only to a parse, validate-element, check-remote-constraints, or builder case");
+      const problem = expectedConstraintsProblem(listed, c.operation === "check-remote-constraints");
       if (problem) fail(c.id, problem);
     }
     if (c["expected-locations"] !== undefined && c.operation !== "parse" && c.operation !== "validate-element")
@@ -1324,6 +1377,37 @@ function main(write: boolean): number {
         }
         break;
       }
+      case "check-remote-constraints": {
+        if (resolutionProblem) break;
+        const input = documentInput(c, validateDocument);
+        if (!input) {
+          fail(c.id, fs.statSync(inputPath).isFile() ? `input is not valid: ${ajv.errorsText(validateDocument.errors)}` : `input ${c.input} is not a file`);
+          break;
+        }
+        // D1: the parse operation reads no other document, so the input meets the manifest without the remote keys.
+        expectNone(c, constraints.ofDocument(input.document));
+        if (c.source) {
+          const problem = sourceMismatch(c.source, fs.readFileSync(inputPath));
+          if (problem) fail(c.id, problem);
+        }
+        for (const file of tableInputs(c.resolver)) {
+          used.add(file);
+          if (!fs.existsSync(path.join(ROOT, file))) fail(c.id, `the resolver table names ${file}, which does not exist`);
+        }
+        const runs: Array<ReturnType<CorpusConstraints["ofDocumentRemote"]>> = [];
+        try {
+          for (const yaml of c.yaml === undefined ? [false, true] : [c.yaml])
+            runs.push(constraints.ofDocumentRemote(input.document, c["base-uri"], c.resolver as ResolverTable, c.strict as boolean, yaml));
+        } catch (error) {
+          fail(c.id, `the evaluators cannot run the case: ${(error as Error).message}`);
+          break;
+        }
+        const difference = remoteRunsDifference(runs[0], runs[1]) ?? (runs[1] ? remoteRunsDifference(runs[1]) : undefined);
+        if (difference) fail(c.id, difference);
+        const mismatch = remoteMismatch(c, runs[0].reference);
+        if (mismatch) fail(c.id, mismatch);
+        break;
+      }
       case "resolve-profile": {
         if (resolutionProblem) break;
         const input = documentInput(c, validateDocument);
@@ -1446,6 +1530,18 @@ function resolutionSelfTests(): Array<[string, () => boolean | string]> {
     "expected-category": "resolution-error",
     ...more,
   });
+  const remote = (more: Partial<Case> = {}): Case => ({
+    ...base,
+    operation: "check-remote-constraints",
+    input: "documents/resolution/ssp-provided-by.json",
+    "base-uri": "https://example.org/p/ssp.json",
+    resolver: { [uri]: { input: "documents/valid/catalog.json" } },
+    strict: false,
+    "expected-requests": [uri],
+    "expected-constraints": [],
+    ...more,
+  });
+  const bare = (more: Partial<Case> = {}): Case => remote({ "expected-requests": undefined, ...more });
   const problem = (c: Case) => resolutionCaseProblem(c) !== undefined;
   const fine = (c: Case) => resolutionCaseProblem(c) === undefined || String(resolutionCaseProblem(c));
   const { "expected-category": _category, ...importWithoutCategory } = imp();
@@ -1454,6 +1550,46 @@ function resolutionSelfTests(): Array<[string, () => boolean | string]> {
   return [
     ["resolution: resolve-import, resolve-link and resolve-document-link are operations, and have no input-form", () => ["resolve-import", "resolve-link", "resolve-document-link"].every((o) => OPERATIONS.includes(o) && RESOLUTION_OPERATIONS.includes(o) && inputFormAllowed(o, undefined) && !inputFormAllowed(o, "bytes") && !inputFormAllowed(o, "path"))],
     ["resolution: a case with the fields of each operation meets the rules", () => fine(imp()) === true && fine(link()) === true && fine(docLink()) === true],
+    ["remote: check-remote-constraints is a resolution operation, and has no input-form", () =>
+      OPERATIONS.includes("check-remote-constraints") && RESOLUTION_OPERATIONS.includes("check-remote-constraints") && inputFormAllowed("check-remote-constraints", undefined) && !inputFormAllowed("check-remote-constraints", "bytes")],
+    ["remote: a check-remote-constraints case with the fields of README meets the rules", () =>
+      fine(remote()) === true && fine(remote({ "expected-constraints": undefined, "expected-category": "not-found", strict: true })) === true && fine(remote({ "expected-requests": undefined })) === true && fine(remote({ "base-uri": undefined, yaml: true })) === true],
+    ["remote: a check-remote-constraints case needs strict, true or false", () => problem(remote({ strict: undefined })) && problem(remote({ strict: "no" as unknown as boolean }))],
+    ["remote: a check-remote-constraints case has exactly one of expected-constraints and expected-category", () =>
+      problem(remote({ "expected-category": "not-found" })) && problem(remote({ "expected-constraints": undefined }))],
+    ["remote: a check-remote-constraints case has no reference, timestamp, expected or expected-base-uri", () =>
+      problem(remote({ reference: "$['a']" })) && problem(remote({ timestamp: "2026-01-02T00:00:00Z" })) && problem(remote({ expected: "expected/x.json" })) && problem(remote({ "expected-base-uri": null }))],
+    ["remote: the other fields of a check-remote-constraints case have their types", () =>
+      problem(remote({ "base-uri": 1 as unknown as string })) && problem(remote({ yaml: "yes" as unknown as boolean })) && problem(remote({ resolver: undefined })) && problem(remote({ "expected-requests": [1 as unknown as string] }))],
+    ["remote: only a check-remote-constraints case has strict", () => problem(imp({ strict: false })) && problem(docLink({ strict: false })) && problem(prof({ strict: false })) && problem(link({ strict: false }))],
+    ["remote: expected-constraints of a check-remote-constraints case can be empty, and that of another case cannot", () =>
+      expectedConstraintsProblem([], true) === undefined && expectedConstraintsProblem([]) !== undefined && expectedConstraintsProblem([{ id: "a", location: "$" }], true) === undefined && expectedConstraintsProblem([{ id: "a" }], true) !== undefined],
+    ["remote: the failures of the run must equal expected-constraints", () => {
+      const one: RemoteRun = { failures: [{ entry: 0, id: "a", location: "$['x']" }], requests: [] };
+      const none: RemoteRun = { failures: [], requests: [] };
+      return (
+        remoteMismatch(bare(), none) === undefined && remoteMismatch(bare(), one) !== undefined &&
+        remoteMismatch(bare({ "expected-constraints": [{ id: "a", location: "$['x']" }] }), one) === undefined && remoteMismatch(bare({ "expected-constraints": [{ id: "a", location: "$['y']" }] }), one) !== undefined &&
+        remoteMismatch(bare({ "expected-constraints": [{ id: "b", location: "$['x']" }] }), one) !== undefined
+      );
+    }],
+    ["remote: the category of the run must equal expected-category, and a category is not a failure list", () => {
+      const cat = (category: string): RemoteRun => ({ category, requests: [] });
+      const c = bare({ "expected-constraints": undefined, "expected-category": "not-found", strict: true });
+      return remoteMismatch(c, cat("not-found")) === undefined && remoteMismatch(c, cat("read-error")) !== undefined && remoteMismatch(c, { failures: [], requests: [] }) !== undefined && remoteMismatch(bare(), cat("not-found")) !== undefined;
+    }],
+    ["remote: expected-requests, when present, must equal the requests of the resolver", () =>
+      remoteMismatch(remote({ "expected-requests": [uri] }), { failures: [], requests: [uri] }) === undefined && remoteMismatch(remote({ "expected-requests": [uri] }), { failures: [], requests: [] }) !== undefined &&
+      remoteMismatch(remote({ "expected-requests": [] }), { failures: [], requests: [uri] }) !== undefined && remoteMismatch(remote({ "expected-requests": undefined }), { failures: [], requests: [uri] }) === undefined],
+    ["remote: the manifest evaluator and the reference evaluator must agree, and the two values of the YAML flag", () => {
+      const f = (location: string, requests: string[] = []): RemoteRun => ({ failures: [{ entry: 0, id: "a", location }], requests });
+      const same = { manifest: f("$['x']"), reference: f("$['x']") };
+      return (
+        remoteRunsDifference(same) === undefined && remoteRunsDifference({ manifest: f("$['x']"), reference: f("$['y']") }) !== undefined &&
+        remoteRunsDifference({ manifest: f("$['x']"), reference: { category: "not-found", requests: [] } }) !== undefined && remoteRunsDifference({ manifest: f("$['x']", [uri]), reference: f("$['x']") }) !== undefined &&
+        remoteRunsDifference(same, same) === undefined && remoteRunsDifference(same, { manifest: f("$['y']"), reference: f("$['y']") }) !== undefined
+      );
+    }],
     ["resolution: a case of another operation with a resolution field fails, and the yaml field is one of them", () =>
       RESOLUTION_FIELDS.every((name) => problem({ ...base, operation: "parse", input: "x", [name]: name === "yaml" ? true : "x" } as Case)) && !problem({ ...base, operation: "parse", input: "x" })],
     ["resolution: a reference that is not a Normalized Path, or that names the wrong node, fails", () =>

@@ -14,11 +14,13 @@ import { check } from "iregexp-check";
 import { checkFailures, checkQueries, unitsOf } from "./constraints-check.js";
 import { corpusDocuments, elementsOf, generatedDocuments } from "./constraints-docs.js";
 import { Generator, serializeManifest, type ConstraintManifest, type Entry } from "./constraints-lib.js";
-import { evaluateManifest } from "./constraints-manifest.js";
+import { evaluateRemote, evaluateManifest } from "./constraints-manifest.js";
+import { evaluateWithRemote } from "./constraint-reference.js";
+import { documentLinkPatterns, type ResolverTable } from "./reference-resolver.js";
 import { GenerationError, toIRegexp, datatypeIRegexp } from "./constraints-regex.js";
 import { compile, run, runOnce } from "./jsonpath.js";
 import { compareLocations, inLocationOrder } from "./location-order.js";
-import { allNodes, loadDoc } from "./metapath.js";
+import { allNodes, loadDoc, selectNodes } from "./metapath.js";
 import type { Constraint } from "./metaschema.js";
 import { storeReleases } from "./names-lib.js";
 
@@ -37,6 +39,7 @@ export const queriesOf = (e: Entry): string[] => [
   ...Object.values(e.context.elements).flat(),
   ...e.target,
   ...(e["key-fields"] ?? []).flatMap((k) => k.target),
+  ...(e.remote ? [...e.remote.link, ...e.remote.target] : []),
   ...(e.test ? [e.test] : []),
 ];
 
@@ -63,7 +66,7 @@ export function checkManifest(schema: object, data: unknown): string[] {
     }
     // CNS-024: a target query runs on an array that holds only the context node, and selects only the context node or
     // nodes in it. On an array, only a query with no segment (`$`) selects the array itself.
-    for (const q of e.target) {
+    for (const q of [...e.target, ...(e.remote?.target ?? [])]) {
       try {
         if (compile(q).segments.length === 0) failures.push(`${at}: the target query ${q} selects the array that holds the context node`);
       } catch {
@@ -203,6 +206,140 @@ function selfTest(): number {
   // D9, CNS-014, CNS-015
   test("CNS-014.02: the index entry with a doc() branch states that its index is partial", () => one("oscal-ssp-by-component-uuid-index").partial === true && one("oscal-index-metadata-party-uuid", "index").partial === false);
   test("STO-060.02: the target queries of that entry select the nodes of the same document", () => !one("oscal-ssp-by-component-uuid-index").target.some((q) => q.includes("doc")));
+
+  // STO-069, CNS-027
+  const remoteEntry = () => one("oscal-ssp-by-component-uuid-index");
+  test("STO-069.01: the manifest has remote on oscal-ssp-by-component-uuid-index only", () =>
+    entries.filter((e) => e.remote !== undefined).map((e) => e.id).join() === "oscal-ssp-by-component-uuid-index" && remoteEntry().remote !== undefined);
+  test("STO-069.02: a partial index entry without remote fails the manifest JSON Schema", () =>
+    checkManifest(schema, edited((m) => delete m.entries.find((e) => e.id === "oscal-ssp-by-component-uuid-index")!.remote)).length > 0);
+  test("STO-069: an index entry that is not partial with remote fails the manifest JSON Schema", () =>
+    checkManifest(schema, edited((m) => (m.entries.find((e) => e.id === "oscal-index-metadata-party-uuid" && e.kind === "index")!.remote = { link: ["$[0]"], target: ["$[0]['x']"] }))).length > 0);
+  test("STO-069: an entry of another kind with remote fails the manifest JSON Schema", () =>
+    checkManifest(schema, edited((m) => (m.entries.find((e) => e.id === "oscal-by-component-uuid-index")!.remote = { link: ["$[0]"], target: ["$[0]['x']"] }))).length > 0);
+  test("CNS-027.01: the link queries select the leveraged authorization link of the system security plan", () => {
+    const link = { rel: "system-security-plan", href: "#a" };
+    const ssp = { "system-implementation": { "leveraged-authorizations": [{ uuid: "u", title: "t", links: [{ rel: "other", href: "#b" }, link] }] } };
+    const hits = remoteEntry().remote!.link.flatMap((q) => run(q, [ssp]));
+    return (hits.length === 1 && hits[0].value === link) || JSON.stringify(hits);
+  });
+  test("CNS-027.02: the target queries select the by-component objects of the requirement and of its statement", () => {
+    const inStatement = { "component-uuid": "c2", uuid: "u2" };
+    const inRequirement = { "component-uuid": "c1", uuid: "u1" };
+    const ssp = { "control-implementation": { "implemented-requirements": [{ "by-components": [inRequirement], statements: [{ "by-components": [inStatement] }] }] } };
+    const hits = remoteEntry().remote!.target.flatMap((q) => run(q, [ssp])).map((h) => h.value);
+    return (hits.length === 2 && hits.includes(inRequirement) && hits.includes(inStatement)) || JSON.stringify(hits);
+  });
+  test("STO-069: a doc() call with a shape that the generation cannot translate fails the generation and names the call", () =>
+    failsBuild(custom("oscal-ssp-by-component-uuid-index", { target: "control-implementation//by-component|doc(system-implementation/leveraged-authorization)/system-security-plan//by-component" }), "doc() call"));
+  test("STO-069: a path that starts with // after the root key fails the generation", () =>
+    failsBuild(custom("oscal-ssp-by-component-uuid-index", { target: "control-implementation//by-component|doc(system-implementation/leveraged-authorization/link/@href)/system-security-plan//control-implementation//by-component" }), "starts with //"));
+  test("STO-069: the link queries select the locations that the document link pattern of REF-015 selects", () => {
+    const links = () => [{ rel: "other", href: "#a" }, { rel: "system-security-plan", href: "#b" }];
+    const doc = {
+      "system-security-plan": {
+        metadata: { links: links() },
+        "system-implementation": { links: links(), "leveraged-authorizations": [{ links: links() }, { links: links() }], components: [{ links: links() }] },
+      },
+    };
+    const root = allNodes(loadDoc(doc, gen.model.roots)).find((n) => n.name === "system-security-plan")!;
+    const want = documentLinkPatterns().flatMap((p) => selectNodes(p.argument, root).map((n) => n.path.replace(/\['href'\]$/, ""))).sort();
+    const got = remoteEntry().remote!.link.flatMap((q) => run(q, [doc["system-security-plan"]]).map((h) => `$['system-security-plan']${h.path.slice(4)}`)).sort();
+    return (want.length === 2 && JSON.stringify(got) === JSON.stringify(want)) || JSON.stringify([got, want]);
+  });
+  test("STO-059: a remote query that is not RFC 9535 fails the check", () =>
+    checkManifest(schema, edited((m) => (m.entries.find((e) => e.id === "oscal-ssp-by-component-uuid-index")!.remote!.link = ["$[0][?"]))).some((f) => f.includes("is not accepted")) &&
+    checkManifest(schema, edited((m) => (m.entries.find((e) => e.id === "oscal-ssp-by-component-uuid-index")!.remote!.target = ["$[0]['a'"]))).some((f) => f.includes("is not accepted")));
+  test("CNS-024: a remote target query that selects the array fails the check", () =>
+    checkManifest(schema, edited((m) => (m.entries.find((e) => e.id === "oscal-ssp-by-component-uuid-index")!.remote!.target = ["$"]))).some((f) => f.includes("selects the array")));
+
+  // CNS-028 to CNS-030, CNS-015.03: the two evaluators on a plan and its leveraged system security plan
+  const baseSsp = readJson("corpus/1.2.3/documents/resolution/ssp-leveraged-links.json") as { "system-security-plan": any };
+  const LEVERAGED_URI = "https://example.org/l/ssp.json";
+  const KEY_ONLY_REMOTE = "00000000-0000-4000-8000-0000000000a1";
+  const KEY_LOCAL = "00000000-0000-4000-8000-000000000059";
+  const KEY_NOWHERE = "00000000-0000-4000-8000-0000000000a9";
+  /** A plan with the document links `hrefs`, and a `provided-by` link that names `key`. */
+  const plan = (hrefs: string[], key: string) => {
+    const doc = JSON.parse(JSON.stringify(baseSsp));
+    const ssp = doc["system-security-plan"];
+    if (hrefs.length) ssp["system-implementation"]["leveraged-authorizations"][0].links = hrefs.map((href) => ({ href, rel: "system-security-plan" }));
+    else delete ssp["system-implementation"]["leveraged-authorizations"];
+    delete ssp["back-matter"];
+    ssp["control-implementation"]["implemented-requirements"][0]["by-components"][0].links = [{ href: `#${key}`, rel: "provided-by" }];
+    return doc;
+  };
+  /** A leveraged system security plan with the by-component objects `keys`. */
+  const leveraged = (keys: string[], hrefs: string[] = []) => {
+    const doc = plan(hrefs, KEY_NOWHERE);
+    const ssp = doc["system-security-plan"];
+    delete ssp["control-implementation"]["implemented-requirements"][0]["by-components"][0].links;
+    ssp["control-implementation"]["implemented-requirements"][0]["by-components"] = keys.map((uuid) => ({ "component-uuid": "00000000-0000-4000-8000-000000000055", uuid, description: "d" }));
+    return doc;
+  };
+  const catalog = { catalog: { uuid: "00000000-0000-4000-8000-0000000000c1", metadata: { title: "t", "last-modified": "2024-01-02T03:04:05Z", version: "1", "oscal-version": "1.2.3" } } };
+  const files: Record<string, unknown> = { "l.json": leveraged([KEY_ONLY_REMOTE]), "l-local.json": leveraged([KEY_LOCAL]), "l-chain.json": leveraged([KEY_ONLY_REMOTE], ["https://example.org/l2/ssp.json"]), "l-schema.json": { $schema: "https://example.org/oscal.json", ...leveraged([KEY_ONLY_REMOTE]) }, "c.json": catalog };
+  const read = (input: string) => Buffer.from(JSON.stringify(files[input]));
+  const found = (input = "l.json") => ({ input });
+  type Outcome = { failures: string[] } | { category: string };
+  /** The result of the operation of CNS-028 for the manifest evaluator and for the reference evaluator, and the requests of each. */
+  const operate = (doc: unknown, baseUri: string | undefined, table: ResolverTable, strict: boolean) => {
+    const m = evaluateRemote(entries, doc, baseUri, table, strict, false, read);
+    const r = evaluateWithRemote(selected, gen.model.roots, doc, baseUri, table, strict, false, "1.2.3", read);
+    const outM: Outcome = m.kind === "error" ? { category: m.category } : { failures: m.failures.map((f) => `${f.id} ${f.location}`) };
+    const outR: Outcome = r.kind === "error" ? { category: r.category } : { failures: r.failures.map((f) => `${f.id} ${f.location}`) };
+    const agree = JSON.stringify([outM, m.requests]) === JSON.stringify([outR, r.requests]);
+    return { out: outM, requests: m.requests, agree, detail: JSON.stringify([outM, m.requests, outR, r.requests]) };
+  };
+  const expectOutcome = (got: ReturnType<typeof operate>, out: Outcome, requests?: string[]) =>
+    (got.agree && JSON.stringify(got.out) === JSON.stringify(out) && (requests === undefined || JSON.stringify(got.requests) === JSON.stringify(requests))) || got.detail;
+  const LINK_LOCATION = "$['system-security-plan']['control-implementation']['implemented-requirements'][0]['by-components'][0]['links'][0]";
+  const FAILS = { failures: [`oscal-by-component-uuid-index ${LINK_LOCATION}`] };
+  const NONE = { failures: [] as string[] };
+  test("CNS-028.01: a reference that the leveraged SSP satisfies gives no failure", () =>
+    expectOutcome(operate(plan([LEVERAGED_URI], KEY_ONLY_REMOTE), undefined, { [LEVERAGED_URI]: found() }, false), NONE, [LEVERAGED_URI]));
+  test("CNS-028.02: a reference that no document satisfies gives one failure at the link", () =>
+    expectOutcome(operate(plan([LEVERAGED_URI], KEY_NOWHERE), undefined, { [LEVERAGED_URI]: found() }, false), FAILS, [LEVERAGED_URI]));
+  test("CNS-028.03: a document with no document link gives a failure and does not call the resolver", () =>
+    expectOutcome(operate(plan([], KEY_NOWHERE), undefined, {}, false), FAILS, []));
+  test("CNS-015.03: a reference into a leveraged system with the remote keys gives no failure, and the plain evaluation gives none", () => {
+    const doc = plan([LEVERAGED_URI], KEY_ONLY_REMOTE);
+    const plain = evaluateManifest(entries, doc, { document: true }).filter((f) => f.id === "oscal-by-component-uuid-index");
+    return (plain.length === 0 && expectOutcome(operate(doc, undefined, { [LEVERAGED_URI]: found() }, false), NONE) === true) || JSON.stringify(plain);
+  });
+  test("CNS-029.01: a local node with the key of a remote node gives no failure", () =>
+    expectOutcome(operate(plan([LEVERAGED_URI], KEY_LOCAL), undefined, { [LEVERAGED_URI]: found("l-local.json") }, false), NONE));
+  test("CNS-029.02: a leveraged SSP with a leveraged SSP does not give its href to the resolver", () =>
+    expectOutcome(operate(plan([LEVERAGED_URI], KEY_ONLY_REMOTE), undefined, { [LEVERAGED_URI]: found("l-chain.json") }, false), NONE, [LEVERAGED_URI]));
+  test("CNS-030.01: a target that the resolver does not find gives no failure", () =>
+    expectOutcome(operate(plan([LEVERAGED_URI], KEY_NOWHERE), undefined, { [LEVERAGED_URI]: { category: "not-found" } }, false), NONE));
+  test("CNS-030.02: a target that the resolver does not find, in strict mode, gives the not-found category", () =>
+    expectOutcome(operate(plan([LEVERAGED_URI], KEY_NOWHERE), undefined, { [LEVERAGED_URI]: { category: "not-found" } }, true), { category: "not-found" }));
+  test("CNS-030.03: a catalog as the leveraged SSP, in strict mode, gives the document-type mismatch category", () =>
+    expectOutcome(operate(plan([LEVERAGED_URI], KEY_NOWHERE), undefined, { [LEVERAGED_URI]: found("c.json") }, true), { category: "document-type-mismatch" }));
+  test("CNS-030.04: a relative base URI gives the reference-error category and does not call the resolver", () =>
+    expectOutcome(operate(plan([LEVERAGED_URI], KEY_NOWHERE), "p/ssp.json", { [LEVERAGED_URI]: found() }, false), { category: "reference-error" }, []));
+  test("CNS-030.05: one link that resolves and one that does not give no failure", () =>
+    expectOutcome(operate(plan([LEVERAGED_URI, "https://example.org/m/ssp.json"], KEY_NOWHERE), undefined, { [LEVERAGED_URI]: found(), "https://example.org/m/ssp.json": { category: "not-found" } }, false), NONE));
+  test("CNS-030.06: two links that do not resolve, in strict mode, give the error of the first", () =>
+    expectOutcome(
+      operate(plan([LEVERAGED_URI, "https://example.org/m/ssp.json"], KEY_NOWHERE), undefined, { [LEVERAGED_URI]: { category: "not-found" }, "https://example.org/m/ssp.json": { category: "read-error" } }, true),
+      { category: "not-found" },
+    ));
+  test("CNS-027: the target queries run on the value of the root key of a target that has $schema first", () =>
+    expectOutcome(operate(plan([LEVERAGED_URI], KEY_ONLY_REMOTE), undefined, { [LEVERAGED_URI]: found("l-schema.json") }, true), NONE));
+  test("CNS-028: the operation returns no failure of an entry that is not an index-has-key entry of a remote index", () => {
+    const doc = plan([], KEY_NOWHERE);
+    const byComponents = doc["system-security-plan"]["control-implementation"]["implemented-requirements"][0]["by-components"];
+    byComponents.push({ "component-uuid": byComponents[0]["component-uuid"], uuid: byComponents[0].uuid, description: "d" });
+    const plain = evaluateManifest(entries, doc, { document: true });
+    return (plain.some((f) => f.id === "oscal-ssp-by-component-uuid-index") && expectOutcome(operate(doc, undefined, {}, false), FAILS) === true) || JSON.stringify([plain, operate(doc, undefined, {}, false).detail]);
+  });
+  test("CNS-028: the manifest evaluator resolves a link that two remote entries select one time", () => {
+    const twice = [...entries, { ...remoteEntry(), "index-name": "second" }];
+    const got = evaluateRemote(twice, plan([LEVERAGED_URI], KEY_ONLY_REMOTE), undefined, { [LEVERAGED_URI]: found() }, false, false, read);
+    return JSON.stringify(got.requests) === JSON.stringify([LEVERAGED_URI]) || JSON.stringify(got.requests);
+  });
 
   // D7, CNS-012, CNS-013
   test("CNS-012.02: a key field with the pattern #(.*) has the prefix #", () => JSON.stringify(one("oscal-by-component-uuid-index")["key-fields"]![0].prefix) === '"#"');

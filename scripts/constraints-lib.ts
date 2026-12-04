@@ -9,7 +9,7 @@ import { datatypeIRegexp, GenerationError, toIRegexp } from "./constraints-regex
 import { findAnchors, qk, synthDoc, Translator, Unsupported, unwrap, wrongNodes, type SynthDoc, type TQuery } from "./constraints-translate.js";
 import { compile } from "./jsonpath.js";
 import { loadModel, type Constraint, type Def, type Model } from "./metaschema.js";
-import { loadDoc, loadElement, localPart, parseMetapath, selectNodes, syntheticValue, type Expr, type MNode } from "./metapath.js";
+import { callsDoc, loadDoc, loadElement, localPart, parseMetapath, selectNodes, syntheticValue, type Expr, type MNode } from "./metapath.js";
 import { resolvePointer, serialize, type Json, type Manifest as Names } from "./names-lib.js";
 
 export const FORMAT = 1;
@@ -41,6 +41,8 @@ export interface Entry {
   "key-fields"?: KeyFieldEntry[];
   "index-name"?: string;
   partial?: boolean;
+  /** CNS-027: the queries of the part of a partial index that selects nodes in another document. */
+  remote?: { link: string[]; target: string[] };
   test?: string;
 }
 
@@ -423,6 +425,39 @@ export class Generator {
     });
   }
 
+  /**
+   * STO-069 and design D2: the queries of the `doc()` part of the target of an `index` constraint. The link queries come
+   * from the argument of the call without its last step, `@href`, relative to the declaring definition. The target
+   * queries come from the path after the root key that follows the call, relative to the definition of that root key.
+   */
+  private remotePart(c: Constraint, tr: Translator): { link: string[]; target: string[] } {
+    const parsed = this.parse(c.target);
+    const parts = parsed.t === "union" ? parsed.parts : [parsed];
+    const docParts = parts.filter(callsDoc);
+    const fail = (why: string) => new GenerationError(`the doc() call of ${label(c)} cannot be translated: ${why}`);
+    if (docParts.length !== 1) throw fail(`the target has ${docParts.length} parts that call doc(), and the generation handles one`);
+    const part = docParts[0];
+    const first = part.t === "path" ? part.steps[0] : undefined;
+    if (part.t !== "path" || part.abs !== "none" || !first || first.axis !== "primary" || first.preds.length > 0 || first.primary?.t !== "call" || first.primary.name !== "doc" || first.primary.args.length !== 1)
+      throw fail("the part is not a doc() call with one argument as the first step of a path");
+    const arg = first.primary.args[0];
+    const rootStep = part.steps[1];
+    if (!rootStep || rootStep.sep !== "/" || rootStep.axis !== "child" || rootStep.name === "*" || rootStep.preds.length > 0) throw fail("the step after the call is not the name of a root key");
+    if (arg.t !== "path" || arg.abs !== "none" || callsDoc(arg)) throw fail("the argument is not a relative path");
+    const last = arg.steps[arg.steps.length - 1];
+    if (arg.steps.length < 2 || last.axis !== "attr" || last.name !== "href" || last.preds.length > 0) throw fail("the argument does not end in @href");
+    const rest = part.steps.slice(2);
+    if (rest.length === 0 || rest.some((st) => st.axis === "primary" && st.primary !== undefined && callsDoc(st.primary))) throw fail("no path follows the root key");
+    // The target query starts at the root key, so the separator of its first step is not part of it.
+    if (rest[0].sep !== "/") throw fail("the path after the root key starts with //");
+    const rootDef = this.model.roots.find((r) => r.rootName === rootStep.name);
+    if (!rootDef) throw fail(`${rootStep.name} is not a root key`);
+    const link = tr.selector({ ...arg, steps: arg.steps.slice(0, -1) }, new Set([c.def]), c.def);
+    const target = tr.selector({ t: "path", abs: "none", steps: [{ ...rest[0], sep: "" }, ...rest.slice(1)] }, new Set([rootDef]), rootDef);
+    if (link.length === 0 || target.length === 0) throw fail("a query selects nothing");
+    return { link: link.map((q) => q.q), target: target.map((q) => q.q) };
+  }
+
   buildEntry(c: Constraint, inputs: Inputs): Entry {
     const { expr: local, dropped } = localPart(this.parse(c.target));
     if (!local) throw new Unsupported(`the target of ${label(c)} is only a doc() path`);
@@ -463,6 +498,7 @@ export class Generator {
         entry["key-fields"] = this.keyFields(c, tr, targetDefs);
         entry["index-name"] = c.indexName!;
         entry.partial = partialIndex;
+        if (c.kind === "index" && partialIndex) entry.remote = this.remotePart(c, tr);
         break;
       case "expect":
         entry.test = `$[?${unwrap(tr.pred(this.parse(c.test!), targetDefs, "@", c.def))}]`;

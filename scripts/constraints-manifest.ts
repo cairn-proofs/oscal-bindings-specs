@@ -1,11 +1,13 @@
 /**
- * The evaluation of a constraint manifest with RFC 9535 queries only (openspec/specs/constraint-validation, CNS-008 to
- * CNS-018). It reads no metaschema. It gives the failures of a document, or of an element of an element type, as the
- * rules of each kind of entry state them.
+ * The evaluation of a constraint manifest (openspec/specs/constraint-validation, CNS-008 to CNS-018 and CNS-027 to
+ * CNS-030). It selects nodes with the RFC 9535 queries of the manifest only. It gives the failures of a document, or of
+ * an element of an element type, as the rules of each kind of entry state them. `evaluateRemote` also resolves document
+ * links with scripts/reference-resolver.ts, which reads the metaschema and the schema.
  */
 import type { Entry } from "./constraints-lib.js";
 import { run, runOnce, type Hit } from "./jsonpath.js";
 import { inLocationOrder } from "./location-order.js";
+import { isUri, resolveDocumentLink, type Category, type Resolution, type ResolverTable } from "./reference-resolver.js";
 
 export interface ManifestFailure {
   /** The position of the entry in the manifest. */
@@ -29,12 +31,32 @@ const quote = (s: string) => `'${s.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}'
 /** CNS-010: the value is a string that the pattern matches in full. */
 const matches = (pattern: string, value: unknown): boolean => run(`$[?match(@, ${quote(pattern)})]`, [value]).length > 0;
 
+/** CNS-012: the keys of a target node. A key field with several values gives a key for each combination. */
+const keysOf = (e: Entry, t: Hit): string[] => {
+  const lists = e["key-fields"]!.map((kf) => {
+    const values = dedupe(kf.target.flatMap((q) => run(q, [t.value]))).map((h) => String(h.value));
+    if (values.length === 0) return [null];
+    if (kf.prefix === undefined) return values;
+    const prefix = kf.prefix;
+    return values.map((v) => (v.startsWith(prefix) ? v.slice(prefix.length) : null));
+  });
+  let keys: Array<Array<string | null>> = [[]];
+  for (const l of lists) keys = keys.flatMap((k) => l.map((v) => [...k, v]));
+  return keys.filter((k) => k.some((v) => v !== null)).map((k) => JSON.stringify(k.map((v) => (v === null ? "\u0000" : `=${v}`))));
+};
+
+/** CNS-028: the keys of the remote target nodes of each index name, and the names whose index a link left partial. */
+export interface RemoteIndex {
+  keys: Map<string, Set<string>>;
+  incomplete: Set<string>;
+}
+
 /**
  * The failures of `entries` for `data`. `data` is the document, or an array that holds the element (CNS-007). An element
  * is checked with the entries that have element context queries for its type, except `index` and `index-has-key` entries
  * (CNS-018).
  */
-export function evaluateManifest(entries: Entry[], data: unknown, form: Form): ManifestFailure[] {
+export function evaluateManifest(entries: Entry[], data: unknown, form: Form, remote?: RemoteIndex): ManifestFailure[] {
   const failures: ManifestFailure[] = [];
   const reported = new Set<string>();
   const add = (i: number, location: string, key?: string) => {
@@ -50,20 +72,6 @@ export function evaluateManifest(entries: Entry[], data: unknown, form: Form): M
   /** The target nodes of a context node (CNS-007). The queries run on an array that holds the context node. */
   const targetsOf = (e: Entry, ctx: Hit): Hit[] =>
     dedupe(e.target.flatMap((q) => run(q, [ctx.value]).map((h) => ({ value: h.value, path: ctx.path + h.path.slice(4) }))));
-  /** CNS-012: the keys of a target node. A key field with several values gives a key for each combination. */
-  const keysOf = (e: Entry, t: Hit): string[] => {
-    const lists = e["key-fields"]!.map((kf) => {
-      const values = dedupe(kf.target.flatMap((q) => run(q, [t.value]))).map((h) => String(h.value));
-      if (values.length === 0) return [null];
-      if (kf.prefix === undefined) return values;
-      const prefix = kf.prefix;
-      return values.map((v) => (v.startsWith(prefix) ? v.slice(prefix.length) : null));
-    });
-    let keys: Array<Array<string | null>> = [[]];
-    for (const l of lists) keys = keys.flatMap((k) => l.map((v) => [...k, v]));
-    return keys.filter((k) => k.some((v) => v !== null)).map((k) => JSON.stringify(k.map((v) => (v === null ? "\u0000" : `=${v}`))));
-  };
-
   const applicable = new Map<string, { value: unknown; entries: number[] }>();
   const indexes = new Map<string, Map<string, Array<{ path: string; entry: number }>>>();
   const indexed = new Map<string, Set<string>>();
@@ -111,9 +119,11 @@ export function evaluateManifest(entries: Entry[], data: unknown, form: Form): M
             break;
           }
           case "index-has-key": {
-            if (e.partial) break; // CNS-015: an entry whose index is partial gives no failure
+            // CNS-015: an entry whose index is partial gives no failure, unless the remote keys complete the index.
+            if (e.partial && (!remote || remote.incomplete.has(e["index-name"]!))) break;
             const index = indexes.get(e["index-name"]!);
-            for (const t of targets) for (const key of keysOf(e, t)) if (!index?.has(key)) add(i, t.path, key);
+            const remoteKeys = remote?.keys.get(e["index-name"]!);
+            for (const t of targets) for (const key of keysOf(e, t)) if (!index?.has(key) && !remoteKeys?.has(key)) add(i, t.path, key);
             break;
           }
           case "expect":
@@ -133,4 +143,53 @@ export function evaluateManifest(entries: Entry[], data: unknown, form: Form): M
     for (const i of set) if (!entries[i]["allow-other"]) add(i, path);
   }
   return failures;
+}
+
+/** The result of the operation of CNS-028: the failures, or the error category of a base URI or a document link. */
+export type RemoteOutcome =
+  | { kind: "failures"; failures: ManifestFailure[]; requests: string[] }
+  | { kind: "error"; category: Category; message: string; requests: string[] };
+
+/**
+ * CNS-028 to CNS-030: the failures of the `index-has-key` entries of each remote index for the document `data`, when the
+ * `remote` queries of each partial `index` entry add the keys of the targets that the resolver table gives. A link that
+ * does not resolve leaves its index partial, or gives its error when `strict` is true. The first error is the error of
+ * the first link in the order of CNS-026. A link resolves once.
+ */
+export function evaluateRemote(entries: Entry[], data: unknown, baseUri: string | undefined, table: ResolverTable, strict: boolean, yaml = false, read?: (input: string) => Uint8Array): RemoteOutcome {
+  const requests: string[] = [];
+  if (baseUri !== undefined && !isUri(baseUri)) return { kind: "error", category: "reference-error", message: `the base URI ${JSON.stringify(baseUri)} is not a URI`, requests };
+  const remote: RemoteIndex = { keys: new Map(), incomplete: new Set() };
+  const links: Array<{ entry: Entry; location: string }> = [];
+  for (const e of entries) {
+    if (e.kind !== "index" || !e.remote) continue;
+    remote.keys.set(e["index-name"]!, remote.keys.get(e["index-name"]!) ?? new Set());
+    for (const ctx of dedupe(e.context.document.flatMap((q) => run(q, data))))
+      for (const l of dedupe(e.remote.link.flatMap((q) => run(q, [ctx.value]).map((h) => ({ value: h.value, path: ctx.path + h.path.slice(4) })))))
+        links.push({ entry: e, location: l.path });
+  }
+  let first: Extract<RemoteOutcome, { kind: "error" }> | undefined;
+  const outcomes = new Map<string, Resolution>();
+  for (const { entry, location } of inLocationOrder(links, (x) => x.location)) {
+    const name = entry["index-name"]!;
+    let outcome = outcomes.get(location);
+    if (!outcome) {
+      outcome = resolveDocumentLink(data, location, baseUri, table, yaml, read);
+      outcomes.set(location, outcome);
+      requests.push(...outcome.requests);
+    }
+    if (outcome.kind === "error") {
+      first ??= { kind: "error", category: outcome.category, message: outcome.message, requests };
+      remote.incomplete.add(name);
+    } else if (outcome.kind === "import") {
+      // The target queries run on an array that holds the value of the root key of the target (CNS-027). A target can
+      // also have a `$schema` member, in any position.
+      const [, root] = Object.entries(outcome.target as Record<string, unknown>).find(([key]) => key !== "$schema")!;
+      for (const t of dedupe(entry.remote!.target.flatMap((q) => run(q, [root])))) for (const key of keysOf(entry, t)) remote.keys.get(name)!.add(key);
+    }
+  }
+  if (strict && first) return first;
+  // CNS-028: only the failures of the `index-has-key` entries of a remote index.
+  const failures = evaluateManifest(entries, data, { document: true }, remote).filter((f) => entries[f.entry].kind === "index-has-key" && remote.keys.has(entries[f.entry]["index-name"]!));
+  return { kind: "failures", failures, requests };
 }

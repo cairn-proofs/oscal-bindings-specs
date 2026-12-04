@@ -533,6 +533,19 @@
     {
       "capability": "constraint-validation",
       "corpus": [
+        "check-remote-constraints/satisfied"
+      ],
+      "id": "CNS-015.03",
+      "self-test": [
+        {
+          "script": "scripts/constraints.ts",
+          "test": "CNS-015.03: a reference into a leveraged system with the remote keys gives no failure, and the plain evaluation gives none"
+        }
+      ]
+    },
+    {
+      "capability": "constraint-validation",
+      "corpus": [
         "parse/constraint/oscal-back-matter-resource-citation-title",
         "parse/constraint/oscal-catalog-control-require-statement-when-appropriate",
         "parse/constraint/oscal-metadata-link-uri-reference-no-media-type",
@@ -696,6 +709,169 @@
         {
           "script": "scripts/constraints.ts",
           "test": "CNS-026.04: the location `$['a']` comes before the location `$['a']['b']`"
+        }
+      ]
+    },
+    {
+      "capability": "constraint-validation",
+      "id": "CNS-027.01",
+      "self-test": [
+        {
+          "script": "scripts/constraints.ts",
+          "test": "CNS-027.01: the link queries select the leveraged authorization link of the system security plan"
+        }
+      ]
+    },
+    {
+      "capability": "constraint-validation",
+      "id": "CNS-027.02",
+      "self-test": [
+        {
+          "script": "scripts/constraints.ts",
+          "test": "CNS-027.02: the target queries select the by-component objects of the requirement and of its statement"
+        }
+      ]
+    },
+    {
+      "capability": "constraint-validation",
+      "corpus": [
+        "check-remote-constraints/satisfied"
+      ],
+      "id": "CNS-028.01",
+      "self-test": [
+        {
+          "script": "scripts/constraints.ts",
+          "test": "CNS-028.01: a reference that the leveraged SSP satisfies gives no failure"
+        }
+      ]
+    },
+    {
+      "capability": "constraint-validation",
+      "corpus": [
+        "check-remote-constraints/unsatisfied"
+      ],
+      "id": "CNS-028.02",
+      "self-test": [
+        {
+          "script": "scripts/constraints.ts",
+          "test": "CNS-028.02: a reference that no document satisfies gives one failure at the link"
+        }
+      ]
+    },
+    {
+      "capability": "constraint-validation",
+      "corpus": [
+        "check-remote-constraints/no-document-link"
+      ],
+      "id": "CNS-028.03",
+      "self-test": [
+        {
+          "script": "scripts/constraints.ts",
+          "test": "CNS-028.03: a document with no document link gives a failure and does not call the resolver"
+        }
+      ]
+    },
+    {
+      "capability": "constraint-validation",
+      "corpus": [
+        "check-remote-constraints/local-key-and-remote-key"
+      ],
+      "id": "CNS-029.01",
+      "self-test": [
+        {
+          "script": "scripts/constraints.ts",
+          "test": "CNS-029.01: a local node with the key of a remote node gives no failure"
+        }
+      ]
+    },
+    {
+      "capability": "constraint-validation",
+      "corpus": [
+        "check-remote-constraints/leveraged-with-document-link"
+      ],
+      "id": "CNS-029.02",
+      "self-test": [
+        {
+          "script": "scripts/constraints.ts",
+          "test": "CNS-029.02: a leveraged SSP with a leveraged SSP does not give its href to the resolver"
+        }
+      ]
+    },
+    {
+      "capability": "constraint-validation",
+      "corpus": [
+        "check-remote-constraints/not-found"
+      ],
+      "id": "CNS-030.01",
+      "self-test": [
+        {
+          "script": "scripts/constraints.ts",
+          "test": "CNS-030.01: a target that the resolver does not find gives no failure"
+        }
+      ]
+    },
+    {
+      "capability": "constraint-validation",
+      "corpus": [
+        "check-remote-constraints/not-found-strict"
+      ],
+      "id": "CNS-030.02",
+      "self-test": [
+        {
+          "script": "scripts/constraints.ts",
+          "test": "CNS-030.02: a target that the resolver does not find, in strict mode, gives the not-found category"
+        }
+      ]
+    },
+    {
+      "capability": "constraint-validation",
+      "corpus": [
+        "check-remote-constraints/document-type-mismatch-strict"
+      ],
+      "id": "CNS-030.03",
+      "self-test": [
+        {
+          "script": "scripts/constraints.ts",
+          "test": "CNS-030.03: a catalog as the leveraged SSP, in strict mode, gives the document-type mismatch category"
+        }
+      ]
+    },
+    {
+      "capability": "constraint-validation",
+      "corpus": [
+        "check-remote-constraints/relative-base-uri"
+      ],
+      "id": "CNS-030.04",
+      "self-test": [
+        {
+          "script": "scripts/constraints.ts",
+          "test": "CNS-030.04: a relative base URI gives the reference-error category and does not call the resolver"
+        }
+      ]
+    },
+    {
+      "capability": "constraint-validation",
+      "corpus": [
+        "check-remote-constraints/two-links-one-not-found"
+      ],
+      "id": "CNS-030.05",
+      "self-test": [
+        {
+          "script": "scripts/constraints.ts",
+          "test": "CNS-030.05: one link that resolves and one that does not give no failure"
+        }
+      ]
+    },
+    {
+      "capability": "constraint-validation",
+      "corpus": [
+        "check-remote-constraints/two-links-not-found-strict"
+      ],
+      "id": "CNS-030.06",
+      "self-test": [
+        {
+          "script": "scripts/constraints.ts",
+          "test": "CNS-030.06: two links that do not resolve, in strict mode, give the error of the first"
         }
       ]
     },
@@ -6332,6 +6508,26 @@
         {
           "script": "scripts/constraints.ts",
           "test": "STO-068.01: the property entry has no element context queries for the type property"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-069.01",
+      "self-test": [
+        {
+          "script": "scripts/constraints.ts",
+          "test": "STO-069.01: the manifest has remote on oscal-ssp-by-component-uuid-index only"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-069.02",
+      "self-test": [
+        {
+          "script": "scripts/constraints.ts",
+          "test": "STO-069.02: a partial index entry without remote fails the manifest JSON Schema"
         }
       ]
     },
