@@ -56,7 +56,7 @@ jobs:
       - name: Check
         env:
           SPEC_IDS_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || (startsWith(github.ref, 'refs/tags/') && 'HEAD') || github.event.before || 'HEAD' }}
-        run: npm run check:parallel
+        run: npm run check:parallel -- --group main
       - name: Build the spec artifact
         if: startsWith(github.ref, 'refs/tags/v')
         env:
@@ -69,8 +69,41 @@ jobs:
           name: spec-artifact
           path: dist/
           if-no-files-found: error
+  # The two slowest groups of steps run as jobs of their own, on their own runners. `build` runs the other steps.
+  formal:
+    runs-on: ubuntu-latest
+    # The Dafny proofs (npm run formal:check). They need no git history.
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install toolchain (mise)
+        uses: jdx/mise-action@9b200bcecbfd6303e69a4a261b2e09e3757440a7  # v5.2.0
+        with:
+          version: 2026.9.15
+      - name: Install dependencies
+        run: npm ci
+      - name: Check
+        run: npm run check:parallel -- --group formal
+  large:
+    runs-on: ubuntu-latest
+    # The large-document time check of STO-075. It measures time against a limit, so it runs on a runner that no other step shares.
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install toolchain (mise)
+        uses: jdx/mise-action@9b200bcecbfd6303e69a4a261b2e09e3757440a7  # v5.2.0
+        with:
+          version: 2026.9.15
+      - name: Install dependencies
+        run: npm ci
+      - name: Check
+        run: npm run check:parallel -- --group large
   draft-release:
-    needs: build
+    needs: [build, formal, large]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
