@@ -58,7 +58,8 @@
  *     form of the input, so the body, the metadata, the OSCAL version, and the identifier that the facade reads come
  *     from a known document. With `expected-category`, the category is not-found, the form is `path`, and the input
  *     does not exist.
- * 17. A case field `expected-constraints` (STO-014) applies to a parse, validate-element, or builder case. Its input
+ * 17. A case field `expected-constraints` (STO-014) applies to a parse, validate-element, check-remote-constraints (rule
+ *     22), or builder case. Its input
  *     conforms to the schema, and the reference evaluator (scripts/constraint-reference.ts) gives the failures that the
  *     field lists. Each item is an object with the strings `id` and `location` (CNS-024). The lists of pairs are equal
  *     as multisets, so a pair that occurs more than once in the failures occurs as often in the field. A parse input that conforms to the schema, a validate-element input
@@ -561,7 +562,8 @@ export function loneSurrogateCaseProblem(text: string, isValid: (document: unkno
 /**
  * The document of a case that the corpus checks against the constraint manifest, with the expected failures. The cases
  * are the round-trip, parse, parse-typed, facade, assessment-period, yaml-round-trip, yaml-parse-typed, resolve-import,
- * resolve-link, and resolve-document-link cases whose input conforms to the schema. Undefined for any other case, and for an input that cannot be read. `main()` and scripts/coverage-faults.ts
+ * resolve-profile, resolve-link, resolve-document-link, and check-remote-constraints cases whose input conforms to the
+ * schema. Undefined for any other case, and for an input that cannot be read. `main()` and scripts/coverage-faults.ts
  * both select the cases here, so they select the same cases.
  */
 export function documentInput(c: Case, validateDocument: ValidateFunction): DocumentInput | undefined {

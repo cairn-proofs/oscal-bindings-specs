@@ -282,9 +282,10 @@ export type RemoteResult =
   | { kind: "error"; category: Category; message: string; requests: string[] };
 
 /**
- * CNS-028 to CNS-030, design D5: the failures of `document`, as a tree over `roots`, the root definitions of the model of `constraints`, when the `doc()` part of each partial `index` constraint
- * reads the targets that the resolver table gives. A target that does not resolve leaves its index partial, or gives its
- * error when `strict` is true. The first error is the error of the first link in the order of CNS-026.
+ * CNS-028 to CNS-030, design D5: the failures of the `index-has-key` constraints of each partial index for `document`, as a tree over `roots`, the root definitions of the model of `constraints`, when the
+ * `doc()` part of each partial `index` constraint reads the targets that the resolver table gives. A target that does not
+ * resolve leaves its index partial, or gives its error when `strict` is true. The first error is the error of the first
+ * link in the order of CNS-026.
  */
 export function evaluateWithRemote(
   constraints: Constraint[],
@@ -318,7 +319,9 @@ export function evaluateWithRemote(
     );
     if (failed.length) return { kind: "error", category: failed[0].outcome.category, message: failed[0].outcome.message, requests };
   }
-  return { kind: "failures", failures: result.failures, errors: result.errors, requests };
+  // CNS-028: only the failures of the `index-has-key` constraints of a partial index.
+  const failures = result.failures.filter((f) => f.constraint.kind === "index-has-key" && result.partialIndexes.includes(f.constraint.indexName!));
+  return { kind: "failures", failures, errors: result.errors, requests };
 }
 
 // ---------------------------------------------------------------------------------------------------------------

@@ -448,6 +448,8 @@ export class Generator {
     if (arg.steps.length < 2 || last.axis !== "attr" || last.name !== "href" || last.preds.length > 0) throw fail("the argument does not end in @href");
     const rest = part.steps.slice(2);
     if (rest.length === 0 || rest.some((st) => st.axis === "primary" && st.primary !== undefined && callsDoc(st.primary))) throw fail("no path follows the root key");
+    // The target query starts at the root key, so the separator of its first step is not part of it.
+    if (rest[0].sep !== "/") throw fail("the path after the root key starts with //");
     const rootDef = this.model.roots.find((r) => r.rootName === rootStep.name);
     if (!rootDef) throw fail(`${rootStep.name} is not a root key`);
     const link = tr.selector({ ...arg, steps: arg.steps.slice(0, -1) }, new Set([c.def]), c.def);

@@ -1,12 +1,13 @@
 /**
- * The evaluation of a constraint manifest with RFC 9535 queries only (openspec/specs/constraint-validation, CNS-008 to
- * CNS-018). It reads no metaschema. It gives the failures of a document, or of an element of an element type, as the
- * rules of each kind of entry state them.
+ * The evaluation of a constraint manifest (openspec/specs/constraint-validation, CNS-008 to CNS-018 and CNS-027 to
+ * CNS-030). It selects nodes with the RFC 9535 queries of the manifest only. It gives the failures of a document, or of
+ * an element of an element type, as the rules of each kind of entry state them. `evaluateRemote` also resolves document
+ * links with scripts/reference-resolver.ts, which reads the metaschema and the schema.
  */
 import type { Entry } from "./constraints-lib.js";
 import { run, runOnce, type Hit } from "./jsonpath.js";
 import { inLocationOrder } from "./location-order.js";
-import { isUri, resolveDocumentLink, type Category, type ResolverTable } from "./reference-resolver.js";
+import { isUri, resolveDocumentLink, type Category, type Resolution, type ResolverTable } from "./reference-resolver.js";
 
 export interface ManifestFailure {
   /** The position of the entry in the manifest. */
@@ -150,9 +151,10 @@ export type RemoteOutcome =
   | { kind: "error"; category: Category; message: string; requests: string[] };
 
 /**
- * CNS-028 to CNS-030: the failures of the document `data` when the `remote` queries of each partial `index` entry add the
- * keys of the targets that the resolver table gives. A link that does not resolve leaves its index partial, or gives its
- * error when `strict` is true. The first error is the error of the first link in the order of CNS-026.
+ * CNS-028 to CNS-030: the failures of the `index-has-key` entries of each remote index for the document `data`, when the
+ * `remote` queries of each partial `index` entry add the keys of the targets that the resolver table gives. A link that
+ * does not resolve leaves its index partial, or gives its error when `strict` is true. The first error is the error of
+ * the first link in the order of CNS-026. A link resolves once.
  */
 export function evaluateRemote(entries: Entry[], data: unknown, baseUri: string | undefined, table: ResolverTable, strict: boolean, yaml = false, read?: (input: string) => Uint8Array): RemoteOutcome {
   const requests: string[] = [];
@@ -167,19 +169,27 @@ export function evaluateRemote(entries: Entry[], data: unknown, baseUri: string 
         links.push({ entry: e, location: l.path });
   }
   let first: Extract<RemoteOutcome, { kind: "error" }> | undefined;
+  const outcomes = new Map<string, Resolution>();
   for (const { entry, location } of inLocationOrder(links, (x) => x.location)) {
     const name = entry["index-name"]!;
-    const outcome = resolveDocumentLink(data, location, baseUri, table, yaml, read);
-    requests.push(...outcome.requests);
+    let outcome = outcomes.get(location);
+    if (!outcome) {
+      outcome = resolveDocumentLink(data, location, baseUri, table, yaml, read);
+      outcomes.set(location, outcome);
+      requests.push(...outcome.requests);
+    }
     if (outcome.kind === "error") {
       first ??= { kind: "error", category: outcome.category, message: outcome.message, requests };
       remote.incomplete.add(name);
     } else if (outcome.kind === "import") {
-      // The target queries run on an array that holds the value of the root key of the target (CNS-027).
-      const root = Object.values(outcome.target as Record<string, unknown>)[0];
+      // The target queries run on an array that holds the value of the root key of the target (CNS-027). A target can
+      // also have a `$schema` member, in any position.
+      const [, root] = Object.entries(outcome.target as Record<string, unknown>).find(([key]) => key !== "$schema")!;
       for (const t of dedupe(entry.remote!.target.flatMap((q) => run(q, [root])))) for (const key of keysOf(entry, t)) remote.keys.get(name)!.add(key);
     }
   }
   if (strict && first) return first;
-  return { kind: "failures", failures: evaluateManifest(entries, data, { document: true }, remote), requests };
+  // CNS-028: only the failures of the `index-has-key` entries of a remote index.
+  const failures = evaluateManifest(entries, data, { document: true }, remote).filter((f) => entries[f.entry].kind === "index-has-key" && remote.keys.has(entries[f.entry]["index-name"]!));
+  return { kind: "failures", failures, requests };
 }

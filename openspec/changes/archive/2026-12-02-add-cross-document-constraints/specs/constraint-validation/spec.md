@@ -114,7 +114,7 @@ instead the error of the first such link, in the order of [CNS-026].
 
 The index of a name holds the keys of the target nodes of each `index` entry with that name, over
 the whole document. A target node is in the index once ([CNS-024]). A node without a key is not in
-it. The nodes with the same key SHALL be in the order of their locations ([CNS-026]).
+it. Its nodes with the same key SHALL be in the order of their locations ([CNS-026]).
 The first gives no failure, and each other node gives one. An `index` entry SHALL state when its
 constraint also selects nodes in another document. The index is then partial, and keys of that document can complete it.
 

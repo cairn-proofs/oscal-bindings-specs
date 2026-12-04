@@ -137,7 +137,7 @@ These steps run after the pull request merges, so they are not tracked tasks.
 [CNS-028]: specs/constraint-validation/spec.md#requirement-cns-028-check-the-entries-that-read-another-document
 [CNS-028.01]: specs/constraint-validation/spec.md#scenario-cns-02801-a-reference-that-the-leveraged-ssp-satisfies
 [CNS-028.03]: specs/constraint-validation/spec.md#scenario-cns-02803-a-document-with-no-document-link
-[CNS-029]: specs/constraint-validation/spec.md#requirement-cns-029-a-remote-node-adds-a-key-and-gives-no-failure
+[CNS-029]: specs/constraint-validation/spec.md#requirement-cns-029-a-remote-node-adds-a-key-and-gives-no-other-result
 [CNS-029.01]: specs/constraint-validation/spec.md#scenario-cns-02901-a-local-node-with-the-key-of-a-remote-node
 [CNS-029.02]: specs/constraint-validation/spec.md#scenario-cns-02902-a-leveraged-ssp-with-a-leveraged-ssp
 [CNS-030]: specs/constraint-validation/spec.md#requirement-cns-030-an-unresolved-document-link-gives-no-failure-or-an-error-in-strict-mode
