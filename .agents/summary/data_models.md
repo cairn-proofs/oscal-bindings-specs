@@ -1,6 +1,7 @@
 # Data models
 
-Each JSON model has a JSON Schema in the repo. The schema is the reference. This file gives the shape.
+Each persistent JSON model has a schema or a generator. Use the schema or generator as the
+reference. This file summarizes the shapes that an agent meets most often.
 
 ```mermaid
 erDiagram
@@ -13,89 +14,112 @@ erDiagram
     CASE }o--o{ SCENARIO : cites
     NAMES ||--o{ TYPE : lists
     CONSTRAINTS ||--o{ ENTRY : lists
-    ENTRY }o--|| TYPE : "context by element type name"
     RECORD ||--o{ OPERATION : lists
-    OPERATION }o--o{ REQUIREMENT : "covered by"
+    RECORD ||--o| EVALUATOR_COPY : records
+    OPERATION }o--o{ REQUIREMENT : covered_by
 ```
 
-## Identifiers
+## Identifiers and the ledger
 
-1. Requirement: `<PREFIX>-<NNN>`, heading `### Requirement: <PREFIX>-<NNN> <title>`. Scenario: `<PREFIX>-<NNN>.<NN>`.
-   Leading zeros do not make a different identifier.
-2. Requirements sit in reading order, not identifier order.
-3. A spec can cite only requirements above it in reading order (cite-only-above rule). Full rules:
-   `openspec/config.yaml`.
+1. Requirement identifier: `<PREFIX>-<NNN>`. Scenario identifier: `<PREFIX>-<NNN>.<NN>`.
+2. Requirements use reading order, not identifier order. The cite-only-above rule limits forward
+   references.
+3. `openspec/spec-ids.yaml` has `prefixes` and `retired`.
+4. A prefix entry has `capability`, `next` and `implemented-by`. `next` is the next free requirement
+   number.
+5. `implemented-by` is `binding` or `contract-store`. Prefix entries are permanent.
+6. A retired entry has `id` and `reason`, and can have `replaced_by`. Do not reuse a retired
+   identifier.
 
-## `openspec/spec-ids.yaml` (ledger)
+## Requirement index and coverage
 
-1. `prefixes`: `PREFIX -> { capability, next, implemented-by }`. `next` is the next free requirement number.
-   `implemented-by` is `binding` or `contract-store`. Entries are permanent.
-2. `retired`: `{ id, reason, replaced_by? }`. A retired identifier is never reused.
+1. `requirements.ts` generates `openspec/requirements.json`. It lists `{ id, capability, title }`
+   for requirements of binding-implemented capabilities.
+2. `coverage.ts` generates `openspec/coverage.json`. Each scenario entry can have `corpus`,
+   `self-test`, `by-design` or `gap`.
+3. `openspec/scenario-checks.yaml` holds `by-design` reasons and `gap` issue numbers. The `gap` list
+   can only shrink.
+4. A self-test named with a scenario identifier is a coverage check for that scenario.
 
-## `openspec/requirements.json` (generated)
+## Binding traceability record
 
-A list of `{ id, capability, title }` for each requirement of the capabilities that the ledger gives `implemented-by`
-`binding`. The archive holds the specs of those capabilities only.
+`openspec/traceability.schema.json` defines format 2. The main members are:
 
-## `openspec/coverage.json` (generated)
+| Member | Meaning |
+|---|---|
+| `format` | Constant `2` |
+| `pin` | `{ archive, sha256 }` for the pinned release |
+| `operations` | Public operations mapped to contract or binding-local requirements |
+| `requirements` | Map from contract requirement identifier to `implemented` or `not-implemented` |
+| `badge` | Derived badge text |
+| `evaluator` | Optional `{ language, path }`. `language` is `javascript`, `python` or `go` |
+| `corpus` | Optional `{ cases, failed, expected }` |
 
-`{ format: 1, scenarios: [ { id, capability, corpus?: [caseId], self-test?: [{ script, test }], by-design?: reason,
-gap?: issue } ] }`.
+The template record has an empty pin, no operations and no requirement statuses.
 
-## `openspec/scenario-checks.yaml`
+## Naming manifest
 
-1. `by-design: { <scenarioId>: <reason> }`: no store script can check the scenario.
-2. `gap: { <scenarioId>: <issue number> }`: a check is possible but missing. The list may only shrink. It is empty.
+`manifest/<release>/names.json` has this shape:
 
-## `openspec/traceability.schema.json` (binding record)
+```text
+{ format, oscal-release, schema, types: [ { name, kind, sites } ] }
+```
 
-Format 2: `{ format: 2, pin: { archive, sha256 }, operations: [entry], requirements: { <id>: "implemented" |
-"not-implemented" }, badge, corpus?: { cases, failed: [caseId], expected: [caseId] } }`. An entry is either
-`{ name, requirements: [contract id, ...] }` or `{ name, binding-local: <binding requirement id> }`. `requirements` has
-one status for each requirement in the index. `badge` is derived from the other members and from `VERSION` of the pinned
-archive, and the binding checker writes it with `--write`. The template record has an empty `pin`, no operation and no status.
+`sites` holds JSON pointers into the complete schema. Type identity is the set of pointers.
+`overrides.json` is the hand-edited naming input. A released name change needs a breaking artifact
+version increment.
 
-## `manifest/<release>/names.json` (generated)
+## Constraint manifest
 
-`{ format, oscal-release, schema, types: [ { name, kind, sites: [JSON pointer into the complete schema] } ] }`. Type
-identity is the set of pointers. A released name is stable unless `VERSION` takes a breaking step.
+`manifest/<release>/constraints.json` has `{ entries, format, oscal-release }`. An entry has:
 
-## `manifest/<release>/overrides.json`
+1. `id`, when the constraint has one, `kind`, `module`, `definition`, `level` and `reportable`.
+2. `context.document` and `context.elements`. Element queries use an element type name as their key.
+3. Kind-specific members. `allowed-values` uses `values` and `allow-other`. `has-cardinality` uses
+   `min-occurs` and `max-occurs`. Either cardinality bound can be absent.
 
-The only hand-edited naming input. Pins or renames canonical names.
-
-## `manifest/<release>/constraints.json` (generated)
-
-`{ entries, format, oscal-release }`. Each entry has `id` (may be absent), `kind`, `module`, `definition`
-(`kind:name`), `level`, `reportable`, `context` (`document` queries and `elements` queries keyed by element type name),
-and kind-specific members such as `allow-other`. Kinds: `allowed-values`, `matches`, `has-cardinality`, `is-unique`,
-`index`, `index-has-key`, `expect`. A relative query runs on a one-element array that wraps its node, so `$[0]` is the
+The kinds are `allowed-values`, `matches`, `has-cardinality`, `is-unique`, `index`, `index-has-key`
+and `expect`. A relative query runs on a one-element array that wraps its node. `$[0]` selects that
 node.
 
-## `manifest/<release>/constraint-exclusions.json`
+`constraint-exclusions.json` has `excluded` and `cannot-fail` lists. Each item identifies exactly
+one Metaschema constraint.
 
-`{ format, oscal-release, excluded, cannot-fail }`. Each item names one metaschema constraint by `id`, or by module,
-definition and kind when it has no `id`.
+## Corpus
 
-## `corpus/<release>/cases.json`
+`corpus/<release>/cases.json` has `{ oscal-release, categories, cases }`. A case has an `id`, an
+`operation`, an `input`, operation-specific expectations and optional scenario citations.
+NIST-derived inputs also have a `source` with repository, commit, path and `sha256`.
 
-`{ oscal-release, categories, cases }`. A case has `id`, `operation`, `input`, and operation-specific members such as
-`document-type`, `expected`, expected error category, expected constraint failures with locations, `requirements`
-(scenario identifiers it proves), and `source` (repository, commit, path, `sha256`) for inputs copied from NIST.
+Operations include parse, round-trip, typed parse, file parse, assessment-period checks, facade and
+element validation. They also include element-type listing, back-matter builders, import and link
+resolution, profile resolution and YAML variants. `corpus/1.2.3/README.md` defines each operation.
 
-Operations: `round-trip`, `parse`, `parse-typed`, `parse-file`, `assessment-period`, `facade`, `validate-element`,
-`element-types`, `build-resource`, `build-hash`, `build-rlink`, `resolve-import`, `resolve-link`, `yaml-round-trip`,
-`yaml-parse`, `yaml-parse-typed`, `yaml-parse-file`. `corpus/<release>/README.md` defines each.
+`required-keys.json` has `pairs` in `parent>child` form. The valid corpus must use each pair.
 
-A `resolve-import` or `resolve-link` case adds `reference` (the Normalized Path of the `href` or the `link`). A
-`resolve-import` case also has `resolver` (a table of URI to `{input}`, `{input, retrieval-uri}` or `{category}`),
-`expected-requests`, and optionally `base-uri`, `expected-base-uri`. Either case can have `yaml`.
+## Shared rule documents
 
-## `corpus/<release>/required-keys.json`
+| Document | Subject |
+|---|---|
+| `docs/canonical-json.md` | Canonical JSON for conformance comparison |
+| `docs/back-matter-keys.md` | Keys for back-matter builders |
+| `docs/resolved-catalog-uuid.md` | UUID namespace and canonical name for a resolved catalog |
+| `docs/sticker.md` | Binding badge content |
+| `docs/evaluator.md` | Evaluator API, language layouts, vendoring and examples |
 
-`{ pairs: ["parent>child", ...] }`: key pairs that the valid corpus must use (STO-005).
+## Evaluator values
+
+1. `Spec.Json` is `JNull`, `JBool`, `JNum`, `JStr`, `JArr` or `JObj`. Numbers keep their source
+   text. Objects keep ordered `Member(key, value)` pairs.
+2. `Spec.Entry` has `id`, `docContext`, `target`, `values` and `allowOther`.
+3. `Spec.CardEntry` has `id`, `docContext`, `target`, `min` and `max`. Each bound is an
+   `Option<nat>`.
+4. `Spec.Failure` has an optional identifier and a `location`. A location contains `SKey` and `SIdx`
+   steps.
+5. `Spec.Failures` and `Spec.CardFailures` are the specification functions. The two API theorems
+   state equality with them.
 
 ## `VERSION`
 
-One line, `MAJOR.MINOR.PATCH+oscal.<release>`, no pre-release label. It must equal the latest release or be one step
-above it.
+`VERSION` is one line in `MAJOR.MINOR.PATCH+oscal.<release>` form. It has no pre-release label. It
+must equal the latest release or one allowed Semantic Versioning step above it.

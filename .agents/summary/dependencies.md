@@ -1,53 +1,84 @@
 # Dependencies
 
-## Toolchain
+## Toolchain pins
 
-| Tool | Pinned in | Use |
+`mise.toml` and `mise.lock` are the source of truth. Do not copy a version from this file into
+another configuration.
+
+| Tool | Pin location | Use |
 |---|---|---|
-| Node | `mise.toml`, `package.json` `engines` | Runtime for all scripts and the binding checker |
-| OpenSpec CLI (`@fission-ai/openspec`) | `mise.toml`, `mise.lock` | `openspec validate --all --strict`, store registration |
-| mise | `build.yml` (`version:`) | Installs the toolchain from the lockfile |
-| `gh` | not pinned | `verify-release.sh`, `pin-move-check.yml`, release creation |
+| Node | `mise.toml`, `package.json` `engines` | Store tooling and binding checker |
+| OpenSpec CLI | `mise.toml` | Store commands and strict validation |
+| Dafny | `mise.toml` | Check and translate `formal/dafny/` |
+| Z3 | Bundled in the Dafny installation | Solver named by `Z3_BUILD` |
+| Go | `mise.toml` | Format and check the Go evaluator |
+| `goimports` | `mise.toml` | Format generated Go code |
+| Python | `mise.toml` | Run the Python evaluator checks |
+| npm | Locked by `package-lock.json` | Install store tooling |
+| `gh` | Not pinned by the repository | Release verification and release workflows |
 
-## Formal pilot toolchain
-
-Used only by `formal/`, not pinned by `mise.toml`, not installed by `npm ci`, not run in CI.
-
-| Tool | Version in `formal/REPORT.md` | Use |
-|---|---|---|
-| Dafny and .NET SDK | 4.11.0, 8.0 | Verify and translate to JS and Python |
-| Z3 | 4.12.1, in `formal/.venv-z3` | Solver, passed with `--solver-path` |
-| `bignumber.js` | 9.1.2 (`formal/package.json`) | Number handling in the JS harness |
+The Dafny toolchain is part of the required checks. CI installs it through `mise`.
+`formal/REPORT.md` keeps the historical setup of the pilot, but `mise.toml` is the current
+installation source.
 
 ## npm packages
 
-Exact versions, no install scripts (`.npmrc`).
+`.npmrc` requires exact versions, disables install scripts and enforces the Node engine.
 
-| Package | Used by | Why |
+| Package | Used by | Role |
 |---|---|---|
-| `ajv` | corpus, names, constraints, exclusions, requirements, traceability, YAML reader, datatype rules | JSON Schema validation, independent of any binding |
-| `@xmldom/xmldom` | `metaschema.ts`, `reference-resolver.ts` | Parse the vendored Metaschema XML |
-| `json-p3` | `jsonpath.ts` | RFC 9535 queries in strict mode |
-| `iregexp-check` | `constraints-regex.ts`, `constraints.ts` | Check that generated regexes are RFC 9485 I-Regexp |
-| `github-slugger` | `spec-markdown.ts` | GitHub-compatible anchors for spec links |
-| `yaml` | `spec-ids.ts`, `coverage.ts`, `templates.ts`, `yaml-reader.ts` | Read the ledger and scenario checks; reference YAML reader |
-| `esbuild` (dev) | `templates.ts` | Bundle `binding-check.ts` into `check-binding.mjs`, with a metafile for license listing |
-| `tsx`, `typescript`, `@types/node` (dev) | all | Run and type check the scripts |
+| `ajv` | Corpus, naming and record checks | JSON Schema validation |
+| `@xmldom/xmldom` | `metaschema.ts`, `reference-resolver.ts` | Parse vendored Metaschema XML |
+| `json-p3` | `jsonpath.ts` | Strict RFC 9535 evaluation |
+| `iregexp-check` | `constraints-regex.ts`, `constraints.ts` | Check RFC 9485 I-Regexp |
+| `github-slugger` | `spec-markdown.ts` | GitHub-compatible heading anchors |
+| `yaml` | Ledger, coverage, templates and YAML reader | YAML parsing |
+| `esbuild` | `templates.ts` | Bundle the binding checker |
+| `tsx` | Scripts and checks | Run TypeScript |
+| `typescript` | `typecheck` | Type check `scripts/**/*.ts` |
+| `@types/node` | TypeScript tooling | Node type declarations |
 
-The bundle in `templates/binding/bin/check-binding.mjs` includes its packages. `templates/binding/README.md` lists them
-with their licenses.
+The binding checker bundle includes its required packages. `templates/binding/README.md` lists them
+and their licenses.
+
+## Shipped evaluator dependencies
+
+| Directory | Dependency outside the directory |
+|---|---|
+| `evaluator/javascript/` | None. The directory includes `bignumber.js` |
+| `evaluator/python/` | Python standard library only |
+| `evaluator/go/` | Go standard library only, with the required module path |
+
+`evaluator/javascript/LICENCE.md` records the `bignumber.js` license. The generated language
+directories include the Dafny runtime that they need.
+
+## Evaluator generation tools
+
+`scripts/evaluator.ts` runs Dafny translation, Go formatting and language-specific checks. The
+generation uses the Dafny, Go, `goimports`, Python and npm tools from the pinned toolchain. `npm run
+evaluator:check` performs a fresh translation and compares it with the committed directories.
 
 ## External data
 
-| Data | Where | Integrity |
-|---|---|---|
-| NIST OSCAL JSON Schema | `schemas/<release>/` | `SHA256SUMS`, `SOURCE.md`, immutable after release |
-| NIST OSCAL Metaschema (resolved modules) | `metaschema/<release>/` | `SHA256SUMS`, `SOURCE.md` |
-| Metaschema datatypes XSD (`usnistgov/metaschema`) | `metaschema/<release>/` | Same |
-| Corpus inputs from `usnistgov/oscal-content` | `corpus/<release>/documents/valid/` | `source.commit` and `source.sha256` in each case |
-| `usnistgov/oscal-content` clone | outside the repo | Only for `npm run content:evaluate` |
+| Data | Location and integrity |
+|---|---|
+| NIST OSCAL JSON Schema | `schemas/<release>/`, checked by `SHA256SUMS` and `SOURCE.md` |
+| NIST OSCAL Metaschema modules | `metaschema/<release>/`, checked by `SHA256SUMS` and `SOURCE.md` |
+| Metaschema datatypes XSD | `metaschema/<release>/`, from `usnistgov/metaschema` |
+| NIST corpus inputs | `corpus/<release>/documents/`, with source commit and `sha256` |
+| `usnistgov/oscal-content` clone | Outside the repository. Used only by `content:evaluate` |
+
+Released schema and Metaschema files must not change. `check-releases.ts` enforces this rule.
 
 ## GitHub Actions
 
-All actions are pinned by full commit SHA with a version comment: `actions/checkout`, `jdx/mise-action`,
-`actions/upload-artifact`, `actions/download-artifact`, `actions/attest`.
+| Action | Use |
+|---|---|
+| `actions/checkout` | Check out the repository and, for release checks, full history |
+| `jdx/mise-action` | Install the pinned toolchain |
+| `actions/upload-artifact` | Pass the spec artifact to the release job |
+| `actions/download-artifact` | Read the spec artifact in the release job |
+| `actions/attest` | Create build provenance |
+
+All workflows pin actions by full commit SHA with a readable version comment. The release job has no
+npm execution in the job that can mint the OIDC token.

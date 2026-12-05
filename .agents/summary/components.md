@@ -1,147 +1,193 @@
 # Components
 
-## Contract content
+## Contract files and ownership
 
-| Component | Path | Edit by hand? | Generator |
+| Component | Path | Edit by hand? | Generator or check |
 |---|---|---|---|
-| Main specs | `openspec/specs/<capability>/spec.md` | Through OpenSpec changes only | |
-| Changes | `openspec/changes/`, `archive/` | Yes, while active | |
-| Authoring rules | `openspec/config.yaml` | Yes, then `templates:write` | |
-| Identifier ledger | `openspec/spec-ids.yaml` | Yes, in the sync or archive commit | |
+| Main specs | `openspec/specs/<capability>/spec.md` | Only via a change | `spec-ids` |
+| Active changes | `openspec/changes/<change>/` | Yes | OpenSpec workflow |
+| Archived changes | `openspec/changes/archive/` | Normally no | OpenSpec archive |
+| Authoring rules | `openspec/config.yaml` | Yes | Then `templates:write` |
+| Identifier ledger | `openspec/spec-ids.yaml` | Yes, in sync or archive commits | `spec-ids` |
 | Requirement index | `openspec/requirements.json` | No | `requirements:write` |
 | Scenario coverage | `openspec/coverage.json` | No | `coverage:write` |
-| Scenario exemptions | `openspec/scenario-checks.yaml` | Yes. `gap` may only shrink | |
-| Traceability schema | `openspec/traceability.schema.json` | Yes | |
-| Vendored JSON Schema | `schemas/<release>/` | Never | |
-| Vendored Metaschema | `metaschema/<release>/` | Never | |
-| Naming overrides | `manifest/<release>/overrides.json` | Yes | |
+| Scenario exceptions | `openspec/scenario-checks.yaml` | Yes | `coverage:check` |
+| Traceability schema | `openspec/traceability.schema.json` | Yes | `traceability:self-test` |
+| Vendored schemas | `schemas/<release>/` | Never | Digest and release checks |
+| Vendored Metaschema | `metaschema/<release>/` | Never | Digest and release checks |
+| Naming overrides | `manifest/<release>/overrides.json` | Yes | `names:write` |
 | Naming manifest | `manifest/<release>/names.json` | No | `names:write` |
-| Constraint exclusions | `manifest/<release>/constraint-exclusions.json` | Yes | |
+| Exclusions | `manifest/<release>/constraint-exclusions.json` | Yes | `constraints:write` |
 | Constraint manifest | `manifest/<release>/constraints.json` | No | `constraints:write` |
-| Manifest schemas | `manifest/*.schema.json` | Yes | |
-| Corpus index | `corpus/<release>/cases.json` | Yes (constraint cases are appended by `corpus:cases`) | |
-| Required key pairs | `corpus/<release>/required-keys.json` | Yes | |
-| Corpus inputs | `corpus/<release>/documents/`, `elements/` | Yes (`documents/invalid/constraints/` by `corpus:cases`) | |
-| Corpus expected | `corpus/<release>/expected/` | No | `corpus:write` |
-| Rule docs | `docs/canonical-json.md`, `docs/back-matter-keys.md`, `docs/sticker.md` | Yes | |
-| Binding templates (generated) | `templates/binding/bin/check-binding.mjs`, `openspec/config.yaml`, `README.md` | No | `templates:write` |
-| Binding templates (hand) | `templates/binding/AGENTS.md`, `hooks/pre-commit`, `bin/install.sh`, `openspec/spec-ids.yaml`, `openspec/traceability.json` | Yes | |
+| Corpus cases | `corpus/<release>/cases.json` | Yes, except generated cases | `corpus:check` |
+| Corpus inputs | `corpus/<release>/` | Inputs in `documents/` and `elements/` | `corpus:check` |
+| Corpus expected outputs | `corpus/<release>/expected/` | No | `corpus:write` |
+| Required key pairs | `corpus/<release>/required-keys.json` | Yes | `corpus:check` |
+| Shared rules and guides | `docs/` | Yes | `shipped:check` |
+| Verified evaluator | `evaluator/` | No | `evaluator:write` |
+| Binding templates | `templates/binding/` | Depends on the file | `templates:check` |
 
-## Scripts by subsystem
+`templates.ts` generates `templates/binding/bin/check-binding.mjs`,
+`templates/binding/openspec/config.yaml` and `templates/binding/README.md`. Maintain
+`templates/binding/AGENTS.md`, `bin/install.sh`, the hook, the empty ledger and the empty record by
+hand.
+
+## Script subsystems
 
 ```mermaid
 graph TD
-    subgraph ids[Identifiers and specs]
-        spec-markdown --> spec-ids --> check-spec-ids
-        spec-ids --> requirements
-        check-spec-ids --> binding-check
-        traceability --> binding-check
-        binding-check --> templates
+    subgraph identity[Identity and records]
+        specMarkdown[spec-markdown.ts] --> specIds[spec-ids.ts]
+        specIds --> checkSpecIds[check-spec-ids.ts]
+        specIds --> requirements[requirements.ts]
+        checkSpecIds --> bindingCheck[binding-check.ts]
+        traceability[traceability.ts] --> bindingCheck
+        bindingCheck --> templates[templates.ts]
     end
-    subgraph naming[Naming]
-        names-lib --> names
-        names-lib --> check-releases
-        version-lib --> check-releases
-        version-lib --> check-version
+    subgraph manifests[Manifests]
+        namesLib[names-lib.ts] --> names[names.ts]
+        namesLib --> releases[check-releases.ts]
+        metaschema[metaschema.ts] --> constraintsLib[constraints-lib.ts]
+        translate[constraints-translate.ts] --> constraintsLib
+        regex[constraints-regex.ts] --> constraintsLib
+        constraintsLib --> constraints[constraints.ts]
+        jsonPath[jsonpath.ts] --> manifestEval[constraints-manifest.ts]
     end
-    subgraph cons[Constraints]
-        metaschema --> metapath --> constraint-reference
-        metaschema --> constraints-lib
-        constraints-translate --> constraints-lib
-        constraints-regex --> constraints-lib
-        jsonpath --> constraints-manifest
-        constraints-lib --> constraints
-        constraints-docs --> constraints-check
-        constraint-reference --> constraints-check
-        constraints-manifest --> constraints-check
-        constraints-check --> constraints
-        location-order --> constraints-manifest
+    subgraph references[Reference evaluators]
+        metaschema --> metapath[metapath.ts]
+        metapath --> reference[constraint-reference.ts]
+        reference --> constraintsCheck[constraints-check.ts]
+        manifestEval --> constraintsCheck
+        reference --> corpusConstraints[corpus-constraints.ts]
+        profile[profile-resolver.ts]
+        resolver[reference-resolver.ts]
+        yaml[yaml-reader.ts]
     end
-    subgraph corpus[Corpus]
-        canonical-json --> check-corpus
-        yaml-reader --> check-corpus
-        reference-resolver --> check-corpus
-        datatype-rules --> check-corpus
-        corpus-constraints --> check-corpus
-        constraint-reference --> corpus-constraints
-        corpus-constraint-cases
+    subgraph corpus[Corpus and coverage]
+        corpusConstraints --> checkCorpus[check-corpus.ts]
+        canonical[canonical-json.ts] --> checkCorpus
+        yaml --> checkCorpus
+        resolver --> checkCorpus
+        profile --> checkCorpus
+        checkCorpus --> corpusCases[corpus-constraint-cases.ts]
+        coverage[coverage.ts]
+        faults[coverage-faults.ts] --> manifestEval
     end
-    subgraph cov[Coverage]
-        coverage
-        coverage-faults --> constraints-manifest
+    subgraph verified[Verified evaluator]
+        formalCheck[formal-check.ts]
+        evaluator[evaluator.ts] --> formalCheck
+        evaluator --> evalCorpus[check-evaluator-corpus.ts]
+        evaluator --> evalLarge[check-evaluator-large.ts]
+        largeDoc[evaluator-large-document.ts] --> evalLarge
     end
 ```
 
-The graph shows the main imports, not every one.
+The graph shows the main relationships. Read the header of a script before you use its internal
+functions.
 
-| Script | npm scripts | Purpose |
-|---|---|---|
-| `check-spec-ids.ts` | `spec-ids`, `spec-ids:self-test` | Identifier and ledger rules, no vanished scenarios against `SPEC_IDS_BASE`, cite-only-above rule |
-| `spec-ids.ts` | library | Parses headings and the ledger. `WID-002` and `WID-2` are one identifier |
-| `spec-markdown.ts` | library | Reads spec Markdown outside fenced code. Computes github-slugger anchors |
-| `requirements.ts` | `requirements:write`, `requirements:check`, `requirements:self-test` | Generates `openspec/requirements.json`. Self-test also checks the traceability schema on samples |
-| `traceability.ts` | `traceability:self-test` | Checks a binding's traceability record against its pinned store: contract identifiers, statuses, corpus result, badge text |
-| `binding-check.ts` | bundled by `templates:write` | The binding checker: specs, ledger and record of a binding against `--contract-store <dir>` |
-| `templates.ts` | `templates:write`, `templates:check`, `templates:self-test` | Generates the binding config (store config + `EDITS`, `ADDED_RULES`, `REFERENCE`), the bundle and the template README. Checks citations in the template `AGENTS.md` |
-| `version-lib.ts` | library | `VERSION` grammar and SemVer precedence |
-| `check-version.ts` | `version:check`, `version:self-test` | `VERSION` grammar, and the OSCAL release names a `schemas/` directory |
-| `check-releases.ts` | `releases:check`, `releases:self-test` | Version step rule, released-name stability, released schema and metaschema immutability, name diff for the CI summary |
-| `names-lib.ts` | library | JSON pointers, name derivation, manifest writer and validator |
-| `names.ts` | `names:write`, `names:check`, `names:self-test` | Generates and checks each `names.json`, release by release |
-| `metaschema.ts` | library | Loads resolved Metaschema XML into definitions, flags, children, constraints |
-| `metapath.ts` | library | Reference Metapath parser, data model and evaluator (subset used by OSCAL) |
-| `constraint-reference.ts` | `reference:self-test` | Reference evaluation of each constraint kind on Metapath-selected nodes |
-| `constraints-translate.ts` | library | Translates Metapath into RFC 9535 queries over OSCAL JSON keys |
-| `constraints-regex.ts` | library | Writes `matches` regexes and datatype patterns as RFC 9485 I-Regexp |
-| `constraints-lib.ts` | library | Builds the constraint manifest from metaschema, names, schema and exclusions |
-| `constraints-manifest.ts` | library | Evaluates a constraint manifest with RFC 9535 only (the binding view) |
-| `constraints-docs.ts` | library | Generates schema-valid documents that cover every definition, plus corpus documents |
-| `constraints-check.ts` | library | Compares query selections and failure counts between the two evaluators |
-| `constraints.ts` | `constraints:write`, `constraints:check`, `constraints:self-test` | Generates and checks each `constraints.json`. The slowest step of `check` |
-| `jsonpath.ts` | library | json-p3 in strict RFC 9535 mode |
-| `location-order.ts` | library | Order of failure locations (Normalized Paths), CNS-026 |
-| `check-constraint-exclusions.ts` | `exclusions:check`, `exclusions:self-test` | Each exclusion names exactly one metaschema constraint |
-| `check-metaschema-digests.ts` | `metaschema:self-test` | Proves `metaschema:verify` fails on a changed file |
-| `datatype-rules.ts` | `datatype-rules:self-test` | Reference `uri`, `uri-reference`, `email`, `date-time` formats for ajv |
-| `evaluate-content.ts` | `content:evaluate -- <clone>`, `content:self-test` | Runs both evaluators on a clone of `usnistgov/oscal-content`. Not in `check` except the self-test |
-| `canonical-json.ts` | library | Canonical form: no duplicate keys, datetime normalization, RFC 8785 JCS |
-| `check-canonical-json.ts` | `canonical:self-test` | Self-test of the canonical form |
-| `yaml-reader.ts` | `yaml-reader:self-test` | Reference reader for YAML corpus inputs |
-| `reference-resolver.ts` | `reference-resolver:self-test` | Reference `resolve-import` and `resolve-link` (REF-010, REF-011): RFC 3986 resolution, fragment search, candidate choice, base64 decoding, SHA-256 check. Used by `check-corpus.ts` for the resolution cases. Store tooling only |
-| `check-corpus.ts` | `corpus:check`, `corpus:write`, `corpus:self-test` | Proves every corpus case without a binding. Writes `expected/` |
-| `corpus-constraints.ts` | library | Expected constraint failures of a corpus input |
-| `corpus-constraint-cases.ts` | `corpus:cases`, `corpus:cases:self-test` | Generates one `parse` case per reportable constraint entry |
-| `coverage.ts` | `coverage:write`, `coverage:check`, `coverage:self-test` | Generates `openspec/coverage.json` and enforces scenario coverage rules |
-| `coverage-faults.ts` | `coverage:faults`, `coverage:faults:self-test` | Fault injection into the manifest evaluator. An undetected fault fails |
-| `check-binding-links.ts` | `binding-links:check`, `binding-links:self-test` | No links to individual binding issues or PRs (STO-003) |
-| `build-archive.ts` | `archive`, `archive:self-test` | Builds `dist/oscal-bindings-specs-<version>.tar.gz` and `dist/SHA256SUMS`. Fails when `CONTENTS` does not list exactly the specs of the capabilities that a binding implements |
-| `check-shipped.ts` | `shipped:check`, `shipped:self-test` | No Markdown or JSON file of the archive cites a requirement of a capability that the contract store implements, or names the path of its spec |
-| `check-parallel.ts` | `check:parallel`, `check:parallel:self-test` | Runs the `check` steps in a worker pool. CI uses it |
-| `verify-release.sh` | none | Verifies each published release against its tag |
+## Script ownership
 
-## Formal pilot (`formal/`)
+1. **Spec identifiers:** `spec-markdown.ts`, `spec-ids.ts`, `check-spec-ids.ts`: `spec-ids`,
+   `spec-ids:self-test`
 
-A feasibility pilot, not part of the contract. `formal/REPORT.md` is the reference.
+2. **Requirement index:** `requirements.ts`: `requirements:write`, `requirements:check`,
+   `requirements:self-test`
+
+3. **Traceability:** `traceability.ts`, `binding-check.ts`: `traceability:self-test`
+
+4. **Binding templates:** `templates.ts`: `templates:write`, `templates:check`,
+   `templates:self-test`
+
+5. **Version:** `version-lib.ts`, `check-version.ts`: `version:check`, `version:self-test`
+
+6. **Releases:** `check-releases.ts`: `releases:check`, `releases:self-test`
+
+7. **Naming:** `names-lib.ts`, `names.ts`: `names:write`, `names:check`, `names:self-test`
+
+8. **Metaschema input:** `metaschema.ts`, `check-metaschema-digests.ts`: `metaschema:self-test`
+
+9. **Constraint translation:** `metapath.ts`, `constraints-translate.ts`, `constraints-regex.ts`,
+   `constraints-lib.ts`, `jsonpath.ts`
+
+10. **Constraint evaluation:** `constraint-reference.ts`, `constraints-manifest.ts`,
+    `constraints-check.ts`, `location-order.ts`
+
+11. **Constraint manifest:** `constraints.ts`: `constraints:write`, `constraints:check`,
+    `constraints:self-test`
+
+12. **Constraint exclusions:** `check-constraint-exclusions.ts`: `exclusions:check`,
+    `exclusions:self-test`
+
+13. **Reference resolution:** `reference-resolver.ts`: `reference-resolver:self-test`
+
+14. **Profile resolution:** `profile-resolver.ts`: `profile-resolver:self-test`
+
+15. **Corpus:** `canonical-json.ts`, `datatype-rules.ts`, `yaml-reader.ts`, `corpus-constraints.ts`,
+    `check-corpus.ts`
+
+16. **Corpus generation:** `corpus-constraint-cases.ts`, `constraints-docs.ts`: `corpus:cases`,
+    `corpus:cases:self-test`
+
+17. **Corpus commands:** `corpus:check`, `corpus:write`, `corpus:self-test`
+
+18. **Coverage:** `coverage.ts`: `coverage:write`, `coverage:check`, `coverage:self-test`
+
+19. **Coverage faults:** `coverage-faults.ts`: `coverage:faults`, `coverage:faults:self-test`
+
+20. **Boundary links:** `check-binding-links.ts`: `binding-links:check`, `binding-links:self-test`
+
+21. **Archive:** `build-archive.ts`: `archive`, `archive:self-test`
+
+22. **Shipped-file rules:** `check-shipped.ts`: `shipped:check`, `shipped:self-test`
+
+23. **Parallel gate:** `check-parallel.ts`: `check:parallel`, `check:parallel:self-test`
+
+24. **Formal checker:** `formal-check.ts`: `formal:check`, `formal:self-test`
+
+25. **Evaluator generation:** `evaluator.ts`: `evaluator:write`, `evaluator:check`,
+    `evaluator:self-test`
+
+26. **Evaluator corpus:** `check-evaluator-corpus.ts`: `evaluator:corpus:check`,
+    `evaluator:corpus:self-test`
+
+27. **Evaluator timing:** `evaluator-large-document.ts`, `check-evaluator-large.ts`:
+    `evaluator:document:self-test`, `evaluator:large:check`, `evaluator:large:self-test`
+
+28. **Content survey:** `evaluate-content.ts`: `content:evaluate`, `content:self-test`
+
+29. **Release verification:** `verify-release.sh`
+
+`scripts/evaluator-corpus/` holds the JavaScript, Python and Go test programs that the evaluator
+checks run. These programs are store tooling and are not shipped.
+
+## Formal source and generated evaluator
 
 | Path | Role |
 |---|---|
-| `dafny/Spec.dfy`, `SpecProps.dfy` | Ghost spec of the `allowed-values` kind (CNS-006, CNS-007, CNS-008, CNS-017) and a lemma on it |
-| `dafny/Impl.dfy`, `Parser.dfy`, `Api.dfy` | Verified compiled checker, query parser and entry builder (the parser is outside the proof claim), entry point `Api.Check` |
-| `harness/run.js`, `harness/run.py` | Run the compiled checker on the corpus and `extra-cases.json`. Compare failures as `id` plus Normalized Path |
-| `harness/xcheck-ts.ts` | Cross-check against `scripts/constraints-manifest.ts` |
-| `build.sh`, `mutants.sh`, `count-lines.py` | Verify and translate to JS and Python, mutation experiments, line counts |
+| `formal/dafny/Spec.dfy` | Datatypes and the failure specification for both kinds |
+| `formal/dafny/SpecProps.dfy` | Proven properties, including the one-failure-per-location rule |
+| `formal/dafny/Impl.dfy` | Compiled checker and its proofs |
+| `formal/dafny/Data.dfy` | Mutable buffer and hash table used for linear-time behavior |
+| `formal/dafny/Parser.dfy` | Parser and entry builders. The parser is outside the proof claim |
+| `formal/dafny/Api.dfy` | `Check`, `CheckCardinality` and their theorems |
+| `formal/harness/run.js`, `run.py` | Corpus comparison for both kinds |
+| `formal/harness/extra-cases.json` | Directed cases for rules that the corpus does not isolate |
+| `formal/harness/xcheck-ts.ts` | Cross-check against the manifest evaluator |
+| `formal/build.sh`, `count-lines.py`, `mutants.sh` | Build, counts and mutation experiments |
+| `formal/REPORT.md` | Design, proof results, runtime measurements and historical notes |
+| `evaluator/javascript/` | Generated evaluator with its Dafny runtime and `bignumber.js` |
+| `evaluator/python/` | Generated Python package with its Dafny runtime |
+| `evaluator/go/` | Generated Go package tree with its Dafny runtime |
 
-`formal/` is outside `tsconfig.json`, `npm run check`, CI and the archive. CODEOWNERS covers it.
-
-## CI and repository config
+## CI and repository configuration
 
 | File | Purpose |
 |---|---|
-| `.github/workflows/build.yml` | `check:parallel` on PRs to `main`, pushes to `main`, `v*` tags, and by hand. A tag also builds, attests and drafts a release |
-| `.github/workflows/verify-release.yml` | Runs `verify-release.sh` on publish, weekly, and by hand |
-| `.github/workflows/pin-move-check.yml` | Reusable workflow a binding calls on a schedule. Opens "Move the spec pin to v<version>" in the binding's tracker |
-| `.github/CODEOWNERS` | Code-owner review for nearly every tracked path |
-| `.github/pull_request_template.md` | Summary, naming manifest section, tests |
-| `.gitattributes` | Marks `names.json` and `requirements.json` as generated |
-| `mise.toml`, `mise.lock`, `.mise/` | Node and OpenSpec CLI pins with checksums |
-| `.npmrc` | `save-exact`, `ignore-scripts`, `engine-strict` |
+| `.github/workflows/build.yml` | Runs check groups, forms the `build` gate and drafts releases |
+| `.github/workflows/verify-release.yml` | Checks archives on publish, weekly and by hand |
+| `.github/workflows/pin-move-check.yml` | Reusable scheduled pin check for binding repositories |
+| `.github/CODEOWNERS` | Code-owner review for contract and tooling paths |
+| `.github/pull_request_template.md` | Pull request summary, naming section and tests |
+| `mise.toml`, `mise.lock` | Toolchain pins and checksums |
+| `.npmrc` | Exact installs, no install scripts and strict engine checks |
+| `tsconfig.json` | Type checking for `scripts/**/*.ts` |

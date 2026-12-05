@@ -1,131 +1,161 @@
 # Architecture
 
-## The model: one contract, many bindings
+## Model: one contract and one verified evaluator
 
-The contract store publishes a versioned, hash-pinned archive (the spec artifact). Each language binding lives in its
-own repository, pins one archive, implements the specs, and passes the corpus. Nothing in the store depends on a
-binding ([STO-003]).
+The contract store publishes a versioned archive. Each binding lives in another repository, pins one
+archive by its `sha256`, implements the requirements and runs the corpus. The store does not depend
+on a binding.
+
+The archive also carries the verified evaluator. Its Dafny source is in `formal/dafny/`. Generation
+produces the JavaScript, Python and Go directories in `evaluator/`. This is the only runtime
+implementation that the store ships.
 
 ```mermaid
 graph LR
     subgraph store[Contract store]
-        specs[openspec/specs]
-        schemas[schemas + metaschema]
-        mani[manifest: names + constraints]
-        corp[corpus]
-        tmpl[templates/binding]
-        tools[scripts/ - not shipped]
+        specs[openspec/specs/]
+        schemas[schemas/ and metaschema/]
+        manifests[manifest/]
+        corpus[corpus/]
+        docs[docs/]
+        templates[templates/binding/]
+        evaluator[evaluator/]
+        tools[scripts/ and formal/]
     end
-    tools -->|generate + check| mani
-    tools -->|generate + check| corp
-    tools -->|bundle + generate| tmpl
-    store -->|tag v VERSION| ci[CI build.yml]
-    ci -->|tar.gz + SHA256SUMS + attestation| rel[GitHub release]
-    rel -->|pin by sha256| b1[binding: python]
-    rel -->|pin by sha256| b2[binding: typescript]
-    specs -.->|OpenSpec references: planning only| b1
-    specs -.->|OpenSpec references: planning only| b2
-    pmc[pin-move-check.yml] -->|opens issue in caller| b1
+    tools -->|generate and check| manifests
+    tools -->|generate and check| corpus
+    tools -->|generate and check| templates
+    tools -->|generate and check| evaluator
+    store -->|tag v VERSION| ci[GitHub Actions]
+    ci -->|archive and SHA256SUMS| release[GitHub release]
+    release -->|pin by sha256| bindingA[Language binding]
+    release -->|pin by sha256| bindingB[Language binding]
+    release -->|pin by sha256| bindingC[Language binding]
+    specs -.->|OpenSpec reference for planning| bindingA
+    specs -.->|OpenSpec reference for planning| bindingB
+    specs -.->|OpenSpec reference for planning| bindingC
 ```
 
 ## Two ways a binding reads the store
 
-1. **Planning context.** A `references` entry in the binding's `openspec/config.yaml`. It cannot name a
-   version. The checkout of the registered clone sets the version, usually the tag of the pinned release. It is never
-   used for a build or check.
-2. **Builds and checks.** The release archive, pinned by its `sha256` ([VER-005]). Only the paths in `CONTENTS` of
-   `scripts/build-archive.ts` are in the archive: `LICENSE`, `VERSION`, `corpus`, `docs`, `manifest`, `metaschema`,
-   `openspec/requirements.json`, `openspec/spec-ids.yaml`, `openspec/specs`, `openspec/traceability.schema.json`,
-   `schemas`, `templates`.
+1. **Planning context.** The binding adds an OpenSpec `references` entry with the store id and
+   remote. The reference has no version. The checkout of the registered clone supplies the version.
+2. **Builds and conformance.** The binding downloads the release archive and verifies its `sha256`.
+   Only paths in `CONTENTS` of `scripts/build-archive.ts` are available to it.
 
-## The boundary
+The archive contains `LICENSE`, `VERSION`, `corpus`, `docs`, `evaluator`, `manifest`, `metaschema`,
+the requirement index, the identifier ledger, binding-implemented specs, the traceability schema,
+`schemas` and `templates`. `scripts/verify-release.sh` reads that literal list at each release tag.
 
-The store must not hold binding state: known defects, expected failures, conformance results, supported versions,
-binding status, or links to individual binding issues or pull requests. `scripts/check-binding-links.ts` enforces the
-link rule on tracked files outside `openspec/changes/`. Each binding keeps its own expected failures ([VER-007]) and its
-own traceability record ([SRF-003]).
+## Boundary between the store and a binding
 
-The binding side of this boundary is `templates/binding/AGENTS.md`, which `install.sh` copies into each binding.
+The store must not hold binding state:
+
+1. Known defects, expected conformance failures or conformance results of one binding.
+2. Versions that a binding supports or the status of a binding.
+3. Links to individual binding issues or pull requests outside `openspec/changes/`.
+
+Each binding keeps its own expected failures and traceability record. `npm run binding-links:check`
+enforces the link rule. `templates/binding/AGENTS.md` states the boundary on the binding side.
 
 ## Generation pipeline
 
-Most contract files are generated from vendored NIST inputs plus a small hand-edited input. A check regenerates in
-memory and fails on any difference.
-
 ```mermaid
 graph TD
-    cs[schemas/r/oscal_complete_schema.json] --> names[names.ts]
-    ov[manifest/r/overrides.json] --> names
-    prev[names.json of previous release] --> names
-    names --> nj[manifest/r/names.json]
+    schema[Vendored complete JSON Schema] --> names[names.ts]
+    overrides[overrides.json] --> names
+    previous[Previous released names.json] --> names
+    names --> namesOut[names.json]
 
-    ms[metaschema/r/*.xml] --> cons[constraints.ts]
-    nj --> cons
-    cs --> cons
-    ex[manifest/r/constraint-exclusions.json] --> cons
-    cons --> cj[manifest/r/constraints.json]
+    metaschema[Vendored Metaschema] --> constraints[constraints.ts]
+    namesOut --> constraints
+    schema --> constraints
+    exclusions[constraint-exclusions.json] --> constraints
+    constraints --> constraintsOut[constraints.json]
 
-    cj --> ccc[corpus-constraint-cases.ts]
-    ccc --> inv[corpus/r/documents/invalid/constraints/ + cases.json]
-    cases[corpus/r/cases.json + inputs] --> corpus[check-corpus.ts --write]
-    corpus --> exp[corpus/r/expected/]
+    constraintsOut --> cases[corpus-constraint-cases.ts]
+    cases --> generatedCases[Generated constraint inputs and cases]
+    corpusInputs[Corpus cases and inputs] --> corpus[check-corpus.ts]
+    generatedCases --> corpus
+    corpus --> expected[expected/]
 
-    specs[openspec/specs] --> req[requirements.ts] --> rj[openspec/requirements.json]
-    specs --> cov[coverage.ts] --> cvj[openspec/coverage.json]
-    cases --> cov
-    sc[openspec/scenario-checks.yaml] --> cov
+    specs[openspec/specs/] --> requirements[requirements.ts]
+    requirements --> requirementIndex[requirements.json]
+    specs --> coverage[coverage.ts]
+    cases --> coverage
+    scenarioChecks[scenario-checks.yaml] --> coverage
+    coverage --> coverageIndex[coverage.json]
 
-    ocfg[openspec/config.yaml] --> tpl[templates.ts]
-    bc[scripts/binding-check.ts] --> tpl
-    tpl --> tout[templates/binding: config.yaml, bin/check-binding.mjs, README.md]
+    config[openspec/config.yaml] --> templates[templates.ts]
+    bindingChecker[binding-check.ts] --> templates
+    templates --> templateOut[Binding config, checker bundle and README]
+
+    dafny[formal/dafny/] --> evaluator[evaluator.ts]
+    evaluator --> js[evaluator/javascript/]
+    evaluator --> python[evaluator/python/]
+    evaluator --> go[evaluator/go/]
 ```
 
-## Independent reference implementations
+`scripts/check-corpus.ts` also runs reference implementations. The corpus therefore has an expected
+result before a binding runs it.
 
-The store proves its own artifacts without a binding by using two independent paths and comparing them:
+## Independent checks and reference implementations
 
-1. **Constraints.** `metapath.ts` and `constraint-reference.ts` evaluate Metaschema constraints directly from the
-   Metapath (no RFC 9535 library). `constraints-manifest.ts` evaluates the generated `constraints.json` with RFC 9535
-   queries only (through `jsonpath.ts`, json-p3 in strict mode). `constraints-check.ts` requires both to agree on
-   generated documents and corpus documents.
-2. **Fault injection.** `coverage-faults.ts` patches `constraints-manifest.ts` and requires at least one corpus case
-   to detect each fault.
-3. **Schema validation.** The corpus checker uses ajv on the vendored schema, with the datatype formats of
-   `datatype-rules.ts` in place of a format library.
-4. **YAML.** `yaml-reader.ts` is a reference reader so YAML corpus cases are provable. A binding need not read YAML
-   this way.
-5. **Reference resolution.** `reference-resolver.ts` is a reference implementation of `resolve-import` and
-   `resolve-link` so the resolution cases are provable. `check-corpus.ts` runs it with each value of the YAML flag.
-   It checks SHA-256 hashes only. It is store tooling and is not in the archive.
-6. **Verified checker (pilot).** `formal/` holds a Dafny spec and a proved implementation of the `allowed-values` kind.
-   Its JS and Python builds run on the corpus and agree with the expected failures (id and location). It is a
-   third evaluator for one kind and does not gate the store.
+1. **Constraint evaluation.** `metapath.ts` and `constraint-reference.ts` evaluate Metaschema
+   constraints through a Metapath reference. `constraints-manifest.ts` evaluates the generated
+   manifest through RFC 9535. The store checks agreement between them.
+2. **Fault detection.** `coverage-faults.ts` patches the manifest evaluator and requires corpus
+   cases to detect each fault.
+3. **Schema validation.** `check-corpus.ts` uses Ajv with the vendored schema and the datatype
+   rules.
+4. **YAML.** `yaml-reader.ts` supplies a reference reader for YAML corpus cases.
+5. **Reference resolution.** `reference-resolver.ts` implements import and link resolution for the
+   corpus.
+6. **Profile resolution.** `profile-resolver.ts` implements the profile-resolution contract for
+   corpus checks. `docs/resolved-catalog-uuid.md` documents the resolved-catalog UUID rule.
+7. **Verified evaluation.** Dafny proves the evaluator equal to its specification. `formal:check`
+   runs the proofs and the JavaScript harness. `evaluator:corpus:check` and `evaluator:large:check`
+   run all three language copies.
+
+These reference implementations are tooling. The only binding-facing implementation in the archive
+is `evaluator/`.
 
 ## Design patterns in the tooling
 
-1. **Generate, then check by regeneration.** Each generated file has a `:write` and a check mode that compares with
-   the committed file.
-2. **Self-tests named by scenario.** A self-test string that starts with a scenario identifier (for example
-   `"STO-006.02: ..."`) counts as the check of that scenario in `openspec/coverage.json`.
-3. **Rule-named failures.** Checkers prefix each failure with the rule name, such as `[prefix]` or
-   `[vanished-scenario]`.
-4. **Fail closed on git state.** `check-releases.ts` fails in a shallow clone, without tags, or without `origin/main`.
-5. **One source for lists.** `check-parallel.ts` reads the steps from the `check` script. `verify-release.sh` reads
-   `CONTENTS` from `build-archive.ts` as text at each tag. `check-binding-links.ts` reads the README list of bindings.
-6. **Shared checker code.** `binding-check.ts` imports `checkSpecIds()` and `checkRecord()` so a binding runs the same
-   identifier rules as the store, bundled into one `.mjs` with no install.
+1. **Generate, then check by regeneration.** A generated file has a `:write` mode and a check mode.
+2. **Self-tests named by scenario.** A self-test name starts with its scenario identifier.
+   `coverage.ts` maps it in `openspec/coverage.json`.
+3. **Rule-named failures.** Checkers prefix failures with a stable rule name.
+4. **One source for each list.** `check-parallel.ts` reads steps from the `check` script.
+   `verify-release.sh` reads `CONTENTS` as text. `check-binding-links.ts` reads the binding list
+   from README.
+5. **Shared binding checks.** `binding-check.ts` imports the store identifier and record checks.
+   `templates.ts` bundles them for bindings.
+6. **Generated evaluator, checked source.** `evaluator.ts` translates Dafny, formats the output and
+   edits only the integration details. `evaluator:check` compares a fresh translation with
+   `evaluator/`.
 
-## Release and supply chain
+## CI and release
 
-1. A tag `v<VERSION>` on `main` triggers `build.yml`: tag-on-main and tag-equals-`VERSION` checks, `check:parallel`,
-   `npm run archive -- <tag>`, then a separate job signs SLSA provenance and creates a draft release. No npm code runs
-   in the job that can mint the OIDC token.
-2. A person publishes the draft. Releases are immutable.
-3. `verify-release.yml` runs `scripts/verify-release.sh` on publish, weekly, and by hand. It rebuilds each archive with
-   `git archive` and runs no code from the tag.
-4. All actions are pinned by commit SHA. mise and npm installs are locked.
+```mermaid
+graph TD
+    check[npm run check:parallel -- --group contract-checks] --> build[build gate]
+    proofs[npm run check:parallel -- --group dafny-proofs] --> build
+    timing[npm run check:parallel -- --group evaluator-time-limit] --> build
+    build -->|tag only| archive[Build and attest archive]
+    archive --> draft[Draft GitHub release]
+    draft --> publish[Maintainer publishes]
+    publish --> verify[verify-release.yml]
+    publish --> pins[Binding pin-move checks]
+```
 
-[STO-003]: ../../openspec/specs/contract-store/spec.md#requirement-sto-003-dependencies-run-from-bindings-to-the-contract-store-never-back
-[VER-005]: ../../openspec/specs/schema-versioning/spec.md#requirement-ver-005-spec-artifacts-are-distributed-pinned-and-hash-verified
-[VER-007]: ../../openspec/specs/schema-versioning/spec.md#requirement-ver-007-each-binding-keeps-its-own-expected-conformance-failures
-[SRF-003]: ../../openspec/specs/binding-surface/spec.md#requirement-srf-003-a-binding-records-the-requirement-that-covers-each-public-operation
+1. Pull requests to `main`, pushes to `main`, `v*` tags and manual runs trigger CI.
+2. `contract-checks` runs the normal checks. `dafny-proofs` runs `formal:check`.
+   `evaluator-time-limit` runs the large-document check on an otherwise idle runner.
+3. The `build` job requires all three jobs to succeed. The main ruleset requires `build`.
+4. A `v<VERSION>` tag must point to `main` and match `VERSION`. CI builds and attests the archive,
+   then creates a draft release.
+5. A maintainer publishes the draft. Releases are immutable.
+6. `verify-release.yml` rebuilds each release archive from its tag without running code from that
+   tag.
+7. Actions and toolchain installs use pinned versions or commit hashes.

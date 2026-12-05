@@ -2,93 +2,140 @@
 
 ## Change a requirement
 
+Read `openspec/config.yaml` before you write an OpenSpec artifact. It requires the `asd-ste100`
+skill, 100-column Markdown, numbered enumerations, stable identifiers and valid links.
+
 ```mermaid
 flowchart TD
-    A[openspec change in openspec/changes/] --> B[proposal, design, delta specs, tasks]
-    B --> C[sync delta specs into openspec/specs]
-    C --> D[update spec-ids.yaml next / retired]
-    D --> E[npm run requirements:write]
-    E --> F{new scenario?}
-    F -->|yes| G[corpus case, self-test name, or by-design entry]
-    G --> H[npm run coverage:write]
-    F -->|no| H
-    H --> I{config.yaml or identifier checks changed?}
-    I -->|yes| J[npm run templates:write]
-    I -->|no| K
-    J --> K[set VERSION if an increment is needed]
-    K --> L[archive the change in the same PR]
-    L --> M[post-merge steps in tasks.md Workflow follow-up]
+    start[Create OpenSpec change] --> artifacts[Proposal, design, delta specs and tasks]
+    artifacts --> sync[Sync deltas into main specs]
+    sync --> ledger[Update spec-ids.yaml in the sync commit]
+    ledger --> requirements[npm run requirements:write]
+    requirements --> scenario{Added a scenario?}
+    scenario -->|yes| coveragePath[Add corpus case, self-test name or by-design reason]
+    scenario -->|no| coverage[npm run coverage:write]
+    coveragePath --> coverage
+    coverage --> config{Changed config or identifier checks?}
+    config -->|yes| templates[npm run templates:write]
+    config -->|no| version[Set VERSION when needed]
+    templates --> version
+    version --> archive[Archive change in the same pull request]
+    archive --> followup[Keep post-merge steps in Workflow follow-up]
 ```
 
-1. Read `openspec/config.yaml` first. It requires the `/asd-ste100` skill for artifacts, numbered lists, no historical
-   narration in specs, and github-slugger anchors for links.
-2. One pull request carries the change from proposal to archive.
-3. Binding issues that a change needs, the release tag and pin-move issues go in `## Workflow follow-up` of `tasks.md`.
+1. One pull request carries the change from proposal to archive.
+2. Update `openspec/spec-ids.yaml` only in the sync or archive commit. Add prefixes and advance
+   `next` values there.
+3. Run `npm run requirements:write` when main specs change.
+4. Give every new scenario a corpus case, a self-test name that starts with its identifier, or a
+   `by-design` reason.
+5. Run `npm run coverage:write`. Do not add a `gap` entry.
+6. Run `npm run templates:write` after a config change or a change to the identifier checks.
+7. Set `VERSION` when the change needs an increment.
+8. Put release tags, binding issues and pin moves in `## Workflow follow-up` of `tasks.md`.
 
 ## Change a canonical name
 
 1. Edit `manifest/<release>/overrides.json`.
-2. `npm run names:write`, then `npm run constraints:write` (the constraint manifest keys element contexts by name).
-3. A changed released name needs a breaking `VERSION` step. The PR template has a naming section. CI writes the name
-   diff to the job summary.
+2. Run `npm run names:write`.
+3. Run `npm run constraints:write`, because element contexts use canonical names.
+4. Regenerate the dependent corpus and coverage files when the naming change affects them.
+5. Use a breaking `VERSION` increment when a released name changes.
 
 ## Change constraints
 
-1. Edit `manifest/<release>/constraint-exclusions.json` when a constraint is excluded or cannot fail.
-2. `npm run constraints:write`.
-3. `npm run corpus:cases` to regenerate the constraint `parse` cases and inputs, then `npm run corpus:write`.
-4. `npm run coverage:write`, and run `npm run coverage:faults`.
+1. Edit `manifest/<release>/constraint-exclusions.json` for an exclusion or a cannot-fail
+   constraint.
+2. Run `npm run constraints:write`.
+3. Run `npm run corpus:cases`. This rewrites the generated constraint cases and inputs.
+4. Run `npm run corpus:write`, then `npm run coverage:write`.
+5. Run `npm run coverage:faults` to check that the corpus detects the evaluator faults.
+
+The full generation order after naming or constraint input changes is `names:write`,
+`constraints:write`, `corpus:cases`, `corpus:write`, `coverage:write`.
 
 ## Change the corpus
 
-1. Add the input under `documents/` or `elements/` and a case in `cases.json`. Each file needs a case.
-2. Cite the scenario identifiers the case proves in `requirements`.
-3. `npm run corpus:write` for expected outputs, then `npm run coverage:write`.
+1. Add the input under `documents/` or `elements/`, and add its case to `cases.json`.
+2. Cite the scenarios that the case proves in `requirements`.
+3. Run `npm run corpus:write` to generate expected outputs.
+4. Run `npm run coverage:write`.
+5. Add hand-written cases before the generated constraint cases. `corpus:cases` replaces the
+   generated suffix.
 
-## Binding operations
+## Change the verified evaluator
 
-1. A binding exposes only operations a requirement defines (SRF-001).
-2. A binding-local operation must meet SRF-002 and uses a binding prefix, never a store prefix (SRF-010).
-3. When two bindings need the same local operation, open an issue in this store to promote it.
+```mermaid
+flowchart TD
+    edit[Edit formal/dafny/ source] --> formal[npm run formal:check]
+    formal --> generate[npm run evaluator:write]
+    generate --> evalCheck[npm run evaluator:check and evaluator:self-test]
+    evalCheck --> corpus[npm run evaluator:corpus:check]
+    corpus --> large[npm run evaluator:large:check]
+    large --> docs[Update docs/evaluator.md and formal/REPORT.md]
+    docs --> gate[Run npm run check]
+```
+
+1. Edit only `formal/dafny/`. Do not edit `evaluator/`.
+2. Run `npm run formal:check`. It verifies the proofs and runs the JavaScript harness.
+3. Run `npm run evaluator:write`. It verifies the source and regenerates all three language
+   directories.
+4. Run `npm run evaluator:check`, `npm run evaluator:self-test`, `npm run evaluator:corpus:check`
+   and `npm run evaluator:large:check`.
+5. Update `docs/evaluator.md`, `formal/REPORT.md`, the affected specs and the generated indexes.
+6. Run `npm run evaluator:corpus:check` again after a naming or constraint input change.
+
+The large-document check runs each language at 5 MB and 10 MB. It fails above 60 seconds or when
+failures differ from the planted failures. The check reports the time ratio for the reader. The
+ratio is not a limit.
+
+## Add a binding operation
+
+1. Use an existing contract requirement when one defines the operation.
+2. For a binding-local operation, meet `SRF-002`, use a binding prefix and record it in the binding
+   repository.
+3. Open an issue in the contract store when the operation does not meet `SRF-002`.
+4. Promote the operation through an OpenSpec change when a second binding needs the same local
+   operation.
 
 ## Release
 
 ```mermaid
 sequenceDiagram
     participant M as Maintainer
-    participant GH as GitHub (main)
+    participant GH as GitHub main
     participant CI as build.yml
-    participant R as Release
+    participant R as GitHub release
     participant B as Binding
-    M->>GH: merge PR that sets VERSION
-    M->>GH: push tag v<VERSION>
-    GH->>CI: tag on main? tag == VERSION?
-    CI->>CI: npm run check:parallel
-    CI->>CI: npm run archive -- tag
-    CI->>R: attest provenance, create draft
-    M->>R: review and publish
-    B->>R: pin-move-check.yml opens issue
-    B->>B: verify sha256, move pin, run install.sh
+    M->>GH: Merge pull request with VERSION
+    M->>GH: Push tag v VERSION
+    GH->>CI: Check tag ancestry and VERSION
+    CI->>CI: Run three check groups
+    CI->>CI: Build and attest archive
+    CI->>R: Create draft release
+    M->>R: Review and publish
+    B->>R: Scheduled pin-move check
+    B->>B: Verify sha256, move pin and run install.sh
 ```
 
-## Verify a release
+1. Merge the pull request that sets `VERSION`.
+2. Push `v<VERSION>` on that commit of `main`.
+3. Review and publish the draft release.
+4. Open a pin-move issue for each binding that does not call `pin-move-check.yml`.
 
-1. `shasum -a 256 -c SHA256SUMS`.
-2. `gh attestation verify` with the `build.yml@refs/tags/v<version>` identity.
-3. `gh release verify-asset`.
-4. `scripts/verify-release.sh v<version>` in a clone with tags.
+## Check a release
 
-Releases up to `v0.7.0+oscal.1.2.3` have no provenance. `v0.1.0` and `v0.2.0` are not immutable.
+1. Check the archive against `SHA256SUMS`.
+2. Check the GitHub build attestation.
+3. Check the release asset attestation.
+4. Run `scripts/verify-release.sh v<version>` in a clone with tags and a signed-in `gh`.
+
+The last command rebuilds from the tag with `git archive` and runs no code from that tag.
 
 ## Local verification
 
-1. `mise install`, `npm ci`.
-2. `npm run check` (serial gate) or `npm run check:parallel` (what CI runs).
-3. Set `SPEC_IDS_BASE=origin/main` to match a PR run.
-
-## Run the formal pilot
-
-Optional, and outside the gate. From `formal/`: `./build.sh` verifies and translates, then
-`node harness/run.js --out build/results-js.json` and `python3 -I harness/run.py --out build/results-py.json` run the
-corpus. Needs Dafny, Z3 and .NET (see [dependencies.md](dependencies.md)). Re-run it after a change to the
-`allowed-values` rules, the corpus format of constraint failures, or `constraints-manifest.ts`.
+1. Run `mise install` and `npm ci`.
+2. Run `npm run check` for the serial gate.
+3. Run `npm run check:parallel` to match the CI execution model.
+4. Set `SPEC_IDS_BASE=origin/main` to match a pull request base.
+5. Run the large-document timing check on an idle machine when you investigate its result.
