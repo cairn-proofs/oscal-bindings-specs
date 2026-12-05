@@ -1,8 +1,9 @@
 # Benchmark of the generated evaluators
 
 This document belongs to issue #187. It describes `scripts/bench-evaluator.ts`, which measures the
-runtime of the generated JavaScript, Python and Go copies of `evaluator/` (`Api.Check` and
-`Api.CheckCardinality`). Dafny proof time and verification time are out of scope.
+runtime of the generated JavaScript, Python and Go copies of `evaluator/` (`Api.Check`,
+`Api.CheckCardinality` and `Api.CheckIsUnique`). Dafny proof time and verification time are out of
+scope.
 
 The benchmark is store tooling. It is not part of `npm run check`, it does not run Dafny, it has no
 time limit and it gates nothing. A benchmark reports measurements. It never fails because a
@@ -55,37 +56,43 @@ inputs of `inputSet()` in `scripts/check-evaluator-corpus.ts`: 263 documents of
 For each language and each generated document there is one process, which loads the document and the
 manifest once and converts them to Dafny values once. Then it:
 
-1. **Verifies.** It runs `Api.Check` and `Api.CheckCardinality` once and compares the failures with
-   the expected ones, as pairs of identifier and location. A difference stops the benchmark of that
-   language and document. The output names the language, the document and the difference, and
-   reports no time for it. The time of this first combined run is kept in the JSON as `coldRunMs`.
-   It is the time that a fresh process needs for its first call.
-2. **Times three entry points**, `--samples` times each, in turn: `Api.Check` (allowed-values),
-   `Api.CheckCardinality` (has-cardinality), and both calls together as a run of its own, not as the
-   sum of the two others. A timed call that gives another number of failures than the verified run
-   stops the benchmark.
+1. **Verifies.** It runs `Api.Check`, `Api.CheckCardinality` and `Api.CheckIsUnique` once and
+   compares the failures with the expected ones, as pairs of identifier and location. The expected
+   failures are split by the kind of the manifest entry: allowed-values, has-cardinality and
+   is-unique. A difference in any of the three stops the benchmark of that language and document.
+   The output names the language, the document, the kind and the difference, and reports no time for
+   it. The time of this first run of all three calls is kept in the JSON as `coldRunMs`. It is the
+   time that a fresh process needs for its first call.
+2. **Times four entry points**, `--samples` times each, in turn: `Api.Check` (allowed-values,
+   key `check`), `Api.CheckCardinality` (has-cardinality, key `cardinality`), `Api.CheckIsUnique`
+   (is-unique, key `unique`), and the three calls together as a run of its own (`combined`, key
+   `all`), not as the sum of the three others. A timed call that gives another number of failures
+   than the verified run stops the benchmark.
 3. **Times the phases once**, after the samples. A phase is a generated internal step that the
    program calls directly: for `Api.Check` the index build (`BuildQIndexI`), the target evaluation
    (`TargetsAllI`), the table build (`BuildTableI`) and the failures of the entries
    (`EntryFailuresI`); for `Api.CheckCardinality` the index build (`BuildQIndexI` on the entries that
-   `AsEntry` maps) and the failures (`CardEntryFailuresI`). The sum of the phases is close to the
-   median of the entry point and not equal to it. A missing or renamed step stops the language with
-   an error that names it, for example `python: the internal step Impl.BuildTableI is missing`.
+   `AsEntry` maps, phase `card-index`) and the failures (`CardEntryFailuresI`, `card-failures`); for
+   `Api.CheckIsUnique` the index build (`BuildQIndexI` on the entries that `UniqAsEntry` maps,
+   `unique-index`) and the failures (`UniqEntryFailuresI`, `unique-failures`). The sum of the phases
+   is close to the median of the entry point and not equal to it. A missing or renamed step stops
+   the language with an error that names it, for example
+   `python: the internal step Impl.BuildTableI is missing`.
    (`--against` is the one exception: section 5.)
 
 One more fresh process for each language, document and entry point reports the memory (section 3.2).
 
 The corpus documents run in one process for each language. It verifies every document, then times a
-loop that runs both calls on each document, `--repeats` times. The row of the table is the time of
-the loop. The JSON holds the time of each document: the median over the repeats.
+loop that runs all three calls on each document, `--repeats` times. The row of the table is the
+time of the loop. The JSON holds the time of each document: the median over the repeats.
 
 ### 2.1 The timed region
 
-The time holds the calls of `Api.Check` and/or `Api.CheckCardinality` on a document that is already
-converted to Dafny values, with the manifest entries already built. These are outside it: reading and
-parsing the JSON document, parsing the manifest, building the entries, converting the document to
-Dafny values, comparing the failures with the expected ones, and starting the process. The output and
-the JSON state this boundary (`timedRegion`).
+The time holds the calls of `Api.Check`, `Api.CheckCardinality` and/or `Api.CheckIsUnique` on a
+document that is already converted to Dafny values, with the manifest entries already built. These
+are outside it: reading and parsing the JSON document, parsing the manifest, building the entries,
+converting the document to Dafny values, comparing the failures with the expected ones, and starting
+the process. The output and the JSON state this boundary (`timedRegion`).
 
 ### 2.2 Memory
 
@@ -105,8 +112,8 @@ minimum and the maximum of the samples, then every sample in the order of the ru
 The summary statistic is the median.
 
 1. A `*` after the first sample marks a first sample that differs from the median of the other
-   samples by more than 20% (`FIRST_SAMPLE_GAP`). It needs at least 3 samples. The first combined run
-   is the verification, so the warm-up is already done, and a flag points at a noisy run or a real
+   samples by more than 20% (`FIRST_SAMPLE_GAP`). It needs at least 3 samples. The first run of all
+   three calls is the verification, so the warm-up is already done, and a flag points at a noisy run or a real
    slow start. The ratio is in the JSON (`firstSample`).
 2. The corpus row has the entry point "combined" and the input `corpus (263 documents, whole loop)`.
    Its samples are the repeats of the loop.
@@ -116,9 +123,10 @@ The summary statistic is the median.
    and efficiency cores on macOS), the concurrency, and the load average at the start and at the end
    of the run. A load average that is high or that changes during the run says that the run is noisy.
 
-The JSON (`schema` 2, `kind` `benchmark`) holds the same data: the tier, the options, the
+The JSON (`schema` 3, `kind` `benchmark`) holds the same data: the tier, the options, the
 environment, the concurrency (`jobs`, `loadAverageStart`, `loadAverageEnd`, `seconds`), the inputs
-with their size in bytes, and for each result the language, the input, the entry point, all samples,
+with their size in bytes, and for each result the language, the input, the entry point (`check`,
+`cardinality`, `unique` or `all`), all samples,
 the median, the minimum, the maximum, the first-sample ratio, the memory, the phases and, for the
 corpus, `perDocumentMedianMs`. It also holds the problems.
 
@@ -146,7 +154,14 @@ pairs). It prints the ratio current / reference for each language, entry point a
 4. If the evaluator of REF lacks an internal step that the phases use, the phase comparison of that
    language is skipped with a note, and the totals are still compared. The current tree must have
    every step.
-5. It gates nothing. It exits with 0 unless a result is wrong or a program does not run. Absolute
+5. If the evaluator of REF has no `Api.CheckIsUnique` (the evaluator of `origin/main` has none
+   until the is-unique kind is merged), the reference side cannot run the is-unique entry point.
+   The run then leaves is-unique out on both sides, so that the sides stay equal. It compares
+   allowed-values and has-cardinality only: there is no `is-unique` row, no `combined` row and no
+   corpus loop, because those rows now hold the third call. The output says so in a `note:` line
+   for each language. Phases of the is-unique entry point are not compared either. Totals and
+   phases of the two other entry points are compared as before.
+6. It gates nothing. It exits with 0 unless a result is wrong or a program does not run. Absolute
    times are not compared across machines. Compare only the ratio of one run.
 
 `.github/workflows/evaluator-bench.yml` runs `--against origin/main` when a person starts it
@@ -178,6 +193,10 @@ extra 5% or more, so it is not comparable with a serial number. In `--against` t
 under the same concurrency, so a ratio is less affected, but a serial run is the reference.
 
 ## 7. Measured values on the baseline machine
+
+The tables of this section come from runs of the two-call benchmark (schema 2, before the
+is-unique entry point). Their `combined` column times `Api.Check` and `Api.CheckCardinality`, so it
+does not compare with the `combined` rows of a schema-3 run, which add `Api.CheckIsUnique`.
 
 Baseline machine: Apple M4 Max (12 performance and 4 efficiency cores), 64 GB, macOS (Darwin
 25.6.0), Node v26.13.0, Python 3.14.8, Go 1.27.4. Other sessions ran on it during every measurement;
@@ -250,6 +269,12 @@ because another session was regenerating `evaluator/` in the working tree at the
 therefore says `dirty: true` (tracked files other than the evaluator differed from the commit). A
 baseline for a release should come from a clean checkout, without `--root`.
 
+The committed file is the schema-2 baseline of `main`, with two kinds: allowed-values and
+has-cardinality. It has no `is-unique` rows and its entry key for the combined call is `both`, not
+`all`. Its combined rows time two calls on a document without the metadata properties that the
+generated document has now, so they do not compare with the rows of a schema-3 run. A new baseline
+with the third entry point is a separate task.
+
 | Item | Value |
 |---|---|
 | Date | 2026-12-05 (16:47 to 16:58 UTC) |
@@ -275,7 +300,7 @@ Medians at 5 MB (5.06 MB), in ms:
 | Python | 10166 | 568.0 | 10723 | 848.1 MB |
 | Go | 1204 | 73.1 | 1274 | 299.8 MB |
 
-Corpus loop (263 documents, both calls on each, median of 3 repeats): JavaScript 2710 ms, Python 2610 ms, Go 438.7 ms.
+Corpus loop (263 documents, two calls on each, median of 3 repeats): JavaScript 2710 ms, Python 2610 ms, Go 438.7 ms.
 
 Phases at 10 MB (ms, once): the target evaluation dominates the allowed-values call in JavaScript
 (10612 of 16375) and in Python (17189 of 20359). In Go it is 1748 of 2407. The cardinality index
@@ -287,7 +312,7 @@ unaffected; the JSON holds all samples.
 
 ## 9. Profile mode
 
-`npm run evaluator:bench -- --profile` writes a CPU profile and an allocation profile of both calls
+`npm run evaluator:bench -- --profile` writes a CPU profile and an allocation profile of all three calls
 for each language, on the largest generated document of the selected sizes (1 MB by default, 10 MB
 with `--tier full`). It prints the top rows by self time and by allocated bytes for each language
 (`--top N`, default 10), and writes the raw files under `tmp/evaluator-bench/profiles/` (`--profile-dir`).
@@ -305,7 +330,10 @@ profile process verifies the result first, so a wrong result writes no profile.
 
 1. The programs in `scripts/evaluator-bench/` call the generated internal steps by name. A change of
    the generated code that renames a step fails the benchmark with the name of the step. Change the
-   list `STEPS` in `scripts/bench-evaluator.ts` and the three programs together.
+   lists `STEPS` and `UNIQUE_STEPS` in `scripts/bench-evaluator.ts` and the three programs together.
+   The Go program keeps its is-unique calls in `run-unique.go` and `run-phases-unique.go`, with
+   stubs in `run-nounique.go` and `run-phases-nounique.go`, so that it still builds against an
+   evaluator without `Api.CheckIsUnique` (`--against`).
 2. A rule change needs a case in `npm run evaluator:bench:self-test`. The self-test is not part of
    `npm run check`.
 3. The committed `formal/benchmark-baseline.json` is documentation of one machine. Do not compare

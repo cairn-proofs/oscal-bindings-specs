@@ -1,25 +1,28 @@
 // Benchmark program of the Go evaluator. It is store tooling and is not in the archive.
 // scripts/bench-evaluator.ts copies run.go to cmd/bench/main.go of a scratch module with the module path of the Go
-// binding, and with it run-phases.go or run-nophases.go, which hold the phase timings or a stub. The module holds a copy
-// of evaluator/go/ at internal/evaluator. The runner builds it once and starts a few processes for each document. A
+// binding, and with it the files run-phases.go or run-nophases.go (the phase timings or a stub), run-unique.go or
+// run-nounique.go (the calls of Api.CheckIsUnique or a stub) and run-phases-unique.go or run-phases-nounique.go (the
+// phases of is-unique or a stub). Build tags select them. The module holds a copy of evaluator/go/ at internal/evaluator. The runner builds it once and starts a few processes for each document. A
 // process loads its input once.
-// Usage: bench --mode MODE [--entry ENTRY] [--samples N] [--repeats N] [--phases require|optional|off]
+// Usage: bench --mode MODE [--entry ENTRY] [--samples N] [--repeats N] [--phases require|optional|off] [--unique on|off]
 //
 //	[--entries E,E] [--expected FILE] [--inputs FILE] [--out DIR] [--name NAME] MANIFEST DOC
 //
 //	MANIFEST  manifest/<release>/constraints.json
 //	DOC       the path of a JSON document ("-" in mode corpus)
 //	MODE      time | memory | corpus | profile-cpu | profile-alloc
-//	--entries   the entry points that mode time samples. Default: check,cardinality,both
-//	--expected  JSON { check: [...], cardinality: [...] }: the expected failures of DOC as "id TAB location", sorted
-//	--inputs    JSON [{ id, input, expected: { check, cardinality } }]: the documents of mode corpus
+//	--unique    `off` leaves out the is-unique entries and Api.CheckIsUnique, for an evaluator that lacks them. Default: on
+//	--entries   the entry points that mode time samples. Default: check,cardinality,unique,all (check,cardinality with --unique off)
+//	--expected  JSON { check: [...], cardinality: [...], unique: [...] }: the expected failures of DOC as "id TAB location", sorted
+//	--inputs    JSON [{ id, input, expected: { check, cardinality, unique } }]: the documents of mode corpus
 //
 // The JSON parsing, the manifest parsing, the entry construction and the conversion of the documents to Dafny values
-// happen before any timed region. Each mode but `memory` first runs Api.Check and Api.CheckCardinality once on each
-// document and compares the failures with the expected ones. A wrong result prints { error: "wrong-result", details }
-// and exits with 4, and no time is printed. The timed region holds the calls of `Api.Check` and `Api.CheckCardinality`
-// (modes time and corpus), or each internal step (phases of mode time). Mode corpus times the loop that runs both calls on
-// each document, `--repeats` times, and gives the time of the loop and of each document for each repeat.
+// happen before any timed region. Each mode but `memory` first runs Api.Check, Api.CheckCardinality and Api.CheckIsUnique
+// once on each document and compares the failures with the expected ones. A wrong result prints { error: "wrong-result",
+// details } and exits with 4, and no time is printed. The timed region holds the calls of `Api.Check`,
+// `Api.CheckCardinality` and `Api.CheckIsUnique` (modes time and corpus), or each internal step (phases of mode time).
+// Mode corpus times the loop that runs all three calls on each document, `--repeats` times, and gives the time of the loop
+// and of each document for each repeat.
 // A renamed internal step is a compile error of run-phases.go. The runner reads the sources before it builds, names the
 // step, and builds with run-nophases.go when the phases are optional. The profile modes write pprof files. The runner
 // reads them with `go tool pprof`.
@@ -168,6 +171,10 @@ type entryJSON struct {
 	AllowOther bool                        `json:"allow-other"`
 	MinOccurs  *int64                      `json:"min-occurs"`
 	MaxOccurs  *int64                      `json:"max-occurs"`
+	KeyFields  []struct {
+		Target []string `json:"target"`
+		Prefix *string  `json:"prefix"`
+	} `json:"key-fields"`
 }
 
 // pairsOf gives the failures of a Dafny list as sorted "id TAB location" strings.
@@ -189,18 +196,24 @@ func pairsOf(list _dafny.Sequence) []string {
 }
 
 var (
-	entrySeq, cardSeq _dafny.Sequence
-	entries           = []string{"check", "cardinality", "both"}
+	entrySeq, cardSeq, uniqSeq _dafny.Sequence
+	entries                    = []string{"check", "cardinality", "unique", "all"}
+	// useUnique is false with `--unique off`: the is-unique entries and Api.CheckIsUnique are left out.
+	useUnique = uniqueAvailable
 )
 
-// call runs the calls of one entry point, in the order of the existing check: Api.Check, then Api.CheckCardinality.
+// call runs the calls of one entry point, in the order Api.Check, Api.CheckCardinality, Api.CheckIsUnique. The entry
+// point `all` runs the three calls, or the first two with `--unique off`.
 func call(d spec.Json, which string) []_dafny.Sequence {
 	var lists []_dafny.Sequence
-	if which != "cardinality" {
+	if which == "check" || which == "all" {
 		lists = append(lists, api.Companion_Default___.Check(entrySeq, d))
 	}
-	if which != "check" {
+	if which == "cardinality" || which == "all" {
 		lists = append(lists, api.Companion_Default___.CheckCardinality(cardSeq, d))
+	}
+	if which == "unique" || (which == "all" && useUnique) {
+		lists = append(lists, checkUnique(uniqSeq, d))
 	}
 	return lists
 }
@@ -218,6 +231,7 @@ func count(lists []_dafny.Sequence) int {
 type expected struct {
 	Check       []string `json:"check"`
 	Cardinality []string `json:"cardinality"`
+	Unique      []string `json:"unique"`
 }
 
 type corpusInput struct {
@@ -269,12 +283,16 @@ func differences(label string, got, want []string) []string {
 
 type counts map[string]int
 
-// verify runs both calls on a converted document. It gives the failure counts and the lines of the differences.
+// verify runs all calls on a converted document. It gives the failure counts and the lines of the differences.
 func verify(label string, d spec.Json, want expected) (counts, []string) {
-	lists := call(d, "both")
+	lists := call(d, "all")
 	lines := append(differences(label+": allowed-values", pairsOf(lists[0]), want.Check), differences(label+": has-cardinality", pairsOf(lists[1]), want.Cardinality)...)
-	c := counts{"check": int(lists[0].Cardinality()), "cardinality": int(lists[1].Cardinality())}
-	c["both"] = c["check"] + c["cardinality"]
+	c := counts{"check": int(lists[0].Cardinality()), "cardinality": int(lists[1].Cardinality()), "unique": 0}
+	if useUnique {
+		lines = append(lines, differences(label+": is-unique", pairsOf(lists[2]), want.Unique)...)
+		c["unique"] = int(lists[2].Cardinality())
+	}
+	c["all"] = c["check"] + c["cardinality"] + c["unique"]
 	return c, lines
 }
 
@@ -393,7 +411,7 @@ func timeMode(o options, manifestDoc string) {
 	if o.phases == "require" && !phasesAvailable {
 		die(fmt.Errorf("this program was built without the phase timings"))
 	}
-	// The first combined run is the verification. Its time is the cold time of a fresh process.
+	// The first run of all calls is the verification. Its time is the cold time of a fresh process.
 	settle()
 	coldStart := time.Now()
 	c, lines := verify("document", d, want)
@@ -419,7 +437,11 @@ func timeMode(o options, manifestDoc string) {
 	reply := map[string]interface{}{"mode": o.mode, "counts": c, "coldRunMs": coldRunMs, "samples": samples}
 	if o.phases != "off" {
 		if phasesAvailable {
-			reply["phases"] = map[string][]phase{"check": phasesOf(d, "check", c["check"]), "cardinality": phasesOf(d, "cardinality", c["cardinality"])}
+			phases := map[string][]phase{"check": phasesOf(d, "check", c["check"]), "cardinality": phasesOf(d, "cardinality", c["cardinality"])}
+			if useUnique {
+				phases["unique"] = phasesOf(d, "unique", c["unique"])
+			}
+			reply["phases"] = phases
 		} else {
 			reply["phasesSkipped"] = "the program is built without the phase timings"
 		}
@@ -441,7 +463,7 @@ func corpusMode(o options) {
 	readJSON(o.inputsFile, &inputs)
 	docs := make([]spec.Json, len(inputs))
 	var lines []string
-	total := counts{"check": 0, "cardinality": 0, "both": 0}
+	total := counts{"check": 0, "cardinality": 0, "unique": 0, "all": 0}
 	for i, in := range inputs {
 		docs[i] = loadDocument(in.Input)
 		c, more := verify(in.ID, docs[i], in.Expected)
@@ -454,7 +476,7 @@ func corpusMode(o options) {
 		wrongResult(lines)
 	}
 	settle()
-	// The loop runs both calls on each document. totals holds one time for each repeat, perDocument[document] one per repeat.
+	// The loop runs all calls on each document. totals holds one time for each repeat, perDocument[document] one per repeat.
 	totals := []float64{}
 	perDocument := make([][]float64, len(docs))
 	for r := 0; r < o.repeats; r++ {
@@ -462,12 +484,12 @@ func corpusMode(o options) {
 		start := time.Now()
 		for i, d := range docs {
 			t := time.Now()
-			found += count(call(d, "both"))
+			found += count(call(d, "all"))
 			perDocument[i] = append(perDocument[i], ms(time.Since(t)))
 		}
 		totals = append(totals, ms(time.Since(start)))
-		if found != total["both"] {
-			unstable("corpus", found, total["both"])
+		if found != total["all"] {
+			unstable("corpus", found, total["all"])
 		}
 	}
 	emit(map[string]interface{}{"mode": o.mode, "documents": len(docs), "counts": total, "totals": totals, "perDocument": perDocument})
@@ -491,11 +513,11 @@ func profileMode(o options, docFile string) {
 			die(err)
 		}
 		start := time.Now()
-		lists := call(d, "both")
+		lists := call(d, "all")
 		elapsed := ms(time.Since(start))
 		pprof.StopCPUProfile()
 		f.Close()
-		emit(map[string]interface{}{"mode": o.mode, "entry": "both", "ms": elapsed, "failureCount": count(lists), "files": []string{file}})
+		emit(map[string]interface{}{"mode": o.mode, "entry": "all", "ms": elapsed, "failureCount": count(lists), "files": []string{file}})
 		return
 	}
 	var before, after runtime.MemStats
@@ -506,13 +528,13 @@ func profileMode(o options, docFile string) {
 	baseFile := writeAllocs(filepath.Join(o.outDir, o.outName+".heap-base.pprof"))
 	runtime.ReadMemStats(&before)
 	start := time.Now()
-	lists := call(d, "both")
+	lists := call(d, "all")
 	elapsed := ms(time.Since(start))
 	// The heap profile holds the allocations up to the last completed collection, so one more runs.
 	runtime.GC()
 	runtime.ReadMemStats(&after)
 	file := writeAllocs(filepath.Join(o.outDir, o.outName+".heap.pprof"))
-	emit(map[string]interface{}{"mode": o.mode, "entry": "both", "ms": elapsed, "failureCount": count(lists), "files": []string{file, baseFile},
+	emit(map[string]interface{}{"mode": o.mode, "entry": "all", "ms": elapsed, "failureCount": count(lists), "files": []string{file, baseFile},
 		"memStats": map[string]uint64{
 			"totalAllocBytes": after.TotalAlloc - before.TotalAlloc, "mallocs": after.Mallocs - before.Mallocs, "gcCycles": uint64(after.NumGC - before.NumGC),
 			"gcPauseTotalNs": after.PauseTotalNs - before.PauseTotalNs, "heapAllocBytesAfter": after.HeapAlloc, "heapSysBytesAfter": after.HeapSys,
@@ -534,7 +556,7 @@ func writeAllocs(file string) string {
 }
 
 func main() {
-	o := options{entry: "both", phases: "require", outName: "profile", samples: 3, repeats: 5, timed: entries}
+	o := options{entry: "all", phases: "require", outName: "profile", samples: 3, repeats: 5}
 	var positional []string
 	args := os.Args[1:]
 	number := func(i int) int {
@@ -561,6 +583,9 @@ func main() {
 		case "--phases":
 			i++
 			o.phases = args[i]
+		case "--unique":
+			i++
+			useUnique = args[i] != "off"
 		case "--entries":
 			i++
 			o.timed = strings.Split(args[i], ",")
@@ -583,15 +608,24 @@ func main() {
 		}
 	}
 	if len(positional) != 2 {
-		fmt.Fprintln(os.Stderr, "usage: bench --mode MODE [--entry ENTRY] [--samples N] [--repeats N] [--phases P] [--expected FILE] [--inputs FILE] [--out DIR] [--name NAME] MANIFEST DOC")
+		fmt.Fprintln(os.Stderr, "usage: bench --mode MODE [--entry ENTRY] [--samples N] [--repeats N] [--phases P] [--unique on|off] [--expected FILE] [--inputs FILE] [--out DIR] [--name NAME] MANIFEST DOC")
 		os.Exit(2)
+	}
+	if useUnique && !uniqueAvailable {
+		die(fmt.Errorf("this program was built without Api.CheckIsUnique; run it with --unique off"))
+	}
+	if o.timed == nil {
+		o.timed = entries
+		if !useUnique {
+			o.timed = []string{"check", "cardinality"}
+		}
 	}
 	var manifest struct{ Entries []entryJSON }
 	readJSON(positional[0], &manifest)
 
-	var allowed, cardinality []interface{}
+	var allowed, cardinality, uniques []interface{}
 	for _, e := range manifest.Entries {
-		if e.Kind != "allowed-values" && e.Kind != "has-cardinality" {
+		if e.Kind != "allowed-values" && e.Kind != "has-cardinality" && !(useUnique && e.Kind == "is-unique") {
 			continue
 		}
 		id := spec.Companion_Option_.Create_None_()
@@ -601,21 +635,27 @@ func main() {
 		var r parser.Result
 		if e.Kind == "allowed-values" {
 			r = parser.Companion_Default___.BuildEntry(id, strs(e.Context.Document), strs(e.Target), strs(e.Values), e.AllowOther)
-		} else {
+		} else if e.Kind == "has-cardinality" {
 			r = parser.Companion_Default___.BuildCardEntry(id, strs(e.Context.Document), strs(e.Target), bound(e.MinOccurs), bound(e.MaxOccurs))
+		} else {
+			r = buildUniq(id, e)
 		}
 		ok, isOk := r.Get_().(parser.Result_Ok)
 		if !isOk {
 			die(fmt.Errorf("entry: %s", fromStr(r.Get_().(parser.Result_Err).Msg)))
 		}
-		if e.Kind == "allowed-values" {
+		switch e.Kind {
+		case "allowed-values":
 			allowed = append(allowed, ok.Value)
-		} else {
+		case "has-cardinality":
 			cardinality = append(cardinality, ok.Value)
+		default:
+			uniques = append(uniques, ok.Value)
 		}
 	}
 	entrySeq = _dafny.SeqOf(allowed...)
 	cardSeq = _dafny.SeqOf(cardinality...)
+	uniqSeq = _dafny.SeqOf(uniques...)
 
 	switch o.mode {
 	case "time":
