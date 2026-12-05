@@ -1,76 +1,130 @@
 # Interfaces
 
-The store has no runtime API. Its interfaces are files that bindings read, tools that bindings run, and workflows that
-bindings call.
+The store has no network service. Its interfaces are release files, command-line tools, reusable
+workflows and the language API of the verified evaluator.
 
-## Files a binding reads (in the archive)
+## Release files that a binding reads
 
-| File | Consumer use |
+| File | Use in a binding |
 |---|---|
-| `openspec/specs/*/spec.md` | The requirements a binding implements and cites. Only the capabilities that a binding implements |
-| `openspec/requirements.json` | The requirements that a binding implements. Resolves contract identifiers in the record and lists the statuses it needs (SRF-004, SRF-016) |
-| `openspec/spec-ids.yaml` | Lets the binding checker reject a binding-local prefix that collides with a store prefix (SRF-010) |
-| `openspec/traceability.schema.json` | The format of the binding's record |
-| `manifest/<release>/names.json` | Canonical type names, kinds and schema pointers for generated models |
-| `manifest/<release>/constraints.json` | Constraints as RFC 9535 queries that a binding runs |
-| `schemas/<release>/*.json` | The validation schema |
-| `metaschema/<release>/` | Source of the constraint manifest. A binding does not need to read it |
-| `corpus/<release>/` | Cases, inputs and expected outputs for the conformance run |
-| `docs/*.md` | Canonical JSON, back-matter keys, and the README sticker (one badge) |
-| `templates/binding/` | Install script, hook, checker, config, empty ledger and record, agent guide |
-| `VERSION`, `LICENSE` | Version and license |
+| `openspec/specs/*/spec.md` | Normative requirements for capabilities that a binding implements |
+| `openspec/requirements.json` | Requirement identifiers and titles for record validation |
+| `openspec/spec-ids.yaml` | Prefix collision checks in the binding checker |
+| `openspec/traceability.schema.json` | JSON Schema of the binding record |
+| `manifest/<release>/names.json` | Canonical names, kinds and schema pointers |
+| `manifest/<release>/constraints.json` | Constraint entries and RFC 9535 queries |
+| `schemas/<release>/` | OSCAL JSON Schema |
+| `metaschema/<release>/` | Metaschema source and datatypes |
+| `corpus/<release>/` | Conformance cases, inputs and expected outputs |
+| `docs/` | Rule documents and the evaluator guide |
+| `evaluator/javascript/`, `evaluator/python/`, `evaluator/go/` | Verified evaluator copies |
+| `templates/binding/` | Binding installation and check files |
+| `VERSION`, `LICENSE` | Artifact version and license |
 
-A binding can rely only on these paths. Tooling, changes, CI config and generated coverage stay out of the archive.
+A binding can rely only on paths in `CONTENTS`. Tooling, active changes, coverage and CI
+configuration stay out of the archive.
 
-## Tools a binding runs
+## Verified evaluator API
+
+A binding copies one language directory without edits. It parses manifest entries into `Spec.Entry`
+or `Spec.CardEntry`, converts a JSON document to `Spec.Json`, and calls the functions in `Api`.
+
+```dafny
+method Check(entries: seq<Spec.Entry>, doc: Spec.Json) returns (out: seq<Spec.Failure>)
+  ensures out == Spec.Failures(entries, doc)
+
+method CheckCardinality(entries: seq<Spec.CardEntry>, doc: Spec.Json)
+    returns (out: seq<Spec.Failure>)
+  ensures out == Spec.CardFailures(entries, doc)
+```
+
+1. `Check` handles `allowed-values` entries.
+2. `CheckCardinality` handles `has-cardinality` entries. Its bounds are `Option<nat>` values.
+3. `Parser.BuildEntry` and `Parser.BuildCardEntry` parse manifest fields into the entry types.
+4. Each failure has an optional identifier and a location. A location is a list of `SKey` and `SIdx`
+   steps.
+5. A binding calls both functions for a document when it uses both kinds. It joins the two failure
+   lists.
+6. The evaluator does not handle other kinds or element mode.
+
+| Language | Archive path | Required binding path | Runtime |
+|---|---|---|---|
+| JavaScript | `evaluator/javascript/` | Any path, such as `src/evaluator/` | Bundled runtime |
+| Python | `evaluator/python/` | A package path, such as `<package>/evaluator/` | `_dafny` runtime |
+| Go | `evaluator/go/` | `internal/evaluator/` in the Go binding module | `dafny` package tree |
+
+`docs/evaluator.md` gives complete host-language examples. A binding that uses the evaluator records
+this member in its traceability record:
+
+```json
+{
+  "evaluator": {
+    "language": "go",
+    "path": "internal/evaluator"
+  }
+}
+```
+
+`SRF-020` requires the copy to stay unchanged. The binding checker compares it with the pinned
+directory.
+
+## Binding tools
 
 ```mermaid
 sequenceDiagram
     participant Dev as Binding developer
-    participant Inst as install.sh
+    participant Install as install.sh
     participant Hook as pre-commit hook
-    participant Chk as check-binding.mjs
-    participant OS as openspec CLI
-    Dev->>Inst: sh install.sh --archive a.tar.gz --sha256 HEX (first install) or no argument (pin move)
-    Inst->>Inst: read pin from record, verify sha256, write config, hook, AGENTS.md, refresh badge
+    participant Checker as check-binding.mjs
+    participant OpenSpec as openspec CLI
+    Dev->>Install: Install with archive and sha256, or move an existing pin
+    Install->>Install: Verify archive and write pin, config, hook and guide
     Dev->>Hook: git commit
-    Hook->>Hook: read pin from staged record, verify archive sha256, extract to temp dir
-    Hook->>Chk: node check-binding.mjs --contract-store dir [--record path] [--write [--results file]]
-    Chk-->>Hook: 0 pass, 1 rule failure, 2 usage error
-    Hook->>OS: openspec validate --all --strict
+    Hook->>Hook: Read staged pin and verify archive
+    Hook->>Checker: Check binding against extracted contract store
+    Checker-->>Hook: 0 pass, 1 rule failure, 2 usage error
+    Hook->>OpenSpec: openspec validate --all --strict
 ```
 
-1. `install.sh [--archive <tar.gz> --sha256 <hex>] [--record <path>] [--hooks-dir <dir>]`. The pin is in `pin` of the
-   record. `--archive` and `--sha256` apply only when the record does not exist, and the script then writes the record.
-   Writes `openspec/config.yaml` and the hook every time. Writes the ledger only when absent. Writes `AGENTS.md` and
-   keeps its "Binding notes" section. Sets `core.hooksPath` only when unset. Runs the checker with `--write`, which
-   refreshes `badge`.
-2. `hooks/pre-commit` reads `pin.archive` and `pin.sha256` from the staged record. `OSCAL_SPECS_RECORD` sets the path
-   of the record.
-3. `check-binding.mjs` needs Node and git only. `SPEC_IDS_BASE` sets the vanished-scenario base (default `HEAD`).
-   `--write` rewrites `badge`, and `--write --results <file>` also rewrites `corpus`.
+1. `install.sh [--archive <tar.gz> --sha256 <hex>] [--record <path>] [--hooks-dir <dir>]` installs
+   or updates a binding. It writes the config and hook, preserves the binding guide notes and
+   refreshes the badge.
+2. `hooks/pre-commit` reads `pin.archive` and `pin.sha256` from the staged record.
+   `OSCAL_SPECS_RECORD` overrides the record path.
+3. `check-binding.mjs` needs Node and git. `SPEC_IDS_BASE` sets the base for the vanished-scenario
+   rule.
+4. `check-binding.mjs --write` updates the badge. With `--results <file>`, it also updates the
+   corpus result.
 
-## Reusable workflow
+## Reusable pin-move workflow
 
-`pin-move-check.yml` (`workflow_call`) reads `pin.sha256` of the caller's record (input `record`) through the contents
-API, with no checkout, and compares it with the `SHA256SUMS` of the latest release. The release whose `SHA256SUMS` lists
-the hash gives the pinned version. The optional input `pinned-version` replaces the read for a record of format 1. It
-opens one issue in the caller's repository when they differ and no issue with that title exists. It needs
-`contents: read` and `issues: write`, and no secret. The caller pins the workflow by commit SHA.
+`pin-move-check.yml` uses `workflow_call`. It reads the caller's record through the contents API and
+compares its `pin.sha256` with the `SHA256SUMS` of the latest release. It opens one issue in the
+caller repository when the pin is old. It needs `contents: read` and `issues: write`. The caller
+uses its own `GITHUB_TOKEN` and pins the workflow by commit SHA.
 
 ## Store-internal interfaces
 
 1. `npm run <script>`: see [components.md](components.md). `npm run check` is the serial gate.
-   `npm run check:parallel` runs the same steps and is what CI runs.
-2. `SPEC_IDS_BASE`: base ref for the vanished-scenario check, the coverage base rule, and the name diff.
-3. `scripts/verify-release.sh v<version>`: needs `gh` signed in and a clone with tags.
-4. `CONTENTS` in `build-archive.ts`: a literal array of double-quoted strings ending with `];`, parsed as text by
-   `verify-release.sh`.
+2. `npm run check:parallel -- --group <group>`: runs `contract-checks`, `dafny-proofs` or
+   `evaluator-time-limit`.
+3. `SPEC_IDS_BASE`: base ref for vanished scenarios, coverage base rules and name diffs.
+4. `scripts/verify-release.sh v<version>`: verifies a published release in a clone with tags and a
+   signed-in `gh`.
+5. `CONTENTS` in `build-archive.ts`: keep a literal array of double-quoted strings that ends with
+   `];`.
+6. `Z3_BUILD` in `scripts/formal-check.ts`: names the Z3 build in the pinned Dafny installation.
 
-## Gotchas
+## Failure-prone interfaces
 
-1. `releases:check` needs full history, tags and `origin/main`. It fails in a shallow clone.
-2. `schemas:verify` and `metaschema:verify` hard-code `1.2.3` in `package.json`.
-3. `templates:check` fails after a change to `openspec/config.yaml` or to the identifier checks until
-   `templates:write` runs (STO-058).
-4. `coverage:check` fails when a new scenario has no corpus case, no self-test name, and no `by-design` entry.
+1. `releases:check` needs tags, full history and `origin/main`.
+2. `schemas:verify` and `metaschema:verify` name `1.2.3` directly. A new OSCAL release needs an
+   edit.
+3. `templates:check` fails after config or identifier-check changes until `templates:write` runs.
+4. `coverage:check` fails when a scenario has no corpus case, self-test or `by-design` reason.
+5. `formal:check` fails when `dafny` or the required Z3 build is missing.
+6. `evaluator:check` fails after Dafny changes until `evaluator:write` runs.
+7. `evaluator:corpus:check` and `evaluator:large:check` need the Go, Python and Node tools from
+   `mise.toml`.
+8. The exclusive large-document check must not share CPU with other steps when it measures the time
+   limit.

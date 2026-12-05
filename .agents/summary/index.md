@@ -2,35 +2,60 @@
 
 ## How to use this knowledge base
 
-1. Read this file first. It is enough to choose which other file answers a question.
-2. Open only the file that the routing table names. Each file is short and self-contained.
-3. For normative rules, read the spec in `openspec/specs/<capability>/spec.md`. These summaries describe the repo. They
-   do not replace the specs.
-4. For authoring rules of OpenSpec artifacts, read `openspec/config.yaml`. These summaries do not copy it.
-5. When a summary and a repo file disagree, the repo file is correct. Record the difference in `review_notes.md`.
+1. Read this file first. Use the routing table to select the smallest useful file.
+2. Treat the repository files as the source of truth. These summaries describe the repository. They
+   do not replace the normative specs.
+3. Read `openspec/specs/<capability>/spec.md` for a requirement. Read `openspec/config.yaml` before
+   you author an OpenSpec artifact.
+4. Read `AGENTS.md` for agent navigation and repository-specific constraints.
+5. When a summary and a repository file disagree, follow the repository file. Record the difference
+   in `review_notes.md`.
 
 ## Repository in one paragraph
 
-An OpenSpec store, called the contract store, that holds the language-neutral contract for OSCAL data bindings:
-capability specs, the vendored NIST OSCAL JSON Schema and Metaschema, a generated naming manifest and constraint
-manifest, a conformance corpus, and binding templates (installer, pre-commit hook, bundled binding checker, agent
-guide). It holds no runtime code and no binding state. Bindings in other repositories pin a tagged release archive by
-`sha256`. TypeScript scripts in `scripts/`, run by `npm run check`, generate the derived files and enforce identifier,
-coverage, corpus, constraint, link, template and release rules. Two independent constraint evaluators (Metapath and
-RFC 9535) check each other. `formal/` holds an optional Dafny pilot of a verified checker for one constraint kind.
+This repository is an OpenSpec store, called the contract store. It holds the language-neutral
+contract for OSCAL bindings. The contract contains capability specs, vendored NIST JSON Schema and
+Metaschema files. It also contains naming and constraint manifests, a conformance corpus, shared
+rule documents and binding templates. TypeScript tooling in `scripts/` generates and checks the
+derived files. The release archive is the interface that a binding pins. The store also ships one
+runtime implementation: a verified evaluator for the `allowed-values` and `has-cardinality`
+constraint kinds. Dafny source in `formal/dafny/` defines that evaluator. Generation produces
+JavaScript, Python and Go copies in `evaluator/`. The store holds no binding implementation or
+binding state.
 
-## Files
+## Routing table
 
-| File | Content | Consult for |
-|---|---|---|
-| [codebase_info.md](codebase_info.md) | Identity, content types, directory map, capability prefixes, stack | "Where is X?", "Which prefix is capability Y?" |
-| [architecture.md](architecture.md) | Store-to-binding model, boundary, generation pipeline, reference evaluators, tooling patterns, release chain | "Can the store hold Z?", "How is file X produced?", "Why two evaluators?" |
-| [components.md](components.md) | Each contract file (generated or hand-edited), each script and its npm scripts, the `formal/` pilot, CI config | "Which script checks X?", "Can I edit this file?" |
-| [interfaces.md](interfaces.md) | Archive files bindings read, install script, hook, checker, pin-move workflow, gotchas | "What ships in a release?", "How does a binding run the checker?", "Why does a check fail locally?" |
-| [data_models.md](data_models.md) | Identifiers, ledger, requirement index, coverage, record, names, constraints, exclusions, corpus, `VERSION` | "What fields does X have?" |
-| [workflows.md](workflows.md) | Change a requirement, name, constraint or corpus case; binding operations; release; verification | "How do I change X?", "Which files do I regenerate?" |
-| [dependencies.md](dependencies.md) | Toolchain, npm packages and their users, external NIST data, pinned actions | "Why is this dependency here?", "How is it pinned?" |
-| [review_notes.md](review_notes.md) | Inconsistencies, gaps, recommendations | Known doc and tooling defects |
+1. [codebase_info.md](codebase_info.md): Identity, content types, directory map, capability prefixes
+   and stack. Tags: `scope`, `layout`, `identifiers`, `stack`. Consult it for: "Where is X?", "Which
+   prefix belongs to a capability?"
+
+2. [architecture.md](architecture.md): Store/binding boundary, archive interface, generation
+   pipeline, independent checks, CI and release. Tags: `architecture`, `boundary`, `generation`,
+   `release`. Consult it for: "How do the pieces fit?", "Can the store hold this data?"
+
+3. [components.md](components.md): Contract files, script ownership, generated files, evaluator
+   components and CI jobs. Tags: `components`, `scripts`, `generated-files`, `formal`. Consult it
+   for: "Which script checks X?", "May I edit this file?"
+
+4. [interfaces.md](interfaces.md): Archive contents, binding tools, evaluator API, workflow
+   interface and environment variables. Tags: `interfaces`, `bindings`, `evaluator-api`, `ci`.
+   Consult it for: "What does a binding consume?", "How do I call the evaluator?"
+
+5. [data_models.md](data_models.md): Identifiers, ledger, requirement index, coverage, traceability
+   record, manifests, corpus and evaluator values. Tags: `data`, `schemas`, `identifiers`, `corpus`.
+   Consult it for: "What fields does X have?", "Which schema defines this?"
+
+6. [workflows.md](workflows.md): Requirement, manifest, corpus, evaluator and release workflows.
+   Tags: `workflows`, `openspec`, `verification`, `release`. Consult it for: "How do I change X?",
+   "Which generators must run?"
+
+7. [dependencies.md](dependencies.md): Pinned tools, npm packages, external data and GitHub Actions.
+   Tags: `dependencies`, `toolchain`, `pins`, `supply-chain`. Consult it for: "Why is this
+   dependency here?", "Where is its pin?"
+
+8. [review_notes.md](review_notes.md): Consistency findings, completeness gaps, language coverage
+   and recommendations. Tags: `review`, `gaps`, `recommendations`. Consult it for: "What is
+   inconsistent or not documented?"
 
 ## Relationships
 
@@ -40,24 +65,44 @@ graph TD
     info --> arch[architecture.md]
     arch --> comp[components.md]
     arch --> intf[interfaces.md]
-    comp --> dm[data_models.md]
-    intf --> dm
+    comp --> data[data_models.md]
+    intf --> data
     comp --> wf[workflows.md]
-    dm --> wf
+    data --> wf
     comp --> dep[dependencies.md]
-    index --> rn[review_notes.md]
+    wf --> dep
+    index --> review[review_notes.md]
+    info --> review
+    arch --> review
+    comp --> review
+    intf --> review
+    data --> review
+    wf --> review
+    dep --> review
 ```
 
-## Primary sources in the repo
+## Primary sources in the repository
 
-1. `AGENTS.md`: the short entry point for agents, at the repo root.
-2. `README.md`: layout, store use, known implementations, check list, version rules, release, release verification.
-3. `CONTRIBUTING.md`: requirement changes, coverage, binding operations, promotion of binding-local operations.
-4. `openspec/config.yaml`: authoring rules for OpenSpec artifacts.
-5. `corpus/<release>/README.md`: corpus layout, case fields, operations, input forms, how the corpus is checked.
-6. `manifest/<release>/README.md`: manifest files and how to change a name.
-7. `templates/binding/README.md` and `templates/binding/AGENTS.md`: binding install and the binding side of the
-   boundary.
-8. The header comment of each script in `scripts/`.
-9. `formal/REPORT.md`: setup, results, prose ambiguities found and go/no-go of the Dafny pilot.
-10. `design.md` of archived changes in `openspec/changes/archive/`: scripts cite their decisions (`D1`, `D2`, ...).
+1. [AGENTS.md](../../AGENTS.md): agent entry point, directory ownership and repository constraints.
+2. [README.md](../../README.md): purpose, layout, binding use, checks, versioning and release steps.
+3. [CONTRIBUTING.md](../../CONTRIBUTING.md): requirement changes, coverage and binding operations.
+4. `openspec/config.yaml`: normative OpenSpec authoring rules.
+5. `openspec/spec-ids.yaml`: capability prefixes, next identifiers and retired identifiers.
+6. `corpus/1.2.3/README.md`: corpus layout, case fields, operations and input forms.
+7. `manifest/1.2.3/README.md`: manifest files and naming changes.
+8. `templates/binding/README.md` and `templates/binding/AGENTS.md`: binding installation and the
+   binding side of the boundary.
+9. `docs/evaluator.md`: evaluator API, language layouts and examples.
+10. `formal/REPORT.md`: Dafny design, verification results, runtime measurements and historical
+    pilot notes.
+11. Header comments in `scripts/`: script behavior and usage.
+12. Archived `design.md` files in `openspec/changes/archive/`: decisions that scripts cite.
+
+## Question examples
+
+1. “Which files may an agent edit by hand?” Read `components.md`.
+2. “What does a release contain?” Read `interfaces.md`, then `../../scripts/build-archive.ts`.
+3. “How do I add a requirement scenario?” Read `workflows.md`, then `../../CONTRIBUTING.md`.
+4. “How does a binding call the verified evaluator?” Read `interfaces.md`, then
+   `../../docs/evaluator.md`.
+5. “Which dependencies does the store use?” Read `dependencies.md`.
