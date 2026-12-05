@@ -327,10 +327,10 @@ interface Case {
   "expected-constraints"?: Array<{ id: string; location: string }>;
 }
 
-/** One corpus case with a JSON document and an `allowed-values` failure: its file, and the failures as `id TAB location`. */
+/** One corpus case with a JSON document and an `allowed-values` or `has-cardinality` failure: its file, and the failures as `id TAB location`. */
 function corpusCase(): { file: string; expected: string[] } {
   const manifest = JSON.parse(fs.readFileSync(MANIFEST, "utf8")) as { entries: Array<{ id: string | null; kind: string }> };
-  const ids = new Set(manifest.entries.filter((e) => e.kind === "allowed-values" && e.id !== null).map((e) => e.id));
+  const ids = new Set(manifest.entries.filter((e) => (e.kind === "allowed-values" || e.kind === "has-cardinality") && e.id !== null).map((e) => e.id));
   const cases = (JSON.parse(fs.readFileSync(path.join(CORPUS, "cases.json"), "utf8")) as { cases: Case[] }).cases;
   for (const c of cases) {
     const expected = (c["expected-constraints"] ?? []).filter((x) => ids.has(x.id));
@@ -338,7 +338,7 @@ function corpusCase(): { file: string; expected: string[] } {
       return { file: path.resolve(CORPUS, c.input), expected: expected.map((x) => `${x.id}\t${x.location}`).sort() };
     }
   }
-  throw new Error("The corpus has no parse case with a JSON document and an allowed-values failure.");
+  throw new Error("The corpus has no parse case with a JSON document and an allowed-values or has-cardinality failure.");
 }
 
 function copyTree(from: string, to: string): void {

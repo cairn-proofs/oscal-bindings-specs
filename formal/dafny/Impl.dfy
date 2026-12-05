@@ -1385,4 +1385,60 @@ module Impl {
       if j < |es| { assert tg[j] == Targets(es[j], doc); }
     }
   }
+
+  // ---------------------------------------------------------------------------------------------------------
+  // CNS-011: has-cardinality entries (Spec section 9)
+  //
+  // The context nodes and the target nodes of a has-cardinality entry are those of `AsEntry(e)`, so this part
+  // reuses ContextNodesI and TargetsOfI, and the proof needs no new fact about queries. The program counts the
+  // target nodes of each context node, as the spec does.
+  // ---------------------------------------------------------------------------------------------------------
+
+  // Whether a count is outside the bounds of an entry, as code. The spec's OutOfBounds is ghost.
+  predicate OutOfBoundsI(e: CardEntry, count: nat)
+    ensures OutOfBoundsI(e, count) == OutOfBounds(e, count)
+  { (e.min.Some? && count < e.min.v) || (e.max.Some? && count > e.max.v) }
+
+  // The failures of one entry: the context nodes with a count outside the bounds, in the order of the context
+  // nodes.
+  method {:isolate_assertions} CardEntryFailuresI(e: CardEntry, doc: Json, idx: QIndex) returns (out: seq<Failure>)
+    requires idx.Valid() && idx.doc == doc
+    ensures out == CardEntryFailures(e, doc)
+  {
+    var cs := ContextNodesI(AsEntry(e), doc, idx);
+    var b := new D.Buf<Failure>(Failure(None, []));
+    var i := 0;
+    while i < |cs|
+      invariant 0 <= i <= |cs| && b.Valid() && fresh(b.Repr) && b.Seq() == CardNodeFailures(e, cs[..i])
+    {
+      var t := TargetsOfI(AsEntry(e), cs[i]);
+      assert cs[..i + 1][..i] == cs[..i];
+      assert cs[..i + 1][i] == cs[i];
+      if OutOfBoundsI(e, |t|) { b.Push(Failure(e.id, cs[i].path)); }
+      i := i + 1;
+    }
+    assert cs[..i] == cs;
+    out := b.ToSeq();
+  }
+
+  // THE MAIN METHOD for has-cardinality. Its promise is the theorem of this kind: the result equals the spec's
+  // CardFailures. Api.CheckCardinality calls it.
+  method {:isolate_assertions} CheckHasCardinality(es: seq<CardEntry>, doc: Json) returns (out: seq<Failure>)
+    ensures out == CardFailures(es, doc)
+  {
+    var mapped := seq(|es|, i requires 0 <= i < |es| => AsEntry(es[i]));
+    var idx := BuildQIndexI(mapped, doc);
+    var ob := new D.Buf<Failure>(Failure(None, []));
+    var i := 0;
+    while i < |es|
+      invariant 0 <= i <= |es|
+      invariant idx.Valid() && idx.doc == doc && ob.Valid() && fresh(ob.Repr) && idx.Repr !! ob.Repr
+      invariant ob.Seq() == CardFailuresUpTo(es, doc, i)
+    {
+      var f := CardEntryFailuresI(es[i], doc, idx);
+      ob.AppendSeq(f);
+      i := i + 1;
+    }
+    out := ob.ToSeq();
+  }
 }

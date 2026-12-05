@@ -1,4 +1,4 @@
-# Feasibility pilot: verified Dafny evaluator for the `allowed-values` kind
+# Feasibility pilot: verified Dafny evaluator for the `allowed-values` and `has-cardinality` kinds
 
 > **Update, after the linear-time rewrite (ship-verified-constraint-evaluator).** `Impl.dfy` was rewritten so that its time
 > grows with the size of the document. Section 9 gives the changes and the measured times. Sections 1 to 8 describe the
@@ -13,6 +13,11 @@
 > differs. The sections below describe the corpus as it was when the report was written. Gaps 1 and 3 of section 5.4
 > are closed since then (#68 and #140), and the run counts are those of that corpus.
 
+> **Update, after the `has-cardinality` kind (add-has-cardinality-to-verified-checker).** The
+> checker has a second entry point, `Api.CheckCardinality`, for the `has-cardinality` kind. Section
+> 10 gives the design, the size, the proof effort, the verification time and the checks. Sections 1
+> to 9 keep their numbers, which are those of the `allowed-values` checker alone.
+
 Checks run on this report's claims:
 
 1. `build.sh` gives 89 verified and 6 verified, with 0 errors.
@@ -20,8 +25,9 @@ Checks run on this report's claims:
 3. The JS and Python results are identical.
 4. A grep of `dafny/` finds no `assume`, `{:axiom}`, `{:verify false}` or `{:extern}`.
 
-Scope: CNS-006, CNS-007, CNS-008 and CNS-017 (restricted to `allowed-values`) were specified. CNS-021 was read
-only, to see which entries take part. Document mode only.
+Scope: CNS-006, CNS-007, CNS-008 and CNS-017 (restricted to `allowed-values`) were specified.
+CNS-021 was read only, to see which entries take part. Document mode only. Since the update above,
+CNS-011 and CNS-017 are also specified for `has-cardinality` (section 10).
 
 ## Bottom line
 
@@ -41,9 +47,9 @@ All paths are relative to `formal/` (this directory was `pilot/` when the report
 | `dafny/Impl.dfy` | Compiled implementation and its proofs |
 | `dafny/Data.dfy` | Growable array and hash table that Impl.dfy uses (section 9) |
 | `dafny/Parser.dfy` | Query parser and entry builder. **Outside the claim.** |
-| `dafny/Api.dfy` | Entry point: `Api.Check`, plus an empty `Main` |
+| `dafny/Api.dfy` | Entry points: `Api.Check` and `Api.CheckCardinality`, plus an empty `Main` |
 | `harness/run.js`, `harness/run.py` | Harnesses |
-| `harness/extra-cases.json` | The 13 directed cases |
+| `harness/extra-cases.json` | The 17 directed cases (13 of the pilot, 4 for `has-cardinality`) |
 | `harness/xcheck-ts.ts` | Cross-check against the store's TS manifest evaluator |
 | `build.sh` | Verify everything, then translate to JS and Python |
 | `mutants.sh` | Mutation experiments (5.2) |
@@ -337,7 +343,8 @@ Usability verdict: fine as a conformance oracle in a test suite, not for product
 ## 7. Trusted base: what is not proved
 
 1. **The gap between prose and spec.**
-   1. The theorem is `Api.Check(entries, doc) == Failures(entries, doc)`.
+   1. The theorem is `Api.Check(entries, doc) == Failures(entries, doc)`. For `has-cardinality`, it
+      is `Api.CheckCardinality(entries, doc) == CardFailures(entries, doc)`.
    2. That `Failures` means what CNS-006, 007, 008 and 017 say rests on one reading of the prose (section 4), the
       corpus (5.1), the TS cross-check (5.3) and one spec lemma.
    3. The TS code and the spec were written by readers of the same prose, and they agree on every ambiguity TS decides,
@@ -351,7 +358,7 @@ Usability verdict: fine as a conformance oracle in a test suite, not for product
    6. Numbers are kept as their lexeme, so `1` and `1.0` are not equated.
    7. Deep equality of arrays and objects is not modeled and gives false.
    8. Items 6 and 7 are unreachable by `@['k'] == 'literal'`, but a later kind would need them.
-3. **The parser** (`Parser.dfy`, 228 lines).
+3. **The parser** (`Parser.dfy`, 228 lines at the pilot, 238 with `BuildCardEntry`).
    1. No postcondition relates a string to its AST. Dafny checked only termination and index safety.
    2. It is compiled to both languages from one source and parses all 494 queries.
    3. A parser bug would make the theorem about the wrong query. Corpus agreement is evidence for it, not proof.
@@ -362,7 +369,8 @@ Usability verdict: fine as a conformance oracle in a test suite, not for product
    memory.
 6. **The verifier and harness.** Dafny 4.11.0 with Z3 4.12.1, and the harness logic itself (id restriction, multiset
    comparison).
-7. **Left out by choice:** the other six kinds, element mode, I-Regexp, YAML inputs, and `reportable` as an input.
+7. **Left out by choice:** the other five kinds (`is-unique`, `index`, `index-has-key`, `matches`
+   and `expect`), element mode, I-Regexp, YAML inputs, and `reportable` as an input.
 
 ## 8. Go/no-go for the other kinds
 
@@ -475,3 +483,148 @@ them stable:
 2. `Delta` is `ApplySelAll(SelName(k), ns)` with `{:opaque}`. Without it, the solver unfolded `ApplySelAll` for every key.
 3. Methods with several loops carry `{:isolate_assertions}`. A fact stated inline for a trivial case (a list of one node)
    made `DedupI` time out under Z3 4.14.1. The same fact as a lemma did not.
+
+## 10. The `has-cardinality` kind
+
+The change `add-has-cardinality-to-verified-checker` adds the kind. `Data.dfy` and the proofs of
+`allowed-values` did not change, and no method that existed changed.
+
+### 10.1 Design
+
+1. **Own entry type and own entry point.**
+   1. `Spec.CardEntry(id, docContext, target, min, max)` is the entry. `min` and `max` have the type
+      `Option<nat>`, and a bound that the manifest omits is `None` ([CNS-011]).
+   2. `Spec.CardFailures(entries, doc)` defines the failures. `Api.CheckCardinality` returns them,
+      and its `ensures` line says `out == Spec.CardFailures(entries, doc)`. `Parser.BuildCardEntry`
+      builds an entry.
+   3. A binding calls `Api.Check` for the `allowed-values` entries and `Api.CheckCardinality` for
+      the `has-cardinality` entries. The two kinds do not interact, because the applicable set of
+      [CNS-008] holds `allowed-values` entries only. Two entry points therefore give the same
+      results as one.
+2. **Rejected: one `Entry` datatype with a constructor for each kind.** It changes every access to
+   an `Entry` field in `Impl.dfy` and in its proofs. That is more than this kind needs. A single
+   entry point stays a separate change if the number of kinds makes two calls heavy.
+3. **Rejected: bounds in `Entry`.** It keeps one entry point. It also makes entries that have no
+   meaning possible, such as `allowOther` on a cardinality entry.
+4. **Reuse of the query rules.** `Spec.AsEntry` keeps `id`, `docContext` and `target` of a
+   `CardEntry`. The count of a context node is `|TargetsOf(AsEntry(e), c)|`.
+   `Impl.CheckHasCardinality` calls `BuildQIndexI`, `ContextNodesI` and `TargetsOfI` on `AsEntry`,
+   so the walk of the document is the one of `allowed-values`. The proof needs no new fact about
+   queries. Two helpers are new: `Impl.OutOfBoundsI` (a compiled predicate that Dafny proves equal
+   to the ghost `OutOfBounds`) and `Impl.CardEntryFailuresI` (the failures of one entry).
+5. **At most one failure for one location.** `SpecProps.dfy` has a lemma for this, as [CNS-017]
+   requires. It holds because the context nodes have different locations, and each gives at most one
+   failure.
+
+### 10.2 Size
+
+The lines are those of `formal/count-lines.py` (`count_plain`): blank lines and comment-only lines
+are dropped. Each number is the count of the file now minus the count of the file at the commit
+before the change.
+
+| File | Lines added |
+|---|---|
+| `Spec.dfy` | 24 |
+| `SpecProps.dfy` | 42 |
+| `Impl.dfy` | 40 |
+| `Parser.dfy` | 10 |
+| `Api.dfy` | 5 |
+| `Data.dfy` | 0 |
+| Total | 121 |
+
+1. **Against the estimate of section 8:** the estimate was "has-cardinality about +100 Dafny lines",
+   not measured. The measured 121 lines are 21 lines (21 percent) above it.
+2. **Where the lines are:** 66 lines are the specification and its property (`Spec.dfy` and
+   `SpecProps.dfy`), and 55 lines are the checker, the parser and the entry point.
+3. **What `count-lines.py` prints.** It runs as section 2 describes. Its classes add up to less than
+   the per-file difference above. It counts a `Spec.dfy` line only inside a `datatype`, a `type` or
+   a ghost function. The compiled `AsEntry` is therefore outside its classes. Its classes changed as
+   follows.
+
+| Class | Before | After |
+|---|---|---|
+| Spec, ghost functions and predicates | 108 | 122 |
+| Spec, datatypes | 25 | 27 |
+| `Impl.dfy`, code | 609 | 634 |
+| `Impl.dfy`, contracts | 76 | 79 |
+| `Impl.dfy`, proof | 354 | 364 |
+| `SpecProps.dfy` | 65 | 107 |
+| `Parser.dfy` | 228 | 238 |
+| `Api.dfy` | 13 | 18 |
+
+The counts of `Impl.dfy` before the change are those of the rewrite of section 9, not those of
+section 2.
+
+### 10.3 Proof effort and verification time
+
+1. **Proofs:** every proof closed at the first run. The new methods `CardEntryFailuresI` and
+   `CheckHasCardinality` carry `{:isolate_assertions}`, as the existing methods of `Impl.dfy` do.
+   No proof needed `{:opaque}`, a new lemma or other tuning. The grep of section 3, item 1 finds no
+   `assume`, `{:axiom}`, `{:verify false}` or `{:extern`.
+2. **Verification time:** `dafny verify --verify-included-files Api.dfy`, Z3 4.14.1, wall clock, on
+   one machine.
+
+| | Before | After |
+|---|---|---|
+| Items verified (`Api.dfy`) | 1790 | 1997 |
+| Items verified (`SpecProps.dfy`) | 6 | 10 |
+| Wall time of `Api.dfy` | 45.0 s and 46.0 s | 56.6 s and 57.9 s |
+| Wall time of `build.sh` (both verify commands) | not measured | 57.7 s and 57.0 s |
+| Solver resource count of the existing items | 431,728,186 | 431,728,186 |
+
+3. **Existing methods:** their solver resource count is the same before and after. Their summed time
+   stays within the variation between runs, so they did not grow.
+4. **New methods:** they add about 12 s. `CheckHasCardinality` takes about 37 s of summed time and
+   `CardEntryFailuresI` about 20 s, in many small checks. The slowest single check takes 2.3 s.
+5. **Earlier figure:** section 9.4 gives about 28 s for the proofs of the rewrite. The figure of 45
+   s above is the time of the files before this change, measured on the machine of this change
+   before any edit.
+
+### 10.4 Checks against the corpus
+
+1. **Harnesses:** `harness/run.js` and `harness/run.py` build the 7 `has-cardinality` entries of the
+   manifest, call `CheckCardinality` after `Check`, and compare the failures of both kinds with
+   `expected-constraints`. A bound that the manifest omits is `Option.None`.
+2. **Runs:** 282 runs (20 valid, 239 failing, 6 other valid documents and 17 directed cases). Both
+   harnesses report no disagreement. Both report `cardinalityExercised` 7 of 7 and
+   `uncoveredReportable` 0.
+3. **Directed cases:** the file has 4 new cases. A count at a bound is not a failure
+   (`card-count-at-bound`). A count above the maximum fails at the context node, with the minimum
+   met (`card-count-above-maximum`). A count of 0 with a minimum of 1 fails for a node that has
+   other members (`card-zero-below-minimum`). An entry with 4 target queries counts the nodes of all
+   of them (`card-target-queries-union`). The expected failures of each document follow from its
+   counts and the bounds of its entry.
+4. **Location:** `formal:self-test` has a check of [STO-070.04]. A stub moves the failure of a
+   `has-cardinality` entry from the context node to a target node of it. The harness then exits with
+   1 and names the case.
+5. **The cross-check of section 5.3** (`harness/xcheck-ts.ts`) still runs the `allowed-values`
+   entries only.
+
+### 10.5 Time of the shipped evaluators on the large document
+
+1. **Document:** the catalog of `scripts/evaluator-large-document.ts` (STO-075). The metadata now
+   holds 3 locations for each group. Every fifth location has no `title`, `address`,
+   `email-addresses` or `telephone-numbers`, so each of them fails the entry
+   `oscal-metadata-location-title-address-email-address-telephone-cardinality`. The self-test
+   `evaluator:document:self-test` shows that the planted failures equal the failures of the
+   TypeScript manifest evaluator.
+2. **Time:** the test programs of `scripts/evaluator-corpus/` time `Api.Check` and
+   `Api.CheckCardinality` together. Each call walks the document once. The figures come from one run
+   of `npm run evaluator:large:check` on the machine of this change (Apple silicon). The limit of
+   STO-075 is 60 s. The ratio is the time at 10 MB divided by the time at 5 MB. The limit of the
+   ratio is 2.5.
+
+| Language | 5 MB | 10 MB | Ratio |
+|---|---|---|---|
+| JavaScript | 8.0 s | 16.1 s | 2.00 |
+| Python | 10.0 s | 21.1 s | 2.11 |
+| Go | 1.2 s | 2.5 s | 2.05 |
+
+3. **Result:** each language gives the planted failures, stays below 60 s, and stays below the
+   ratio of 2.5. The figures of section 9.3 time `Api.Check` alone on another document, so they do
+   not compare with this table.
+
+[CNS-008]: ../openspec/specs/constraint-validation/spec.md#requirement-cns-008-an-allowed-values-entry-checks-the-value-against-its-applicable-set
+[CNS-011]: ../openspec/specs/constraint-validation/spec.md#requirement-cns-011-a-has-cardinality-entry-counts-the-target-nodes-of-each-context-node
+[CNS-017]: ../openspec/specs/constraint-validation/spec.md#requirement-cns-017-a-document-meets-the-manifest-when-no-entry-fails-for-it
+[STO-070.04]: ../openspec/specs/contract-store/spec.md#requirement-sto-070-the-contract-store-checks-the-dafny-files-and-the-checker-on-the-corpus

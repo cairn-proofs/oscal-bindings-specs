@@ -1275,6 +1275,90 @@ func (_static *CompanionStruct_Default___) StrValue_k(n m_Spec.Node) m_Spec.Opti
 		return m_Spec.Companion_Option_.Create_None_()
 	}
 }
+func (_static *CompanionStruct_Default___) OutOfBoundsI(e m_Spec.CardEntry, count _dafny.Int) bool {
+	return ((((e).Dtor_min()).Is_Some()) && ((count).Cmp(((e).Dtor_min()).Dtor_v().(_dafny.Int)) < 0)) || ((((e).Dtor_max()).Is_Some()) && ((count).Cmp(((e).Dtor_max()).Dtor_v().(_dafny.Int)) > 0))
+}
+func (_static *CompanionStruct_Default___) CardEntryFailuresI(e m_Spec.CardEntry, doc m_Spec.Json, idx *QIndex) _dafny.Sequence {
+	var out _dafny.Sequence = _dafny.EmptySeq
+	_ = out
+	var _0_cs _dafny.Sequence
+	_ = _0_cs
+	var _out0 _dafny.Sequence
+	_ = _out0
+	_out0 = Companion_Default___.ContextNodesI(m_Spec.Companion_Default___.AsEntry(e), doc, idx)
+	_0_cs = _out0
+	var _1_b *m_Data.Buf
+	_ = _1_b
+	var _nw0 *m_Data.Buf = m_Data.New_Buf_()
+	_ = _nw0
+	_nw0.Ctor__(m_Spec.Companion_Failure_.Create_Failure_(m_Spec.Companion_Option_.Create_None_(), _dafny.SeqOf()))
+	_1_b = _nw0
+	var _2_i _dafny.Int
+	_ = _2_i
+	_2_i = _dafny.Zero
+	for (_2_i).Cmp(_dafny.IntOfUint32((_0_cs).Cardinality())) < 0 {
+		var _3_t _dafny.Sequence
+		_ = _3_t
+		var _out1 _dafny.Sequence
+		_ = _out1
+		_out1 = Companion_Default___.TargetsOfI(m_Spec.Companion_Default___.AsEntry(e), (_0_cs).Select((_2_i).Uint32()).(m_Spec.Node))
+		_3_t = _out1
+		if Companion_Default___.OutOfBoundsI(e, _dafny.IntOfUint32((_3_t).Cardinality())) {
+			(_1_b).Push(m_Spec.Companion_Failure_.Create_Failure_((e).Dtor_id(), ((_0_cs).Select((_2_i).Uint32()).(m_Spec.Node)).Dtor_path()))
+		}
+		_2_i = (_2_i).Plus(_dafny.One)
+	}
+	var _out2 _dafny.Sequence
+	_ = _out2
+	_out2 = (_1_b).ToSeq()
+	out = _out2
+	return out
+}
+func (_static *CompanionStruct_Default___) CheckHasCardinality(es _dafny.Sequence, doc m_Spec.Json) _dafny.Sequence {
+	var out _dafny.Sequence = _dafny.EmptySeq
+	_ = out
+	var _0_mapped _dafny.Sequence
+	_ = _0_mapped
+	_0_mapped = _dafny.SeqCreate((_dafny.IntOfUint32((es).Cardinality())).Uint32(), func(coer0 func(_dafny.Int) m_Spec.Entry) func(_dafny.Int) interface{} {
+		return func(arg0 _dafny.Int) interface{} {
+			return coer0(arg0)
+		}
+	}((func(_1_es _dafny.Sequence) func(_dafny.Int) m_Spec.Entry {
+		return func(_2_i _dafny.Int) m_Spec.Entry {
+			return m_Spec.Companion_Default___.AsEntry((_1_es).Select((_2_i).Uint32()).(m_Spec.CardEntry))
+		}
+	})(es)))
+	var _3_idx *QIndex
+	_ = _3_idx
+	var _out0 *QIndex
+	_ = _out0
+	_out0 = Companion_Default___.BuildQIndexI(_0_mapped, doc)
+	_3_idx = _out0
+	var _4_ob *m_Data.Buf
+	_ = _4_ob
+	var _nw0 *m_Data.Buf = m_Data.New_Buf_()
+	_ = _nw0
+	_nw0.Ctor__(m_Spec.Companion_Failure_.Create_Failure_(m_Spec.Companion_Option_.Create_None_(), _dafny.SeqOf()))
+	_4_ob = _nw0
+	var _5_i _dafny.Int
+	_ = _5_i
+	_5_i = _dafny.Zero
+	for (_5_i).Cmp(_dafny.IntOfUint32((es).Cardinality())) < 0 {
+		var _6_f _dafny.Sequence
+		_ = _6_f
+		var _out1 _dafny.Sequence
+		_ = _out1
+		_out1 = Companion_Default___.CardEntryFailuresI((es).Select((_5_i).Uint32()).(m_Spec.CardEntry), doc, _3_idx)
+		_6_f = _out1
+		(_4_ob).AppendSeq(_6_f)
+		_5_i = (_5_i).Plus(_dafny.One)
+	}
+	var _out2 _dafny.Sequence
+	_ = _out2
+	_out2 = (_4_ob).ToSeq()
+	out = _out2
+	return out
+}
 func (_static *CompanionStruct_Default___) Dummy() m_Spec.Node {
 	return m_Spec.Companion_Node_.Create_Node_(_dafny.SeqOf(), m_Spec.Companion_Json_.Create_JNull_())
 }

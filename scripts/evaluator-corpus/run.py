@@ -3,9 +3,9 @@ Usage: python3 -I run.py LIB MANIFEST WORK
   LIB       the directory of a copy of evaluator/python/, imported by its directory name
   MANIFEST  manifest/<release>/constraints.json
   WORK      a JSON list of { id, input }, where input is the path of a JSON document
-For each work item it prints one JSON line, { id, failures: [{ id, location }], ms }, where ms is the time of
-`Api.Check` alone, in milliseconds. The location is an RFC 9535
-Normalized Path. A failure of an entry without an identifier has the identifier "<null-id>"."""
+For each work item it prints one JSON line, { id, failures: [{ id, location }], ms }. The failures are those of
+`Api.Check` and `Api.CheckCardinality`, in one list. ms is the time of both calls together, in milliseconds.
+The location is an RFC 9535 Normalized Path. A failure of an entry without an identifier has the identifier "<null-id>"."""
 import importlib, json, os, sys, time
 
 sys.setrecursionlimit(10000)
@@ -67,22 +67,33 @@ def load(p):
         return json.load(fh)
 
 
+def bound(n):
+    # A bound of a has-cardinality entry is an Option<nat>. The manifest omits a bound that does not apply.
+    return Spec.Option_None() if n is None else Spec.Option_Some(n)
+
+
 entries = []
+card_entries = []
 for e in load(manifest_file)["entries"]:
-    if e["kind"] != "allowed-values":
+    if e["kind"] not in ("allowed-values", "has-cardinality"):
         continue
     opt = Spec.Option_None() if e["id"] is None else Spec.Option_Some(S(e["id"]))
-    r = Parser.default__.BuildEntry(opt, seq_of(S(q) for q in e["context"]["document"]), seq_of(S(q) for q in e["target"]),
-                                    seq_of(S(v) for v in e["values"]), e["allow-other"])
+    context = seq_of(S(q) for q in e["context"]["document"])
+    target = seq_of(S(q) for q in e["target"])
+    if e["kind"] == "allowed-values":
+        r = Parser.default__.BuildEntry(opt, context, target, seq_of(S(v) for v in e["values"]), e["allow-other"])
+    else:
+        r = Parser.default__.BuildCardEntry(opt, context, target, bound(e.get("min-occurs")), bound(e.get("max-occurs")))
     if not r.is_Ok:
         raise RuntimeError(f"entry {e['id']}: {from_str(r.msg)}")
-    entries.append(r.value)
+    (entries if e["kind"] == "allowed-values" else card_entries).append(r.value)
 entry_seq = seq_of(entries)
+card_seq = seq_of(card_entries)
 
 for w in load(work_file):
     doc = to_json(load(w["input"]))
     start = time.perf_counter()
-    fails = Api.default__.Check(entry_seq, doc)
+    fails = list(Api.default__.Check(entry_seq, doc)) + list(Api.default__.CheckCardinality(card_seq, doc))
     ms = (time.perf_counter() - start) * 1000
     failures = [{"id": from_str(f.id_.v) if f.id_.is_Some else "<null-id>", "location": normalized_path(f.location)} for f in fails]
     print(json.dumps({"id": w["id"], "failures": failures, "ms": ms}))

@@ -118,4 +118,59 @@ module SpecProps {
     DedupDistinct(TargetsOfAll(es[i], ContextNodes(es[i], doc)));
     NodeFailuresDistinct(es, doc, i, Targets(es[i], doc));
   }
+
+  // CLAIM, for one has-cardinality entry and a list of context nodes with distinct locations:
+  //   1. the failures have pairwise different locations, and
+  //   2. every failure is at the location of one of the nodes.
+  //
+  // Proof idea: the same induction as NodeFailuresDistinct. A context node gives at most one failure, at its
+  // own location.
+  lemma CardNodeFailuresDistinct(e: CardEntry, cs: seq<Node>)
+    requires DistinctPaths(cs)
+    ensures forall a, b :: 0 <= a < b < |CardNodeFailures(e, cs)| ==>
+              CardNodeFailures(e, cs)[a].location != CardNodeFailures(e, cs)[b].location
+    ensures forall f :: f in CardNodeFailures(e, cs) ==> exists n :: n in cs && n.path == f.location
+    decreases |cs|
+  {
+    if |cs| > 0 {
+      var pre := cs[..|cs| - 1];
+      var last := cs[|cs| - 1];
+      assert DistinctPaths(pre);
+      CardNodeFailuresDistinct(e, pre);
+      var fs := CardNodeFailures(e, pre);
+      var nf := CardNodeFailure(e, last);
+      assert CardNodeFailures(e, cs) == fs + nf;
+      if |nf| == 1 {
+        forall a | 0 <= a < |fs| ensures fs[a].location != last.path {
+          assert fs[a] in fs;
+          var n :| n in pre && n.path == fs[a].location;
+          var k :| 0 <= k < |pre| && pre[k] == n;
+          assert pre[k] == cs[k];
+        }
+        forall f | f in fs + nf ensures exists n :: n in cs && n.path == f.location {
+          if f in nf { assert last in cs; } else {
+            var n :| n in pre && n.path == f.location; assert n in cs;
+          }
+        }
+      } else {
+        forall f | f in fs ensures exists n :: n in cs && n.path == f.location {
+          var n :| n in pre && n.path == f.location; assert n in cs;
+        }
+      }
+    }
+  }
+
+  // CLAIM (CNS-017): for any manifest, any document and any has-cardinality entry, the failures of that entry
+  // have pairwise different locations.
+  //
+  // Proof: the context nodes of an entry come out of Dedup, so they have distinct locations (DedupDistinct);
+  // and failures over nodes with distinct locations have distinct locations (CardNodeFailuresDistinct).
+  lemma CardAtMostOneFailurePerLocation(es: seq<CardEntry>, doc: Json, i: nat)
+    requires i < |es|
+    ensures forall a, b :: 0 <= a < b < |CardEntryFailures(es[i], doc)| ==>
+              CardEntryFailures(es[i], doc)[a].location != CardEntryFailures(es[i], doc)[b].location
+  {
+    DedupDistinct(RunAll(AsEntry(es[i]).docContext, [Node([], doc)]));
+    CardNodeFailuresDistinct(es[i], ContextNodes(AsEntry(es[i]), doc));
+  }
 }

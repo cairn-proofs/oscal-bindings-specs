@@ -616,6 +616,35 @@ func (_static *CompanionStruct_Default___) BuildEntry(id m_Spec.Option, docConte
 		}
 	}
 }
+func (_static *CompanionStruct_Default___) BuildCardEntry(id m_Spec.Option, docContext _dafny.Sequence, target _dafny.Sequence, min m_Spec.Option, max m_Spec.Option) Result {
+	var _source0 Result = Companion_Default___.ParseAll(docContext)
+	_ = _source0
+	{
+		if _source0.Is_Err() {
+			var _0_m _dafny.Sequence = _source0.Get_().(Result_Err).Msg
+			_ = _0_m
+			return Companion_Result_.Create_Err_(_0_m)
+		}
+	}
+	{
+		var _1_dc _dafny.Sequence = _source0.Get_().(Result_Ok).Value.(_dafny.Sequence)
+		_ = _1_dc
+		var _source1 Result = Companion_Default___.ParseAll(target)
+		_ = _source1
+		{
+			if _source1.Is_Err() {
+				var _2_m _dafny.Sequence = _source1.Get_().(Result_Err).Msg
+				_ = _2_m
+				return Companion_Result_.Create_Err_(_2_m)
+			}
+		}
+		{
+			var _3_tg _dafny.Sequence = _source1.Get_().(Result_Ok).Value.(_dafny.Sequence)
+			_ = _3_tg
+			return Companion_Result_.Create_Ok_(m_Spec.Companion_CardEntry_.Create_CardEntry_(id, _1_dc, _3_tg, min, max))
+		}
+	}
+}
 
 // End of class Default__
 

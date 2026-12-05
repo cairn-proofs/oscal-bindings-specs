@@ -6,8 +6,8 @@
  * 2. The tool test: the check fails when the `dafny` command is not on the PATH.
  * 3. `formal/build.sh`: verifies every Dafny file and translates the checker. `Z3` holds the Z3 build of the Dafny
  *    install that Z3_BUILD names.
- * 4. `formal/harness/run.js`: runs the compiled checker on the corpus, and exits with 1 when an `allowed-values` failure
- *    differs from the expected one.
+ * 4. `formal/harness/run.js`: runs the compiled checker on the corpus, and exits with 1 when an `allowed-values` or a
+ *    `has-cardinality` failure differs from the expected one.
  *
  * The Dafny version is in mise.toml. The Z3 builds come with the Dafny release.
  *
@@ -26,6 +26,7 @@ export const Z3_BUILD = "z3-4.14.1";
 export const DAFNY_DIR = "formal/dafny";
 export const BUILD_SCRIPT = "formal/build.sh";
 export const HARNESS = "formal/harness/run.js";
+export const MANIFEST = "manifest/1.2.3/constraints.json";
 
 const INSTALL_HINT = "Install the tools with `mise install` (Dafny is pinned in mise.toml).";
 
@@ -159,8 +160,8 @@ export function formalCheck(host: Host): Outcome {
 
   if (host.run("bash", [BUILD_SCRIPT], { Z3: z3 }) !== 0) return fail(`formal: ${BUILD_SCRIPT} failed. Dafny rejects a proof, or a translation failed.`);
   lines.push("formal: Dafny verified every file");
-  if (host.run(process.execPath, [HARNESS], {}) !== 0) return fail(`formal: ${HARNESS} failed. The checker disagrees with the corpus.`);
-  lines.push("formal: the checker agrees with the corpus");
+  if (host.run(process.execPath, [HARNESS], {}) !== 0) return fail(`formal: ${HARNESS} failed. The checker disagrees with the corpus on an allowed-values or a has-cardinality failure.`);
+  lines.push("formal: the checker agrees with the corpus on the allowed-values and has-cardinality failures");
   return { code: 0, lines };
 }
 
@@ -211,25 +212,46 @@ const realHost: Host = {
 
 // ---- the self-test ----------------------------------------------------------------------------------------
 
-/** A module with the shape of the compiled checker that `run.js` loads (FORMAL_JS_LIB). It answers from a recorded list. */
+/**
+ * A module with the shape of the compiled checker that `run.js` loads (FORMAL_JS_LIB). It answers from a recorded list.
+ * Each entry point gives only the recorded pairs of its own kind, selected by the identifiers of the manifest.
+ * `Check` runs before `CheckCardinality` for each document. The environment sets the faults:
+ * STUB_EXACT=1 gives no allowed-values fault, and without it `Check` moves its first failure to `$['moved']`.
+ * STUB_CARD_TARGET=1 moves the first has-cardinality failure from its context node to a target node of it.
+ */
 const STUB = `"use strict";
 const fs = require("fs");
 const text = (s) => ({ toVerbatimString: () => s });
 const unescape = (s) => s.replace(/\\\\(u[0-9a-f]{4}|.)/g, (_, c) => ({ b: "\\b", f: "\\f", n: "\\n", r: "\\r", t: "\\t" })[c] ?? (c[0] === "u" ? String.fromCharCode(parseInt(c.slice(1), 16)) : c));
-const recorded = process.env.STUB_RECORDED ? JSON.parse(fs.readFileSync(process.env.STUB_RECORDED, "utf8")).results.map((r) => r.exp) : [];
+const results = process.env.STUB_RECORDED ? JSON.parse(fs.readFileSync(process.env.STUB_RECORDED, "utf8")).results : [];
+const recorded = results.map((r) => r.exp);
+const kindIds = (kind) => new Set(JSON.parse(fs.readFileSync("${MANIFEST}", "utf8")).entries.filter((e) => e.kind === kind).map((e) => e.id));
+const avIds = kindIds("allowed-values");
+const cardIds = kindIds("has-cardinality");
 let shifted = process.env.STUB_EXACT === "1";
+let cardMoved = process.env.STUB_CARD_TARGET !== "1";
 let call = 0;
 const path = (loc) => [...loc.matchAll(/\\[(?:'((?:[^'\\\\]|\\\\.)*)'|(\\d+))\\]/g)].map((m) => (m[1] !== undefined ? { is_SKey: true, dtor_k: text(unescape(m[1])) } : { is_SKey: false, dtor_i: { toString: () => m[2] } }));
 const failure = (pair) => { const [id, loc] = pair.split("\\t"); return { dtor_id: { is_Some: true, dtor_v: text(id) }, dtor_location: path(loc) }; };
+const idOf = (pair) => pair.split("\\t")[0];
 module.exports = {
-  _dafny: { Seq: { UnicodeFromString: (s) => s, of: (...a) => a } },
+  _dafny: { Seq: { UnicodeFromString: (s) => s, of: (...a) => a }, ZERO: { plus: () => ({}) } },
   Spec: { Json: new Proxy({}, { get: () => () => ({}) }), Member: { create_Member: () => ({}) }, Option: { create_None: () => ({}), create_Some: () => ({}) } },
-  Parser: { __default: { BuildEntry: () => ({ is_Ok: true, dtor_value: {} }) } },
-  Api: { __default: { Check: () => {
-    const pairs = [...(recorded[call++] ?? [])];
-    if (!shifted && pairs.length > 0) { pairs[0] = pairs[0].split("\\t")[0] + "\\t$['moved']"; shifted = true; }
-    return pairs.map(failure);
-  } } },
+  Parser: { __default: { BuildEntry: () => ({ is_Ok: true, dtor_value: {} }), BuildCardEntry: () => ({ is_Ok: true, dtor_value: {} }) } },
+  Api: { __default: {
+    Check: () => {
+      const pairs = (recorded[call] ?? []).filter((p) => avIds.has(idOf(p)));
+      if (!shifted && pairs.length > 0) { pairs[0] = pairs[0].split("\\t")[0] + "\\t$['moved']"; shifted = true; }
+      return pairs.map(failure);
+    },
+    CheckCardinality: () => {
+      const pairs = (recorded[call] ?? []).filter((p) => cardIds.has(idOf(p)));
+      const target = results[call]?.id === "parse/constraint/oscal-assessment-objective-cardinality" ? pairs.findIndex((p) => idOf(p) === "oscal-assessment-objective-cardinality") : -1;
+      call++;
+      if (!cardMoved && target >= 0) { pairs[target] = pairs[target] + "['parts'][0]"; cardMoved = true; }
+      return pairs.map(failure);
+    },
+  } },
 };
 `;
 
@@ -319,6 +341,15 @@ function selfTest(): number {
       if (exact.code !== 0) return `the control run did not pass: ${exact.out.slice(-300)}`;
       const moved = runHarness(harnessDir, { STUB_RECORDED: recorded });
       return (moved.code === 1 && /DISAGREE \S+ expected/.test(moved.out) && moved.out.includes("$['moved']")) || `code ${moved.code}: ${moved.out.slice(-300)}`;
+    }],
+    ["STO-070.04: a has-cardinality failure at a target node fails the harness and names the case", () => {
+      const recorded = path.join(harnessDir, "recorded-card.json");
+      runHarness(harnessDir, {}, recorded);
+      const exact = runHarness(harnessDir, { STUB_RECORDED: recorded, STUB_EXACT: "1" });
+      if (exact.code !== 0) return `the control run did not pass: ${exact.out.slice(-300)}`;
+      const moved = runHarness(harnessDir, { STUB_RECORDED: recorded, STUB_EXACT: "1", STUB_CARD_TARGET: "1" });
+      const ok = moved.code === 1 && /DISAGREE parse\/constraint\/oscal-assessment-objective-cardinality expected .* got .*oscal-assessment-objective-cardinality\\t[^"]*\['parts'\]\[0\]/.test(moved.out) && !moved.out.includes("$['moved']");
+      return ok || `code ${moved.code}: ${moved.out.slice(-300)}`;
     }],
     ["STO-070.03: a failing harness fails the check", () => {
       const { host } = fakeHost({ run: (command) => (command !== "bash" ? 1 : 0) });

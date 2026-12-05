@@ -1194,6 +1194,17 @@ let _System = (function() {
 let Spec = (function() {
   let $module = {};
 
+  $module.__default = class __default {
+    constructor () {
+      this._tname = "Spec._default";
+    }
+    _parentTraits() {
+      return [];
+    }
+    static AsEntry(e) {
+      return Spec.Entry.create_Entry((e).dtor_id, (e).dtor_docContext, (e).dtor_target, _dafny.Seq.of(), true);
+    };
+  };
 
   $module.Option = class Option {
     constructor(tag) {
@@ -1806,6 +1817,53 @@ let Spec = (function() {
       return class {
         static get Default() {
           return Failure.Default();
+        }
+      };
+    }
+  }
+
+  $module.CardEntry = class CardEntry {
+    constructor(tag) {
+      this.$tag = tag;
+    }
+    static create_CardEntry(id, docContext, target, min, max) {
+      let $dt = new CardEntry(0);
+      $dt.id = id;
+      $dt.docContext = docContext;
+      $dt.target = target;
+      $dt.min = min;
+      $dt.max = max;
+      return $dt;
+    }
+    get is_CardEntry() { return this.$tag === 0; }
+    get dtor_id() { return this.id; }
+    get dtor_docContext() { return this.docContext; }
+    get dtor_target() { return this.target; }
+    get dtor_min() { return this.min; }
+    get dtor_max() { return this.max; }
+    toString() {
+      if (this.$tag === 0) {
+        return "Spec.CardEntry.CardEntry" + "(" + _dafny.toString(this.id) + ", " + _dafny.toString(this.docContext) + ", " + _dafny.toString(this.target) + ", " + _dafny.toString(this.min) + ", " + _dafny.toString(this.max) + ")";
+      } else  {
+        return "<unexpected>";
+      }
+    }
+    equals(other) {
+      if (this === other) {
+        return true;
+      } else if (this.$tag === 0) {
+        return other.$tag === 0 && _dafny.areEqual(this.id, other.id) && _dafny.areEqual(this.docContext, other.docContext) && _dafny.areEqual(this.target, other.target) && _dafny.areEqual(this.min, other.min) && _dafny.areEqual(this.max, other.max);
+      } else  {
+        return false; // unexpected
+      }
+    }
+    static Default() {
+      return Spec.CardEntry.create_CardEntry(Spec.Option.Default(), _dafny.Seq.of(), _dafny.Seq.of(), Spec.Option.Default(), Spec.Option.Default());
+    }
+    static Rtd() {
+      return class {
+        static get Default() {
+          return CardEntry.Default();
         }
       };
     }
@@ -2979,6 +3037,65 @@ let Impl = (function() {
         return Spec.Option.create_None();
       }
     };
+    static OutOfBoundsI(e, count) {
+      return ((((e).dtor_min).is_Some) && ((count).isLessThan(((e).dtor_min).dtor_v))) || ((((e).dtor_max).is_Some) && ((((e).dtor_max).dtor_v).isLessThan(count)));
+    };
+    static CardEntryFailuresI(e, doc, idx) {
+      let out = _dafny.Seq.of();
+      let _0_cs;
+      let _out0;
+      _out0 = Impl.__default.ContextNodesI(Spec.__default.AsEntry(e), doc, idx);
+      _0_cs = _out0;
+      let _1_b;
+      let _nw0 = new Data.Buf();
+      _nw0.__ctor(Spec.Failure.create_Failure(Spec.Option.create_None(), _dafny.Seq.of()));
+      _1_b = _nw0;
+      let _2_i;
+      _2_i = _dafny.ZERO;
+      while ((_2_i).isLessThan(new BigNumber((_0_cs).length))) {
+        let _3_t;
+        let _out1;
+        _out1 = Impl.__default.TargetsOfI(Spec.__default.AsEntry(e), (_0_cs)[_2_i]);
+        _3_t = _out1;
+        if (Impl.__default.OutOfBoundsI(e, new BigNumber((_3_t).length))) {
+          (_1_b).Push(Spec.Failure.create_Failure((e).dtor_id, ((_0_cs)[_2_i]).dtor_path));
+        }
+        _2_i = (_2_i).plus(_dafny.ONE);
+      }
+      let _out2;
+      _out2 = (_1_b).ToSeq();
+      out = _out2;
+      return out;
+    }
+    static CheckHasCardinality(es, doc) {
+      let out = _dafny.Seq.of();
+      let _0_mapped;
+      _0_mapped = _dafny.Seq.Create(new BigNumber((es).length), ((_1_es) => function (_2_i) {
+        return Spec.__default.AsEntry((_1_es)[_2_i]);
+      })(es));
+      let _3_idx;
+      let _out0;
+      _out0 = Impl.__default.BuildQIndexI(_0_mapped, doc);
+      _3_idx = _out0;
+      let _4_ob;
+      let _nw0 = new Data.Buf();
+      _nw0.__ctor(Spec.Failure.create_Failure(Spec.Option.create_None(), _dafny.Seq.of()));
+      _4_ob = _nw0;
+      let _5_i;
+      _5_i = _dafny.ZERO;
+      while ((_5_i).isLessThan(new BigNumber((es).length))) {
+        let _6_f;
+        let _out1;
+        _out1 = Impl.__default.CardEntryFailuresI((es)[_5_i], doc, _3_idx);
+        _6_f = _out1;
+        (_4_ob).AppendSeq(_6_f);
+        _5_i = (_5_i).plus(_dafny.ONE);
+      }
+      let _out2;
+      _out2 = (_4_ob).ToSeq();
+      out = _out2;
+      return out;
+    }
     static get dummy() {
       return Spec.Node.create_Node(_dafny.Seq.of(), Spec.Json.create_JNull());
     };
@@ -3537,6 +3654,29 @@ let Parser = (function() {
         }
       }
     };
+    static BuildCardEntry(id, docContext, target, min, max) {
+      let _source0 = Parser.__default.ParseAll(docContext);
+      {
+        if (_source0.is_Err) {
+          let _0_m = (_source0).msg;
+          return Parser.Result.create_Err(_0_m);
+        }
+      }
+      {
+        let _1_dc = (_source0).value;
+        let _source1 = Parser.__default.ParseAll(target);
+        {
+          if (_source1.is_Err) {
+            let _2_m = (_source1).msg;
+            return Parser.Result.create_Err(_2_m);
+          }
+        }
+        {
+          let _3_tg = (_source1).value;
+          return Parser.Result.create_Ok(Spec.CardEntry.create_CardEntry(id, _1_dc, _3_tg, min, max));
+        }
+      }
+    };
   };
 
   $module.Result = class Result {
@@ -3656,6 +3796,13 @@ let Api = (function() {
       let out = _dafny.Seq.of();
       let _out0;
       _out0 = Impl.__default.CheckAllowedValues(entries, doc);
+      out = _out0;
+      return out;
+    }
+    static CheckCardinality(entries, doc) {
+      let out = _dafny.Seq.of();
+      let _out0;
+      _out0 = Impl.__default.CheckHasCardinality(entries, doc);
       out = _out0;
       return out;
     }

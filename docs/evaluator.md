@@ -1,28 +1,40 @@
 # The verified constraint evaluator
 
-The spec artifact holds one evaluator for the `allowed-values` kind. It is the translation of a
-Dafny checker. Dafny proves that the checker gives the failures that the Dafny specification
-defines. A binding copies one directory of the archive and calls one function. The binding needs no
-Dafny.
+The spec artifact holds one evaluator for the `allowed-values` and `has-cardinality` kinds. It is
+the translation of a Dafny checker. Dafny proves that the checker gives the failures that the Dafny
+specification defines. A binding copies one directory of the archive and calls one function for each
+kind. The binding needs no Dafny.
 
 ## What the evaluator does
 
-The evaluator takes the `allowed-values` entries of `manifest/<release>/constraints.json` and one
-JSON document. It gives the failures of the document for those entries, as the requirements of the
-`constraint-validation` capability define them. It does not check the other kinds. It does not check
+The evaluator takes the entries of `manifest/<release>/constraints.json` and one JSON document. It
+checks the entries of these kinds:
+
+1. `allowed-values`, with the function `Api.Check`.
+2. `has-cardinality`, with the function `Api.CheckCardinality`.
+
+It gives the failures of the document for those entries, as the requirements of the
+`constraint-validation` capability define them. A binding calls the two functions on the same
+document and joins the two lists of failures. The two kinds do not interact, so the order of the
+calls does not change the failures. The evaluator does not check the other kinds. It does not check
 an element. A binding checks those with its own code.
 
 ## The API
 
-The function is `Api.Check`. Its Dafny signature is:
+The functions are `Api.Check` and `Api.CheckCardinality`. Their Dafny signatures are:
 
 ```dafny
 method Check(entries: seq<Spec.Entry>, doc: Spec.Json) returns (out: seq<Spec.Failure>)
   ensures out == Spec.Failures(entries, doc)
+
+method CheckCardinality(entries: seq<Spec.CardEntry>, doc: Spec.Json) returns (out: seq<Spec.Failure>)
+  ensures out == Spec.CardFailures(entries, doc)
 ```
 
-The `ensures` line is the theorem that Dafny proves. For each list of entries and each document,
-`Check` returns exactly the failures of `Spec.Failures`.
+Each `ensures` line is a theorem that Dafny proves. For each list of entries and each document,
+`Check` returns exactly the failures of `Spec.Failures`, and `CheckCardinality` returns exactly the
+failures of `Spec.CardFailures`. A `has-cardinality` entry fails at its context node when the number
+of its target nodes is below `min-occurs` or above `max-occurs`.
 
 The values are Dafny datatypes:
 
@@ -32,12 +44,20 @@ The values are Dafny datatypes:
 2. `Spec.Entry` is the value that `Parser.BuildEntry(id, docContext, target, values, allowOther)`
    returns. `id` is a `Spec.Option` of a string. The three lists hold the query texts and the
    allowed values of one manifest entry. The call returns `Ok(entry)` or `Err(message)`.
-3. `Spec.Failure` has an `id` (a `Spec.Option` of the identifier of the entry) and a `location`.
+3. `Spec.CardEntry` is the value that
+   `Parser.BuildCardEntry(id, docContext, target, min, max)` returns. `id` and the two lists are as
+   for `Parser.BuildEntry`. `min` and `max` are the bounds `min-occurs` and `max-occurs` of the
+   manifest entry. Each bound is a `Spec.Option` of a `nat`. A bound that the manifest entry omits
+   is `Option.None`, and then the bound does not apply. The host builds the `nat` in the way of its
+   language: in JavaScript `_dafny.ZERO.plus(n)`, in Python an `int`, and in Go
+   `_dafny.IntOfInt64(n)`. The call returns `Ok(entry)` or `Err(message)`.
+4. `Spec.Failure` has an `id` (a `Spec.Option` of the identifier of the entry) and a `location`.
    The `location` is the list of steps from the root. A step is `SKey(k)` for a member name or
    `SIdx(i)` for an array index.
-4. A Dafny string is a list of Unicode scalar values. The generation uses `--unicode-char=true`.
+5. A Dafny string is a list of Unicode scalar values. The generation uses `--unicode-char=true`.
 
-The binding builds the entries once, from the manifest, and then calls `Check` for each document.
+The binding builds the entries of both kinds once, from the manifest, and then calls `Check` and
+`CheckCardinality` for each document.
 
 ## Layout and path of each language
 
@@ -81,12 +101,14 @@ that this table gives. A copy changes no file.
 
 ## Examples
 
-Each example reads a manifest file and a document file. It prints the identifier and the location of
-each failure. The location is the list of steps joined with `/`. A binding that reports the RFC 9535
-Normalized Path of a location writes that conversion itself.
+Each example reads a manifest file and a document file. It builds the entries of both kinds, and it
+calls `Check` and `CheckCardinality`. It prints the identifier and the location of each failure.
+The location is the list of steps joined with `/`. A binding that reports the RFC 9535 Normalized
+Path of a location writes that conversion itself.
 
 The commands run in the root of a scratch project. `$STORE` is a checkout of the contract store.
 The document `corpus/1.2.3/documents/invalid/nested-control-part-name.json` gives two failures.
+The end of this section gives the output for this document and for two other documents.
 
 ### JavaScript
 
@@ -112,19 +134,30 @@ const toJson = (v) => {
   return Spec.Json.create_JObj(seq(Object.entries(v).map(([k, x]) => member(k, x))));
 };
 const text = (s) => s.toVerbatimString(false);
+// A bound is an Option<nat>. The manifest omits a bound that does not apply.
+const bound = (n) =>
+  n === undefined ? Spec.Option.create_None() : Spec.Option.create_Some(_dafny.ZERO.plus(n));
 
 const [manifestFile, documentFile] = process.argv.slice(2);
 const entries = [];
+const cardEntries = [];
 for (const e of JSON.parse(fs.readFileSync(manifestFile, "utf8")).entries) {
-  if (e.kind !== "allowed-values") continue;
+  if (e.kind !== "allowed-values" && e.kind !== "has-cardinality") continue;
   const id = e.id === null ? Spec.Option.create_None() : Spec.Option.create_Some(str(e.id));
-  const r = Parser.__default.BuildEntry(id, seq(e.context.document.map(str)),
-    seq(e.target.map(str)), seq(e.values.map(str)), e["allow-other"]);
+  const context = seq(e.context.document.map(str));
+  const target = seq(e.target.map(str));
+  const r = e.kind === "allowed-values"
+    ? Parser.__default.BuildEntry(id, context, target, seq(e.values.map(str)), e["allow-other"])
+    : Parser.__default.BuildCardEntry(id, context, target, bound(e["min-occurs"]), bound(e["max-occurs"]));
   if (!r.is_Ok) throw new Error(text(r.dtor_msg));
-  entries.push(r.dtor_value);
+  (e.kind === "allowed-values" ? entries : cardEntries).push(r.dtor_value);
 }
 const document = toJson(JSON.parse(fs.readFileSync(documentFile, "utf8")));
-for (const f of Api.__default.Check(seq(entries), document)) {
+const failures = [
+  ...Api.__default.Check(seq(entries), document),
+  ...Api.__default.CheckCardinality(seq(cardEntries), document),
+];
+for (const f of failures) {
   const id = f.dtor_id.is_Some ? text(f.dtor_id.dtor_v) : "<no id>";
   const steps = [...f.dtor_location].map((s) => (s.is_SKey ? text(s.dtor_k) : s.dtor_i.toString()));
   console.log(id, steps.join("/"));
@@ -174,23 +207,35 @@ def to_json(v):
     return Spec.Json_JObj(seq(Spec.Member_Member(string(k), to_json(x)) for k, x in v.items()))
 
 
+def bound(n):
+    # A bound is an Option<nat>. The manifest omits a bound that does not apply.
+    return Spec.Option_None() if n is None else Spec.Option_Some(n)
+
+
 manifest_file, document_file = sys.argv[1:3]
 entries = []
+card_entries = []
 with open(manifest_file, encoding="utf-8") as f:
     manifest = json.load(f)
 for e in manifest["entries"]:
-    if e["kind"] != "allowed-values":
+    if e["kind"] not in ("allowed-values", "has-cardinality"):
         continue
     id_ = Spec.Option_None() if e["id"] is None else Spec.Option_Some(string(e["id"]))
-    r = Parser.default__.BuildEntry(
-        id_, seq(map(string, e["context"]["document"])), seq(map(string, e["target"])),
-        seq(map(string, e["values"])), e["allow-other"])
+    context = seq(map(string, e["context"]["document"]))
+    target = seq(map(string, e["target"]))
+    if e["kind"] == "allowed-values":
+        r = Parser.default__.BuildEntry(id_, context, target, seq(map(string, e["values"])), e["allow-other"])
+    else:
+        r = Parser.default__.BuildCardEntry(
+            id_, context, target, bound(e.get("min-occurs")), bound(e.get("max-occurs")))
     if not r.is_Ok:
         raise RuntimeError("".join(r.msg))
-    entries.append(r.value)
+    (entries if e["kind"] == "allowed-values" else card_entries).append(r.value)
 with open(document_file, encoding="utf-8") as f:
     document = to_json(json.load(f))
-for failure in Api.default__.Check(seq(entries), document):
+failures = [*Api.default__.Check(seq(entries), document),
+            *Api.default__.CheckCardinality(seq(card_entries), document)]
+for failure in failures:
     steps = ["".join(s.k) if s.is_SKey else str(s.i) for s in failure.location]
     print("".join(failure.id_.v) if failure.id_.is_Some else "<no id>", "/".join(steps))
 ```
@@ -270,6 +315,14 @@ func toJSON(v interface{}) Spec.Json {
 	return Spec.Companion_Json_.Create_JObj_(_dafny.SeqOf(members...))
 }
 
+// bound builds the Option<nat> of a bound. The manifest omits a bound that does not apply.
+func bound(n *int64) Spec.Option {
+	if n == nil {
+		return Spec.Companion_Option_.Create_None_()
+	}
+	return Spec.Companion_Option_.Create_Some_(_dafny.IntOfInt64(*n))
+}
+
 func read(file string, into interface{}) {
 	f, err := os.Open(file)
 	if err != nil {
@@ -294,45 +347,62 @@ func main() {
 			Target     []string `json:"target"`
 			Values     []string `json:"values"`
 			AllowOther bool     `json:"allow-other"`
+			MinOccurs  *int64   `json:"min-occurs"`
+			MaxOccurs  *int64   `json:"max-occurs"`
 		} `json:"entries"`
 	}
 	read(os.Args[1], &manifest)
-	var entries []interface{}
+	var entries, cardEntries []interface{}
 	for _, e := range manifest.Entries {
-		if e.Kind != "allowed-values" {
+		if e.Kind != "allowed-values" && e.Kind != "has-cardinality" {
 			continue
 		}
 		id := Spec.Companion_Option_.Create_None_()
 		if e.ID != nil {
 			id = Spec.Companion_Option_.Create_Some_(str(*e.ID))
 		}
-		r := Parser.Companion_Default___.BuildEntry(
-			id, strs(e.Context.Document), strs(e.Target), strs(e.Values), e.AllowOther)
+		var r Parser.Result
+		if e.Kind == "allowed-values" {
+			r = Parser.Companion_Default___.BuildEntry(
+				id, strs(e.Context.Document), strs(e.Target), strs(e.Values), e.AllowOther)
+		} else {
+			r = Parser.Companion_Default___.BuildCardEntry(
+				id, strs(e.Context.Document), strs(e.Target), bound(e.MinOccurs), bound(e.MaxOccurs))
+		}
 		if r.Is_Err() {
 			panic(r.Dtor_msg().VerbatimString(false))
 		}
-		entries = append(entries, r.Dtor_value())
+		if e.Kind == "allowed-values" {
+			entries = append(entries, r.Dtor_value())
+		} else {
+			cardEntries = append(cardEntries, r.Dtor_value())
+		}
 	}
 	var document interface{}
 	read(os.Args[2], &document)
-	failures := Api.Companion_Default___.Check(_dafny.SeqOf(entries...), toJSON(document))
-	for i := uint32(0); i < failures.Cardinality(); i++ {
-		f := failures.Select(i).(Spec.Failure)
-		id := "<no id>"
-		if f.Dtor_id().Is_Some() {
-			id = f.Dtor_id().Dtor_v().(_dafny.Sequence).VerbatimString(false)
-		}
-		var steps []string
-		location := f.Dtor_location()
-		for j := uint32(0); j < location.Cardinality(); j++ {
-			seg := location.Select(j).(Spec.Seg)
-			if seg.Is_SKey() {
-				steps = append(steps, seg.Dtor_k().VerbatimString(false))
-			} else {
-				steps = append(steps, seg.Dtor_i().String())
+	doc := toJSON(document)
+	for _, failures := range []_dafny.Sequence{
+		Api.Companion_Default___.Check(_dafny.SeqOf(entries...), doc),
+		Api.Companion_Default___.CheckCardinality(_dafny.SeqOf(cardEntries...), doc),
+	} {
+		for i := uint32(0); i < failures.Cardinality(); i++ {
+			f := failures.Select(i).(Spec.Failure)
+			id := "<no id>"
+			if f.Dtor_id().Is_Some() {
+				id = f.Dtor_id().Dtor_v().(_dafny.Sequence).VerbatimString(false)
 			}
+			var steps []string
+			location := f.Dtor_location()
+			for j := uint32(0); j < location.Cardinality(); j++ {
+				seg := location.Select(j).(Spec.Seg)
+				if seg.Is_SKey() {
+					steps = append(steps, seg.Dtor_k().VerbatimString(false))
+				} else {
+					steps = append(steps, seg.Dtor_i().String())
+				}
+			}
+			fmt.Println(id, strings.Join(steps, "/"))
 		}
-		fmt.Println(id, strings.Join(steps, "/"))
 	}
 }
 ```
@@ -344,17 +414,37 @@ go vet ./... && go run ./cmd/check $STORE/manifest/1.2.3/constraints.json \
   $STORE/corpus/1.2.3/documents/invalid/nested-control-part-name.json
 ```
 
-Each example prints these two lines:
+Each example prints the same lines for a document. Each run uses the manifest
+`$STORE/manifest/1.2.3/constraints.json`. The path of a document is below
+`$STORE/corpus/1.2.3/documents/invalid/`.
+
+1. `nested-control-part-name.json` gives two `allowed-values` failures:
 
 ```text
 oscal-control-part-name catalog/groups/0/controls/0/controls/0/parts/1/name
 oscal-control-statement-part-name catalog/groups/0/controls/0/controls/0/parts/1/name
 ```
 
+2. `constraints/oscal-activity-type-cardinality.json` gives the failure of an entry that has a
+   minimum and no maximum. The activity has no `method` prop:
+
+```text
+oscal-activity-type-cardinality assessment-plan/local-definitions/activities/0
+```
+
+3. `constraints/oscal-assessment-objective-cardinality.json` gives the failure of an entry that has
+   a maximum, and the failures of two other entries for the same context node:
+
+```text
+oscal-assessment-objective-cardinality assessment-plan/local-definitions/objectives-and-methods/0
+oscal-assessment-method-cardinality assessment-plan/local-definitions/objectives-and-methods/0
+oscal-assessment-objects-cardinality assessment-plan/local-definitions/objectives-and-methods/0
+```
+
 ## What the proof does not cover
 
-Dafny proves that `Api.Check` gives the failures of `Spec.Failures`. The proof does not cover these
-parts:
+Dafny proves that `Api.Check` gives the failures of `Spec.Failures`, and that `Api.CheckCardinality`
+gives the failures of `Spec.CardFailures`. The proof does not cover these parts:
 
 1. The adapters of the binding. The adapter converts the JSON type of the binding to `Spec.Json`
    and reads the failures back. A host JSON parser can lose a number lexeme, reorder members or

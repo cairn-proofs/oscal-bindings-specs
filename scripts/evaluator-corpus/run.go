@@ -6,9 +6,9 @@
 //	MANIFEST  manifest/<release>/constraints.json
 //	WORK      a JSON list of { id, input }, where input is the path of a JSON document
 //
-// For each work item it prints one JSON line, { id, failures: [{ id, location }], ms }, where ms is the time of
-// `Api.Check` alone, in milliseconds. The location is an RFC 9535
-// Normalized Path. A failure of an entry without an identifier has the identifier "<null-id>".
+// For each work item it prints one JSON line, { id, failures: [{ id, location }], ms }. The failures are those of
+// `Api.Check` and `Api.CheckCardinality`, in one list. ms is the time of both calls together, in milliseconds.
+// The location is an RFC 9535 Normalized Path. A failure of an entry without an identifier has the identifier "<null-id>".
 package main
 
 import (
@@ -34,6 +34,14 @@ func strs(list []string) _dafny.Sequence {
 		items[i] = str(s)
 	}
 	return _dafny.SeqOf(items...)
+}
+
+// bound builds the Option<nat> of a bound. The manifest omits a bound that does not apply.
+func bound(n *int64) spec.Option {
+	if n == nil {
+		return spec.Companion_Option_.Create_None_()
+	}
+	return spec.Companion_Option_.Create_Some_(_dafny.IntOfInt64(*n))
 }
 
 func fromStr(seq _dafny.Sequence) string { return _dafny.SequenceVerbatimString(seq, false) }
@@ -135,6 +143,8 @@ type entryJSON struct {
 	Target     []string                    `json:"target"`
 	Values     []string                    `json:"values"`
 	AllowOther bool                        `json:"allow-other"`
+	MinOccurs  *int64                      `json:"min-occurs"`
+	MaxOccurs  *int64                      `json:"max-occurs"`
 }
 
 type failure struct {
@@ -158,24 +168,34 @@ func main() {
 	var work []struct{ ID, Input string }
 	read(os.Args[2], &work)
 
-	var entries []interface{}
+	var entries, cardEntries []interface{}
 	for _, e := range manifest.Entries {
-		if e.Kind != "allowed-values" {
+		if e.Kind != "allowed-values" && e.Kind != "has-cardinality" {
 			continue
 		}
 		id := spec.Companion_Option_.Create_None_()
 		if e.ID != nil {
 			id = spec.Companion_Option_.Create_Some_(str(*e.ID))
 		}
-		r := parser.Companion_Default___.BuildEntry(id, strs(e.Context.Document), strs(e.Target), strs(e.Values), e.AllowOther)
+		var r parser.Result
+		if e.Kind == "allowed-values" {
+			r = parser.Companion_Default___.BuildEntry(id, strs(e.Context.Document), strs(e.Target), strs(e.Values), e.AllowOther)
+		} else {
+			r = parser.Companion_Default___.BuildCardEntry(id, strs(e.Context.Document), strs(e.Target), bound(e.MinOccurs), bound(e.MaxOccurs))
+		}
 		ok, isOk := r.Get_().(parser.Result_Ok)
 		if !isOk {
 			fmt.Fprintf(os.Stderr, "entry: %s\n", fromStr(r.Get_().(parser.Result_Err).Msg))
 			os.Exit(1)
 		}
-		entries = append(entries, ok.Value)
+		if e.Kind == "allowed-values" {
+			entries = append(entries, ok.Value)
+		} else {
+			cardEntries = append(cardEntries, ok.Value)
+		}
 	}
 	entrySeq := _dafny.SeqOf(entries...)
+	cardSeq := _dafny.SeqOf(cardEntries...)
 
 	out := json.NewEncoder(os.Stdout)
 	for _, w := range work {
@@ -198,19 +218,21 @@ func main() {
 		}
 		res := result{ID: w.ID, Failures: []failure{}}
 		start := time.Now()
-		fails := api.Companion_Default___.Check(entrySeq, doc)
+		fails := []_dafny.Sequence{api.Companion_Default___.Check(entrySeq, doc), api.Companion_Default___.CheckCardinality(cardSeq, doc)}
 		res.Ms = float64(time.Since(start)) / float64(time.Millisecond)
-		for it := _dafny.Iterate(fails); ; {
-			f, ok := it()
-			if !ok {
-				break
+		for _, list := range fails {
+			for it := _dafny.Iterate(list); ; {
+				f, ok := it()
+				if !ok {
+					break
+				}
+				fl := f.(spec.Failure)
+				id := "<null-id>"
+				if o := fl.Dtor_id(); o.Is_Some() {
+					id = fromStr(o.Dtor_v().(_dafny.Sequence))
+				}
+				res.Failures = append(res.Failures, failure{ID: id, Location: normalizedPath(fl.Dtor_location())})
 			}
-			fl := f.(spec.Failure)
-			id := "<null-id>"
-			if o := fl.Dtor_id(); o.Is_Some() {
-				id = fromStr(o.Dtor_v().(_dafny.Sequence))
-			}
-			res.Failures = append(res.Failures, failure{ID: id, Location: normalizedPath(fl.Dtor_location())})
 		}
 		if err := out.Encode(res); err != nil {
 			fmt.Fprintln(os.Stderr, err)

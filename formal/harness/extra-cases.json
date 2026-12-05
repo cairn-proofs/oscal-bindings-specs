@@ -403,5 +403,301 @@
     "note": "a root that is not a document: no context node",
     "document": {},
     "expected": []
+  },
+  {
+    "id": "card-count-at-bound",
+    "note": "CNS-011: a count that equals a bound is not a failure. objective: 1 of max 1. method and objects: 1 of min 1 and max 1. activity: 1 of min 1",
+    "document": {
+      "assessment-plan": {
+        "uuid": "00000000-0000-4000-8000-000000000001",
+        "metadata": {
+          "title": "x",
+          "last-modified": "2024-01-02T03:04:05Z",
+          "version": "x",
+          "oscal-version": "1.2.3"
+        },
+        "import-ssp": {
+          "href": "https://example.com/x"
+        },
+        "reviewed-controls": {
+          "control-selections": [
+            {
+              "include-all": {}
+            }
+          ]
+        },
+        "local-definitions": {
+          "objectives-and-methods": [
+            {
+              "control-id": "c1",
+              "parts": [
+                {
+                  "name": "objective"
+                },
+                {
+                  "name": "assessment",
+                  "props": [
+                    {
+                      "ns": "http://csrc.nist.gov/ns/rmf",
+                      "name": "method",
+                      "value": "EXAMINE"
+                    }
+                  ],
+                  "parts": [
+                    {
+                      "name": "objects"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "activities": [
+            {
+              "uuid": "00000000-0000-4000-8000-000000000002",
+              "description": "x",
+              "props": [
+                {
+                  "name": "method",
+                  "value": "EXAMINE"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "expected": []
+  },
+  {
+    "id": "card-count-above-maximum",
+    "note": "CNS-011: a count above the maximum fails at the context node, and the minimum is met. Context node 0 has 2 method props (max 1). Context node 1 has 2 objective parts (max 1)",
+    "document": {
+      "assessment-plan": {
+        "uuid": "00000000-0000-4000-8000-000000000001",
+        "metadata": {
+          "title": "x",
+          "last-modified": "2024-01-02T03:04:05Z",
+          "version": "x",
+          "oscal-version": "1.2.3"
+        },
+        "import-ssp": {
+          "href": "https://example.com/x"
+        },
+        "reviewed-controls": {
+          "control-selections": [
+            {
+              "include-all": {}
+            }
+          ]
+        },
+        "local-definitions": {
+          "objectives-and-methods": [
+            {
+              "control-id": "c1",
+              "parts": [
+                {
+                  "name": "objective"
+                },
+                {
+                  "name": "assessment",
+                  "props": [
+                    {
+                      "ns": "http://csrc.nist.gov/ns/rmf",
+                      "name": "method",
+                      "value": "EXAMINE"
+                    },
+                    {
+                      "ns": "http://csrc.nist.gov/ns/rmf",
+                      "name": "method",
+                      "value": "EXAMINE"
+                    }
+                  ],
+                  "parts": [
+                    {
+                      "name": "objects"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "control-id": "c2",
+              "parts": [
+                {
+                  "name": "objective"
+                },
+                {
+                  "name": "objective"
+                },
+                {
+                  "name": "assessment",
+                  "props": [
+                    {
+                      "ns": "http://csrc.nist.gov/ns/rmf",
+                      "name": "method",
+                      "value": "EXAMINE"
+                    }
+                  ],
+                  "parts": [
+                    {
+                      "name": "objects"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "expected": [
+      {
+        "id": "oscal-assessment-method-cardinality",
+        "location": "$['assessment-plan']['local-definitions']['objectives-and-methods'][0]"
+      },
+      {
+        "id": "oscal-assessment-objective-cardinality",
+        "location": "$['assessment-plan']['local-definitions']['objectives-and-methods'][1]"
+      }
+    ]
+  },
+  {
+    "id": "card-zero-below-minimum",
+    "note": "CNS-011: a count of 0 with a minimum of 1 fails at the context node, also when the node has other members. Activity 0 has a prop of another namespace (not a method) and a remarks member. Activity 1 has one method",
+    "document": {
+      "assessment-plan": {
+        "uuid": "00000000-0000-4000-8000-000000000001",
+        "metadata": {
+          "title": "x",
+          "last-modified": "2024-01-02T03:04:05Z",
+          "version": "x",
+          "oscal-version": "1.2.3"
+        },
+        "import-ssp": {
+          "href": "https://example.com/x"
+        },
+        "reviewed-controls": {
+          "control-selections": [
+            {
+              "include-all": {}
+            }
+          ]
+        },
+        "local-definitions": {
+          "activities": [
+            {
+              "uuid": "00000000-0000-4000-8000-000000000002",
+              "description": "x",
+              "props": [
+                {
+                  "ns": "http://example.com/ns",
+                  "name": "other",
+                  "value": "x"
+                }
+              ],
+              "remarks": "x"
+            },
+            {
+              "uuid": "00000000-0000-4000-8000-000000000003",
+              "description": "x",
+              "props": [
+                {
+                  "name": "method",
+                  "value": "EXAMINE"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "expected": [
+      {
+        "id": "oscal-activity-type-cardinality",
+        "location": "$['assessment-plan']['local-definitions']['activities'][0]"
+      }
+    ]
+  },
+  {
+    "id": "card-target-queries-union",
+    "note": "CNS-011: the count of an entry with 4 target queries (min 1) covers the nodes of all of them. Locations 0 to 3 have the nodes of one query each, location 4 has the nodes of all four, location 5 has none (the only failure)",
+    "document": {
+      "assessment-plan": {
+        "uuid": "00000000-0000-4000-8000-000000000001",
+        "metadata": {
+          "title": "x",
+          "last-modified": "2024-01-02T03:04:05Z",
+          "version": "x",
+          "oscal-version": "1.2.3",
+          "locations": [
+            {
+              "uuid": "00000000-0000-4000-8000-000000000002",
+              "title": "t"
+            },
+            {
+              "uuid": "00000000-0000-4000-8000-000000000003",
+              "address": {
+                "addr-lines": [
+                  "x"
+                ]
+              }
+            },
+            {
+              "uuid": "00000000-0000-4000-8000-000000000004",
+              "email-addresses": [
+                "a@example.com"
+              ]
+            },
+            {
+              "uuid": "00000000-0000-4000-8000-000000000005",
+              "telephone-numbers": [
+                {
+                  "number": "1"
+                }
+              ]
+            },
+            {
+              "uuid": "00000000-0000-4000-8000-000000000006",
+              "title": "t",
+              "address": {
+                "addr-lines": [
+                  "x"
+                ]
+              },
+              "email-addresses": [
+                "a@example.com",
+                "b@example.com"
+              ],
+              "telephone-numbers": [
+                {
+                  "number": "1"
+                }
+              ]
+            },
+            {
+              "uuid": "00000000-0000-4000-8000-000000000007",
+              "remarks": "x"
+            }
+          ]
+        },
+        "import-ssp": {
+          "href": "https://example.com/x"
+        },
+        "reviewed-controls": {
+          "control-selections": [
+            {
+              "include-all": {}
+            }
+          ]
+        }
+      }
+    },
+    "expected": [
+      {
+        "id": "oscal-metadata-location-title-address-email-address-telephone-cardinality",
+        "location": "$['assessment-plan']['metadata']['locations'][5]"
+      }
+    ]
   }
 ]
