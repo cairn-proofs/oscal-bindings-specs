@@ -1484,6 +1484,18 @@ each JSON `round-trip` case. They SHALL fail when:
   second, and the checker gives it at the first
 - **THEN** the contract store checks fail and name the case
 
+#### Scenario: STO-070.06 An index failure at the first node with a key
+
+- **WHEN** two target nodes have the same key, a case expects an `index` failure at the second,
+  and the checker gives it at the first
+- **THEN** the contract store checks fail and name the case
+
+#### Scenario: STO-070.07 An index-has-key failure that the checker does not give
+
+- **WHEN** a case expects an `index-has-key` failure for a key that is not in the index, and the
+  checker gives no failure for that entry
+- **THEN** the contract store checks fail and name the case
+
 ### Requirement: STO-072 The spec artifact holds the verified constraint evaluator for each language
 
 The spec artifact SHALL hold `evaluator/<language>/` for each of `javascript`, `python` and `go`. A
@@ -1571,6 +1583,18 @@ any failure for a valid document. They MUST fail when a runner skips an input.
 
 - **WHEN** two target nodes have the same key, a case expects an `is-unique` failure at the
   second, and an evaluator gives it at the first
+- **THEN** the contract store checks fail and name the case and the language
+
+#### Scenario: STO-074.06 An evaluator that gives an index failure at the first node with a key
+
+- **WHEN** two target nodes have the same key, a case expects an `index` failure at the second,
+  and an evaluator gives it at the first
+- **THEN** the contract store checks fail and name the case and the language
+
+#### Scenario: STO-074.07 An evaluator that omits an index-has-key failure
+
+- **WHEN** a case expects an `index-has-key` failure for a key that is not in the index, and an
+  evaluator gives no failure for that entry
 - **THEN** the contract store checks fail and name the case and the language
 
 ### Requirement: STO-075 Each shipped evaluator checks a large document within a time limit

@@ -2,9 +2,9 @@
  * Checks that each shipped evaluator gives the expected failures of the corpus (STO-074). The set of inputs is:
  *
  * 1. Each `parse` case of the corpus that has a JSON document and `expected-constraints`. The expected failures are the
- *    ones of the `allowed-values`, `has-cardinality` and `is-unique` entries of the manifest, as identifier and
- *    location. The programs call `Api.Check`, `Api.CheckCardinality` and `Api.CheckIsUnique` and print the failures
- *    of the three in one list.
+ *    ones of the `allowed-values`, `has-cardinality`, `is-unique`, `index` and `index-has-key` entries of the manifest,
+ *    as identifier and location. The programs call `Api.Check`, `Api.CheckCardinality`, `Api.CheckIsUnique` and
+ *    `Api.CheckIndexes` and print the failures of the four in one list.
  * 2. Each JSON document of `documents/valid/` that no case of item 1 uses. It must give no failure.
  *
  * A test program of each language runs the evaluator on the set and prints the failures of each input as identifier and
@@ -41,7 +41,7 @@ export interface Input {
 export interface Answer {
   id: string;
   failures: Array<{ id: string; location: string }>;
-  /** The time of `Api.Check`, `Api.CheckCardinality` and `Api.CheckIsUnique` together, in milliseconds. The programs print it. */
+  /** The time of `Api.Check`, `Api.CheckCardinality`, `Api.CheckIsUnique` and `Api.CheckIndexes` together, in milliseconds. The programs print it. */
   ms?: number;
 }
 
@@ -60,7 +60,7 @@ interface Case {
 /** The set of inputs of STO-074. */
 export function inputSet(corpus = CORPUS, manifestFile = MANIFEST): Input[] {
   const manifest = JSON.parse(fs.readFileSync(manifestFile, "utf8")) as { entries: Array<{ id: string | null; kind: string }> };
-  const kinds = ["allowed-values", "has-cardinality", "is-unique"];
+  const kinds = ["allowed-values", "has-cardinality", "is-unique", "index", "index-has-key"];
   const ids = new Set(manifest.entries.filter((e) => kinds.includes(e.kind) && e.id !== null).map((e) => e.id));
   const cases = (JSON.parse(fs.readFileSync(path.join(corpus, "cases.json"), "utf8")) as { cases: Case[] }).cases;
   const inputs: Input[] = [];
@@ -250,6 +250,29 @@ function selfTest(): number {
         exact(all).map((a) => (a.id === target.id ? { ...a, failures: a.failures.map((f) => (at(`${f.id}\t${f.location}`) ? { ...f, location: f.location.replace(/\[1\]$/, "[0]") } : f)) } : a));
       const out = checkLanguage("go", inputs, first);
       return (out.length === 1 && out[0].startsWith(`go: ${target.id}: `) && out[0].includes("][0]")) || text(out);
+    }],
+    ["STO-074.06: an evaluator that gives an index failure at the first node with a key fails and names the case", () => {
+      // The case has two parts with one identifier, in the members `groups` and `controls`. The member `groups` comes first in
+      // the document, and `controls` comes first by code point, so the failure is at the part in `groups`.
+      const target = inputs.find((i) => i.id === "parse/index-parts-in-two-members");
+      if (target === undefined) return "the case parse/index-parts-in-two-members is not in the set";
+      const first: LanguageRunner = (all) =>
+        exact(all).map((a) => (a.id === target.id ? { ...a, failures: a.failures.map((f) => ({ ...f, location: f.location.replace("['groups'][0]", "['controls'][0]") })) } : a));
+      const out = checkLanguage("python", inputs, first);
+      return (out.length === 1 && out[0].startsWith(`python: ${target.id}: `) && out[0].includes("['controls'][0]")) || text(out);
+    }],
+    ["STO-074.07: an evaluator that omits an index-has-key failure fails and names the case", () => {
+      const manifest = JSON.parse(fs.readFileSync(MANIFEST, "utf8")) as { entries: Array<{ id: string | null; kind: string }> };
+      const idsOf = (kind: string) => new Set(manifest.entries.filter((e) => e.kind === kind && e.id !== null).map((e) => e.id));
+      const indexIds = idsOf("index");
+      // An entry of `index-has-key` whose identifier no `index` entry has: dropping it cannot hide in the failures of an `index` entry.
+      const hasKeyIds = new Set([...idsOf("index-has-key")].filter((i) => !indexIds.has(i)));
+      const target = inputs.find((i) => i.expected.some((p) => hasKeyIds.has(p.split("\t")[0])));
+      if (target === undefined) return "no case expects the failure of an index-has-key entry";
+      const dropped: LanguageRunner = (all) =>
+        exact(all).map((a) => (a.id === target.id ? { ...a, failures: a.failures.filter((f) => !hasKeyIds.has(f.id)) } : a));
+      const out = checkLanguage("javascript", inputs, dropped);
+      return (out.length === 1 && out[0].startsWith(`javascript: ${target.id}: `)) || text(out);
     }],
     ["STO-074.02: an evaluator that gives the expected failures reports no failure", () => {
       const out = checkLanguage("python", inputs, exact);

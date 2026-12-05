@@ -1,21 +1,24 @@
 /*
  * ===========================================================================================================
- * Formal specification of the `allowed-values`, `has-cardinality` and `is-unique` constraint kinds of the OSCAL manifest
+ * Formal specification of the `allowed-values`, `has-cardinality`, `is-unique`, `index` and `index-has-key`
+ * constraint kinds of the OSCAL manifest
  * ===========================================================================================================
  *
  * WHAT THIS FILE IS
  *
  * This file states, in a precise language, which failures a document gives for the `allowed-values`,
- * `has-cardinality` and `is-unique` entries of `manifest/<release>/constraints.json`. It is the same rule that
+ * `has-cardinality`, `is-unique`, `index` and `index-has-key` entries of
+ * `manifest/<release>/constraints.json`. It is the same rule that
  * the prose of `openspec/specs/constraint-validation/spec.md` states (CNS-006, CNS-007, CNS-008, CNS-011,
- * CNS-012, CNS-013, CNS-017, CNS-024, CNS-025, CNS-026), with the query language of RFC 9535 (JSONPath).
+ * CNS-012, CNS-013, CNS-014, CNS-015, CNS-017, CNS-024, CNS-025, CNS-026), with the query language of RFC 9535 (JSONPath).
  *
- * The file computes nothing at run time, except `AsEntry` (section 9), and `UniqAsEntry` and `KeyFieldAsEntry`
- * (section 10). It only defines things, and states the lemmas that `PathLess` is a strict total order (section
- * 10). `Impl.dfy` holds a program that computes the failures, and Dafny proves
- * that the program gives exactly the failures that this file defines (see `Api.Check`, `Api.CheckCardinality`
- * and `Api.CheckIsUnique` in `Api.dfy`). `SpecProps.dfy` proves the properties that the prose requires of this
- * definition.
+ * The file computes nothing at run time, except `AsEntry` (section 9), `UniqAsEntry` and `KeyFieldAsEntry`
+ * (section 10), and `IndexAsEntry` and `HasKeyAsEntry` (section 11). It only defines things, and states the
+ * lemmas that `PathLess` is a strict total order (section 10). `Impl.dfy` holds a program that computes the
+ * failures, and Dafny proves
+ * that the program gives exactly the failures that this file defines (see `Api.Check`, `Api.CheckCardinality`,
+ * `Api.CheckIsUnique` and `Api.CheckIndexes` in `Api.dfy`). `SpecProps.dfy` proves the properties that the
+ * prose requires of this definition.
  *
  * HOW TO READ DAFNY (the few constructs this file uses)
  *
@@ -63,12 +66,19 @@
  *                                           The key of a target node, the order of locations, when a target
  *                                           node fails an `is-unique` entry, and the final answer
  *                                           `UniqFailures`.
+ *  11. Index and index-has-key (CNS-014, CNS-015, CNS-017, CNS-024, CNS-026).
+ *                                           The index of a name, when a member fails an `index` entry, when a
+ *                                           target node fails an `index-has-key` entry, and the final answer
+ *                                           `IndexFailures`.
  *
  * WHAT IS LEFT OUT
  *
- * Only the part of RFC 9535 that the manifest's `allowed-values`, `has-cardinality` and `is-unique` entries use is defined: one
- * selector per segment; selectors `['k']`, `[*]`, `[n]` and `[?filter]`; filters with `!`, `||`, `&&`, `@['k']`
- * and `==`. There are no functions (such as `match()`), no slices, no negative indexes and no `<`. REPORT.md
+ * Only the part of RFC 9535 that the manifest's `allowed-values`, `has-cardinality`, `is-unique`, `index` and
+ * `index-has-key` entries use is defined: one
+ * selector per segment; selectors `['k']`, `[*]`, `[n]` and `[?filter]`; filters with `!`, `||`, `&&`, `@['k']`,
+ * `==`, the existence test `@['k'][*]`, and `match(@['k'], 'lit(.|\n|\r)*')`, which means "the member `k` is a
+ * string that starts with `lit`". There is no other form of `match()`, and there are no functions, no slices,
+ * no negative indexes and no `<`. REPORT.md
  * lists the rest of the limits.
  */
 module Spec {
@@ -122,12 +132,24 @@ module Spec {
   // `name` of the node that the filter is testing".
   datatype Operand = OLit(s: string) | ORel(name: string)
 
+  // The test of a leaf `LExists(name, form)`:
+  //   Present      @['name']                          true when the tested node has that member
+  //   StartsWith   match(@['name'], 'lit(.|\n|\r)*')  true when the member is a string that starts with `lit`
+  //   HasItem      @['name'][*]                       true when the member is an array with one item or more,
+  //                                                   or an object with one member or more (RFC 9535: `[*]`
+  //                                                   selects the items of an array and the member values of
+  //                                                   an object)
+  //
+  // The tests are values of `Form`, not constructors of `LogExpr`, so that `LogExpr` keeps its five constructors.
+  // A sixth or seventh constructor made unrelated proofs in Impl.dfy time out (formal/REPORT.md, section 12).
+  datatype Form = Present | StartsWith(lit: string) | HasItem
+
   // A filter expression, the part inside `[? ... ]`.
   datatype LogExpr =
     | LOr(l: LogExpr, r: LogExpr)           // l || r
     | LAnd(l: LogExpr, r: LogExpr)          // l && r
     | LNot(e: LogExpr)                      // !e
-    | LExists(name: string)                 // @['name']  : true when the tested node has that member
+    | LExists(name: string, form: Form)     // a test of the member `name` (see `Form`)
     | LEq(a: Operand, b: Operand)           // a == b
 
   // A selector picks nodes from one node (RFC 9535, section 2.3):
@@ -258,6 +280,15 @@ module Spec {
     case _ => false
   }
 
+  // Whether the value of a member (None when the node has no such member) passes the test `form`. Opaque, so that
+  // the solver does not unfold it in proofs about queries.
+  ghost predicate {:opaque} MemberTest(v: Option<Json>, form: Form) {
+    match form
+    case Present => v.Some?
+    case StartsWith(lit) => v.Some? && v.v.JStr? && lit <= v.v.s
+    case HasItem => v.Some? && ((v.v.JArr? && |v.v.items| > 0) || (v.v.JObj? && |v.v.members| > 0))
+  }
+
   // Whether a filter expression is true for the node `cur`.
   //
   // Example: for `!@['ns'] || @['ns'] == 'http://csrc.nist.gov/ns/oscal'`, a node passes when it has no
@@ -267,7 +298,7 @@ module Spec {
     case LOr(l, r) => EvalLog(l, cur) || EvalLog(r, cur)
     case LAnd(l, r) => EvalLog(l, cur) && EvalLog(r, cur)
     case LNot(x) => !EvalLog(x, cur)
-    case LExists(k) => Lookup(cur.val, k).Some?
+    case LExists(k, f) => MemberTest(Lookup(cur.val, k), f)
     case LEq(a, b) => CmpEq(OperandValue(a, cur), OperandValue(b, cur))
   }
 
@@ -278,7 +309,7 @@ module Spec {
   }
 
   // The nodes that one selector picks from one node.
-  ghost function ApplySel(s: Selector, n: Node): seq<Node> {
+  ghost function {:opaque} ApplySel(s: Selector, n: Node): seq<Node> {
     match s
     case SelName(k) =>                               // ['k']: the member k, if there is one
       (match Lookup(n.val, k) case Some(v) => [Node(n.path + [SKey(k)], v)] case None => [])
@@ -618,7 +649,7 @@ module Spec {
   // The keys of a target node (CNS-012): the combinations of the values of its key fields, and a key whose values
   // are all null is no key. Two keys are equal when they are equal as lists of values, so strings compare
   // character for character.
-  ghost function KeysOf(kfs: seq<KeyField>, t: Node): seq<Key> { RealKeys(KeyCombos(kfs, t, |kfs|)) }
+  ghost function {:opaque} KeysOf(kfs: seq<KeyField>, t: Node): seq<Key> { RealKeys(KeyCombos(kfs, t, |kfs|)) }
 
   // The order of locations (CNS-026). Two names compare by code point, and a name that is a prefix of another
   // name comes first. (A `char` is a Unicode code point, so `<` on two characters compares code points.)
@@ -815,4 +846,233 @@ module Spec {
   // are three separate lists.
   // ---------------------------------------------------------------------------------------------------------
   ghost function UniqFailures(es: seq<UniqEntry>, doc: Json): seq<Failure> { UniqFailuresUpTo(es, doc, |es|) }
+
+  // =========================================================================================================
+  // 11. INDEX AND INDEX-HAS-KEY (CNS-014, CNS-015, CNS-017, CNS-024, CNS-026)
+  // =========================================================================================================
+  //
+  // An `index` entry adds keys to an index with a name. The index of a name holds one member for each target
+  // node of the `index` entries with that name, over the whole document, and the member holds the keys of the
+  // node (CNS-014). An `index-has-key` entry reads the index of its name: each key of its target nodes that the
+  // index does not hold gives one failure (CNS-015). The two kinds therefore share one answer,
+  // `IndexFailures`.
+  //
+  // Example: the entry `oscal-index-metadata-party-uuid` has the name `metadata-party-uuid`, the context query
+  // `$..['metadata']`, the target query `$[0]['party-uuids'][*]` and the key field `$[0]['uuid']`. Each
+  // responsible party adds the `uuid` of its party to the index. An `index-has-key` entry with that name fails
+  // for each `party-uuids` value that names no party.
+
+  // One `index` entry of the manifest, with only the fields that decide failures: `id`, `docContext` and
+  // `target` are as in `Entry`, `name` is its index name, `keyFields` are its key fields, and `partial` says
+  // whether the index has parts in another document (CNS-014). The `partial` flag does not change the failures
+  // of the entry itself.
+  datatype IndexEntry = IndexEntry(id: Option<string>, name: string, docContext: seq<Query>,
+                                   target: seq<Query>, keyFields: seq<KeyField>, partial: bool)
+
+  // One `index-has-key` entry. It has no `partial` flag: the flag of the index decides (CNS-014, CNS-015).
+  datatype HasKeyEntry = HasKeyEntry(id: Option<string>, name: string, docContext: seq<Query>,
+                                     target: seq<Query>, keyFields: seq<KeyField>)
+
+  // The `Entry` values that give the queries of the two entry types to `ContextNodes` and `TargetsOf`, as
+  // `UniqAsEntry` does. They are functions that a program runs.
+  function IndexAsEntry(e: IndexEntry): Entry {
+    Entry(e.id, e.docContext, e.target, [], true)
+  }
+  function HasKeyAsEntry(e: HasKeyEntry): Entry {
+    Entry(e.id, e.docContext, e.target, [], true)
+  }
+
+  // One member of the index of a name: the position in `ixs` of the entry that selected the target node, the
+  // node, and the keys that the key fields of that entry give for it. A member without a key is not in the index.
+  datatype IndexMember = IndexMember(entry: nat, node: Node, keys: seq<Key>)
+
+  // One target node of an `index-has-key` entry, and one key of it.
+  datatype KeyAt = KeyAt(node: Node, key: Key)
+
+  // The locations of a list of members.
+  ghost function MemberPaths(ms: seq<IndexMember>): set<Path> { set m | m in ms :: m.node.path }
+
+  // The target nodes of one `index` entry: the target nodes of each context node, in order. Two context nodes
+  // can select one target node, so a location can occur more than once (CNS-024 removes the repeats below).
+  ghost function IndexEntryNodes(e: IndexEntry, doc: Json): seq<Node> {
+    TargetsOfAll(IndexAsEntry(e), ContextNodes(IndexAsEntry(e), doc))
+  }
+
+  // Add the nodes of one entry to the members of an index. A node whose location is already a member keeps
+  // the first selection: its keys and its entry. (CNS-024). A node without a key stays as a member here, so
+  // that a later entry cannot select its location again, but `IndexOf` leaves it out of the index.
+  ghost function AddIndexNodes(k: nat, e: IndexEntry, ns: seq<Node>, ms: seq<IndexMember>): seq<IndexMember>
+    decreases |ns|
+  {
+    if |ns| == 0 then ms
+    else
+      var ms' := AddIndexNodes(k, e, ns[..|ns| - 1], ms);
+      var t := ns[|ns| - 1];
+      if t.path in MemberPaths(ms') then ms' else ms' + [IndexMember(k, t, KeysOf(e.keyFields, t))]
+  }
+
+  // The members that the first k entries of `ixs` give to the index of the name `n`, in manifest order.
+  ghost function IndexMembersUpTo(ixs: seq<IndexEntry>, n: string, doc: Json, k: nat): seq<IndexMember>
+    requires k <= |ixs| decreases k
+  {
+    if k == 0 then []
+    else
+      var ms := IndexMembersUpTo(ixs, n, doc, k - 1);
+      if ixs[k - 1].name == n then AddIndexNodes(k - 1, ixs[k - 1], IndexEntryNodes(ixs[k - 1], doc), ms) else ms
+  }
+
+  // The members of the index of the name `n`, before the members without a key leave it.
+  ghost function IndexMembers(ixs: seq<IndexEntry>, n: string, doc: Json): seq<IndexMember> {
+    IndexMembersUpTo(ixs, n, doc, |ixs|)
+  }
+
+  // The members with at least one key, in order. A member without a key is not in the index (CNS-014).
+  ghost function KeyedMembers(ms: seq<IndexMember>): seq<IndexMember> decreases |ms| {
+    if |ms| == 0 then []
+    else KeyedMembers(ms[..|ms| - 1]) + (if |ms[|ms| - 1].keys| == 0 then [] else [ms[|ms| - 1]])
+  }
+
+  // The index of the name `n` (CNS-014): the members with keys, in the order of the entries, then of the
+  // context nodes, then of the target nodes.
+  ghost function IndexOf(ixs: seq<IndexEntry>, n: string, doc: Json): seq<IndexMember> {
+    KeyedMembers(IndexMembers(ixs, n, doc))
+  }
+
+  // Whether two members have a key in common.
+  ghost predicate MemberSharesKey(u: IndexMember, m: IndexMember) {
+    exists k :: k in u.keys && k in m.keys
+  }
+
+  // Whether a member fails: a member before it in the order of locations (CNS-026) has one of its keys
+  // (CNS-014). The members of an index take the place of the target nodes of one context node in CNS-013.
+  ghost predicate IndexMemberFails(ms: seq<IndexMember>, m: IndexMember) {
+    exists u :: u in ms && PathLess(u.node.path, m.node.path) && MemberSharesKey(u, m)
+  }
+
+  // The members of a list that fail, in order.
+  ghost function FailingMembers(ms: seq<IndexMember>, ns: seq<IndexMember>): seq<IndexMember> decreases |ns| {
+    if |ns| == 0 then []
+    else FailingMembers(ms, ns[..|ns| - 1]) +
+         (if IndexMemberFails(ms, ns[|ns| - 1]) then [ns[|ns| - 1]] else [])
+  }
+
+  // The members of an entry, in the order of the index. The failures of `ixs` go by entry, so this picks the
+  // members of one entry out of the index of its name.
+  ghost function MembersOfEntry(ms: seq<IndexMember>, k: nat): seq<IndexMember> decreases |ms| {
+    if |ms| == 0 then []
+    else MembersOfEntry(ms[..|ms| - 1], k) + (if ms[|ms| - 1].entry == k then [ms[|ms| - 1]] else [])
+  }
+
+  // All failures of one `index` entry: one failure for each of its members that fails, with the `id` of the
+  // entry. The order is the order of the members of the entry.
+  ghost function IndexEntryFailures(ixs: seq<IndexEntry>, k: nat, doc: Json): seq<Failure> requires k < |ixs| {
+    var e := ixs[k];
+    var ms := IndexOf(ixs, e.name, doc);
+    MemberFailuresAt(e.id, FailingMembers(ms, MembersOfEntry(ms, k)))
+  }
+
+  // One failure of the entry `id` for each member of a list; in order.
+  ghost function MemberFailuresAt(id: Option<string>, ms: seq<IndexMember>): seq<Failure> decreases |ms| {
+    if |ms| == 0 then []
+    else MemberFailuresAt(id, ms[..|ms| - 1]) + [Failure(id, ms[|ms| - 1].node.path)]
+  }
+
+  // The failures of the first k `index` entries: entry 0's failures, then entry 1's, and so on.
+  ghost function IndexFailuresUpTo(ixs: seq<IndexEntry>, doc: Json, k: nat): seq<Failure>
+    requires k <= |ixs| decreases k
+  {
+    if k == 0 then [] else IndexFailuresUpTo(ixs, doc, k - 1) + IndexEntryFailures(ixs, k - 1, doc)
+  }
+
+  // The keys of a list of members, in order.
+  ghost function KeysOfMembers(ms: seq<IndexMember>): seq<Key> decreases |ms| {
+    if |ms| == 0 then [] else KeysOfMembers(ms[..|ms| - 1]) + ms[|ms| - 1].keys
+  }
+
+  // The keys of the index of a name: the keys of its members (CNS-014).
+  ghost function KeysOfIndex(ixs: seq<IndexEntry>, n: string, doc: Json): seq<Key> {
+    KeysOfMembers(IndexOf(ixs, n, doc))
+  }
+
+  // Whether the index of a name is partial: an `index` entry with that name states it (CNS-014). The flag of
+  // an `index-has-key` entry does not decide this.
+  ghost predicate IndexPartial(ixs: seq<IndexEntry>, n: string) {
+    exists e :: e in ixs && e.name == n && e.partial
+  }
+
+  // One pair for each key of a target node, in the order of the keys.
+  ghost function KeyAtsOf(t: Node, ks: seq<Key>): seq<KeyAt> decreases |ks| {
+    if |ks| == 0 then [] else KeyAtsOf(t, ks[..|ks| - 1]) + [KeyAt(t, ks[|ks| - 1])]
+  }
+
+  // The pairs of each target node of a list, in order.
+  ghost function KeyAtsOfTargets(h: HasKeyEntry, ts: seq<Node>): seq<KeyAt> decreases |ts| {
+    if |ts| == 0 then []
+    else KeyAtsOfTargets(h, ts[..|ts| - 1]) + KeyAtsOf(ts[|ts| - 1], KeysOf(h.keyFields, ts[|ts| - 1]))
+  }
+
+  // The pairs of each context node, in order.
+  ghost function HasKeyPairsOfContexts(h: HasKeyEntry, cs: seq<Node>): seq<KeyAt> decreases |cs| {
+    if |cs| == 0 then []
+    else HasKeyPairsOfContexts(h, cs[..|cs| - 1]) +
+         KeyAtsOfTargets(h, TargetsOf(HasKeyAsEntry(h), cs[|cs| - 1]))
+  }
+
+  // The pairs of an `index-has-key` entry, in the order of the context nodes, then the target nodes, then the
+  // keys.
+  ghost function HasKeyPairs(h: HasKeyEntry, doc: Json): seq<KeyAt> {
+    HasKeyPairsOfContexts(h, ContextNodes(HasKeyAsEntry(h), doc))
+  }
+
+  // The pairs (location, key) of a list of pairs.
+  ghost function KeyAtPairs(ps: seq<KeyAt>): set<(Path, Key)> { set p | p in ps :: (p.node.path, p.key) }
+
+  // The pairs with repeats removed: for each location and key, the first pair is kept (CNS-017). A target node
+  // of two context nodes, or a key that the node gives twice, gives one failure.
+  ghost function DedupKeyAts(ps: seq<KeyAt>): seq<KeyAt> decreases |ps| {
+    if |ps| == 0 then []
+    else
+      var d := DedupKeyAts(ps[..|ps| - 1]);
+      if (ps[|ps| - 1].node.path, ps[|ps| - 1].key) in KeyAtPairs(d) then d else d + [ps[|ps| - 1]]
+  }
+
+  // The pairs whose key is not in a list of keys, in order.
+  ghost function MissingKeyAts(keys: seq<Key>, ps: seq<KeyAt>): seq<KeyAt> decreases |ps| {
+    if |ps| == 0 then []
+    else MissingKeyAts(keys, ps[..|ps| - 1]) + (if ps[|ps| - 1].key in keys then [] else [ps[|ps| - 1]])
+  }
+
+  // One failure of the entry `id` for each pair of a list; in order.
+  ghost function KeyAtFailures(id: Option<string>, ps: seq<KeyAt>): seq<Failure> decreases |ps| {
+    if |ps| == 0 then []
+    else KeyAtFailures(id, ps[..|ps| - 1]) + [Failure(id, ps[|ps| - 1].node.path)]
+  }
+
+  // All failures of one `index-has-key` entry. An entry whose index is partial gives no failure (CNS-015).
+  // Otherwise each key of a target node that the index does not hold gives one failure at the target node.
+  ghost function HasKeyEntryFailures(ixs: seq<IndexEntry>, h: HasKeyEntry, doc: Json): seq<Failure> {
+    if IndexPartial(ixs, h.name) then []
+    else
+      var ps := DedupKeyAts(HasKeyPairs(h, doc));
+      KeyAtFailures(h.id, MissingKeyAts(KeysOfIndex(ixs, h.name, doc), ps))
+  }
+
+  // The failures of the first k `index-has-key` entries: entry 0's failures, then entry 1's, and so on.
+  ghost function HasKeyFailuresUpTo(ixs: seq<IndexEntry>, hks: seq<HasKeyEntry>, doc: Json, k: nat)
+    : seq<Failure> requires k <= |hks| decreases k
+  {
+    if k == 0 then []
+    else HasKeyFailuresUpTo(ixs, hks, doc, k - 1) + HasKeyEntryFailures(ixs, hks[k - 1], doc)
+  }
+
+  // ---------------------------------------------------------------------------------------------------------
+  // THE ANSWER. All failures of the `index` entries `ixs`, then all failures of the `index-has-key` entries
+  // `hks`. The failures of `ixs` are in the order of the entries, then of the members of each entry. The
+  // failures of `hks` are in the order of the entries, then of the context nodes, the target nodes and the
+  // keys. This is the value that `Api.CheckIndexes` is proved to return. The three other kinds do not
+  // interact with these two, so their failures are separate lists.
+  // ---------------------------------------------------------------------------------------------------------
+  ghost function IndexFailures(ixs: seq<IndexEntry>, hks: seq<HasKeyEntry>, doc: Json): seq<Failure> {
+    IndexFailuresUpTo(ixs, doc, |ixs|) + HasKeyFailuresUpTo(ixs, hks, doc, |hks|)
+  }
 }

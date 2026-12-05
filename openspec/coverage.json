@@ -6649,6 +6649,26 @@
     },
     {
       "capability": "contract-store",
+      "id": "STO-070.06",
+      "self-test": [
+        {
+          "script": "scripts/formal-check.ts",
+          "test": "STO-070.06: an index failure at the first node with a key fails the harness and names the case"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-070.07",
+      "self-test": [
+        {
+          "script": "scripts/formal-check.ts",
+          "test": "STO-070.07: an index-has-key failure that the checker does not give fails the harness and names the case"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
       "id": "STO-072.01",
       "self-test": [
         {
@@ -6792,6 +6812,26 @@
         {
           "script": "scripts/check-evaluator-corpus.ts",
           "test": "STO-074.05: an evaluator that gives an is-unique failure at the first node with a key fails and names the case"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-074.06",
+      "self-test": [
+        {
+          "script": "scripts/check-evaluator-corpus.ts",
+          "test": "STO-074.06: an evaluator that gives an index failure at the first node with a key fails and names the case"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-074.07",
+      "self-test": [
+        {
+          "script": "scripts/check-evaluator-corpus.ts",
+          "test": "STO-074.07: an evaluator that omits an index-has-key failure fails and names the case"
         }
       ]
     },

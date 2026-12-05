@@ -25,6 +25,14 @@ class default__:
     def KeyFieldAsEntry(kf):
         return Entry_Entry(Option_None(), _dafny.SeqWithoutIsStrInference([]), (kf).target, _dafny.SeqWithoutIsStrInference([]), True)
 
+    @staticmethod
+    def IndexAsEntry(e):
+        return Entry_Entry((e).id_, (e).docContext, (e).target, _dafny.SeqWithoutIsStrInference([]), True)
+
+    @staticmethod
+    def HasKeyAsEntry(e):
+        return Entry_Entry((e).id_, (e).docContext, (e).target, _dafny.SeqWithoutIsStrInference([]), True)
+
 
 class Option:
     @classmethod
@@ -228,10 +236,51 @@ class Operand_ORel(Operand, NamedTuple('ORel', [('name', Any)])):
         return super().__hash__()
 
 
+class Form:
+    @classmethod
+    def default(cls, ):
+        return lambda: Form_Present()
+    def __ne__(self, __o: object) -> bool:
+        return not self.__eq__(__o)
+    @property
+    def is_Present(self) -> bool:
+        return isinstance(self, Form_Present)
+    @property
+    def is_StartsWith(self) -> bool:
+        return isinstance(self, Form_StartsWith)
+    @property
+    def is_HasItem(self) -> bool:
+        return isinstance(self, Form_HasItem)
+
+class Form_Present(Form, NamedTuple('Present', [])):
+    def __dafnystr__(self) -> str:
+        return f'Spec.Form.Present'
+    def __eq__(self, __o: object) -> bool:
+        return isinstance(__o, Form_Present)
+    def __hash__(self) -> int:
+        return super().__hash__()
+
+class Form_StartsWith(Form, NamedTuple('StartsWith', [('lit', Any)])):
+    def __dafnystr__(self) -> str:
+        return f'Spec.Form.StartsWith({self.lit.VerbatimString(True)})'
+    def __eq__(self, __o: object) -> bool:
+        return isinstance(__o, Form_StartsWith) and self.lit == __o.lit
+    def __hash__(self) -> int:
+        return super().__hash__()
+
+class Form_HasItem(Form, NamedTuple('HasItem', [])):
+    def __dafnystr__(self) -> str:
+        return f'Spec.Form.HasItem'
+    def __eq__(self, __o: object) -> bool:
+        return isinstance(__o, Form_HasItem)
+    def __hash__(self) -> int:
+        return super().__hash__()
+
+
 class LogExpr:
     @classmethod
     def default(cls, ):
-        return lambda: LogExpr_LExists(_dafny.SeqWithoutIsStrInference(map(_dafny.CodePoint, "")))
+        return lambda: LogExpr_LExists(_dafny.SeqWithoutIsStrInference(map(_dafny.CodePoint, "")), Form.default()())
     def __ne__(self, __o: object) -> bool:
         return not self.__eq__(__o)
     @property
@@ -274,11 +323,11 @@ class LogExpr_LNot(LogExpr, NamedTuple('LNot', [('e', Any)])):
     def __hash__(self) -> int:
         return super().__hash__()
 
-class LogExpr_LExists(LogExpr, NamedTuple('LExists', [('name', Any)])):
+class LogExpr_LExists(LogExpr, NamedTuple('LExists', [('name', Any), ('form', Any)])):
     def __dafnystr__(self) -> str:
-        return f'Spec.LogExpr.LExists({self.name.VerbatimString(True)})'
+        return f'Spec.LogExpr.LExists({self.name.VerbatimString(True)}, {_dafny.string_of(self.form)})'
     def __eq__(self, __o: object) -> bool:
-        return isinstance(__o, LogExpr_LExists) and self.name == __o.name
+        return isinstance(__o, LogExpr_LExists) and self.name == __o.name and self.form == __o.form
     def __hash__(self) -> int:
         return super().__hash__()
 
@@ -464,6 +513,82 @@ class UniqEntry_UniqEntry(UniqEntry, NamedTuple('UniqEntry', [('id_', Any), ('do
         return f'Spec.UniqEntry.UniqEntry({_dafny.string_of(self.id_)}, {_dafny.string_of(self.docContext)}, {_dafny.string_of(self.target)}, {_dafny.string_of(self.keyFields)})'
     def __eq__(self, __o: object) -> bool:
         return isinstance(__o, UniqEntry_UniqEntry) and self.id_ == __o.id_ and self.docContext == __o.docContext and self.target == __o.target and self.keyFields == __o.keyFields
+    def __hash__(self) -> int:
+        return super().__hash__()
+
+
+class IndexEntry:
+    @classmethod
+    def default(cls, ):
+        return lambda: IndexEntry_IndexEntry(Option.default()(), _dafny.SeqWithoutIsStrInference(map(_dafny.CodePoint, "")), _dafny.Seq({}), _dafny.Seq({}), _dafny.Seq({}), False)
+    def __ne__(self, __o: object) -> bool:
+        return not self.__eq__(__o)
+    @property
+    def is_IndexEntry(self) -> bool:
+        return isinstance(self, IndexEntry_IndexEntry)
+
+class IndexEntry_IndexEntry(IndexEntry, NamedTuple('IndexEntry', [('id_', Any), ('name', Any), ('docContext', Any), ('target', Any), ('keyFields', Any), ('partial', Any)])):
+    def __dafnystr__(self) -> str:
+        return f'Spec.IndexEntry.IndexEntry({_dafny.string_of(self.id_)}, {self.name.VerbatimString(True)}, {_dafny.string_of(self.docContext)}, {_dafny.string_of(self.target)}, {_dafny.string_of(self.keyFields)}, {_dafny.string_of(self.partial)})'
+    def __eq__(self, __o: object) -> bool:
+        return isinstance(__o, IndexEntry_IndexEntry) and self.id_ == __o.id_ and self.name == __o.name and self.docContext == __o.docContext and self.target == __o.target and self.keyFields == __o.keyFields and self.partial == __o.partial
+    def __hash__(self) -> int:
+        return super().__hash__()
+
+
+class HasKeyEntry:
+    @classmethod
+    def default(cls, ):
+        return lambda: HasKeyEntry_HasKeyEntry(Option.default()(), _dafny.SeqWithoutIsStrInference(map(_dafny.CodePoint, "")), _dafny.Seq({}), _dafny.Seq({}), _dafny.Seq({}))
+    def __ne__(self, __o: object) -> bool:
+        return not self.__eq__(__o)
+    @property
+    def is_HasKeyEntry(self) -> bool:
+        return isinstance(self, HasKeyEntry_HasKeyEntry)
+
+class HasKeyEntry_HasKeyEntry(HasKeyEntry, NamedTuple('HasKeyEntry', [('id_', Any), ('name', Any), ('docContext', Any), ('target', Any), ('keyFields', Any)])):
+    def __dafnystr__(self) -> str:
+        return f'Spec.HasKeyEntry.HasKeyEntry({_dafny.string_of(self.id_)}, {self.name.VerbatimString(True)}, {_dafny.string_of(self.docContext)}, {_dafny.string_of(self.target)}, {_dafny.string_of(self.keyFields)})'
+    def __eq__(self, __o: object) -> bool:
+        return isinstance(__o, HasKeyEntry_HasKeyEntry) and self.id_ == __o.id_ and self.name == __o.name and self.docContext == __o.docContext and self.target == __o.target and self.keyFields == __o.keyFields
+    def __hash__(self) -> int:
+        return super().__hash__()
+
+
+class IndexMember:
+    @classmethod
+    def default(cls, ):
+        return lambda: IndexMember_IndexMember(int(0), Node.default()(), _dafny.Seq({}))
+    def __ne__(self, __o: object) -> bool:
+        return not self.__eq__(__o)
+    @property
+    def is_IndexMember(self) -> bool:
+        return isinstance(self, IndexMember_IndexMember)
+
+class IndexMember_IndexMember(IndexMember, NamedTuple('IndexMember', [('entry', Any), ('node', Any), ('keys', Any)])):
+    def __dafnystr__(self) -> str:
+        return f'Spec.IndexMember.IndexMember({_dafny.string_of(self.entry)}, {_dafny.string_of(self.node)}, {_dafny.string_of(self.keys)})'
+    def __eq__(self, __o: object) -> bool:
+        return isinstance(__o, IndexMember_IndexMember) and self.entry == __o.entry and self.node == __o.node and self.keys == __o.keys
+    def __hash__(self) -> int:
+        return super().__hash__()
+
+
+class KeyAt:
+    @classmethod
+    def default(cls, ):
+        return lambda: KeyAt_KeyAt(Node.default()(), _dafny.Seq({}))
+    def __ne__(self, __o: object) -> bool:
+        return not self.__eq__(__o)
+    @property
+    def is_KeyAt(self) -> bool:
+        return isinstance(self, KeyAt_KeyAt)
+
+class KeyAt_KeyAt(KeyAt, NamedTuple('KeyAt', [('node', Any), ('key', Any)])):
+    def __dafnystr__(self) -> str:
+        return f'Spec.KeyAt.KeyAt({_dafny.string_of(self.node)}, {_dafny.string_of(self.key)})'
+    def __eq__(self, __o: object) -> bool:
+        return isinstance(__o, KeyAt_KeyAt) and self.node == __o.node and self.key == __o.key
     def __hash__(self) -> int:
         return super().__hash__()
 

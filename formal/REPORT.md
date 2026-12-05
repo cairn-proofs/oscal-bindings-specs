@@ -1,4 +1,4 @@
-# Feasibility pilot: verified Dafny evaluator for the `allowed-values`, `has-cardinality` and `is-unique` kinds
+# Feasibility pilot: verified Dafny evaluator for the `allowed-values`, `has-cardinality`, `is-unique`, `index` and `index-has-key` kinds
 
 > **Update, after the linear-time rewrite (ship-verified-constraint-evaluator).** `Impl.dfy` was rewritten so that its time
 > grows with the size of the document. Section 9 gives the changes and the measured times. Sections 1 to 8 describe the
@@ -24,6 +24,12 @@
 > size, the proof effort, the verification time, the checks and the time of the shipped evaluators.
 > The key of [CNS-012] is defined once, so the `index` and `index-has-key` kinds can use it.
 > Sections 1 to 10 keep their numbers.
+
+> **Update, after the `index` and `index-has-key` kinds (add-index-kinds-to-verified-checker).** The
+> checker has a fourth entry point, `Api.CheckIndexes`, for the two kinds together. Section 12 gives
+> the design, the choices of the specification, the meaning of two filter tests that the parser
+> gives, the size, the proof effort, the verification time and the checks. Sections 1 to 11 keep
+> their numbers.
 Checks run on this report's claims:
 
 1. `build.sh` gives 89 verified and 6 verified, with 0 errors.
@@ -34,7 +40,8 @@ Checks run on this report's claims:
 Scope: CNS-006, CNS-007, CNS-008 and CNS-017 (restricted to `allowed-values`) were specified.
 CNS-021 was read only, to see which entries take part. Document mode only. Since the update above,
 CNS-011 and CNS-017 are also specified for `has-cardinality` (section 10). CNS-012, CNS-013, CNS-017
-and CNS-026 are also specified for `is-unique` (section 11).
+and CNS-026 are also specified for `is-unique` (section 11). CNS-014, CNS-015, CNS-017, CNS-024 and
+CNS-026 are also specified for `index` and `index-has-key` (section 12).
 
 ## Bottom line
 
@@ -54,9 +61,9 @@ All paths are relative to `formal/` (this directory was `pilot/` when the report
 | `dafny/Impl.dfy` | Compiled implementation and its proofs |
 | `dafny/Data.dfy` | Growable array and hash table that Impl.dfy uses (section 9) |
 | `dafny/Parser.dfy` | Query parser and entry builder. **Outside the claim.** |
-| `dafny/Api.dfy` | Entry points: `Api.Check`, `Api.CheckCardinality` and `Api.CheckIsUnique`, plus an empty `Main` |
+| `dafny/Api.dfy` | Entry points: `Api.Check`, `Api.CheckCardinality`, `Api.CheckIsUnique` and `Api.CheckIndexes`, plus an empty `Main` |
 | `harness/run.js`, `harness/run.py` | Harnesses |
-| `harness/extra-cases.json` | The 23 directed cases (13 of the pilot, 4 for `has-cardinality`, 6 for `is-unique`) |
+| `harness/extra-cases.json` | The 27 directed cases (13 of the pilot, 4 for `has-cardinality`, 6 for `is-unique`, 4 for `index` and `index-has-key`) |
 | `harness/xcheck-ts.ts` | Cross-check against the store's TS manifest evaluator |
 | `build.sh` | Verify everything, then translate to JS and Python |
 | `mutants.sh` | Mutation experiments (5.2) |
@@ -364,7 +371,8 @@ Usability verdict: fine as a conformance oracle in a test suite, not for product
 1. **The gap between prose and spec.**
    1. The theorem is `Api.Check(entries, doc) == Failures(entries, doc)`. For `has-cardinality`, it
       is `Api.CheckCardinality(entries, doc) == CardFailures(entries, doc)`. For `is-unique`, it is
-      `Api.CheckIsUnique(entries, doc) == UniqFailures(entries, doc)`.
+      `Api.CheckIsUnique(entries, doc) == UniqFailures(entries, doc)`. For `index` and `index-has-key`, it is
+      `Api.CheckIndexes(indexEntries, hasKeyEntries, doc) == IndexFailures(indexEntries, hasKeyEntries, doc)`.
    2. That `Failures` means what CNS-006, 007, 008 and 017 say rests on one reading of the prose (section 4), the
       corpus (5.1), the TS cross-check (5.3) and one spec lemma.
    3. The TS code and the spec were written by readers of the same prose, and they agree on every ambiguity TS decides,
@@ -378,11 +386,12 @@ Usability verdict: fine as a conformance oracle in a test suite, not for product
    6. Numbers are kept as their lexeme, so `1` and `1.0` are not equated.
    7. Deep equality of arrays and objects is not modeled and gives false.
    8. Items 6 and 7 are unreachable by `@['k'] == 'literal'`, but a later kind would need them.
-3. **The parser** (`Parser.dfy`, 228 lines at the pilot, 238 with `BuildCardEntry`).
+3. **The parser** (`Parser.dfy`, 228 lines at the pilot, 238 with `BuildCardEntry`, 316 with the `index` and `index-has-key` builders and the two filter tests of section 12.3).
    1. No postcondition relates a string to its AST. Dafny checked only termination and index safety.
    2. It is compiled to both languages from one source. It parses all 494 queries of the
       `allowed-values` entries, the 18 queries of the 7 `has-cardinality` entries, and the 151 queries of
-      the 47 `is-unique` entries and their key fields.
+      the 47 `is-unique` entries and their key fields, and the 62 queries of the 20 `index` entries and the
+      73 queries of the 22 `index-has-key` entries, with their key fields.
    3. A parser bug would make the theorem about the wrong query. Corpus agreement is evidence for it, not proof.
 4. **The adapters** (33 lines JS, 39 lines Python) and the host JSON parsers. Number lexemes are lost, JS reorders
    integer-like keys (order only), and duplicate keys keep the last member.
@@ -391,7 +400,7 @@ Usability verdict: fine as a conformance oracle in a test suite, not for product
    memory.
 6. **The verifier and harness.** Dafny 4.11.0 with Z3 4.12.1, and the harness logic itself (id restriction, multiset
    comparison).
-7. **Left out by choice:** the other four kinds (`index`, `index-has-key`, `matches` and `expect`), element mode, I-Regexp, YAML inputs, and `reportable` as an input.
+7. **Left out by choice:** the other two kinds (`matches` and `expect`), element mode, I-Regexp, YAML inputs, and `reportable` as an input.
 
 ## 8. Go/no-go for the other kinds
 
@@ -834,6 +843,240 @@ before the change.
    `Api.CheckCardinality` alone, on the document without the new props. The third call and the new
    props add about 1.7 s in JavaScript, 1.1 s in Python and 0.2 s in Go at 5 MB.
 
+## 12. The `index` and `index-has-key` kinds
+
+The change `add-index-kinds-to-verified-checker` adds the two kinds. `Data.dfy` did not change.
+The two kinds share one entry point, because an `index-has-key` entry reads the index that the
+`index` entries of its name define ([CNS-014], [CNS-015]).
+
+### 12.1 Design
+
+1. **One entry point.**
+   1. `Spec.IndexEntry(id, name, docContext, target, keyFields, partial)` and
+      `Spec.HasKeyEntry(id, name, docContext, target, keyFields)` are the entries. An `index-has-key`
+      entry has no `partial` flag, because the flag of the index decides.
+   2. `Spec.IndexFailures(ixs, hks, doc)` defines the failures of both kinds: the failures of the
+      `index` entries, then those of the `index-has-key` entries. `Api.CheckIndexes` returns them, and
+      its `ensures` line says `out == Spec.IndexFailures(ixs, hks, doc)`. `Parser.BuildIndexEntry` and
+      `Parser.BuildHasKeyEntry` build the entries.
+   3. **Rejected: two entry points.** `CheckIndexHasKey` would also take the `index` entries. It builds
+      each index two times, and a binding must give the `index` entries to both calls.
+2. **The index of a name is a list of members.**
+   1. A member holds the position in `ixs` of the entry that selected a target node, the node, and its
+      keys. The members of a name are the target nodes of each `index` entry with that name, in the
+      order of the entries, the context nodes and the target nodes. A node whose location is already a
+      member keeps the first selection ([CNS-024]). A member without a key is not in the index.
+   2. A member fails when an earlier member in the order of locations ([CNS-026]) has one of its
+      keys. A failure has the `id` of the entry of the member.
+   3. **The member holds a position, not the entry.** A member that holds the entry makes
+      `MembersOfEntry` compare two entries, each with its queries, for each member of the index. The
+      position is one number. This was a design choice for speed, and the report has no measurement of
+      the other design. The only difference in result is for two entries in `ixs` with the same
+      value: the first one takes the members.
+3. **An `index-has-key` target node fails once for each missing key.** A pair of a location and a key
+   gives at most one failure, also when two context nodes select the node or when the node gives the
+   key twice ([CNS-017]). An entry whose index is partial gives no failure.
+4. **Two filter tests.** The `index-has-key` entries need `match(@['href'], '#(.|\n|\r)*')` and
+   `@['party-uuids'][*]` as tests.
+   1. `Spec.Form` has the values `Present` (the test `@['name']`), `StartsWith(lit)` and `HasItem`.
+      The leaf `LExists(name, form)` of `LogExpr` holds one, and `Spec.MemberTest` gives the meaning.
+   2. **Rejected: two new constructors of `LogExpr`.** The first attempt added `LStartsWith` and
+      `LHasItem` to the recursive type. Each version of that change made the solver time out in
+      methods that do not evaluate filters (`ApplySelAllConcat`, `IndexWalk`, `AddNodeKeysI`,
+      `NodeFailsI`). A constructor with no use (`LDummy`) did the same, and an unused type did not.
+      A new value of the non-recursive `Form` leaves `LogExpr` with its five constructors.
+5. **The checker builds the index of a name once.** `Impl.ProcessNameI` builds the members of a name
+   and a hash table of the least location of each key, as the first pass of `is-unique` does. It then
+   gives the failures of each `index` entry and each `index-has-key` entry with that name from the
+   same table. A key is in the index when the table holds it. The time grows with the number of target
+   nodes and keys, not with its square. The table of locations for the members is sized from the
+   target nodes of all the `index` entries of the name.
+
+### 12.2 Choices that the specification makes and the prose does not
+
+No entry of release 1.2.3 reaches the first two choices. `SpecProps.dfy` proves them.
+
+1. **A target node of two `index` entries with the same name is in the index once.** Its keys come
+   from the first of these entries in the manifest, and its failure has the `id` of that entry
+   (`FirstEntryWins`).
+2. **A member with several keys that earlier members hold gives one failure.** The TypeScript
+   manifest evaluator gives one failure for each such key (`OneFailureForSeveralKeys`). In release
+   1.2.3, each key field of an `index` entry selects one value or none.
+
+The definition also follows two rules that the prose states and that the TypeScript manifest
+evaluator does not follow in the same way:
+
+1. **The partial flag of the index decides.** The index of a name is partial when an `index` entry of
+   that name states it, and an entry whose index is partial gives no failure ([CNS-014], [CNS-015]).
+   The manifest also gives each `index-has-key` entry its own flag, and the TypeScript manifest
+   evaluator reads that flag. The definition ignores it. In release 1.2.3 the two flags agree.
+2. **A key that a target node gives twice gives one failure.** [CNS-015] and [CNS-017] state it.
+   Valid documents of release 1.2.3 reach this rule, because a list of `party-uuids` can hold one
+   value twice. The directed case `index-party-uuid-given-twice` has two items with one value. The
+   entry of the action gives one failure at the responsible party, and the entry of the items gives
+   one failure at each of the two items.
+
+### 12.3 Trusted base: the meaning of two filter tests
+
+The parser is not proved. It gives `match(@['name'], 'lit(.|\n|\r)*')` the meaning "the member is a
+string that starts with `lit`", and it rejects each other use of `match()`. It gives
+`@['name'][*]` the meaning "the member is an array with one item or more, or an object with one
+member or more". RFC 9535 gives this result for the second form, because `[*]` selects the items of
+an array and the member values of an object.
+
+1. **No failure of release 1.2.3 can show a wrong meaning.** When a test is false, the key field of
+   its entry gives no key. A target node without a key gives no failure ([CNS-015]). The corpus shows
+   a test that is too strict only.
+2. **The harnesses check the parsed form.** `run.js` and `run.py` parse each query of the five kinds
+   with `match()` or with `@['party-uuids'][*]` as a test. Each query must hold exactly one test
+   other than `@['name']`, with no `!` above it: `StartsWith("#")` on `href`, or `HasItem` on
+   `party-uuids`. Release 1.2.3 has 4 and 3 such queries. A harness that finds another value exits
+   with 1 and names the entry and the query. The self-test "a parser that reads match() as the plain
+   test" in `scripts/formal-check.ts` shows it.
+3. **A later manifest with another pattern cannot pass silently.** The parser gives an error for
+   another pattern, and the harness fails when an entry does not parse.
+
+### 12.4 Size
+
+The lines are those of `formal/count-lines.py` (`count_plain`): blank lines and comment-only lines
+are dropped. Each number is the count of the file now minus the count of the file at the commit
+before the change.
+
+| File | Lines added |
+|---|---|
+| `Spec.dfy` | 133 |
+| `SpecProps.dfy` | 529 |
+| `Impl.dfy` | 761 |
+| `Parser.dfy` | 62 |
+| `Api.dfy` | 6 |
+| `Data.dfy` | 0 |
+| Total | 1491 |
+
+1. **Against the estimate of section 8:** the estimate was "the three key kinds about +300 to +400
+   Dafny lines", not measured. `is-unique` took 734 lines (section 11.3), and these two kinds take
+   1491. The three kinds take 2225 lines, which is 1825 lines above the top of that range (5.6
+   times the top).
+2. **Where the lines are:** 662 lines are the specification and its properties (`Spec.dfy` and
+   `SpecProps.dfy`), and 829 lines are the checker, the parser and the entry point. `SpecProps.dfy`
+   now has 372 lines of helper lemmas about the members of an index (they prove that an index entry
+   gives at most one failure for one location, [CNS-017]) and 157 lines for the scenarios that no
+   manifest entry reaches.
+3. **What `count-lines.py` prints,** before and after:
+
+| Class | Before | After |
+|---|---|---|
+| Spec, ghost functions and predicates | 185 | 262 |
+| Spec, datatypes | 30 | 37 |
+| `Impl.dfy`, code | 823 | 1160 |
+| `Impl.dfy`, contracts | 101 | 160 |
+| `Impl.dfy`, proof | 529 | 851 |
+| `SpecProps.dfy` | 241 | 770 |
+| `Parser.dfy` | 254 | 316 |
+| `Api.dfy` | 23 | 29 |
+
+### 12.5 Proof effort and verification time
+
+1. **Existing code that changed.** The new methods are separate. These existing definitions changed,
+   with no change to the theorem or the contract of any method:
+   1. `Spec.LExists` has a second member, `form`, and `Impl.EvalLogI` calls the new `Impl.MemberTestI`.
+   2. `Spec.ApplySel` and `Spec.KeysOf` are `{:opaque}`. `Impl.ApplySelI`, `Impl.ApplySelIsPart`,
+      `Impl.KeysI` and the lemma `SpecProps.KeyFieldThatSelectsNothing` reveal them. Without this,
+      `DescSelInto` took 14.9 s in one batch, against 0.6 s before.
+   3. The key step of the loop in `AddNodeKeysI` is the new method `AddNodeKeyI`, and the loop of
+      `NodeFailsI` is the new method `AnyOtherLocationI`. A loop invariant that reads `tbl.m` after a
+      call of `tbl.Get` timed out at 30 s in both methods. The new loop of `AnyOtherLocationI` keeps
+      the map in a ghost variable.
+2. **Proofs of the new methods.** `LeastHeldM` is the invariant of the first pass on members, and
+   copies `LeastHeld`. `Named` is `{:opaque}`, with lemmas for the three facts that the loops need. A
+   loop invariant that mixed two `Named` quantifiers took 29 s in one batch. One list of the names of
+   both kinds gives one loop, and the slowest batch of the new code is 0.8 s (`ProcessNameI`).
+   The grep of section 3, item 1 finds no `assume`, `{:axiom}`, `{:verify false}` or `{:extern`.
+3. **Verification time:** `dafny verify --verify-included-files Api.dfy`, Z3 4.14.1, one machine. The
+   per-item figures come from `--log-format csv`.
+
+| | Before | After |
+|---|---|---|
+| Items verified (`Api.dfy`) | 2925 | 4835 |
+| Items verified (`SpecProps.dfy`) | 28 | 68 |
+| Wall time of `dafny verify --verify-included-files Api.dfy` | 1 min 44 s | 3 min 3 s |
+| Summed time of the 2925 existing items | 453 s | 350 s |
+| Solver resource count of the 2925 existing items | 685,487,752 | 486,563,581 |
+| Slowest single batch | 5.5 s (`DedupI`) | 5.1 s (`DedupI`) |
+
+4. **Existing methods:** their summed time and their solver resource count fell. No method of
+   `HEAD` has a resource count that grew by half and has more than 5 million. The wall times come
+   from a machine that was also in use, and only the order of magnitude is reliable.
+5. **New methods:** the 76 new methods give 1948 items and 311 s of summed time. They raise the wall
+   time of the verification by 79 s, from 1 min 44 s to 3 min 3 s. `ProcessNameI` takes
+   57 s, `ProcessAllNamesI` 55 s, `IndexMembersI` 34 s and `CheckIndexes` 29 s, each in many small
+   batches. The slowest single batch of the new code is 0.8 s.
+
+### 12.6 Checks against the corpus
+
+1. **Harnesses:** `harness/run.js` and `harness/run.py` build the 20 `index` entries and the 22
+   `index-has-key` entries of the manifest with their key fields, call `CheckIndexes` after
+   `CheckIsUnique`, and compare the failures of the four entry points with `expected-constraints`. The
+   name of an entry is its `index-name`. The flag `partial` comes from the `index` entries only.
+2. **Runs:** 292 runs (20 valid, 239 failing, 6 other valid documents and 27 directed cases). Both
+   harnesses report no disagreement. Both report `indexExercised` 20 of 20 and `hasKeyExercised` 21
+   of 22, which are the 20 and 21 reportable entries, and `uncoveredReportable` 0. The counts are
+   over the positions of the manifest, because entries share an `id`. For example, one `index` entry
+   and two `index-has-key` entries have the `id` `oscal-index-metadata-location-uuid`.
+3. **Directed cases:** the file has 4 new cases. Each document conforms to the schema, and the
+   TypeScript manifest evaluator gives the same failures.
+   1. `index-party-uuid-given-twice`: one `uuid` twice in one responsible party, and no party has it.
+   2. `index-link-href-prefix`: three reference links. One names a resource, one names none, and the
+      `href` of the third does not start with `#`. Only the second link gives a failure.
+   3. `index-responsible-role-party-uuids`: two responsible roles of an implemented requirement. Only
+      the role with a `party-uuids` item that no party has gives a failure.
+   4. `index-partial-by-component`: a `provided-by` link that names no by-component. The index
+      `by-component-uuid` is partial, so the entry gives no failure ([CNS-015.02]). A harness that
+      passes the flag of the `index-has-key` entry gives a failure here.
+4. **Self-tests:** `scripts/formal-check.ts` has the self-tests `STO-070.06` and `STO-070.07`. The
+   first moves the `index` failure of `parse/index-parts-in-two-members` to the part in `controls`.
+   The second drops the `index-has-key` failure of
+   `parse/constraint/oscal-metadata-link-reference-index-back-matter-resource`. In each, the harness
+   exits with 1 and names the case.
+
+### 12.7 Time of the shipped evaluators on the large document
+
+1. **Document:** the catalog of `scripts/evaluator-large-document.ts` (STO-075). It also plants
+   failures of the two new kinds, in proportion to its size:
+   1. The first control of the groups 1, 4, 7 and so on repeats the `id` of the first control of the
+      group before it. Each such control fails the `index` entries `oscal-catalog-controls` and
+      `oscal-catalog-groups-controls-parts`.
+   2. The back matter has one resource for each group, and the first control of each group has a
+      `reference` link to the resource of its group. In the groups 1, 5, 9 and so on, the third
+      control has a link to a uuid that no resource has. Each such link fails the `index-has-key`
+      entry `oscal-metadata-link-reference-index-back-matter-resource`.
+   The self-test `evaluator:document:self-test` shows that the planted failures equal the failures of
+   the TypeScript manifest evaluator.
+2. **Time:** the test programs time `Api.Check`, `Api.CheckCardinality`, `Api.CheckIsUnique` and
+   `Api.CheckIndexes` together. Each call walks the document at least once. The figures come from one
+   run of `npm run evaluator:large:check` on the machine of this change (Apple silicon). The limit of
+   STO-075 is 60 s. The ratio is the time at 10 MB divided by the time at 5 MB. Task 4.3 of the
+   change `add-index-kinds-to-verified-checker` required a ratio of at most 2.5, once. STO-075 and
+   `evaluator:large:check` do not check the ratio.
+
+| Language | 5 MB | 10 MB | Ratio |
+|---|---|---|---|
+| JavaScript | 16.8 s | 33.4 s | 1.99 |
+| Python | 21.3 s | 44.2 s | 2.07 |
+| Go | 2.5 s | 5.1 s | 2.04 |
+
+3. **Result:** each language gives the planted failures, stays below 60 s, and stays below the ratio
+   of 2.5. Section 11.6 gives 9.7 s, 11.1 s and 1.4 s at 5 MB, and 19.5 s, 22.4 s and 2.8 s at 10 MB,
+   for the first three entry points. That document had no back matter and no planted index
+   failure, and the figures come from two runs, so they give only the order of magnitude of the
+   change: the fourth call and the new content raise the time at 10 MB by a factor of
+   1.7 in JavaScript, 2.0 in Python and 1.8 in Go.
+4. **Margin:** Python takes 44.2 s of the 60 s of the limit at 10 MB. A slower or loaded machine can
+   take more than 60 s. The check of the limit is a check of time, and it needs an idle machine.
+
+[CNS-014]: ../openspec/specs/constraint-validation/spec.md#requirement-cns-014-an-index-holds-the-keys-of-each-index-entry-with-the-same-name
+[CNS-015]: ../openspec/specs/constraint-validation/spec.md#requirement-cns-015-an-index-has-key-entry-fails-for-a-key-that-is-not-in-the-index
+[CNS-015.02]: ../openspec/specs/constraint-validation/spec.md#scenario-cns-01502-a-reference-into-a-leveraged-system
+[CNS-024]: ../openspec/specs/constraint-validation/spec.md#requirement-cns-024-the-location-of-a-node-says-when-two-selections-are-the-same-node
 [CNS-008]: ../openspec/specs/constraint-validation/spec.md#requirement-cns-008-an-allowed-values-entry-checks-the-value-against-its-applicable-set
 [CNS-011]: ../openspec/specs/constraint-validation/spec.md#requirement-cns-011-a-has-cardinality-entry-counts-the-target-nodes-of-each-context-node
 [CNS-017]: ../openspec/specs/constraint-validation/spec.md#requirement-cns-017-a-document-meets-the-manifest-when-no-entry-fails-for-it

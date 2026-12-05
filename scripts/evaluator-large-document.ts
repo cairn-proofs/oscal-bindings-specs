@@ -9,7 +9,7 @@
  *
  * The document repeats one group of the shape of corpus/<release>/documents/valid/catalog.json: a group with props, and
  * controls with props, parts and nested controls, three levels deep. A repeated group changes only its identifiers, so
- * the output is the same for the same size. The planted failures are of three kinds:
+ * the output is the same for the same size. The planted failures are of five kinds:
  *
  * 1. Props and parts with a name that the manifest does not list. Each planted node fails the `allowed-values` entries
  *    that apply to it.
@@ -19,10 +19,17 @@
  * 3. Props of the metadata that repeat the `name` and the `value` of an earlier prop of the metadata. Each planted prop
  *    fails the `is-unique` entry PROP_ENTRY. The names are listed by the manifest, so no planted prop fails an
  *    `allowed-values` entry.
+ * 4. A control in every third group, from the second group, that repeats the `id` of the first control of the group
+ *    before it. Each planted control fails the `index` entries CONTROL_ENTRIES.
+ * 5. A back matter with one resource for each group, and a link with the `rel` `reference` and an `href` that names a
+ *    resource, in the first control of each group. In every fourth group, from the second group, the third control has
+ *    a link that names no resource. Each planted link fails the `index-has-key` entry LINK_ENTRY.
  *
  * The list names the identifier of each entry and the RFC 9535 Normalized Path of the node. The metadata holds
  * LOCATIONS_PER_GROUP locations and PROPS_PER_GROUP props for each group, so that the number of context nodes of the
- * `has-cardinality` entry and the number of target nodes of the `is-unique` entry grow with the size of the document.
+ * `has-cardinality` entry and the number of target nodes of the `is-unique` entry grow with the size of the document. The
+ * index of the control identifiers and the index of the back matter resources hold one member for each group or
+ * control, so they grow with the size too.
  */
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -53,6 +60,13 @@ export const LOCATION_ENTRY = "oscal-metadata-location-title-address-email-addre
 
 /** The `is-unique` entry that each planted prop of the metadata fails. */
 export const PROP_ENTRY = "oscal-unique-metadata-property";
+/** The `index` entries that each planted control fails: the two indexes that hold the identifiers of the controls. */
+export const CONTROL_ENTRIES = ["oscal-catalog-controls", "oscal-catalog-groups-controls-parts"] as const;
+/** The `index-has-key` entry that each planted link fails. */
+export const LINK_ENTRY = "oscal-metadata-link-reference-index-back-matter-resource";
+/** A uuid of the back matter resource of the group `g`, and a uuid that no resource has. */
+const resourceUuid = (g: number) => `10000000-0000-4000-8000-${g.toString(16).padStart(12, "0")}`;
+const missingUuid = (g: number) => `20000000-0000-4000-8000-${g.toString(16).padStart(12, "0")}`;
 /** The number of props that the metadata gets for each group: two props with one key each, and a repeat of the first. */
 const PROPS_PER_GROUP = 3;
 /** The number of locations that the metadata gets for each group. Every fifth location is planted. */
@@ -97,6 +111,24 @@ function control(id: string, depth: number, path: string, plantProp: boolean, fa
   return out;
 }
 
+/**
+ * The planted failures of the `index` and `index-has-key` kinds for the control `c` of the group `g`.
+ * The first control of the groups 1, 4, 7 and so on repeats the `id` of the first control of the group before it. The
+ * first control of each group links to the resource of its group. In the groups 1, 5, 9 and so on, the third control
+ * links to a uuid that no resource has.
+ */
+function plantIndex(tree: Record<string, unknown>, g: number, c: number, here: string, failures: PlantedFailure[]): void {
+  if (c === 0 && g % 3 === 1) {
+    tree.id = `g${g - 1}.c0`;
+    for (const entry of CONTROL_ENTRIES) failures.push({ id: entry, location: here });
+  }
+  if (c === 0) tree.links = [{ href: `#${resourceUuid(g)}`, rel: "reference" }];
+  if (c === 2 && g % 4 === 1) {
+    tree.links = [{ href: `#${missingUuid(g)}`, rel: "reference" }];
+    failures.push({ id: LINK_ENTRY, location: `${here}['links'][0]` });
+  }
+}
+
 /** The group `g`. Every fifth group plants a prop in a nested control. Every seventh group plants a prop in the group. */
 function group(g: number, path: string, failures: PlantedFailure[]): unknown {
   const plantGroup = g % 7 === 3;
@@ -107,11 +139,13 @@ function group(g: number, path: string, failures: PlantedFailure[]): unknown {
     // The planted prop sits in the second control, in its first child, so that the failure is in a nested control.
     const plant = plantControl && c === 1;
     const id = `g${g}.c${c}`;
-    if (!plant) return control(id, 2, here, false, failures);
-    const tree = control(id, 2, here, false, failures) as { controls: Array<Record<string, unknown>> };
-    const child = tree.controls[0] as { props: Array<{ name: string }> };
-    child.props[0].name = "planted-prop";
-    for (const entry of FAILING.controlProp) failures.push({ id: entry, location: `${here}['controls'][0]['props'][0]['name']` });
+    const tree = control(id, 2, here, false, failures) as { controls: Array<Record<string, unknown>> } & Record<string, unknown>;
+    if (plant) {
+      const child = tree.controls[0] as { props: Array<{ name: string }> };
+      child.props[0].name = "planted-prop";
+      for (const entry of FAILING.controlProp) failures.push({ id: entry, location: `${here}['controls'][0]['props'][0]['name']` });
+    }
+    plantIndex(tree, g, c, here, failures);
     return tree;
   });
   return {
@@ -170,6 +204,7 @@ export function build(groups: number): { document: unknown; failures: PlantedFai
           props,
         },
         groups: list,
+        "back-matter": { resources: Array.from({ length: groups }, (_, g) => ({ uuid: resourceUuid(g), title: `Resource ${g}` })) },
       },
     },
     failures,
@@ -238,6 +273,20 @@ function selfTest(): number {
     "the document plants an is-unique failure, and the props grow with its size",
     propFailures > 0 && largeDocument(1_000_000).failures.filter((f) => f.id === PROP_ENTRY).length > propFailures,
     String(propFailures),
+  );
+  const controlFailures = small.failures.filter((f) => f.id === CONTROL_ENTRIES[0]).length;
+  check(
+    "the document plants an index failure for both entries, and the controls grow with its size",
+    controlFailures > 0 &&
+      small.failures.filter((f) => f.id === CONTROL_ENTRIES[1]).length === controlFailures &&
+      largeDocument(1_000_000).failures.filter((f) => f.id === CONTROL_ENTRIES[0]).length > controlFailures,
+    String(controlFailures),
+  );
+  const linkFailures = small.failures.filter((f) => f.id === LINK_ENTRY).length;
+  check(
+    "the document plants an index-has-key failure, and the links grow with its size",
+    linkFailures > 0 && largeDocument(1_000_000).failures.filter((f) => f.id === LINK_ENTRY).length > linkFailures,
+    String(linkFailures),
   );
   // The manifest evaluator in TypeScript reports exactly the planted failures.
   for (const bytes of [60_000, 300_000]) {

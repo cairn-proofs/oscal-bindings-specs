@@ -221,6 +221,7 @@ module SpecProps {
     ensures KeyFieldValues(kf, t) == [None]
     ensures KeysOf([kf], t) == []
   {
+    reveal KeysOf();
     var vs: seq<Option<string>> := [None];
     var empty: Key := [];
     assert [kf][..0] == [];
@@ -350,5 +351,597 @@ module SpecProps {
     var all := UniqFailingAll(e, ContextNodes(UniqAsEntry(e), doc));
     DedupDistinct(all);
     FailuresAtLocations(e.id, UniqEntryNodes(e, doc));
+  }
+
+  // =========================================================================================================
+  // Index members (CNS-014, CNS-017)
+  // =========================================================================================================
+
+  // All members of a list have different locations.
+  ghost predicate DistinctMemberPaths(ms: seq<IndexMember>) {
+    forall a, b :: 0 <= a < b < |ms| ==> ms[a].node.path != ms[b].node.path
+  }
+
+  // All pairs of a list differ in location or in key.
+  ghost predicate DistinctKeyAtPairs(ps: seq<KeyAt>) {
+    forall a, b :: 0 <= a < b < |ps| ==> (ps[a].node.path, ps[a].key) != (ps[b].node.path, ps[b].key)
+  }
+
+  // A member of `AddIndexNodes` that was not in the input is new: its location was not there, its entry is the
+  // entry of the call, its node is one of the nodes of the call, and its keys are the keys of that node.
+  lemma AddIndexNodesNewMember(k: nat, e: IndexEntry, ns: seq<Node>, ms: seq<IndexMember>)
+    ensures forall m :: m in AddIndexNodes(k, e, ns, ms) && m !in ms ==>
+              m.node.path !in MemberPaths(ms) && m.entry == k && m.node in ns &&
+              m.keys == KeysOf(e.keyFields, m.node)
+    decreases |ns|
+  {
+    if |ns| > 0 {
+      var pre := ns[..|ns| - 1];
+      var last := ns[|ns| - 1];
+      AddIndexNodesNewMember(k, e, pre, ms);
+      var ms' := AddIndexNodes(k, e, pre, ms);
+      if last.path !in MemberPaths(ms') {
+        AddIndexNodesKeeps(k, e, pre, ms);
+        if last.path in MemberPaths(ms) {
+          var x :| x in ms && x.node.path == last.path;
+          assert x in ms';
+          assert x.node.path in MemberPaths(ms');
+          assert false;
+        }
+        assert AddIndexNodes(k, e, ns, ms) == ms' + [IndexMember(k, last, KeysOf(e.keyFields, last))];
+        forall m | m in AddIndexNodes(k, e, ns, ms) && m !in ms
+          ensures m.node.path !in MemberPaths(ms) && m.entry == k && m.node in ns &&
+                  m.keys == KeysOf(e.keyFields, m.node)
+        {
+          if m in ms' {
+            assert m.node.path !in MemberPaths(ms) && m.entry == k && m.node in pre &&
+                   m.keys == KeysOf(e.keyFields, m.node);
+          } else {
+            assert m == IndexMember(k, last, KeysOf(e.keyFields, last));
+          }
+        }
+      }
+    }
+  }
+
+  // `AddIndexNodes` keeps the members that it gets.
+  lemma AddIndexNodesKeeps(k: nat, e: IndexEntry, ns: seq<Node>, ms: seq<IndexMember>)
+    ensures forall m :: m in ms ==> m in AddIndexNodes(k, e, ns, ms)
+    decreases |ns|
+  {
+    if |ns| > 0 {
+      var pre := ns[..|ns| - 1];
+      var last := ns[|ns| - 1];
+      AddIndexNodesKeeps(k, e, pre, ms);
+      var ms' := AddIndexNodes(k, e, pre, ms);
+      if last.path !in MemberPaths(ms') {
+        assert AddIndexNodes(k, e, ns, ms) == ms' + [IndexMember(k, last, KeysOf(e.keyFields, last))];
+      }
+    }
+  }
+
+  // `AddIndexNodes` selects each location of the nodes that it gets.
+  lemma AddIndexNodesCovers(k: nat, e: IndexEntry, ns: seq<Node>, ms: seq<IndexMember>)
+    ensures forall t :: t in ns ==> t.path in MemberPaths(AddIndexNodes(k, e, ns, ms))
+    decreases |ns|
+  {
+    if |ns| > 0 {
+      var pre := ns[..|ns| - 1];
+      var last := ns[|ns| - 1];
+      AddIndexNodesCovers(k, e, pre, ms);
+      AddIndexNodesKeeps(k, e, pre, ms);
+      var ms' := AddIndexNodes(k, e, pre, ms);
+      if last.path in MemberPaths(ms') {
+        assert AddIndexNodes(k, e, ns, ms) == ms';
+        forall t | t in ns ensures t.path in MemberPaths(AddIndexNodes(k, e, ns, ms)) {
+          if t in pre { assert t.path in MemberPaths(ms'); }
+          else { assert t == last; }
+        }
+      } else {
+        assert AddIndexNodes(k, e, ns, ms) == ms' + [IndexMember(k, last, KeysOf(e.keyFields, last))];
+        forall t | t in ns ensures t.path in MemberPaths(AddIndexNodes(k, e, ns, ms)) {
+          if t in pre {
+            assert t.path in MemberPaths(ms');
+            assert t.path in MemberPaths(ms' + [IndexMember(k, last, KeysOf(e.keyFields, last))]);
+          } else {
+            assert t == last;
+            assert last.path in MemberPaths(ms' + [IndexMember(k, last, KeysOf(e.keyFields, last))]);
+          }
+        }
+      }
+    }
+  }
+
+  // The members of an index have different locations.
+  lemma AddIndexNodesDistinct(k: nat, e: IndexEntry, ns: seq<Node>, ms: seq<IndexMember>)
+    requires DistinctMemberPaths(ms)
+    ensures DistinctMemberPaths(AddIndexNodes(k, e, ns, ms))
+    decreases |ns|
+  {
+    if |ns| > 0 {
+      var pre := ns[..|ns| - 1];
+      var last := ns[|ns| - 1];
+      AddIndexNodesDistinct(k, e, pre, ms);
+      var ms' := AddIndexNodes(k, e, pre, ms);
+      if last.path !in MemberPaths(ms') {
+        var m := IndexMember(k, last, KeysOf(e.keyFields, last));
+        assert AddIndexNodes(k, e, ns, ms) == ms' + [m];
+        forall a, b | 0 <= a < b < |ms' + [m]| ensures (ms' + [m])[a].node.path != (ms' + [m])[b].node.path {
+          if b == |ms'| {
+            assert (ms' + [m])[a] in ms';
+            assert (ms' + [m])[a].node.path in MemberPaths(ms');
+          } else {
+            assert (ms' + [m])[a] == ms'[a] && (ms' + [m])[b] == ms'[b];
+          }
+        }
+      }
+    }
+  }
+
+  lemma IndexMembersDistinct(ixs: seq<IndexEntry>, n: string, doc: Json, k: nat)
+    requires k <= |ixs|
+    ensures DistinctMemberPaths(IndexMembersUpTo(ixs, n, doc, k))
+    decreases k
+  {
+    if k > 0 {
+      IndexMembersDistinct(ixs, n, doc, k - 1);
+      if ixs[k - 1].name == n {
+        AddIndexNodesDistinct(k - 1, ixs[k - 1], IndexEntryNodes(ixs[k - 1], doc),
+                              IndexMembersUpTo(ixs, n, doc, k - 1));
+      }
+    }
+  }
+
+  // Adding the last member of a list to members of its other part keeps the locations different.
+  lemma DistinctMembersSnocOfPrefix(ms: seq<IndexMember>, pre: seq<IndexMember>)
+    requires |ms| > 0 && DistinctMemberPaths(ms) && DistinctMemberPaths(pre)
+    requires forall y :: y in pre ==> y in ms[..|ms| - 1]
+    ensures DistinctMemberPaths(pre + [ms[|ms| - 1]])
+  {
+    var s := pre + [ms[|ms| - 1]];
+    forall a, b | 0 <= a < b < |s| ensures s[a].node.path != s[b].node.path {
+      if b == |pre| {
+        var t := ms[..|ms| - 1];
+        assert pre[a] in pre;
+        assert s[a] == pre[a] && pre[a] in t;
+        var k :| 0 <= k < |t| && t[k] == pre[a];
+        assert ms[k] == t[k];
+      } else {
+        assert s[a] == pre[a] && s[b] == pre[b];
+      }
+    }
+  }
+
+  lemma DistinctKeyAtsSnocOfPrefix(ps: seq<KeyAt>, pre: seq<KeyAt>)
+    requires |ps| > 0 && DistinctKeyAtPairs(ps) && DistinctKeyAtPairs(pre)
+    requires forall y :: y in pre ==> y in ps[..|ps| - 1]
+    ensures DistinctKeyAtPairs(pre + [ps[|ps| - 1]])
+  {
+    var s := pre + [ps[|ps| - 1]];
+    forall a, b | 0 <= a < b < |s| ensures (s[a].node.path, s[a].key) != (s[b].node.path, s[b].key) {
+      if b == |pre| {
+        var t := ps[..|ps| - 1];
+        assert pre[a] in pre;
+        assert s[a] == pre[a] && pre[a] in t;
+        var k :| 0 <= k < |t| && t[k] == pre[a];
+        assert ps[k] == t[k];
+      } else {
+        assert s[a] == pre[a] && s[b] == pre[b];
+      }
+    }
+  }
+
+  // `KeyedMembers` keeps the members with a key, and only those.
+  lemma KeyedMembersIn(ms: seq<IndexMember>)
+    ensures forall m :: m in KeyedMembers(ms) ==> m in ms && |m.keys| > 0
+    ensures forall m :: m in ms && |m.keys| > 0 ==> m in KeyedMembers(ms)
+    ensures |KeyedMembers(ms)| <= |ms|
+    decreases |ms|
+  {
+    if |ms| > 0 {
+      KeyedMembersIn(ms[..|ms| - 1]);
+      var pre := KeyedMembers(ms[..|ms| - 1]);
+      if |ms[|ms| - 1].keys| == 0 {
+        assert KeyedMembers(ms) == pre;
+      } else {
+        assert KeyedMembers(ms) == pre + [ms[|ms| - 1]];
+      }
+    }
+  }
+
+  lemma KeyedMembersDistinct(ms: seq<IndexMember>)
+    requires DistinctMemberPaths(ms)
+    ensures DistinctMemberPaths(KeyedMembers(ms))
+    decreases |ms|
+  {
+    if |ms| > 0 {
+      KeyedMembersDistinct(ms[..|ms| - 1]);
+      var pre := KeyedMembers(ms[..|ms| - 1]);
+      if |ms[|ms| - 1].keys| == 0 {
+        assert KeyedMembers(ms) == pre;
+      } else {
+        assert KeyedMembers(ms) == pre + [ms[|ms| - 1]];
+        KeyedMembersIn(ms[..|ms| - 1]);
+        DistinctMembersSnocOfPrefix(ms, pre);
+      }
+    }
+  }
+
+  lemma IndexOfDistinct(ixs: seq<IndexEntry>, n: string, doc: Json)
+    ensures DistinctMemberPaths(IndexOf(ixs, n, doc))
+  {
+    IndexMembersDistinct(ixs, n, doc, |ixs|);
+    KeyedMembersDistinct(IndexMembers(ixs, n, doc));
+  }
+
+  // `MembersOfEntry` picks the members of one entry, in order, and keeps their locations distinct.
+  lemma MembersOfEntryIn(ms: seq<IndexMember>, k: nat)
+    ensures forall m :: m in MembersOfEntry(ms, k) ==> m in ms && m.entry == k
+    ensures |MembersOfEntry(ms, k)| <= |ms|
+    decreases |ms|
+  {
+    if |ms| > 0 {
+      MembersOfEntryIn(ms[..|ms| - 1], k);
+      if ms[|ms| - 1].entry == k {
+        assert MembersOfEntry(ms, k) == MembersOfEntry(ms[..|ms| - 1], k) + [ms[|ms| - 1]];
+      } else {
+        assert MembersOfEntry(ms, k) == MembersOfEntry(ms[..|ms| - 1], k);
+      }
+    }
+  }
+
+  lemma MembersOfEntryDistinct(ms: seq<IndexMember>, k: nat)
+    requires DistinctMemberPaths(ms)
+    ensures DistinctMemberPaths(MembersOfEntry(ms, k))
+    decreases |ms|
+  {
+    if |ms| > 0 {
+      MembersOfEntryDistinct(ms[..|ms| - 1], k);
+      var pre := MembersOfEntry(ms[..|ms| - 1], k);
+      MembersOfEntryIn(ms[..|ms| - 1], k);
+      if ms[|ms| - 1].entry == k {
+        assert MembersOfEntry(ms, k) == pre + [ms[|ms| - 1]];
+        DistinctMembersSnocOfPrefix(ms, pre);
+      } else {
+        assert MembersOfEntry(ms, k) == pre;
+      }
+    }
+  }
+
+  // `FailingMembers` picks the failing members of a list, in order.
+  lemma FailingMembersIn(ms: seq<IndexMember>, ns: seq<IndexMember>)
+    ensures forall m :: m in FailingMembers(ms, ns) ==> m in ns
+    ensures |FailingMembers(ms, ns)| <= |ns|
+    decreases |ns|
+  {
+    if |ns| > 0 {
+      FailingMembersIn(ms, ns[..|ns| - 1]);
+      if IndexMemberFails(ms, ns[|ns| - 1]) {
+        assert FailingMembers(ms, ns) == FailingMembers(ms, ns[..|ns| - 1]) + [ns[|ns| - 1]];
+      } else {
+        assert FailingMembers(ms, ns) == FailingMembers(ms, ns[..|ns| - 1]);
+      }
+    }
+  }
+
+  lemma FailingMembersDistinct(ms: seq<IndexMember>, ns: seq<IndexMember>)
+    requires DistinctMemberPaths(ns)
+    ensures DistinctMemberPaths(FailingMembers(ms, ns))
+    decreases |ns|
+  {
+    if |ns| > 0 {
+      FailingMembersDistinct(ms, ns[..|ns| - 1]);
+      var pre := FailingMembers(ms, ns[..|ns| - 1]);
+      FailingMembersIn(ms, ns[..|ns| - 1]);
+      if IndexMemberFails(ms, ns[|ns| - 1]) {
+        assert FailingMembers(ms, ns) == pre + [ns[|ns| - 1]];
+        DistinctMembersSnocOfPrefix(ns, pre);
+      } else {
+        assert FailingMembers(ms, ns) == pre;
+      }
+    }
+  }
+
+  // `MemberFailuresAt` gives one failure at the location of each member.
+  lemma MemberFailuresAtLocations(id: Option<string>, ms: seq<IndexMember>)
+    ensures |MemberFailuresAt(id, ms)| == |ms|
+    ensures forall a :: 0 <= a < |ms| ==> MemberFailuresAt(id, ms)[a].location == ms[a].node.path
+    decreases |ms|
+  {
+    if |ms| > 0 {
+      MemberFailuresAtLocations(id, ms[..|ms| - 1]);
+    }
+  }
+
+  // CLAIM (CNS-017): an `index` entry gives at most one failure for one location.
+  lemma IndexAtMostOneFailurePerLocation(ixs: seq<IndexEntry>, k: nat, doc: Json)
+    requires k < |ixs|
+    ensures forall a, b :: 0 <= a < b < |IndexEntryFailures(ixs, k, doc)| ==>
+              IndexEntryFailures(ixs, k, doc)[a].location != IndexEntryFailures(ixs, k, doc)[b].location
+  {
+    var e := ixs[k];
+    var ms := IndexOf(ixs, e.name, doc);
+    IndexOfDistinct(ixs, e.name, doc);
+    MembersOfEntryDistinct(ms, k);
+    FailingMembersDistinct(ms, MembersOfEntry(ms, k));
+    MemberFailuresAtLocations(e.id, FailingMembers(ms, MembersOfEntry(ms, k)));
+  }
+
+  // `DedupKeyAts` removes repeated (location, key) pairs and keeps distinct pairs.
+  lemma DedupKeyAtsDistinct(ps: seq<KeyAt>)
+    ensures DistinctKeyAtPairs(DedupKeyAts(ps))
+    decreases |ps|
+  {
+    if |ps| > 0 {
+      DedupKeyAtsDistinct(ps[..|ps| - 1]);
+      var d := DedupKeyAts(ps[..|ps| - 1]);
+      var last := ps[|ps| - 1];
+      if (last.node.path, last.key) in KeyAtPairs(d) {
+        assert DedupKeyAts(ps) == d;
+      } else {
+        assert DedupKeyAts(ps) == d + [last];
+        forall a, b | 0 <= a < b < |d + [last]|
+          ensures ((d + [last])[a].node.path, (d + [last])[a].key) !=
+                  ((d + [last])[b].node.path, (d + [last])[b].key)
+        {
+          if b == |d| {
+            assert (d + [last])[a] in d;
+            assert ((d + [last])[a].node.path, (d + [last])[a].key) in KeyAtPairs(d);
+          } else {
+            assert (d + [last])[a] == d[a] && (d + [last])[b] == d[b];
+          }
+        }
+      }
+    }
+  }
+
+  // `MissingKeyAts` keeps the pairs whose key is not in the list, and keeps distinct pairs distinct.
+  lemma MissingKeyAtsIn(keys: seq<Key>, ps: seq<KeyAt>)
+    ensures forall p :: p in MissingKeyAts(keys, ps) ==> p in ps && p.key !in keys
+    ensures |MissingKeyAts(keys, ps)| <= |ps|
+    decreases |ps|
+  {
+    if |ps| > 0 {
+      MissingKeyAtsIn(keys, ps[..|ps| - 1]);
+      if ps[|ps| - 1].key in keys {
+        assert MissingKeyAts(keys, ps) == MissingKeyAts(keys, ps[..|ps| - 1]);
+      } else {
+        assert MissingKeyAts(keys, ps) == MissingKeyAts(keys, ps[..|ps| - 1]) + [ps[|ps| - 1]];
+      }
+    }
+  }
+
+  lemma MissingKeyAtsDistinct(keys: seq<Key>, ps: seq<KeyAt>)
+    requires DistinctKeyAtPairs(ps)
+    ensures DistinctKeyAtPairs(MissingKeyAts(keys, ps))
+    decreases |ps|
+  {
+    if |ps| > 0 {
+      MissingKeyAtsDistinct(keys, ps[..|ps| - 1]);
+      var pre := MissingKeyAts(keys, ps[..|ps| - 1]);
+      MissingKeyAtsIn(keys, ps[..|ps| - 1]);
+      if ps[|ps| - 1].key in keys {
+        assert MissingKeyAts(keys, ps) == pre;
+      } else {
+        assert MissingKeyAts(keys, ps) == pre + [ps[|ps| - 1]];
+        DistinctKeyAtsSnocOfPrefix(ps, pre);
+      }
+    }
+  }
+
+  // `KeyAtFailures` gives one failure at the location of each pair, and keeps the order of the pairs.
+  lemma KeyAtFailuresAt(id: Option<string>, ps: seq<KeyAt>)
+    ensures |KeyAtFailures(id, ps)| == |ps|
+    ensures forall a :: 0 <= a < |ps| ==> KeyAtFailures(id, ps)[a].location == ps[a].node.path
+    decreases |ps|
+  {
+    if |ps| > 0 {
+      KeyAtFailuresAt(id, ps[..|ps| - 1]);
+    }
+  }
+
+  // CLAIM (CNS-017): an `index-has-key` entry gives at most one failure for one location and one key.
+  lemma HasKeyAtMostOneFailurePerLocationAndKey(ixs: seq<IndexEntry>, h: HasKeyEntry, doc: Json)
+    ensures !IndexPartial(ixs, h.name) ==>
+              (var ps := MissingKeyAts(KeysOfIndex(ixs, h.name, doc), DedupKeyAts(HasKeyPairs(h, doc)));
+               var fs := KeyAtFailures(h.id, ps);
+               |fs| == |ps| &&
+               (forall a :: 0 <= a < |ps| ==> fs[a].location == ps[a].node.path) &&
+               (forall a, b :: 0 <= a < b < |fs| && fs[a].location == fs[b].location ==> ps[a].key != ps[b].key))
+  {
+    if !IndexPartial(ixs, h.name) {
+      var ps := MissingKeyAts(KeysOfIndex(ixs, h.name, doc), DedupKeyAts(HasKeyPairs(h, doc)));
+      DedupKeyAtsDistinct(HasKeyPairs(h, doc));
+      MissingKeyAtsDistinct(KeysOfIndex(ixs, h.name, doc), DedupKeyAts(HasKeyPairs(h, doc)));
+      KeyAtFailuresAt(h.id, ps);
+      forall a, b | 0 <= a < b < |KeyAtFailures(h.id, ps)| &&
+                    KeyAtFailures(h.id, ps)[a].location == KeyAtFailures(h.id, ps)[b].location
+        ensures ps[a].key != ps[b].key
+      {
+        assert KeyAtFailures(h.id, ps)[a].location == ps[a].node.path;
+        assert KeyAtFailures(h.id, ps)[b].location == ps[b].node.path;
+      }
+    }
+  }
+
+  // CLAIM (CNS-015): an `index-has-key` entry whose index is partial gives no failure.
+  lemma PartialIndexNoFailure(ixs: seq<IndexEntry>, h: HasKeyEntry, doc: Json)
+    requires IndexPartial(ixs, h.name)
+    ensures HasKeyEntryFailures(ixs, h, doc) == []
+  {
+  }
+
+  // =========================================================================================================
+  // The scenarios that no manifest entry reaches
+  // =========================================================================================================
+
+  // CHOICE 1 of proposal.md: a target node of two `index` entries with the same name is in the index once,
+  // with the keys and the entry of the first entry in the manifest.
+  lemma FirstEntryWins(e1: IndexEntry, e2: IndexEntry, doc: Json, t: Node)
+    requires e1.name == e2.name
+    requires t in IndexEntryNodes(e1, doc)
+    requires t in IndexEntryNodes(e2, doc)
+    requires forall t' :: t' in IndexEntryNodes(e1, doc) && t'.path == t.path ==> t' == t
+    requires KeysOf(e1.keyFields, t) != []
+    ensures var ms := IndexOf([e1, e2], e1.name, doc);
+            (exists m :: m in ms && m.node.path == t.path) &&
+            (forall m :: m in ms && m.node.path == t.path ==>
+               m.entry == 0 && m.keys == KeysOf(e1.keyFields, t))
+  {
+    var ns1 := IndexEntryNodes(e1, doc);
+    var ns2 := IndexEntryNodes(e2, doc);
+    var ms1 := AddIndexNodes(0, e1, ns1, []);
+    var ms2 := AddIndexNodes(1, e2, ns2, ms1);
+    assert IndexMembersUpTo([e1, e2], e1.name, doc, 0) == [];
+    assert IndexMembersUpTo([e1, e2], e1.name, doc, 1) == ms1;
+    assert IndexMembersUpTo([e1, e2], e1.name, doc, 2) == ms2;
+    assert IndexOf([e1, e2], e1.name, doc) == KeyedMembers(ms2);
+    AddIndexNodesCovers(0, e1, ns1, []);
+    assert t.path in MemberPaths(ms1);
+    AddIndexNodesKeeps(1, e2, ns2, ms1);
+    AddIndexNodesNewMember(0, e1, ns1, []);
+    AddIndexNodesNewMember(1, e2, ns2, ms1);
+    KeyedMembersIn(ms2);
+    var m0 :| m0 in ms1 && m0.node.path == t.path;
+    assert m0.entry == 0 && m0.node in ns1 && m0.keys == KeysOf(e1.keyFields, m0.node);
+    assert m0.node == t;
+    assert m0 in ms2 && |m0.keys| > 0;
+    assert m0 in KeyedMembers(ms2);
+    forall m | m in KeyedMembers(ms2) && m.node.path == t.path
+      ensures m.entry == 0 && m.keys == KeysOf(e1.keyFields, t)
+    {
+      assert m in ms2;
+      if m !in ms1 {
+        assert m.node.path !in MemberPaths(ms1);
+        assert false;
+      }
+      assert m.entry == 0 && m.node in ns1 && m.keys == KeysOf(e1.keyFields, m.node);
+      assert m.node == t;
+    }
+  }
+
+  // CHOICE 2 of proposal.md: a member with several keys, of which several are keys of earlier members, gives
+  // one failure. The TypeScript manifest evaluator gives one failure for each such key.
+  lemma OneFailureForSeveralKeys(ms: seq<IndexMember>, m: IndexMember, u1: IndexMember, u2: IndexMember,
+                                 k1: Key, k2: Key, id: Option<string>)
+    requires m in ms && u1 in ms && u2 in ms
+    requires PathLess(u1.node.path, m.node.path) && PathLess(u2.node.path, m.node.path)
+    requires k1 in m.keys && k1 in u1.keys && k2 in m.keys && k2 in u2.keys
+    requires k1 != k2
+    ensures IndexMemberFails(ms, m)
+    ensures FailingMembers(ms, [m]) == [m]
+    ensures |MemberFailuresAt(id, [m])| == 1
+  {
+    assert MemberSharesKey(u1, m);
+    assert FailingMembers(ms, [m]) == [m];
+  }
+
+  // CNS-014.01: two members with the same key give one failure, at the member with the greater location.
+  lemma TwoMembersWithTheSameKey(ms: seq<IndexMember>, k: Key)
+    requires |ms| == 2
+    requires ms[0].keys == [k] && ms[1].keys == [k]
+    requires ms[0].node.path != ms[1].node.path
+    requires PathLess(ms[0].node.path, ms[1].node.path)
+    ensures FailingMembers(ms, ms) == [ms[1]]
+  {
+    assert ms[..0] == [];
+    assert ms[..1] == [ms[0]];
+    assert ms[..2] == ms;
+    PathLessAsym(ms[0].node.path, ms[1].node.path);
+    PathLessIrrefl(ms[0].node.path);
+    assert !IndexMemberFails(ms, ms[0]);
+    assert k in ms[0].keys && k in ms[1].keys;
+    assert MemberSharesKey(ms[0], ms[1]);
+    assert IndexMemberFails(ms, ms[1]);
+    assert FailingMembers(ms, ms[..0]) == [];
+    assert FailingMembers(ms, ms[..1]) == [];
+    assert FailingMembers(ms, ms) == [ms[1]];
+  }
+
+  lemma TwoMembersSameKeyFailure(ixs: seq<IndexEntry>, i: nat, doc: Json, ms: seq<IndexMember>, k: Key)
+    requires i < |ixs|
+    requires IndexOf(ixs, ixs[i].name, doc) == ms
+    requires MembersOfEntry(ms, i) == ms
+    requires |ms| == 2
+    requires ms[0].keys == [k] && ms[1].keys == [k]
+    requires ms[0].node.path != ms[1].node.path
+    requires PathLess(ms[0].node.path, ms[1].node.path)
+    ensures IndexEntryFailures(ixs, i, doc) == [Failure(ixs[i].id, ms[1].node.path)]
+  {
+    TwoMembersWithTheSameKey(ms, k);
+    assert MemberFailuresAt(ixs[i].id, [ms[1]]) == [Failure(ixs[i].id, ms[1].node.path)];
+  }
+
+  // CNS-015 and CNS-017: a target node that gives one missing key twice gives one failure.
+  lemma DuplicateKeyOneFailure(ixs: seq<IndexEntry>, h: HasKeyEntry, doc: Json, c: Node, t: Node, k: Key)
+    requires ContextNodes(HasKeyAsEntry(h), doc) == [c]
+    requires TargetsOf(HasKeyAsEntry(h), c) == [t]
+    requires KeysOf(h.keyFields, t) == [k, k]
+    requires !IndexPartial(ixs, h.name)
+    requires k !in KeysOfIndex(ixs, h.name, doc)
+    ensures HasKeyEntryFailures(ixs, h, doc) == [Failure(h.id, t.path)]
+  {
+    var p := KeyAt(t, k);
+    assert HasKeyPairsOfContexts(h, []) == [];
+    assert HasKeyPairsOfContexts(h, [c]) ==
+           HasKeyPairsOfContexts(h, []) + KeyAtsOfTargets(h, TargetsOf(HasKeyAsEntry(h), c));
+    assert KeyAtsOfTargets(h, []) == [];
+    assert KeyAtsOfTargets(h, [t]) == KeyAtsOfTargets(h, []) + KeyAtsOf(t, KeysOf(h.keyFields, t));
+    assert KeyAtsOf(t, []) == [];
+    assert KeyAtsOf(t, [k]) == [p];
+    assert KeyAtsOf(t, [k, k]) == [p, p];
+    assert HasKeyPairs(h, doc) == [p, p];
+    assert KeyAtPairs([p]) == {(p.node.path, p.key)};
+    assert DedupKeyAts([p]) == [p];
+    assert [p, p][..1] == [p];
+    assert DedupKeyAts([p, p]) == [p];
+    assert MissingKeyAts(KeysOfIndex(ixs, h.name, doc), []) == [];
+    assert MissingKeyAts(KeysOfIndex(ixs, h.name, doc), [p]) == [p];
+    assert KeyAtFailures(h.id, [p]) == [Failure(h.id, t.path)];
+  }
+
+  // CNS-015.01: a target node with two keys, of which the index holds one, gives one failure.
+  lemma OneOfTwoKeysMissing(keys: seq<Key>, ps: seq<KeyAt>, t: Node, k1: Key, k2: Key, id: Option<string>)
+    requires ps == [KeyAt(t, k1), KeyAt(t, k2)]
+    requires k1 != k2
+    requires k1 in keys
+    requires k2 !in keys
+    ensures KeyAtFailures(id, MissingKeyAts(keys, DedupKeyAts(ps))) == [Failure(id, t.path)]
+  {
+    var p1 := KeyAt(t, k1);
+    var p2 := KeyAt(t, k2);
+    assert KeyAtPairs([p1]) == {(p1.node.path, p1.key)};
+    assert (p2.node.path, p2.key) !in KeyAtPairs([p1]);
+    assert DedupKeyAts([p1]) == [p1];
+    assert [p1, p2][..1] == [p1];
+    assert DedupKeyAts([p1, p2]) == [p1, p2];
+    assert MissingKeyAts(keys, []) == [];
+    assert MissingKeyAts(keys, [p1]) == [];
+    assert [p1, p2][..1] == [p1];
+    assert MissingKeyAts(keys, [p1, p2]) == [p2];
+    assert KeyAtFailures(id, [p2]) == [Failure(id, t.path)];
+  }
+
+  lemma OneOfTwoKeysMissingFailure(ixs: seq<IndexEntry>, h: HasKeyEntry, doc: Json, c: Node, t: Node,
+                                   k1: Key, k2: Key)
+    requires ContextNodes(HasKeyAsEntry(h), doc) == [c]
+    requires TargetsOf(HasKeyAsEntry(h), c) == [t]
+    requires KeysOf(h.keyFields, t) == [k1, k2]
+    requires k1 != k2
+    requires !IndexPartial(ixs, h.name)
+    requires k1 in KeysOfIndex(ixs, h.name, doc)
+    requires k2 !in KeysOfIndex(ixs, h.name, doc)
+    ensures HasKeyEntryFailures(ixs, h, doc) == [Failure(h.id, t.path)]
+  {
+    assert HasKeyPairsOfContexts(h, []) == [];
+    assert HasKeyPairsOfContexts(h, [c]) ==
+           HasKeyPairsOfContexts(h, []) + KeyAtsOfTargets(h, TargetsOf(HasKeyAsEntry(h), c));
+    assert KeyAtsOfTargets(h, []) == [];
+    assert KeyAtsOfTargets(h, [t]) == KeyAtsOfTargets(h, []) + KeyAtsOf(t, KeysOf(h.keyFields, t));
+    assert KeyAtsOf(t, []) == [];
+    assert KeyAtsOf(t, [k1]) == [KeyAt(t, k1)];
+    assert KeyAtsOf(t, [k1, k2]) == [KeyAt(t, k1), KeyAt(t, k2)];
+    assert HasKeyPairs(h, doc) == [KeyAt(t, k1), KeyAt(t, k2)];
+    OneOfTwoKeysMissing(KeysOfIndex(ixs, h.name, doc), HasKeyPairs(h, doc), t, k1, k2, h.id);
   }
 }

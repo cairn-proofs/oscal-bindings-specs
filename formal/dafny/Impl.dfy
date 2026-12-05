@@ -167,6 +167,16 @@ module Impl {
     case _ => false
   }
 
+  function MemberTestI(v: Option<Json>, form: Form): bool
+    ensures MemberTestI(v, form) == MemberTest(v, form)
+  {
+    reveal MemberTest();
+    match form
+    case Present => v.Some?
+    case StartsWith(lit) => v.Some? && v.v.JStr? && lit <= v.v.s
+    case HasItem => v.Some? && ((v.v.JArr? && |v.v.items| > 0) || (v.v.JObj? && |v.v.members| > 0))
+  }
+
   method EvalLogI(e: LogExpr, cur: Node) returns (r: bool)
     ensures r == EvalLog(e, cur)
     decreases e
@@ -181,9 +191,9 @@ module Impl {
       case LNot(x) =>
         r := EvalLogI(x, cur);
         r := !r;
-      case LExists(k) =>
+      case LExists(k, f) =>
         var v := LookupI(cur.val, k);
-        r := v.Some?;
+        r := MemberTestI(v, f);
       case LEq(a, b) =>
         var va := OperandValueI(a, cur);
         var vb := OperandValueI(b, cur);
@@ -219,6 +229,7 @@ module Impl {
   method ApplySelI(s: Selector, n: Node) returns (out: seq<Node>)
     ensures out == ApplySel(s, n)
   {
+    reveal ApplySel();
     match s {
       case SelName(k) =>
         var v := LookupI(n.val, k);
@@ -738,7 +749,7 @@ module Impl {
   // What `['k']` selects from a node is the part of the members that SelPart gives, for an object.
   lemma ApplySelIsPart(k: string, p: Path, j: Json)
     ensures ApplySel(SelName(k), Node(p, j)) == (if j.JObj? then SelPart(k, j.members, p) else [])
-  {}
+  { reveal ApplySel(); }
 
   // The nodes that `['k']` selects from a list of nodes. This is `ApplySelAll` for a name, with a definition that the
   // solver does not unfold on its own. The lemmas below give the few facts that the proofs need.
@@ -1575,6 +1586,7 @@ module Impl {
   method {:isolate_assertions} KeysI(kfs: seq<KeyField>, t: Node) returns (out: seq<Key>)
     ensures out == KeysOf(kfs, t)
   {
+    reveal KeysOf();
     var ks: seq<Key> := [[]];
     var i := 0;
     while i < |kfs|
@@ -1752,6 +1764,30 @@ module Impl {
     }
   }
 
+  // The first pass for one key of a node: the table gets the location of the node for the key, unless it holds a
+  // location that is not after it. `ek` holds the keys of the node that the table already has. The step is a method
+  // of its own, so that the loop of `AddNodeKeysI` does not reason about the table.
+  method {:isolate_assertions} AddNodeKeyI(kfs: seq<KeyField>, ts: seq<Node>, i: nat, ek: seq<Key>, key: Key,
+                                           tbl: D.HTable<Key, Path>)
+    requires i < |ts| && tbl.Valid() && tbl.hf == HashKey && LeastHeld(tbl.m, kfs, ts, i, ek, ts[i].path)
+    modifies tbl.Repr
+    ensures tbl.Valid() && tbl.hf == HashKey && tbl.Repr == old(tbl.Repr)
+    ensures LeastHeld(tbl.m, kfs, ts, i, ek + [key], ts[i].path)
+  {
+    var h := HashKeyI(key);
+    var g := tbl.Get(key, h);
+    ghost var m0 := tbl.m;
+    var ep := ts[i].path;
+    if g.Nothing? || PathLessI(ep, g.v) {
+      tbl.Put(key, h, ep);
+      assert tbl.m == m0[key := ep];
+    } else {
+      assert tbl.m == m0;
+    }
+    assert g == (if key in m0 then D.Just(m0[key]) else D.Nothing);
+    LeastHeldStep(m0, kfs, ts, i, ek, ep, key, g, tbl.m);
+  }
+
   // The first pass for one node: the table gets the location of the node i for each of its keys, unless it holds a
   // location that is not after it.
   method {:isolate_assertions} AddNodeKeysI(kfs: seq<KeyField>, ts: seq<Node>, i: nat, tbl: D.HTable<Key, Path>)
@@ -1768,21 +1804,8 @@ module Impl {
       invariant 0 <= j <= |keys| && tbl.Valid() && tbl.hf == HashKey && tbl.Repr == old(tbl.Repr)
       invariant LeastHeld(tbl.m, kfs, ts, i, keys[..j], ts[i].path)
     {
-      var h := HashKeyI(keys[j]);
-      var g := tbl.Get(keys[j], h);
-      ghost var m0 := tbl.m;
-      ghost var ek := keys[..j];
-      var key := keys[j];
-      var ep := ts[i].path;
-      if g.Nothing? || PathLessI(ep, g.v) {
-        tbl.Put(key, h, ep);
-        assert tbl.m == m0[key := ep];
-      } else {
-        assert tbl.m == m0;
-      }
-      assert g == (if key in m0 then D.Just(m0[key]) else D.Nothing);
-      LeastHeldStep(m0, kfs, ts, i, ek, ep, key, g, tbl.m);
-      assert keys[..j + 1] == ek + [key];
+      AddNodeKeyI(kfs, ts, i, keys[..j], keys[j], tbl);
+      assert keys[..j + 1] == keys[..j] + [keys[j]];
       j := j + 1;
     }
     assert keys[..j] == keys;
@@ -1806,24 +1829,52 @@ module Impl {
     }
   }
 
+  // What a table lookup gives, as a value of the map that the table stands for.
+  ghost function MapGet(m: map<Key, Path>, k: Key): D.Maybe<Path> { if k in m then D.Just(m[k]) else D.Nothing }
+
+  // Whether, for one of the first j keys, the table holds a location other than `p`. Recursive from the last key,
+  // so that a loop step needs no quantifier instantiation.
+  ghost predicate AnyOtherLocation(keys: seq<Key>, m: map<Key, Path>, p: Path, j: nat) requires j <= |keys| decreases j {
+    if j == 0 then false
+    else AnyOtherLocation(keys, m, p, j - 1) || (MapGet(m, keys[j - 1]).Just? && MapGet(m, keys[j - 1]).v != p)
+  }
+
+  lemma AnyOtherLocationIff(keys: seq<Key>, m: map<Key, Path>, p: Path, j: nat)
+    requires j <= |keys|
+    ensures AnyOtherLocation(keys, m, p, j) <==> exists jj :: 0 <= jj < j && keys[jj] in m && m[keys[jj]] != p
+    decreases j
+  {
+    if j > 0 { AnyOtherLocationIff(keys, m, p, j - 1); }
+  }
+
   // The second pass for one node: it fails when, for one of its keys, the table holds another location.
+  method {:isolate_assertions} AnyOtherLocationI(keys: seq<Key>, p: Path, tbl: D.HTable<Key, Path>) returns (fails: bool)
+    requires tbl.Valid() && tbl.hf == HashKey
+    ensures fails == AnyOtherLocation(keys, tbl.m, p, |keys|)
+  {
+    ghost var m0 := tbl.m;
+    fails := false;
+    var j := 0;
+    while j < |keys|
+      invariant 0 <= j <= |keys| && tbl.Valid() && tbl.hf == HashKey && tbl.m == m0
+      invariant fails == AnyOtherLocation(keys, m0, p, j)
+    {
+      var h := HashKeyI(keys[j]);
+      var g := tbl.Get(keys[j], h);
+      assert g == MapGet(m0, keys[j]);
+      if g.Just? && g.v != p { fails := true; }
+      j := j + 1;
+    }
+  }
+
   method {:isolate_assertions} NodeFailsI(kfs: seq<KeyField>, ts: seq<Node>, i: nat, tbl: D.HTable<Key, Path>)
       returns (fails: bool)
     requires i < |ts| && tbl.Valid() && tbl.hf == HashKey && LeastHeld(tbl.m, kfs, ts, |ts|, [], [])
     ensures fails == UniqFails(kfs, ts, ts[i])
   {
     var keys := KeysI(kfs, ts[i]);
-    fails := false;
-    var j := 0;
-    while j < |keys|
-      invariant 0 <= j <= |keys|
-      invariant fails == exists jj :: 0 <= jj < j && keys[jj] in tbl.m && tbl.m[keys[jj]] != ts[i].path
-    {
-      var h := HashKeyI(keys[j]);
-      var g := tbl.Get(keys[j], h);
-      if g.Just? && g.v != ts[i].path { fails := true; }
-      j := j + 1;
-    }
+    fails := AnyOtherLocationI(keys, ts[i].path, tbl);
+    AnyOtherLocationIff(keys, tbl.m, ts[i].path, |keys|);
     UniqFailsIff(kfs, ts, tbl.m, i);
     assert forall k :: k in KeysOf(kfs, ts[i]) ==> exists jj :: 0 <= jj < |keys| && keys[jj] == k;
   }
@@ -1916,4 +1967,860 @@ module Impl {
     }
     out := ob.ToSeq();
   }
+  // BEGIN INDEX
+  // What the table of the first pass holds after the keys of the first n target nodes, and the first keys `ek` of
+  // the node n (`ep` is its location):
+  //   A. each key of the table has a holder: a node before n, or `ek`, with that key and that location.
+  //   B. each key of each node before n, and each key of `ek`, is in the table, and no holder of the key has a
+  //      location before the location in the table.
+  // So the location of a key in the table is the least location of its holders.
+  ghost predicate {:opaque} LeastHeldM(m: map<Key, Path>, ms: seq<IndexMember>, n: nat, ek: seq<Key>, ep: Path)
+    requires n <= |ms|
+  {
+    (forall k :: k in m ==>
+       (exists j :: 0 <= j < n && k in ms[j].keys && ms[j].node.path == m[k]) || (k in ek && ep == m[k])) &&
+    (forall j, k :: 0 <= j < n && k in ms[j].keys ==> k in m && !PathLess(ms[j].node.path, m[k])) &&
+    (forall k :: k in ek ==> k in m && !PathLess(ep, m[k]))
+  }
+
+  lemma LeastHeldMEmpty(ms: seq<IndexMember>)
+    ensures LeastHeldM(map[], ms, 0, [], [])
+  { reveal LeastHeldM(); }
+
+  // With no key of the node n yet, the location of the node n plays no part.
+  lemma LeastHeldMNoKeys(m: map<Key, Path>, ms: seq<IndexMember>, n: nat, ep: Path, ep2: Path)
+    requires n <= |ms| && LeastHeldM(m, ms, n, [], ep)
+    ensures LeastHeldM(m, ms, n, [], ep2)
+  { reveal LeastHeldM(); }
+
+  // The two parts of `LeastHeldM` that the second pass reads.
+  lemma LeastHeldMBefore(m: map<Key, Path>, ms: seq<IndexMember>, n: nat, ek: seq<Key>, ep: Path,
+                        j: nat, k: Key)
+    requires n <= |ms| && LeastHeldM(m, ms, n, ek, ep) && j < n && k in ms[j].keys
+    ensures k in m && !PathLess(ms[j].node.path, m[k])
+  { reveal LeastHeldM(); }
+
+  lemma LeastHeldMHolder(m: map<Key, Path>, ms: seq<IndexMember>, n: nat, k: Key)
+    requires n <= |ms| && LeastHeldM(m, ms, n, [], []) && k in m
+    ensures exists j :: 0 <= j < n && k in ms[j].keys && ms[j].node.path == m[k]
+  { reveal LeastHeldM(); }
+
+  // The step of the first pass: the table gets the location `p` for the key `key` unless it holds a location that
+  // is not after `p`. `LeastHeldM` holds again, with `key` added to the keys of the node.
+  lemma {:isolate_assertions} LeastHeldMStep(m: map<Key, Path>, ms: seq<IndexMember>, n: nat,
+                                            ek: seq<Key>, ep: Path, key: Key, g: D.Maybe<Path>, m2: map<Key, Path>)
+    requires n <= |ms| && LeastHeldM(m, ms, n, ek, ep)
+    requires g == (if key in m then D.Just(m[key]) else D.Nothing)
+    requires if g.Nothing? || PathLess(ep, g.v) then m2 == m[key := ep] else m2 == m
+    ensures LeastHeldM(m2, ms, n, ek + [key], ep)
+  {
+    reveal LeastHeldM();
+    var ek2 := ek + [key];
+    if g.Nothing? || PathLess(ep, g.v) {
+      forall k | k in m2
+        ensures (exists j :: 0 <= j < n && k in ms[j].keys && ms[j].node.path == m2[k]) || (k in ek2 && ep == m2[k])
+      {
+        if k == key { assert k in ek2 && ep == m2[k]; } else { assert k in m && m2[k] == m[k]; }
+      }
+      forall j, k | 0 <= j < n && k in ms[j].keys ensures k in m2 && !PathLess(ms[j].node.path, m2[k]) {
+        assert k in m && !PathLess(ms[j].node.path, m[k]);
+        if k == key {
+          assert g.Just?;
+          if PathLess(ms[j].node.path, ep) { PathLessTrans(ms[j].node.path, ep, g.v); }
+        }
+      }
+      forall k | k in ek2 ensures k in m2 && !PathLess(ep, m2[k]) {
+        if k == key { PathLessIrrefl(ep); } else { assert k in ek; }
+      }
+    } else {
+      forall k | k in ek2 ensures k in m2 && !PathLess(ep, m2[k]) {
+        if k == key { assert g.Just?; } else { assert k in ek; }
+      }
+    }
+  }
+
+  // When the first pass has handled all keys of the node n, the node n is one of the nodes before n + 1.
+  lemma {:isolate_assertions} LeastHeldMNext(m: map<Key, Path>, ms: seq<IndexMember>, n: nat, ek: seq<Key>)
+    requires n < |ms| && ek == ms[n].keys && LeastHeldM(m, ms, n, ek, ms[n].node.path)
+    ensures LeastHeldM(m, ms, n + 1, [], [])
+  {
+    reveal LeastHeldM();
+    forall k | k in m ensures exists j :: 0 <= j < n + 1 && k in ms[j].keys && ms[j].node.path == m[k] {
+      if !(exists j :: 0 <= j < n && k in ms[j].keys && ms[j].node.path == m[k]) {
+        assert k in ek && ms[n].node.path == m[k];
+        assert 0 <= n < n + 1 && k in ms[n].keys && ms[n].node.path == m[k];
+      }
+    }
+  }
+
+
+  // ---------------------------------------------------------------------------------------------------------
+  // CNS-014: the failing members of an index (Spec section 11)
+  //
+  // The two passes of `is-unique` run here on the members of an index, in place of the target nodes of one
+  // context node. The first pass keeps the least location of each key in a hash table. The second pass lets a
+  // member fail when, for one of its keys, the table holds another location. A member holds its keys, so no
+  // pass computes keys.
+  // ---------------------------------------------------------------------------------------------------------
+
+  // The first pass for one key of a member: the table gets the location of the member for the key, unless it
+  // holds a location that is not after it. `ek` holds the keys of the member that the table already has.
+  method {:isolate_assertions} AddKeyI(ms: seq<IndexMember>, i: nat, ek: seq<Key>, key: Key, tbl: D.HTable<Key, Path>)
+    requires i < |ms| && tbl.Valid() && tbl.hf == HashKey && LeastHeldM(tbl.m, ms, i, ek, ms[i].node.path)
+    modifies tbl.Repr
+    ensures tbl.Valid() && tbl.hf == HashKey && tbl.Repr == old(tbl.Repr)
+    ensures LeastHeldM(tbl.m, ms, i, ek + [key], ms[i].node.path)
+  {
+    var h := HashKeyI(key);
+    var g := tbl.Get(key, h);
+    ghost var m0 := tbl.m;
+    var ep := ms[i].node.path;
+    if g.Nothing? || PathLessI(ep, g.v) {
+      tbl.Put(key, h, ep);
+      assert tbl.m == m0[key := ep];
+    } else {
+      assert tbl.m == m0;
+    }
+    assert g == (if key in m0 then D.Just(m0[key]) else D.Nothing);
+    LeastHeldMStep(m0, ms, i, ek, ep, key, g, tbl.m);
+  }
+
+  // The first pass for one member: the table gets the location of the member for each of its keys.
+  method {:isolate_assertions} AddMemberKeysI(ms: seq<IndexMember>, i: nat, tbl: D.HTable<Key, Path>)
+    requires i < |ms| && tbl.Valid() && tbl.hf == HashKey && LeastHeldM(tbl.m, ms, i, [], [])
+    modifies tbl.Repr
+    ensures tbl.Valid() && tbl.hf == HashKey && tbl.Repr == old(tbl.Repr)
+    ensures LeastHeldM(tbl.m, ms, i + 1, [], [])
+  {
+    var keys := ms[i].keys;
+    var j := 0;
+    LeastHeldMNoKeys(tbl.m, ms, i, [], ms[i].node.path);
+    assert keys[..0] == [];
+    while j < |keys|
+      invariant 0 <= j <= |keys| && tbl.Valid() && tbl.hf == HashKey && tbl.Repr == old(tbl.Repr)
+      invariant LeastHeldM(tbl.m, ms, i, keys[..j], ms[i].node.path)
+    {
+      AddKeyI(ms, i, keys[..j], keys[j], tbl);
+      assert keys[..j + 1] == keys[..j] + [keys[j]];
+      j := j + 1;
+    }
+    assert keys[..j] == keys;
+    LeastHeldMNext(tbl.m, ms, i, keys);
+  }
+
+  // The first pass: the table holds the least location of each key of the members.
+  method {:isolate_assertions} LeastLocationsMI(ms: seq<IndexMember>) returns (tbl: D.HTable<Key, Path>)
+    ensures tbl.Valid() && fresh(tbl.Repr) && tbl.hf == HashKey && LeastHeldM(tbl.m, ms, |ms|, [], [])
+  {
+    tbl := new D.HTable<Key, Path>(HashKey, [], 2 * |ms| + 1);
+    LeastHeldMEmpty(ms);
+    var i := 0;
+    while i < |ms|
+      invariant 0 <= i <= |ms| && tbl.Valid() && fresh(tbl.Repr) && tbl.hf == HashKey
+      invariant LeastHeldM(tbl.m, ms, i, [], [])
+    {
+      AddMemberKeysI(ms, i, tbl);
+      i := i + 1;
+    }
+  }
+
+  // A member fails (Spec.IndexMemberFails) exactly when, for one of its keys, the table holds another location.
+  lemma {:isolate_assertions} MemberFailsOnly(ms: seq<IndexMember>, m: map<Key, Path>, i: nat)
+    requires i < |ms| && LeastHeldM(m, ms, |ms|, [], [])
+    requires IndexMemberFails(ms, ms[i])
+    ensures exists k :: k in ms[i].keys && k in m && m[k] != ms[i].node.path
+  {
+    var t := ms[i];
+    var u :| u in ms && PathLess(u.node.path, t.node.path) && MemberSharesKey(u, t);
+    var k :| k in u.keys && k in t.keys;
+    var j :| 0 <= j < |ms| && ms[j] == u;
+    LeastHeldMBefore(m, ms, |ms|, [], [], j, k);
+    assert k in m && !PathLess(u.node.path, m[k]);
+    assert m[k] != t.node.path;
+  }
+
+  lemma {:isolate_assertions} MemberFailsIf(ms: seq<IndexMember>, m: map<Key, Path>, i: nat, k: Key)
+    requires i < |ms| && LeastHeldM(m, ms, |ms|, [], [])
+    requires k in ms[i].keys && k in m && m[k] != ms[i].node.path
+    ensures IndexMemberFails(ms, ms[i])
+  {
+    var t := ms[i];
+    LeastHeldMBefore(m, ms, |ms|, [], [], i, k);
+    PathLessTotal(t.node.path, m[k]);
+    LeastHeldMHolder(m, ms, |ms|, k);
+    var j :| 0 <= j < |ms| && k in ms[j].keys && ms[j].node.path == m[k];
+    assert ms[j] in ms && MemberSharesKey(ms[j], t);
+  }
+
+  lemma MemberFailsIff(ms: seq<IndexMember>, m: map<Key, Path>, i: nat)
+    requires i < |ms| && LeastHeldM(m, ms, |ms|, [], [])
+    ensures IndexMemberFails(ms, ms[i]) <==>
+            AnyOtherLocation(ms[i].keys, m, ms[i].node.path, |ms[i].keys|)
+  {
+    AnyOtherLocationIff(ms[i].keys, m, ms[i].node.path, |ms[i].keys|);
+    if IndexMemberFails(ms, ms[i]) { MemberFailsOnly(ms, m, i); }
+    if AnyOtherLocation(ms[i].keys, m, ms[i].node.path, |ms[i].keys|) {
+      var jj :| 0 <= jj < |ms[i].keys| && ms[i].keys[jj] in m && m[ms[i].keys[jj]] != ms[i].node.path;
+      MemberFailsIf(ms, m, i, ms[i].keys[jj]);
+    }
+  }
+
+  // The second pass for one member.
+  method {:isolate_assertions} MemberFailsI(ms: seq<IndexMember>, i: nat, tbl: D.HTable<Key, Path>)
+      returns (fails: bool)
+    requires i < |ms| && tbl.Valid() && tbl.hf == HashKey && LeastHeldM(tbl.m, ms, |ms|, [], [])
+    ensures fails == IndexMemberFails(ms, ms[i])
+  {
+    fails := AnyOtherLocationI(ms[i].keys, ms[i].node.path, tbl);
+    MemberFailsIff(ms, tbl.m, i);
+  }
+
+  // The three steps of a loop over a list that the failures of one entry follow.
+  lemma MembersOfEntrySnoc(ms: seq<IndexMember>, k: nat, i: nat)
+    requires i < |ms|
+    ensures MembersOfEntry(ms[..i + 1], k) == MembersOfEntry(ms[..i], k) + (if ms[i].entry == k then [ms[i]] else [])
+  {
+    assert ms[..i + 1][..i] == ms[..i];
+    assert ms[..i + 1][i] == ms[i];
+  }
+
+  lemma FailingMembersSnoc(ms: seq<IndexMember>, a: seq<IndexMember>, x: IndexMember)
+    ensures FailingMembers(ms, a + [x]) == FailingMembers(ms, a) + (if IndexMemberFails(ms, x) then [x] else [])
+  {
+    assert (a + [x])[..|a|] == a;
+    assert (a + [x])[|a|] == x;
+  }
+
+  lemma MemberFailuresAtSnoc(id: Option<string>, a: seq<IndexMember>, x: IndexMember)
+    ensures MemberFailuresAt(id, a + [x]) == MemberFailuresAt(id, a) + [Failure(id, x.node.path)]
+  {
+    assert (a + [x])[..|a|] == a;
+    assert (a + [x])[|a|] == x;
+  }
+
+  // The failures of the `index` entry at the position k of its entries: the failing members that this entry
+  // selected, in the order of the index.
+  method {:isolate_assertions} EntryFailuresMI(id: Option<string>, ms: seq<IndexMember>, k: nat,
+                                               tbl: D.HTable<Key, Path>) returns (out: seq<Failure>)
+    requires tbl.Valid() && tbl.hf == HashKey && LeastHeldM(tbl.m, ms, |ms|, [], [])
+    ensures out == MemberFailuresAt(id, FailingMembers(ms, MembersOfEntry(ms, k)))
+  {
+    var b := new D.Buf<Failure>(Failure(None, []));
+    var i := 0;
+    assert ms[..0] == [];
+    while i < |ms|
+      invariant 0 <= i <= |ms| && b.Valid() && fresh(b.Repr)
+      invariant tbl.Valid() && tbl.hf == HashKey && LeastHeldM(tbl.m, ms, |ms|, [], [])
+      invariant b.Seq() == MemberFailuresAt(id, FailingMembers(ms, MembersOfEntry(ms[..i], k)))
+    {
+      ghost var pre := MembersOfEntry(ms[..i], k);
+      ghost var fpre := FailingMembers(ms, pre);
+      MembersOfEntrySnoc(ms, k, i);
+      if ms[i].entry == k {
+        var f := MemberFailsI(ms, i, tbl);
+        FailingMembersSnoc(ms, pre, ms[i]);
+        assert MembersOfEntry(ms[..i + 1], k) == pre + [ms[i]];
+        if f {
+          MemberFailuresAtSnoc(id, fpre, ms[i]);
+          b.Push(Failure(id, ms[i].node.path));
+          assert FailingMembers(ms, MembersOfEntry(ms[..i + 1], k)) == fpre + [ms[i]];
+        } else {
+          assert FailingMembers(ms, MembersOfEntry(ms[..i + 1], k)) == fpre;
+        }
+      } else {
+        assert MembersOfEntry(ms[..i + 1], k) == pre;
+      }
+      i := i + 1;
+    }
+    assert ms[..i] == ms;
+    out := b.ToSeq();
+  }
+
+  // ---------------------------------------------------------------------------------------------------------
+  // CNS-014 and CNS-024: the members of the index of a name (Spec section 11)
+  //
+  // The spec adds the target nodes of each `index` entry of the name to a list of members, and a node whose
+  // location is already a member keeps the first selection. The program keeps the locations of the members in a
+  // hash table, as `DedupI` does, so the check takes constant time. A member of the program holds its keys, so
+  // the keys of a node are computed once.
+  // ---------------------------------------------------------------------------------------------------------
+  const dummyMember: Spec.IndexMember := Spec.IndexMember(0, Node([], JNull), [])
+
+  // The target nodes of one `index` entry: the target nodes of each of its context nodes, joined in order.
+  method {:isolate_assertions} IndexEntryNodesI(e: IndexEntry, doc: Json, idx: QIndex) returns (out: seq<Node>)
+    requires idx.Valid() && idx.doc == doc
+    ensures out == IndexEntryNodes(e, doc)
+  {
+    var cs := ContextNodesI(IndexAsEntry(e), doc, idx);
+    var b := new D.Buf<Node>(dummy);
+    var i := 0;
+    assert cs[..0] == [];
+    while i < |cs|
+      invariant 0 <= i <= |cs| && b.Valid() && fresh(b.Repr) && b.Seq() == TargetsOfAll(IndexAsEntry(e), cs[..i])
+    {
+      var t := TargetsOfI(IndexAsEntry(e), cs[i]);
+      assert cs[..i + 1][..i] == cs[..i];
+      assert cs[..i + 1][i] == cs[i];
+      b.AppendSeq(t);
+      i := i + 1;
+    }
+    assert cs[..i] == cs;
+    out := b.ToSeq();
+  }
+
+  // Adding a member adds its location to the locations of the members.
+  lemma MemberPathsSnoc(ms: seq<IndexMember>, x: IndexMember)
+    ensures MemberPaths(ms + [x]) == MemberPaths(ms) + {x.node.path}
+  {
+    var lhs := MemberPaths(ms + [x]);
+    var rhs := MemberPaths(ms) + {x.node.path};
+    forall p ensures p in lhs <==> p in rhs {
+      if p in lhs {
+        var n :| n in ms + [x] && n.node.path == p;
+        if n == x { } else { assert n in ms; }
+      }
+      if p in rhs {
+        if p == x.node.path { assert x in ms + [x]; }
+        else { var n :| n in ms && n.node.path == p; assert n in ms + [x]; }
+      }
+    }
+  }
+
+  // The members that the nodes `ns` of the entry at the position k add to the members in `b`. `seen` holds the
+  // locations of the members. A node whose location is already a member adds nothing.
+  method {:isolate_assertions} AddIndexNodesInto(k: nat, e: IndexEntry, ns: seq<Node>, b: D.Buf<IndexMember>,
+                                                 seen: D.HTable<Path, bool>)
+    requires b.Valid() && seen.Valid() && seen.hf == HashPath && b.Repr !! seen.Repr
+    requires seen.m.Keys == MemberPaths(b.Seq())
+    modifies b.Repr, seen.Repr
+    ensures b.Valid() && seen.Valid() && seen.hf == HashPath && fresh(b.Repr - old(b.Repr)) && b.Repr !! seen.Repr
+    ensures seen.Repr == old(seen.Repr)
+    ensures b.Seq() == AddIndexNodes(k, e, ns, old(b.Seq()))
+    ensures seen.m.Keys == MemberPaths(b.Seq())
+  {
+    ghost var s0 := b.Seq();
+    ghost var r0 := b.Repr;
+    var i := 0;
+    assert ns[..0] == [];
+    while i < |ns|
+      invariant 0 <= i <= |ns| && b.Valid() && seen.Valid() && seen.hf == HashPath && b.Repr !! seen.Repr
+      invariant fresh(b.Repr - r0) && seen.Repr == old(seen.Repr)
+      invariant b.Seq() == AddIndexNodes(k, e, ns[..i], s0)
+      invariant seen.m.Keys == MemberPaths(b.Seq())
+    {
+      assert ns[..i + 1][..i] == ns[..i];
+      assert ns[..i + 1][i] == ns[i];
+      ghost var d := AddIndexNodes(k, e, ns[..i], s0);
+      var t := ns[i];
+      var h := HashPathI(t.path);
+      var g := seen.Get(t.path, h);
+      assert (t.path in MemberPaths(d)) == (t.path in seen.m);
+      if g.Nothing? {
+        var keys := KeysI(e.keyFields, t);
+        MemberPathsSnoc(b.Seq(), Spec.IndexMember(k, t, keys));
+        b.Push(Spec.IndexMember(k, t, keys));
+        seen.Put(t.path, h, true);
+        assert b.Seq() == d + [Spec.IndexMember(k, t, KeysOf(e.keyFields, t))];
+      } else {
+        assert b.Seq() == d;
+      }
+      i := i + 1;
+    }
+    assert ns[..i] == ns;
+  }
+
+  // The members of the index of the name `n`, before the members without a key leave it.
+  method {:isolate_assertions} IndexMembersI(ixs: seq<IndexEntry>, n: string, doc: Json, idx: QIndex)
+      returns (out: seq<IndexMember>)
+    requires idx.Valid() && idx.doc == doc
+    ensures out == Spec.IndexMembers(ixs, n, doc)
+  {
+    // The target nodes of each entry with the name n, found once. The entries of other names give no node.
+    var nodes: seq<seq<Node>> := [];
+    var total: nat := 0;
+    var q := 0;
+    while q < |ixs|
+      invariant 0 <= q <= |ixs| && |nodes| == q
+      invariant forall r :: 0 <= r < q ==> nodes[r] == (if ixs[r].name == n then IndexEntryNodes(ixs[r], doc) else [])
+    {
+      if ixs[q].name == n {
+        var ns := IndexEntryNodesI(ixs[q], doc, idx);
+        nodes := nodes + [ns];
+        total := total + |ns|;
+      } else {
+        nodes := nodes + [[]];
+      }
+      q := q + 1;
+    }
+    var b := new D.Buf<IndexMember>(dummyMember);
+    var seen := new D.HTable<Path, bool>(HashPath, [], 2 * total + 1);
+    var k := 0;
+    assert IndexMembersUpTo(ixs, n, doc, 0) == [];
+    while k < |ixs|
+      invariant 0 <= k <= |ixs| && |nodes| == |ixs|
+      invariant forall r :: 0 <= r < |ixs| ==> nodes[r] == (if ixs[r].name == n then IndexEntryNodes(ixs[r], doc) else [])
+      invariant b.Valid() && fresh(b.Repr) && seen.Valid() && fresh(seen.Repr) && seen.hf == HashPath && b.Repr !! seen.Repr
+      invariant b.Seq() == IndexMembersUpTo(ixs, n, doc, k)
+      invariant seen.m.Keys == MemberPaths(b.Seq())
+    {
+      if ixs[k].name == n {
+        AddIndexNodesInto(k, ixs[k], nodes[k], b, seen);
+      }
+      k := k + 1;
+    }
+    out := b.ToSeq();
+  }
+
+  // The members with at least one key, in order.
+  method {:isolate_assertions} KeyedMembersI(ms: seq<IndexMember>) returns (out: seq<IndexMember>)
+    ensures out == KeyedMembers(ms)
+  {
+    var b := new D.Buf<IndexMember>(dummyMember);
+    var i := 0;
+    assert ms[..0] == [];
+    while i < |ms|
+      invariant 0 <= i <= |ms| && b.Valid() && fresh(b.Repr) && b.Seq() == KeyedMembers(ms[..i])
+    {
+      assert ms[..i + 1][..i] == ms[..i];
+      assert ms[..i + 1][i] == ms[i];
+      if |ms[i].keys| != 0 { b.Push(ms[i]); }
+      i := i + 1;
+    }
+    assert ms[..i] == ms;
+    out := b.ToSeq();
+  }
+
+  // The index of the name `n` (CNS-014).
+  method IndexOfNameI(ixs: seq<IndexEntry>, n: string, doc: Json, idx: QIndex) returns (out: seq<Spec.IndexMember>)
+    requires idx.Valid() && idx.doc == doc
+    ensures out == IndexOf(ixs, n, doc)
+  {
+    var all := IndexMembersI(ixs, n, doc, idx);
+    out := KeyedMembersI(all);
+  }
+
+  // ---------------------------------------------------------------------------------------------------------
+  // CNS-015 and CNS-017: index-has-key entries (Spec section 11)
+  //
+  // The program collects the pairs of a target node and one of its keys, removes the repeated pairs, and keeps
+  // the pairs whose key the index does not hold. The table of the first pass of the index holds each key of the
+  // index, so one lookup answers "is this key in the index".
+  // ---------------------------------------------------------------------------------------------------------
+
+  // One pair for each key of a target node, in order.
+  method {:isolate_assertions} KeyAtsOfI(t: Node, ks: seq<Key>) returns (out: seq<KeyAt>)
+    ensures out == KeyAtsOf(t, ks)
+  {
+    var b := new D.Buf<KeyAt>(KeyAt(dummy, []));
+    var i := 0;
+    assert ks[..0] == [];
+    while i < |ks|
+      invariant 0 <= i <= |ks| && b.Valid() && fresh(b.Repr) && b.Seq() == KeyAtsOf(t, ks[..i])
+    {
+      assert ks[..i + 1][..i] == ks[..i];
+      assert ks[..i + 1][i] == ks[i];
+      b.Push(KeyAt(t, ks[i]));
+      i := i + 1;
+    }
+    assert ks[..i] == ks;
+    out := b.ToSeq();
+  }
+
+  // The pairs of each target node of a list, in order.
+  method {:isolate_assertions} KeyAtsOfTargetsI(h: HasKeyEntry, ts: seq<Node>) returns (out: seq<KeyAt>)
+    ensures out == KeyAtsOfTargets(h, ts)
+  {
+    var b := new D.Buf<KeyAt>(KeyAt(dummy, []));
+    var i := 0;
+    assert ts[..0] == [];
+    while i < |ts|
+      invariant 0 <= i <= |ts| && b.Valid() && fresh(b.Repr) && b.Seq() == KeyAtsOfTargets(h, ts[..i])
+    {
+      assert ts[..i + 1][..i] == ts[..i];
+      assert ts[..i + 1][i] == ts[i];
+      var ks := KeysI(h.keyFields, ts[i]);
+      var ps := KeyAtsOfI(ts[i], ks);
+      b.AppendSeq(ps);
+      i := i + 1;
+    }
+    assert ts[..i] == ts;
+    out := b.ToSeq();
+  }
+
+  // The pairs of an `index-has-key` entry: for each context node, each target node, each key.
+  method {:isolate_assertions} HasKeyPairsI(h: HasKeyEntry, doc: Json, idx: QIndex) returns (out: seq<KeyAt>)
+    requires idx.Valid() && idx.doc == doc
+    ensures out == HasKeyPairs(h, doc)
+  {
+    var cs := ContextNodesI(HasKeyAsEntry(h), doc, idx);
+    var b := new D.Buf<KeyAt>(KeyAt(dummy, []));
+    var i := 0;
+    assert cs[..0] == [];
+    while i < |cs|
+      invariant 0 <= i <= |cs| && b.Valid() && fresh(b.Repr) && b.Seq() == HasKeyPairsOfContexts(h, cs[..i])
+    {
+      assert cs[..i + 1][..i] == cs[..i];
+      assert cs[..i + 1][i] == cs[i];
+      var ts := TargetsOfI(HasKeyAsEntry(h), cs[i]);
+      var ps := KeyAtsOfTargetsI(h, ts);
+      b.AppendSeq(ps);
+      i := i + 1;
+    }
+    assert cs[..i] == cs;
+    out := b.ToSeq();
+  }
+
+  // A number for a pair of a location and a key.
+  ghost function HashPK(pk: (Path, Key)): nat { (HashPath(pk.0) * 1_000_003 + HashKey(pk.1)) % MOD }
+  method HashPKI(pk: (Path, Key)) returns (h: nat)
+    ensures h == HashPK(pk)
+  {
+    var hp := HashPathI(pk.0);
+    var hk := HashKeyI(pk.1);
+    h := (hp * 1_000_003 + hk) % MOD;
+  }
+
+  // Adding a pair adds its location and key to the pairs of locations and keys.
+  lemma KeyAtPairsSnoc(ps: seq<KeyAt>, x: KeyAt)
+    ensures KeyAtPairs(ps + [x]) == KeyAtPairs(ps) + {(x.node.path, x.key)}
+  {
+    var lhs := KeyAtPairs(ps + [x]);
+    var rhs := KeyAtPairs(ps) + {(x.node.path, x.key)};
+    forall p ensures p in lhs <==> p in rhs {
+      if p in lhs {
+        var n :| n in ps + [x] && (n.node.path, n.key) == p;
+        if n == x { } else { assert n in ps; }
+      }
+      if p in rhs {
+        if p == (x.node.path, x.key) { assert x in ps + [x]; }
+        else { var n :| n in ps && (n.node.path, n.key) == p; assert n in ps + [x]; }
+      }
+    }
+  }
+
+  // Removes the repeated pairs, keeping the first of each location and key.
+  method {:isolate_assertions} DedupKeyAtsI(ps: seq<KeyAt>) returns (out: seq<KeyAt>)
+    ensures out == DedupKeyAts(ps)
+  {
+    var tbl := new D.HTable<(Path, Key), bool>(HashPK, [], 2 * |ps| + 1);
+    var b := new D.Buf<KeyAt>(KeyAt(dummy, []));
+    var i := 0;
+    assert ps[..0] == [];
+    while i < |ps|
+      invariant 0 <= i <= |ps|
+      invariant tbl.Valid() && fresh(tbl.Repr) && tbl.hf == HashPK && b.Valid() && fresh(b.Repr) && tbl.Repr !! b.Repr
+      invariant b.Seq() == DedupKeyAts(ps[..i])
+      invariant tbl.m.Keys == KeyAtPairs(b.Seq())
+    {
+      assert ps[..i + 1][..i] == ps[..i];
+      assert ps[..i + 1][i] == ps[i];
+      ghost var d := DedupKeyAts(ps[..i]);
+      var x := ps[i];
+      var h := HashPKI((x.node.path, x.key));
+      var g := tbl.Get((x.node.path, x.key), h);
+      assert ((x.node.path, x.key) in KeyAtPairs(d)) == ((x.node.path, x.key) in tbl.m);
+      if g.Nothing? {
+        KeyAtPairsSnoc(b.Seq(), x);
+        b.Push(x);
+        tbl.Put((x.node.path, x.key), h, true);
+        assert b.Seq() == d + [x];
+      } else {
+        assert b.Seq() == d;
+      }
+      i := i + 1;
+    }
+    assert ps[..i] == ps;
+    out := b.ToSeq();
+  }
+
+  // The keys of a list of members are the keys that some member holds.
+  lemma KeysOfMembersIn(ms: seq<IndexMember>, k: Key)
+    ensures k in KeysOfMembers(ms) <==> exists j :: 0 <= j < |ms| && k in ms[j].keys
+    decreases |ms|
+  {
+    if |ms| > 0 {
+      KeysOfMembersIn(ms[..|ms| - 1], k);
+      assert KeysOfMembers(ms) == KeysOfMembers(ms[..|ms| - 1]) + ms[|ms| - 1].keys;
+      if k in ms[|ms| - 1].keys { assert 0 <= |ms| - 1 < |ms|; }
+      if exists j :: 0 <= j < |ms| && k in ms[j].keys {
+        var j :| 0 <= j < |ms| && k in ms[j].keys;
+        if j < |ms| - 1 { assert ms[..|ms| - 1][j] == ms[j]; }
+      }
+    }
+  }
+
+  // The table of the first pass holds exactly the keys of the index.
+  lemma TableHoldsIndexKeys(ms: seq<IndexMember>, m: map<Key, Path>, k: Key)
+    requires LeastHeldM(m, ms, |ms|, [], [])
+    ensures k in m <==> k in KeysOfMembers(ms)
+  {
+    KeysOfMembersIn(ms, k);
+    if k in m { LeastHeldMHolder(m, ms, |ms|, k); }
+    if exists j :: 0 <= j < |ms| && k in ms[j].keys {
+      var j :| 0 <= j < |ms| && k in ms[j].keys;
+      LeastHeldMBefore(m, ms, |ms|, [], [], j, k);
+    }
+  }
+
+  // The pairs whose key the index does not hold.
+  method {:isolate_assertions} MissingKeyAtsI(ms: seq<IndexMember>, tbl: D.HTable<Key, Path>, ps: seq<KeyAt>)
+      returns (out: seq<KeyAt>)
+    requires tbl.Valid() && tbl.hf == HashKey && LeastHeldM(tbl.m, ms, |ms|, [], [])
+    ensures out == MissingKeyAts(KeysOfMembers(ms), ps)
+  {
+    ghost var m0 := tbl.m;
+    var b := new D.Buf<KeyAt>(KeyAt(dummy, []));
+    var i := 0;
+    assert ps[..0] == [];
+    while i < |ps|
+      invariant 0 <= i <= |ps| && b.Valid() && fresh(b.Repr)
+      invariant tbl.Valid() && tbl.hf == HashKey && tbl.m == m0 && LeastHeldM(m0, ms, |ms|, [], [])
+      invariant b.Seq() == MissingKeyAts(KeysOfMembers(ms), ps[..i])
+    {
+      assert ps[..i + 1][..i] == ps[..i];
+      assert ps[..i + 1][i] == ps[i];
+      var h := HashKeyI(ps[i].key);
+      var g := tbl.Get(ps[i].key, h);
+      TableHoldsIndexKeys(ms, m0, ps[i].key);
+      if g.Nothing? { b.Push(ps[i]); }
+      i := i + 1;
+    }
+    assert ps[..i] == ps;
+    out := b.ToSeq();
+  }
+
+  // One failure of the entry `id` for each pair of a list, in order.
+  method {:isolate_assertions} KeyAtFailuresI(id: Option<string>, ps: seq<KeyAt>) returns (out: seq<Failure>)
+    ensures out == KeyAtFailures(id, ps)
+  {
+    var b := new D.Buf<Failure>(Failure(None, []));
+    var i := 0;
+    assert ps[..0] == [];
+    while i < |ps|
+      invariant 0 <= i <= |ps| && b.Valid() && fresh(b.Repr) && b.Seq() == KeyAtFailures(id, ps[..i])
+    {
+      assert ps[..i + 1][..i] == ps[..i];
+      assert ps[..i + 1][i] == ps[i];
+      b.Push(Failure(id, ps[i].node.path));
+      i := i + 1;
+    }
+    assert ps[..i] == ps;
+    out := b.ToSeq();
+  }
+
+  // Whether an `index` entry with the name `n` states that the index is partial.
+  method {:isolate_assertions} IndexPartialI(ixs: seq<IndexEntry>, n: string) returns (r: bool)
+    ensures r == IndexPartial(ixs, n)
+  {
+    r := false;
+    var i := 0;
+    while i < |ixs|
+      invariant 0 <= i <= |ixs| && r == exists j :: 0 <= j < i && ixs[j].name == n && ixs[j].partial
+    {
+      if ixs[i].name == n && ixs[i].partial { r := true; }
+      i := i + 1;
+    }
+    if exists e :: e in ixs && e.name == n && e.partial {
+      var e :| e in ixs && e.name == n && e.partial;
+      var j :| 0 <= j < |ixs| && ixs[j] == e;
+    }
+  }
+
+  // The failures of one `index-has-key` entry. `ms` is the index of the name of the entry, and `tbl` is its table.
+  method {:isolate_assertions} HasKeyEntryFailuresI(ixs: seq<IndexEntry>, h: HasKeyEntry, doc: Json, idx: QIndex,
+                                                    ms: seq<IndexMember>, tbl: D.HTable<Key, Path>)
+      returns (out: seq<Failure>)
+    requires idx.Valid() && idx.doc == doc
+    requires tbl.Valid() && tbl.hf == HashKey && LeastHeldM(tbl.m, ms, |ms|, [], [])
+    requires ms == IndexOf(ixs, h.name, doc)
+    ensures out == HasKeyEntryFailures(ixs, h, doc)
+  {
+    var partial := IndexPartialI(ixs, h.name);
+    if partial { return []; }
+    var ps := HasKeyPairsI(h, doc, idx);
+    var d := DedupKeyAtsI(ps);
+    var miss := MissingKeyAtsI(ms, tbl, d);
+    out := KeyAtFailuresI(h.id, miss);
+  }
+
+  // ---------------------------------------------------------------------------------------------------------
+  // The main method for `index` and `index-has-key` (Spec section 11: IndexFailures)
+  //
+  // The two kinds share the index of a name, so the program builds the index and its table once for each name,
+  // and gives each entry with that name its failures. The failures of the entries are kept in two lists, by
+  // position, and joined in the order of the spec at the end. The lists are values of Dafny's `seq`, not
+  // objects: they have as many items as there are entries, so an update copies a few items.
+  // ---------------------------------------------------------------------------------------------------------
+
+  // Whether a name before the position k of a list of names is `n`. Opaque, so that the solver does not unfold the
+  // quantifier in the proofs of the loops.
+  ghost predicate {:opaque} Named(names: seq<string>, k: nat, n: string) requires k <= |names| {
+    exists q :: 0 <= q < k && names[q] == n
+  }
+
+  // The facts about `Named` that the loops use: no name before the position 0, one more name, and a name that is
+  // before the position k.
+  lemma NamedZero(names: seq<string>, n: string)
+    ensures !Named(names, 0, n)
+  { reveal Named(); }
+  lemma NamedStep(names: seq<string>, k: nat, n: string)
+    requires k < |names|
+    ensures Named(names, k + 1, n) <==> (Named(names, k, n) || names[k] == n)
+  { reveal Named(); }
+  lemma NamedMem(names: seq<string>, k: nat, q: nat)
+    requires q < k <= |names|
+    ensures Named(names, k, names[q])
+  { reveal Named(); }
+
+  method {:isolate_assertions} NamedI(names: seq<string>, k: nat, n: string) returns (r: bool)
+    requires k <= |names|
+    ensures r == Named(names, k, n)
+  {
+    r := false;
+    var q := 0;
+    NamedZero(names, n);
+    while q < k
+      invariant 0 <= q <= k && r == Named(names, q, n)
+    {
+      NamedStep(names, q, n);
+      if names[q] == n { r := true; }
+      q := q + 1;
+    }
+  }
+
+  // The failures of every entry with the name `n`. `ires` and `hres` hold the failures of the entries by
+  // position. The result changes the items of the entries with the name `n` only.
+  method {:isolate_assertions} ProcessNameI(ixs: seq<IndexEntry>, hks: seq<HasKeyEntry>, n: string, doc: Json,
+                                            idx: QIndex, ires: seq<seq<Failure>>, hres: seq<seq<Failure>>)
+      returns (ires2: seq<seq<Failure>>, hres2: seq<seq<Failure>>)
+    requires idx.Valid() && idx.doc == doc && |ires| == |ixs| && |hres| == |hks|
+    ensures |ires2| == |ixs| && |hres2| == |hks|
+    ensures forall q :: 0 <= q < |ixs| ==>
+              ires2[q] == (if ixs[q].name == n then IndexEntryFailures(ixs, q, doc) else ires[q])
+    ensures forall q :: 0 <= q < |hks| ==>
+              hres2[q] == (if hks[q].name == n then HasKeyEntryFailures(ixs, hks[q], doc) else hres[q])
+  {
+    var ms := IndexOfNameI(ixs, n, doc, idx);
+    var tbl := LeastLocationsMI(ms);
+    ires2 := ires;
+    var q := 0;
+    while q < |ixs|
+      invariant 0 <= q <= |ixs| && |ires2| == |ixs|
+      invariant tbl.Valid() && tbl.hf == HashKey && LeastHeldM(tbl.m, ms, |ms|, [], [])
+      invariant forall r :: 0 <= r < |ixs| ==>
+                  ires2[r] == (if ixs[r].name == n && r < q then IndexEntryFailures(ixs, r, doc) else ires[r])
+    {
+      if ixs[q].name == n {
+        var f := EntryFailuresMI(ixs[q].id, ms, q, tbl);
+        ires2 := ires2[q := f];
+      }
+      q := q + 1;
+    }
+    hres2 := hres;
+    var j := 0;
+    while j < |hks|
+      invariant 0 <= j <= |hks| && |hres2| == |hks|
+      invariant tbl.Valid() && tbl.hf == HashKey && LeastHeldM(tbl.m, ms, |ms|, [], [])
+      invariant forall r :: 0 <= r < |hks| ==>
+                  hres2[r] == (if hks[r].name == n && r < j then HasKeyEntryFailures(ixs, hks[r], doc) else hres[r])
+    {
+      if hks[j].name == n {
+        var f := HasKeyEntryFailuresI(ixs, hks[j], doc, idx, ms, tbl);
+        hres2 := hres2[j := f];
+      }
+      j := j + 1;
+    }
+  }
+
+  // THE MAIN METHOD for `index` and `index-has-key`. Its promise is the theorem of these kinds: the result equals
+  // the spec's IndexFailures. Api.CheckIndexes calls it.
+  // The names of the entries: the names of the `index` entries, in order, and then the names of the `index-has-key`
+  // entries. The name of the entry at the position q of `ixs` is at q, and the name of the entry at the position q of
+  // `hks` is at |ixs| + q.
+  function EntryNames(ixs: seq<IndexEntry>, hks: seq<HasKeyEntry>): seq<string> {
+    seq(|ixs|, i requires 0 <= i < |ixs| => ixs[i].name) + seq(|hks|, j requires 0 <= j < |hks| => hks[j].name)
+  }
+
+  // The failures of every entry, by position. Each distinct name is processed once, at its first place in the list of
+  // names.
+  method {:isolate_assertions} ProcessAllNamesI(ixs: seq<IndexEntry>, hks: seq<HasKeyEntry>, doc: Json, idx: QIndex)
+      returns (ires: seq<seq<Failure>>, hres: seq<seq<Failure>>)
+    requires idx.Valid() && idx.doc == doc
+    ensures |ires| == |ixs| && |hres| == |hks|
+    ensures forall q :: 0 <= q < |ixs| ==> ires[q] == IndexEntryFailures(ixs, q, doc)
+    ensures forall q :: 0 <= q < |hks| ==> hres[q] == HasKeyEntryFailures(ixs, hks[q], doc)
+  {
+    var names := EntryNames(ixs, hks);
+    ires := seq(|ixs|, _ => []);
+    hres := seq(|hks|, _ => []);
+    var k := 0;
+    forall q | 0 <= q < |ixs| ensures !Named(names, 0, ixs[q].name) { NamedZero(names, ixs[q].name); }
+    forall q | 0 <= q < |hks| ensures !Named(names, 0, hks[q].name) { NamedZero(names, hks[q].name); }
+    while k < |names|
+      invariant 0 <= k <= |names| && |ires| == |ixs| && |hres| == |hks|
+      invariant forall q :: 0 <= q < |ixs| && Named(names, k, ixs[q].name) ==> ires[q] == IndexEntryFailures(ixs, q, doc)
+      invariant forall q :: 0 <= q < |hks| && Named(names, k, hks[q].name) ==> hres[q] == HasKeyEntryFailures(ixs, hks[q], doc)
+    {
+      var done := NamedI(names, k, names[k]);
+      if !done {
+        ires, hres := ProcessNameI(ixs, hks, names[k], doc, idx, ires, hres);
+      }
+      forall q | 0 <= q < |ixs| && Named(names, k + 1, ixs[q].name) ensures ires[q] == IndexEntryFailures(ixs, q, doc) {
+        NamedStep(names, k, ixs[q].name);
+        if ixs[q].name == names[k] {
+          assert !done ==> ires[q] == IndexEntryFailures(ixs, q, doc);
+          assert done ==> Named(names, k, ixs[q].name);
+        } else {
+          assert Named(names, k, ixs[q].name);
+        }
+      }
+      forall q | 0 <= q < |hks| && Named(names, k + 1, hks[q].name) ensures hres[q] == HasKeyEntryFailures(ixs, hks[q], doc) {
+        NamedStep(names, k, hks[q].name);
+        if hks[q].name == names[k] {
+          assert !done ==> hres[q] == HasKeyEntryFailures(ixs, hks[q], doc);
+          assert done ==> Named(names, k, hks[q].name);
+        } else {
+          assert Named(names, k, hks[q].name);
+        }
+      }
+      k := k + 1;
+    }
+    forall q | 0 <= q < |ixs| ensures Named(names, |names|, ixs[q].name) {
+      assert names[q] == ixs[q].name;
+      NamedMem(names, |names|, q);
+    }
+    forall q | 0 <= q < |hks| ensures Named(names, |names|, hks[q].name) {
+      assert names[|ixs| + q] == hks[q].name;
+      NamedMem(names, |names|, |ixs| + q);
+    }
+  }
+
+  method {:isolate_assertions} CheckIndexes(ixs: seq<IndexEntry>, hks: seq<HasKeyEntry>, doc: Json)
+      returns (out: seq<Failure>)
+    ensures out == IndexFailures(ixs, hks, doc)
+  {
+    var mapped: seq<Entry> := seq(|ixs|, i requires 0 <= i < |ixs| => IndexAsEntry(ixs[i]))
+                            + seq(|hks|, j requires 0 <= j < |hks| => HasKeyAsEntry(hks[j]));
+    var idx := BuildQIndexI(mapped, doc);
+    var ires, hres := ProcessAllNamesI(ixs, hks, doc, idx);
+    // The failures in the order of the spec: the entries `ixs`, then the entries `hks`.
+    var b := new D.Buf<Failure>(Failure(None, []));
+    var a := 0;
+    while a < |ixs|
+      invariant 0 <= a <= |ixs| && b.Valid() && fresh(b.Repr) && b.Seq() == IndexFailuresUpTo(ixs, doc, a)
+    {
+      b.AppendSeq(ires[a]);
+      a := a + 1;
+    }
+    var c := 0;
+    while c < |hks|
+      invariant 0 <= c <= |hks| && b.Valid() && fresh(b.Repr)
+      invariant b.Seq() == IndexFailuresUpTo(ixs, doc, |ixs|) + HasKeyFailuresUpTo(ixs, hks, doc, c)
+    {
+      b.AppendSeq(hres[c]);
+      c := c + 1;
+    }
+    out := b.ToSeq();
+  }
+  // END INDEX
 }
