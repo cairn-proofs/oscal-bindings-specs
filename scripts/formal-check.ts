@@ -7,7 +7,7 @@
  * 3. `formal/build.sh`: verifies every Dafny file and translates the checker. `Z3` holds the Z3 build of the Dafny
  *    install that Z3_BUILD names.
  * 4. `formal/harness/run.js`: runs the compiled checker on the corpus, and exits with 1 when an `allowed-values` or a
- *    `has-cardinality` failure differs from the expected one.
+ *    `has-cardinality` or an `is-unique` failure differs from the expected one.
  *
  * The Dafny version is in mise.toml. The Z3 builds come with the Dafny release.
  *
@@ -160,8 +160,8 @@ export function formalCheck(host: Host): Outcome {
 
   if (host.run("bash", [BUILD_SCRIPT], { Z3: z3 }) !== 0) return fail(`formal: ${BUILD_SCRIPT} failed. Dafny rejects a proof, or a translation failed.`);
   lines.push("formal: Dafny verified every file");
-  if (host.run(process.execPath, [HARNESS], {}) !== 0) return fail(`formal: ${HARNESS} failed. The checker disagrees with the corpus on an allowed-values or a has-cardinality failure.`);
-  lines.push("formal: the checker agrees with the corpus on the allowed-values and has-cardinality failures");
+  if (host.run(process.execPath, [HARNESS], {}) !== 0) return fail(`formal: ${HARNESS} failed. The checker disagrees with the corpus on an allowed-values, a has-cardinality or an is-unique failure.`);
+  lines.push("formal: the checker agrees with the corpus on the allowed-values, has-cardinality and is-unique failures");
   return { code: 0, lines };
 }
 
@@ -215,9 +215,11 @@ const realHost: Host = {
 /**
  * A module with the shape of the compiled checker that `run.js` loads (FORMAL_JS_LIB). It answers from a recorded list.
  * Each entry point gives only the recorded pairs of its own kind, selected by the identifiers of the manifest.
- * `Check` runs before `CheckCardinality` for each document. The environment sets the faults:
+ * `Check` runs before `CheckCardinality`, and `CheckCardinality` before `CheckIsUnique`, for each document. The
+ * environment sets the faults:
  * STUB_EXACT=1 gives no allowed-values fault, and without it `Check` moves its first failure to `$['moved']`.
  * STUB_CARD_TARGET=1 moves the first has-cardinality failure from its context node to a target node of it.
+ * STUB_UNIQ_FIRST=1 moves the is-unique failure of the second responsible role of a step to the first one.
  */
 const STUB = `"use strict";
 const fs = require("fs");
@@ -228,8 +230,10 @@ const recorded = results.map((r) => r.exp);
 const kindIds = (kind) => new Set(JSON.parse(fs.readFileSync("${MANIFEST}", "utf8")).entries.filter((e) => e.kind === kind).map((e) => e.id));
 const avIds = kindIds("allowed-values");
 const cardIds = kindIds("has-cardinality");
+const uniqIds = kindIds("is-unique");
 let shifted = process.env.STUB_EXACT === "1";
 let cardMoved = process.env.STUB_CARD_TARGET !== "1";
+let uniqMoved = process.env.STUB_UNIQ_FIRST !== "1";
 let call = 0;
 const path = (loc) => [...loc.matchAll(/\\[(?:'((?:[^'\\\\]|\\\\.)*)'|(\\d+))\\]/g)].map((m) => (m[1] !== undefined ? { is_SKey: true, dtor_k: text(unescape(m[1])) } : { is_SKey: false, dtor_i: { toString: () => m[2] } }));
 const failure = (pair) => { const [id, loc] = pair.split("\\t"); return { dtor_id: { is_Some: true, dtor_v: text(id) }, dtor_location: path(loc) }; };
@@ -237,7 +241,7 @@ const idOf = (pair) => pair.split("\\t")[0];
 module.exports = {
   _dafny: { Seq: { UnicodeFromString: (s) => s, of: (...a) => a }, ZERO: { plus: () => ({}) } },
   Spec: { Json: new Proxy({}, { get: () => () => ({}) }), Member: { create_Member: () => ({}) }, Option: { create_None: () => ({}), create_Some: () => ({}) } },
-  Parser: { __default: { BuildEntry: () => ({ is_Ok: true, dtor_value: {} }), BuildCardEntry: () => ({ is_Ok: true, dtor_value: {} }) } },
+  Parser: { __default: { BuildEntry: () => ({ is_Ok: true, dtor_value: {} }), BuildCardEntry: () => ({ is_Ok: true, dtor_value: {} }), BuildKeyField: () => ({ is_Ok: true, dtor_value: {} }), BuildUniqEntry: () => ({ is_Ok: true, dtor_value: {} }) } },
   Api: { __default: {
     Check: () => {
       const pairs = (recorded[call] ?? []).filter((p) => avIds.has(idOf(p)));
@@ -247,8 +251,14 @@ module.exports = {
     CheckCardinality: () => {
       const pairs = (recorded[call] ?? []).filter((p) => cardIds.has(idOf(p)));
       const target = results[call]?.id === "parse/constraint/oscal-assessment-objective-cardinality" ? pairs.findIndex((p) => idOf(p) === "oscal-assessment-objective-cardinality") : -1;
-      call++;
       if (!cardMoved && target >= 0) { pairs[target] = pairs[target] + "['parts'][0]"; cardMoved = true; }
+      return pairs.map(failure);
+    },
+    CheckIsUnique: () => {
+      const pairs = (recorded[call] ?? []).filter((p) => uniqIds.has(idOf(p)));
+      const target = results[call]?.id === "parse/constraint/oscal-unique-step-responsible-role" ? pairs.findIndex((p) => idOf(p) === "oscal-unique-step-responsible-role") : -1;
+      call++;
+      if (!uniqMoved && target >= 0) { pairs[target] = pairs[target].slice(0, -3) + "[0]"; uniqMoved = true; }
       return pairs.map(failure);
     },
   } },
@@ -349,6 +359,15 @@ function selfTest(): number {
       if (exact.code !== 0) return `the control run did not pass: ${exact.out.slice(-300)}`;
       const moved = runHarness(harnessDir, { STUB_RECORDED: recorded, STUB_EXACT: "1", STUB_CARD_TARGET: "1" });
       const ok = moved.code === 1 && /DISAGREE parse\/constraint\/oscal-assessment-objective-cardinality expected .* got .*oscal-assessment-objective-cardinality\\t[^"]*\['parts'\]\[0\]/.test(moved.out) && !moved.out.includes("$['moved']");
+      return ok || `code ${moved.code}: ${moved.out.slice(-300)}`;
+    }],
+    ["STO-070.05: an is-unique failure at the first node with a key fails the harness and names the case", () => {
+      const recorded = path.join(harnessDir, "recorded-uniq.json");
+      runHarness(harnessDir, {}, recorded);
+      const exact = runHarness(harnessDir, { STUB_RECORDED: recorded, STUB_EXACT: "1" });
+      if (exact.code !== 0) return `the control run did not pass: ${exact.out.slice(-300)}`;
+      const moved = runHarness(harnessDir, { STUB_RECORDED: recorded, STUB_EXACT: "1", STUB_UNIQ_FIRST: "1" });
+      const ok = moved.code === 1 && /DISAGREE parse\/constraint\/oscal-unique-step-responsible-role expected .* got .*oscal-unique-step-responsible-role\\t[^"]*\['responsible-roles'\]\[0\]/.test(moved.out) && !moved.out.includes("$['moved']");
       return ok || `code ${moved.code}: ${moved.out.slice(-300)}`;
     }],
     ["STO-070.03: a failing harness fails the check", () => {

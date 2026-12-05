@@ -417,6 +417,35 @@ class default__:
                 d_3_tg_ = source1_.value
                 return Result_Ok(Spec.CardEntry_CardEntry(id_, d_1_dc_, d_3_tg_, min_, max_))
 
+    @staticmethod
+    def BuildKeyField(target, prefix):
+        source0_ = default__.ParseAll(target)
+        if True:
+            if source0_.is_Err:
+                d_0_m_ = source0_.msg
+                return Result_Err(d_0_m_)
+        if True:
+            d_1_tg_ = source0_.value
+            return Result_Ok(Spec.KeyField_KeyField(d_1_tg_, prefix))
+
+    @staticmethod
+    def BuildUniqEntry(id_, docContext, target, keyFields):
+        source0_ = default__.ParseAll(docContext)
+        if True:
+            if source0_.is_Err:
+                d_0_m_ = source0_.msg
+                return Result_Err(d_0_m_)
+        if True:
+            d_1_dc_ = source0_.value
+            source1_ = default__.ParseAll(target)
+            if True:
+                if source1_.is_Err:
+                    d_2_m_ = source1_.msg
+                    return Result_Err(d_2_m_)
+            if True:
+                d_3_tg_ = source1_.value
+                return Result_Ok(Spec.UniqEntry_UniqEntry(id_, d_1_dc_, d_3_tg_, keyFields))
+
 
 class Result:
     @classmethod

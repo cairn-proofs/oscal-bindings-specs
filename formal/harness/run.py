@@ -1,7 +1,7 @@
 """Python harness: loads the manifest and the document-level corpus cases, runs the compiled Dafny checker, and
-compares the allowed-values and has-cardinality failures with the expected ones. A failure is a pair of the `id` of
-its entry and its location as an RFC 9535 Normalized Path (CNS-017, CNS-024). Pairs compare as multisets, over the
-failures of both entry points (`Api.Check` and `Api.CheckCardinality`).
+compares the allowed-values, has-cardinality and is-unique failures with the expected ones. A failure is a pair of
+the `id` of its entry and its location as an RFC 9535 Normalized Path (CNS-017, CNS-024). Pairs compare as multisets,
+over the failures of the three entry points (`Api.Check`, `Api.CheckCardinality` and `Api.CheckIsUnique`).
 Usage: python3 -I harness/run.py [--out build/results-py.json]
        FORMAL_PY_LIB=DIR python3 -I harness/run.py ...   use the package in DIR (a copy of evaluator/python/)
        python3 -I harness/run.py --doc FILE   run the checker on one JSON document, print its failures and its time"""
@@ -53,8 +53,16 @@ def opt_id(i):
 def opt_bound(n):
     return Spec.Option_None() if n is None else Spec.Option_Some(n)
 
+# The prefix of a key field is an Option<string>. The manifest omits a prefix that does not apply (CNS-012).
+def opt_prefix(p):
+    return Spec.Option_None() if p is None else Spec.Option_Some(S(p))
+def build_key_field(entry_id, kf):
+    r = Parser.default__.BuildKeyField(seq_of(S(q) for q in kf["target"]), opt_prefix(kf.get("prefix")))
+    if not r.is_Ok:
+        raise RuntimeError(f"entry {entry_id}: {from_str(r.msg)}")
+    return r.value
 def build_entries(manifest):
-    entries, meta, card_entries, card_meta = [], [], [], []
+    entries, meta, card_entries, card_meta, uniq_entries, uniq_meta = [], [], [], [], [], []
     for e in manifest["entries"]:
         if e["kind"] == "allowed-values":
             r = Parser.default__.BuildEntry(opt_id(e["id"]), seq_of(S(q) for q in e["context"]["document"]),
@@ -72,7 +80,15 @@ def build_entries(manifest):
                 raise RuntimeError(f"entry {e['id']}: {from_str(r.msg)}")
             card_entries.append(r.value)
             card_meta.append(e)
-    return seq_of(entries), meta, seq_of(card_entries), card_meta
+        elif e["kind"] == "is-unique":
+            kfs = seq_of(build_key_field(e["id"], kf) for kf in e["key-fields"])
+            r = Parser.default__.BuildUniqEntry(opt_id(e["id"]), seq_of(S(q) for q in e["context"]["document"]),
+                                                seq_of(S(q) for q in e["target"]), kfs)
+            if not r.is_Ok:
+                raise RuntimeError(f"entry {e['id']}: {from_str(r.msg)}")
+            uniq_entries.append(r.value)
+            uniq_meta.append(e)
+    return seq_of(entries), meta, seq_of(card_entries), card_meta, seq_of(uniq_entries), uniq_meta
 
 # The RFC 9535 Normalized Path of a Dafny Path (section 2.7): `$`, then ['name'] or [index] for each step. In a
 # name, `'` and `\\` get a backslash, and each control character below U+0020 is written as \\b \\f \\n \\r \\t or
@@ -107,9 +123,10 @@ def failure_pairs(fails):
         out.append(pair_of(from_str(i.v) if i.is_Some else "<null-id>", normalized_path(f.location)))
     return out
 
-# The failures of both entry points, as one list of `id TAB location` pairs.
-def check_both(doc):
-    return failure_pairs(Api.default__.Check(entries, doc)) + failure_pairs(Api.default__.CheckCardinality(card_entries, doc))
+# The failures of the three entry points, as one list of `id TAB location` pairs.
+def check_all(doc):
+    return (failure_pairs(Api.default__.Check(entries, doc)) + failure_pairs(Api.default__.CheckCardinality(card_entries, doc))
+            + failure_pairs(Api.default__.CheckIsUnique(uniq_entries, doc)))
 
 # ---- main --------------------------------------------------------------------------------------------------
 def load(p):
@@ -118,8 +135,8 @@ def load(p):
 
 t0 = time.perf_counter()
 manifest = load(MANIFEST)
-entries, meta, card_entries, card_meta = build_entries(manifest)
-kind_ids = {e["id"] for e in meta + card_meta if e["id"] is not None}
+entries, meta, card_entries, card_meta, uniq_entries, uniq_meta = build_entries(manifest)
+kind_ids = {e["id"] for e in meta + card_meta + uniq_meta if e["id"] is not None}
 t1 = time.perf_counter()
 
 # One document from a path: print the failures (`id TAB location`) and the time of the check, and stop (task 1.3).
@@ -127,7 +144,7 @@ if "--doc" in sys.argv:
     file = sys.argv[sys.argv.index("--doc") + 1]
     doc = to_json(load(file))
     ts = time.perf_counter()
-    fails = check_both(doc)
+    fails = check_all(doc)
     ms = (time.perf_counter() - ts) * 1000
     print(json.dumps({"language": "py", "file": file, "ms": ms, "failures": sorted(fails)}))
     sys.exit(0)
@@ -153,7 +170,7 @@ results = []
 for w in work:
     doc = w["doc"] if "doc" in w else load(os.path.join(CORPUS, w["input"]))
     ts = time.perf_counter()
-    fails = check_both(to_json(doc))
+    fails = check_all(to_json(doc))
     ms = (time.perf_counter() - ts) * 1000
     got = sorted(fails)
     exp = sorted(w["expected"])
@@ -166,10 +183,11 @@ for r in results:
     s["total"] += 1
     s["agree"] += r["ok"]
 seen = {p.split("\t")[0] for r in results for p in r["exp"]}
-uncovered = [i for i in {e["id"] for e in meta + card_meta if e["reportable"]} if i not in seen]
+uncovered = [i for i in {e["id"] for e in meta + card_meta + uniq_meta if e["reportable"]} if i not in seen]
 card_exercised = sum(1 for e in card_meta if e["id"] in seen)
+uniq_exercised = sum(1 for e in uniq_meta if e["id"] in seen)
 print(json.dumps(dict(language="python", entries=len(meta), cardinalityEntries=len(card_meta),
-                      cardinalityExercised=card_exercised, summary=summary, uncoveredReportable=len(uncovered),
+                      cardinalityExercised=card_exercised, uniqueEntries=len(uniq_meta), uniqueExercised=uniq_exercised, summary=summary, uncoveredReportable=len(uncovered),
                       setupMs=(t1 - t0) * 1000, runMs=(t2 - t1) * 1000), indent=1))
 for r in results:
     if not r["ok"]:

@@ -956,6 +956,372 @@ class default__:
         out = out2_
         return out
 
+    @staticmethod
+    def NameLessI(a, b):
+        while True:
+            with _dafny.label():
+                if (len(a)) == (0):
+                    return (len(b)) > (0)
+                elif (len(b)) == (0):
+                    return False
+                elif ((a)[0]) != ((b)[0]):
+                    return ((a)[0]) < ((b)[0])
+                elif True:
+                    in0_ = _dafny.SeqWithoutIsStrInference((a)[1::])
+                    in1_ = _dafny.SeqWithoutIsStrInference((b)[1::])
+                    a = in0_
+                    b = in1_
+                    raise _dafny.TailCall()
+                break
+
+    @staticmethod
+    def SegLessI(a, b):
+        source0_ = (a, b)
+        if True:
+            d_00_ = source0_[0]
+            if d_00_.is_SIdx:
+                d_0_i_ = d_00_.i
+                d_10_ = source0_[1]
+                if d_10_.is_SIdx:
+                    d_1_j_ = d_10_.i
+                    return (d_0_i_) < (d_1_j_)
+        if True:
+            d_01_ = source0_[0]
+            if d_01_.is_SKey:
+                d_2_k_ = d_01_.k
+                d_11_ = source0_[1]
+                if d_11_.is_SKey:
+                    d_3_l_ = d_11_.k
+                    return default__.NameLessI(d_2_k_, d_3_l_)
+        if True:
+            d_02_ = source0_[0]
+            if d_02_.is_SIdx:
+                d_12_ = source0_[1]
+                if d_12_.is_SKey:
+                    return True
+        if True:
+            d_03_ = source0_[0]
+            d_13_ = source0_[1]
+            return False
+
+    @staticmethod
+    def PathLessI(p, q):
+        while True:
+            with _dafny.label():
+                if (len(p)) == (0):
+                    return (len(q)) > (0)
+                elif (len(q)) == (0):
+                    return False
+                elif ((p)[0]) != ((q)[0]):
+                    return default__.SegLessI((p)[0], (q)[0])
+                elif True:
+                    in0_ = _dafny.SeqWithoutIsStrInference((p)[1::])
+                    in1_ = _dafny.SeqWithoutIsStrInference((q)[1::])
+                    p = in0_
+                    q = in1_
+                    raise _dafny.TailCall()
+                break
+
+    @staticmethod
+    def KeyFieldValueI(kf, n):
+        if not(((n).val).is_JStr):
+            return Spec.Option_None()
+        elif True:
+            source0_ = (kf).prefix
+            if True:
+                if source0_.is_None:
+                    return Spec.Option_Some(((n).val).s)
+            if True:
+                d_0_p_ = source0_.v
+                if (d_0_p_) <= (((n).val).s):
+                    return Spec.Option_Some(_dafny.SeqWithoutIsStrInference((((n).val).s)[len(d_0_p_)::]))
+                elif True:
+                    return Spec.Option_None()
+
+    @staticmethod
+    def KeyFieldValuesI(kf, t):
+        out: _dafny.Seq = _dafny.Seq({})
+        d_0_ns_: _dafny.Seq
+        out0_: _dafny.Seq
+        out0_ = default__.TargetsOfI(Spec.default__.KeyFieldAsEntry(kf), t)
+        d_0_ns_ = out0_
+        if (len(d_0_ns_)) == (0):
+            out = _dafny.SeqWithoutIsStrInference([Spec.Option_None()])
+            return out
+        d_1_b_: Data.Buf
+        nw0_ = Data.Buf()
+        nw0_.ctor__(Spec.Option_None())
+        d_1_b_ = nw0_
+        d_2_i_: int
+        d_2_i_ = 0
+        while (d_2_i_) < (len(d_0_ns_)):
+            (d_1_b_).Push(default__.KeyFieldValueI(kf, (d_0_ns_)[d_2_i_]))
+            d_2_i_ = (d_2_i_) + (1)
+        out1_: _dafny.Seq
+        out1_ = (d_1_b_).ToSeq()
+        out = out1_
+        return out
+
+    @staticmethod
+    def ExtendKeysI(cs, vs):
+        out: _dafny.Seq = _dafny.Seq({})
+        d_0_b_: Data.Buf
+        nw0_ = Data.Buf()
+        nw0_.ctor__(_dafny.SeqWithoutIsStrInference([]))
+        d_0_b_ = nw0_
+        d_1_i_: int
+        d_1_i_ = 0
+        while (d_1_i_) < (len(cs)):
+            d_2_j_: int
+            d_2_j_ = 0
+            while (d_2_j_) < (len(vs)):
+                (d_0_b_).Push(((cs)[d_1_i_]) + (_dafny.SeqWithoutIsStrInference([(vs)[d_2_j_]])))
+                d_2_j_ = (d_2_j_) + (1)
+            d_1_i_ = (d_1_i_) + (1)
+        out0_: _dafny.Seq
+        out0_ = (d_0_b_).ToSeq()
+        out = out0_
+        return out
+
+    @staticmethod
+    def AllNullI(key):
+        def lambda0_(forall_var_0_):
+            d_0_i_: int = forall_var_0_
+            return not (((0) <= (d_0_i_)) and ((d_0_i_) < (len(key)))) or (((key)[d_0_i_]).is_None)
+
+        return _dafny.quantifier(_dafny.IntegerRange(0, len(key)), True, lambda0_)
+
+    @staticmethod
+    def RealKeysI(ks):
+        out: _dafny.Seq = _dafny.Seq({})
+        d_0_b_: Data.Buf
+        nw0_ = Data.Buf()
+        nw0_.ctor__(_dafny.SeqWithoutIsStrInference([]))
+        d_0_b_ = nw0_
+        d_1_i_: int
+        d_1_i_ = 0
+        while (d_1_i_) < (len(ks)):
+            if not(default__.AllNullI((ks)[d_1_i_])):
+                (d_0_b_).Push((ks)[d_1_i_])
+            d_1_i_ = (d_1_i_) + (1)
+        out0_: _dafny.Seq
+        out0_ = (d_0_b_).ToSeq()
+        out = out0_
+        return out
+
+    @staticmethod
+    def KeysI(kfs, t):
+        out: _dafny.Seq = _dafny.Seq({})
+        d_0_ks_: _dafny.Seq
+        d_0_ks_ = _dafny.SeqWithoutIsStrInference([_dafny.SeqWithoutIsStrInference([])])
+        d_1_i_: int
+        d_1_i_ = 0
+        while (d_1_i_) < (len(kfs)):
+            d_2_vs_: _dafny.Seq
+            out0_: _dafny.Seq
+            out0_ = default__.KeyFieldValuesI((kfs)[d_1_i_], t)
+            d_2_vs_ = out0_
+            out1_: _dafny.Seq
+            out1_ = default__.ExtendKeysI(d_0_ks_, d_2_vs_)
+            d_0_ks_ = out1_
+            d_1_i_ = (d_1_i_) + (1)
+        out2_: _dafny.Seq
+        out2_ = default__.RealKeysI(d_0_ks_)
+        out = out2_
+        return out
+
+    @staticmethod
+    def HashKeyI(k):
+        h: int = int(0)
+        h = 0
+        d_0_i_: int
+        d_0_i_ = 0
+        while (d_0_i_) < (len(k)):
+            d_1_o_: int
+            d_1_o_ = 0
+            if ((k)[d_0_i_]).is_Some:
+                d_2_hs_: int
+                out0_: int
+                out0_ = default__.HashStrI(((k)[d_0_i_]).v)
+                d_2_hs_ = out0_
+                d_1_o_ = _dafny.euclidian_modulus((d_2_hs_) + (1), default__.MOD)
+            h = _dafny.euclidian_modulus(((h) * (1000003)) + (d_1_o_), default__.MOD)
+            d_0_i_ = (d_0_i_) + (1)
+        return h
+
+    @staticmethod
+    def AddNodeKeysI(kfs, ts, i, tbl):
+        d_0_keys_: _dafny.Seq
+        out0_: _dafny.Seq
+        out0_ = default__.KeysI(kfs, (ts)[i])
+        d_0_keys_ = out0_
+        d_1_j_: int
+        d_1_j_ = 0
+        while (d_1_j_) < (len(d_0_keys_)):
+            d_2_h_: int
+            out1_: int
+            out1_ = default__.HashKeyI((d_0_keys_)[d_1_j_])
+            d_2_h_ = out1_
+            d_3_g_: Data.Maybe
+            out2_: Data.Maybe
+            out2_ = (tbl).Get((d_0_keys_)[d_1_j_], d_2_h_)
+            d_3_g_ = out2_
+            d_4_key_: _dafny.Seq
+            d_4_key_ = (d_0_keys_)[d_1_j_]
+            d_5_ep_: _dafny.Seq
+            d_5_ep_ = ((ts)[i]).path
+            if ((d_3_g_).is_Nothing) or (default__.PathLessI(d_5_ep_, (d_3_g_).v)):
+                (tbl).Put(d_4_key_, d_2_h_, d_5_ep_)
+            elif True:
+                pass
+            d_1_j_ = (d_1_j_) + (1)
+
+    @staticmethod
+    def LeastLocationsI(kfs, ts):
+        tbl: Data.HTable = None
+        nw0_ = Data.HTable()
+        nw0_.ctor__(_dafny.SeqWithoutIsStrInference([]), ((2) * (len(ts))) + (1))
+        tbl = nw0_
+        d_0_i_: int
+        d_0_i_ = 0
+        while (d_0_i_) < (len(ts)):
+            default__.AddNodeKeysI(kfs, ts, d_0_i_, tbl)
+            d_0_i_ = (d_0_i_) + (1)
+        return tbl
+
+    @staticmethod
+    def NodeFailsI(kfs, ts, i, tbl):
+        fails: bool = False
+        d_0_keys_: _dafny.Seq
+        out0_: _dafny.Seq
+        out0_ = default__.KeysI(kfs, (ts)[i])
+        d_0_keys_ = out0_
+        fails = False
+        d_1_j_: int
+        d_1_j_ = 0
+        while (d_1_j_) < (len(d_0_keys_)):
+            d_2_h_: int
+            out1_: int
+            out1_ = default__.HashKeyI((d_0_keys_)[d_1_j_])
+            d_2_h_ = out1_
+            d_3_g_: Data.Maybe
+            out2_: Data.Maybe
+            out2_ = (tbl).Get((d_0_keys_)[d_1_j_], d_2_h_)
+            d_3_g_ = out2_
+            if ((d_3_g_).is_Just) and (((d_3_g_).v) != (((ts)[i]).path)):
+                fails = True
+            d_1_j_ = (d_1_j_) + (1)
+        return fails
+
+    @staticmethod
+    def UniqContextFailingI(e, c):
+        out: _dafny.Seq = _dafny.Seq({})
+        d_0_kfs_: _dafny.Seq
+        d_0_kfs_ = (e).keyFields
+        d_1_ts_: _dafny.Seq
+        out0_: _dafny.Seq
+        out0_ = default__.TargetsOfI(Spec.default__.UniqAsEntry(e), c)
+        d_1_ts_ = out0_
+        d_2_tbl_: Data.HTable
+        out1_: Data.HTable
+        out1_ = default__.LeastLocationsI(d_0_kfs_, d_1_ts_)
+        d_2_tbl_ = out1_
+        d_3_fb_: Data.Buf
+        nw0_ = Data.Buf()
+        nw0_.ctor__(default__.dummy)
+        d_3_fb_ = nw0_
+        d_4_i_: int
+        d_4_i_ = 0
+        while (d_4_i_) < (len(d_1_ts_)):
+            d_5_fails_: bool
+            out2_: bool
+            out2_ = default__.NodeFailsI(d_0_kfs_, d_1_ts_, d_4_i_, d_2_tbl_)
+            d_5_fails_ = out2_
+            if d_5_fails_:
+                (d_3_fb_).Push((d_1_ts_)[d_4_i_])
+            d_4_i_ = (d_4_i_) + (1)
+        out3_: _dafny.Seq
+        out3_ = (d_3_fb_).ToSeq()
+        out = out3_
+        return out
+
+    @staticmethod
+    def FailuresAtI(id_, ns):
+        out: _dafny.Seq = _dafny.Seq({})
+        d_0_b_: Data.Buf
+        nw0_ = Data.Buf()
+        nw0_.ctor__(Spec.Failure_Failure(Spec.Option_None(), _dafny.SeqWithoutIsStrInference([])))
+        d_0_b_ = nw0_
+        d_1_i_: int
+        d_1_i_ = 0
+        while (d_1_i_) < (len(ns)):
+            (d_0_b_).Push(Spec.Failure_Failure(id_, ((ns)[d_1_i_]).path))
+            d_1_i_ = (d_1_i_) + (1)
+        out0_: _dafny.Seq
+        out0_ = (d_0_b_).ToSeq()
+        out = out0_
+        return out
+
+    @staticmethod
+    def UniqEntryFailuresI(e, doc, idx):
+        out: _dafny.Seq = _dafny.Seq({})
+        d_0_cs_: _dafny.Seq
+        out0_: _dafny.Seq
+        out0_ = default__.ContextNodesI(Spec.default__.UniqAsEntry(e), doc, idx)
+        d_0_cs_ = out0_
+        d_1_b_: Data.Buf
+        nw0_ = Data.Buf()
+        nw0_.ctor__(default__.dummy)
+        d_1_b_ = nw0_
+        d_2_i_: int
+        d_2_i_ = 0
+        while (d_2_i_) < (len(d_0_cs_)):
+            d_3_f_: _dafny.Seq
+            out1_: _dafny.Seq
+            out1_ = default__.UniqContextFailingI(e, (d_0_cs_)[d_2_i_])
+            d_3_f_ = out1_
+            (d_1_b_).AppendSeq(d_3_f_)
+            d_2_i_ = (d_2_i_) + (1)
+        d_4_all_: _dafny.Seq
+        out2_: _dafny.Seq
+        out2_ = (d_1_b_).ToSeq()
+        d_4_all_ = out2_
+        d_5_nodes_: _dafny.Seq
+        out3_: _dafny.Seq
+        out3_ = default__.DedupI(d_4_all_)
+        d_5_nodes_ = out3_
+        out4_: _dafny.Seq
+        out4_ = default__.FailuresAtI((e).id_, d_5_nodes_)
+        out = out4_
+        return out
+
+    @staticmethod
+    def CheckIsUnique(es, doc):
+        out: _dafny.Seq = _dafny.Seq({})
+        d_0_mapped_: _dafny.Seq
+        d_0_mapped_ = _dafny.SeqWithoutIsStrInference([Spec.default__.UniqAsEntry((es)[d_1_i_]) for d_1_i_ in range(len(es))])
+        d_2_idx_: QIndex
+        out0_: QIndex
+        out0_ = default__.BuildQIndexI(d_0_mapped_, doc)
+        d_2_idx_ = out0_
+        d_3_ob_: Data.Buf
+        nw0_ = Data.Buf()
+        nw0_.ctor__(Spec.Failure_Failure(Spec.Option_None(), _dafny.SeqWithoutIsStrInference([])))
+        d_3_ob_ = nw0_
+        d_4_i_: int
+        d_4_i_ = 0
+        while (d_4_i_) < (len(es)):
+            d_5_f_: _dafny.Seq
+            out1_: _dafny.Seq
+            out1_ = default__.UniqEntryFailuresI((es)[d_4_i_], doc, d_2_idx_)
+            d_5_f_ = out1_
+            (d_3_ob_).AppendSeq(d_5_f_)
+            d_4_i_ = (d_4_i_) + (1)
+        out2_: _dafny.Seq
+        out2_ = (d_3_ob_).ToSeq()
+        out = out2_
+        return out
+
     @_dafny.classproperty
     def dummy(instance):
         return Spec.Node_Node(_dafny.SeqWithoutIsStrInference([]), Spec.Json_JNull())

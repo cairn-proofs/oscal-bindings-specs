@@ -7,7 +7,8 @@
 //	WORK      a JSON list of { id, input }, where input is the path of a JSON document
 //
 // For each work item it prints one JSON line, { id, failures: [{ id, location }], ms }. The failures are those of
-// `Api.Check` and `Api.CheckCardinality`, in one list. ms is the time of both calls together, in milliseconds.
+// `Api.Check`, `Api.CheckCardinality` and `Api.CheckIsUnique`, in one list. ms is the time of the three calls
+// together, in milliseconds.
 // The location is an RFC 9535 Normalized Path. A failure of an entry without an identifier has the identifier "<null-id>".
 package main
 
@@ -44,6 +45,13 @@ func bound(n *int64) spec.Option {
 	return spec.Companion_Option_.Create_Some_(_dafny.IntOfInt64(*n))
 }
 
+// prefix builds the Option<string> of the prefix of a key field. The manifest omits a prefix that does not apply.
+func prefix(p *string) spec.Option {
+	if p == nil {
+		return spec.Companion_Option_.Create_None_()
+	}
+	return spec.Companion_Option_.Create_Some_(str(*p))
+}
 func fromStr(seq _dafny.Sequence) string { return _dafny.SequenceVerbatimString(seq, false) }
 
 // value reads one JSON value and keeps the order of the members and the text of a number.
@@ -145,6 +153,10 @@ type entryJSON struct {
 	AllowOther bool                        `json:"allow-other"`
 	MinOccurs  *int64                      `json:"min-occurs"`
 	MaxOccurs  *int64                      `json:"max-occurs"`
+	KeyFields  []struct {
+		Target []string `json:"target"`
+		Prefix *string  `json:"prefix"`
+	} `json:"key-fields"`
 }
 
 type failure struct {
@@ -168,9 +180,9 @@ func main() {
 	var work []struct{ ID, Input string }
 	read(os.Args[2], &work)
 
-	var entries, cardEntries []interface{}
+	var entries, cardEntries, uniqEntries []interface{}
 	for _, e := range manifest.Entries {
-		if e.Kind != "allowed-values" && e.Kind != "has-cardinality" {
+		if e.Kind != "allowed-values" && e.Kind != "has-cardinality" && e.Kind != "is-unique" {
 			continue
 		}
 		id := spec.Companion_Option_.Create_None_()
@@ -180,22 +192,38 @@ func main() {
 		var r parser.Result
 		if e.Kind == "allowed-values" {
 			r = parser.Companion_Default___.BuildEntry(id, strs(e.Context.Document), strs(e.Target), strs(e.Values), e.AllowOther)
-		} else {
+		} else if e.Kind == "has-cardinality" {
 			r = parser.Companion_Default___.BuildCardEntry(id, strs(e.Context.Document), strs(e.Target), bound(e.MinOccurs), bound(e.MaxOccurs))
+		} else {
+			var keyFields []interface{}
+			for _, kf := range e.KeyFields {
+				k := parser.Companion_Default___.BuildKeyField(strs(kf.Target), prefix(kf.Prefix))
+				kOk, isOk := k.Get_().(parser.Result_Ok)
+				if !isOk {
+					fmt.Fprintf(os.Stderr, "entry: %s\n", fromStr(k.Get_().(parser.Result_Err).Msg))
+					os.Exit(1)
+				}
+				keyFields = append(keyFields, kOk.Value)
+			}
+			r = parser.Companion_Default___.BuildUniqEntry(id, strs(e.Context.Document), strs(e.Target), _dafny.SeqOf(keyFields...))
 		}
 		ok, isOk := r.Get_().(parser.Result_Ok)
 		if !isOk {
 			fmt.Fprintf(os.Stderr, "entry: %s\n", fromStr(r.Get_().(parser.Result_Err).Msg))
 			os.Exit(1)
 		}
-		if e.Kind == "allowed-values" {
+		switch e.Kind {
+		case "allowed-values":
 			entries = append(entries, ok.Value)
-		} else {
+		case "has-cardinality":
 			cardEntries = append(cardEntries, ok.Value)
+		default:
+			uniqEntries = append(uniqEntries, ok.Value)
 		}
 	}
 	entrySeq := _dafny.SeqOf(entries...)
 	cardSeq := _dafny.SeqOf(cardEntries...)
+	uniqSeq := _dafny.SeqOf(uniqEntries...)
 
 	out := json.NewEncoder(os.Stdout)
 	for _, w := range work {
@@ -218,7 +246,7 @@ func main() {
 		}
 		res := result{ID: w.ID, Failures: []failure{}}
 		start := time.Now()
-		fails := []_dafny.Sequence{api.Companion_Default___.Check(entrySeq, doc), api.Companion_Default___.CheckCardinality(cardSeq, doc)}
+		fails := []_dafny.Sequence{api.Companion_Default___.Check(entrySeq, doc), api.Companion_Default___.CheckCardinality(cardSeq, doc), api.Companion_Default___.CheckIsUnique(uniqSeq, doc)}
 		res.Ms = float64(time.Since(start)) / float64(time.Millisecond)
 		for _, list := range fails {
 			for it := _dafny.Iterate(list); ; {

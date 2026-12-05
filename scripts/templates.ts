@@ -266,7 +266,7 @@ on a failure, 2 on a usage error, and 0 otherwise.
 
 ## Use the evaluator
 
-The archive holds a verified evaluator for the \`allowed-values\` and \`has-cardinality\` constraints in
+The archive holds a verified evaluator for the \`allowed-values\`, \`has-cardinality\` and \`is-unique\` constraints in
 \`evaluator/javascript/\`, \`evaluator/python/\` and \`evaluator/go/\`. A binding can use one of them.
 \`docs/evaluator.md\` of the archive gives the API and the path for each language. To use it:
 

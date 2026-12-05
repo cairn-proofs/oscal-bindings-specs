@@ -1441,4 +1441,479 @@ module Impl {
     }
     out := ob.ToSeq();
   }
+
+  // ---------------------------------------------------------------------------------------------------------
+  // CNS-012, CNS-013 and CNS-026: is-unique entries (Spec section 10)
+  //
+  // The context nodes and the target nodes of an is-unique entry are those of `UniqAsEntry(e)`, and the nodes of
+  // a key field are those of `KeyFieldAsEntry(kf)`, so this part reuses ContextNodesI and TargetsOfI.
+  //
+  // For each context node, the program makes two passes over its target nodes. The first pass keeps, in a hash
+  // table, the least location of each key. The second pass lets a node fail when, for one of its keys, the table
+  // holds a location other than its own. Dafny proves that this gives the nodes that the spec defines: a node has
+  // an earlier node with the same key exactly when the least location of one of its keys is not its own.
+  // ---------------------------------------------------------------------------------------------------------
+
+  // The order of locations, as code. The spec's NameLess, SegLess and PathLess are ghost.
+  function NameLessI(a: string, b: string): bool
+    ensures NameLessI(a, b) == NameLess(a, b)
+    decreases |a|
+  {
+    if |a| == 0 then |b| > 0
+    else if |b| == 0 then false
+    else if a[0] != b[0] then a[0] < b[0]
+    else NameLessI(a[1..], b[1..])
+  }
+
+  function SegLessI(a: Seg, b: Seg): bool
+    ensures SegLessI(a, b) == SegLess(a, b)
+  {
+    match (a, b)
+    case (SIdx(i), SIdx(j)) => i < j
+    case (SKey(k), SKey(l)) => NameLessI(k, l)
+    case (SIdx(_), SKey(_)) => true
+    case (SKey(_), SIdx(_)) => false
+  }
+
+  function PathLessI(p: Path, q: Path): bool
+    ensures PathLessI(p, q) == PathLess(p, q)
+    decreases |p|
+  {
+    if |p| == 0 then |q| > 0
+    else if |q| == 0 then false
+    else if p[0] != q[0] then SegLessI(p[0], q[0])
+    else PathLessI(p[1..], q[1..])
+  }
+
+  // The value of one node of a key field, as code. The spec's KeyFieldValue is ghost.
+  function KeyFieldValueI(kf: KeyField, n: Node): Option<string>
+    ensures KeyFieldValueI(kf, n) == KeyFieldValue(kf, n)
+  {
+    if !n.val.JStr? then None
+    else match kf.prefix
+      case None => Some(n.val.s)
+      case Some(p) => if p <= n.val.s then Some(n.val.s[|p|..]) else None
+  }
+
+  // The values of a key field for a target node.
+  method {:isolate_assertions} KeyFieldValuesI(kf: KeyField, t: Node) returns (out: seq<Option<string>>)
+    ensures out == KeyFieldValues(kf, t)
+  {
+    var ns := TargetsOfI(KeyFieldAsEntry(kf), t);
+    assert ns == KeyFieldNodes(kf, t);
+    if |ns| == 0 { return [None]; }
+    var b := new D.Buf<Option<string>>(None);
+    var i := 0;
+    assert ns[..0] == [];
+    while i < |ns|
+      invariant 0 <= i <= |ns| && b.Valid() && fresh(b.Repr) && b.Seq() == ValuesOfNodes(kf, ns[..i])
+    {
+      assert ns[..i + 1][..i] == ns[..i];
+      assert ns[..i + 1][i] == ns[i];
+      b.Push(KeyFieldValueI(kf, ns[i]));
+      i := i + 1;
+    }
+    assert ns[..i] == ns;
+    out := b.ToSeq();
+  }
+
+  // Each key of `cs` followed by each value of `vs`.
+  method {:isolate_assertions} ExtendKeysI(cs: seq<Key>, vs: seq<Option<string>>) returns (out: seq<Key>)
+    ensures out == ExtendKeys(cs, vs)
+  {
+    var b := new D.Buf<Key>([]);
+    var i := 0;
+    assert cs[..0] == [];
+    while i < |cs|
+      invariant 0 <= i <= |cs| && b.Valid() && fresh(b.Repr) && b.Seq() == ExtendKeys(cs[..i], vs)
+    {
+      assert cs[..i + 1][..i] == cs[..i];
+      assert cs[..i + 1][i] == cs[i];
+      var j := 0;
+      assert vs[..0] == [];
+      while j < |vs|
+        invariant 0 <= j <= |vs| && b.Valid() && fresh(b.Repr)
+        invariant b.Seq() == ExtendKeys(cs[..i], vs) + AppendEach(cs[i], vs[..j])
+      {
+        assert vs[..j + 1][..j] == vs[..j];
+        assert vs[..j + 1][j] == vs[j];
+        b.Push(cs[i] + [vs[j]]);
+        j := j + 1;
+      }
+      assert vs[..j] == vs;
+      i := i + 1;
+    }
+    assert cs[..i] == cs;
+    out := b.ToSeq();
+  }
+
+  // Whether each value of a key is null, as code.
+  predicate AllNullI(key: Key)
+    ensures AllNullI(key) == AllNull(key)
+  { forall i :: 0 <= i < |key| ==> key[i].None? }
+
+  // The keys of a list that are not all null.
+  method {:isolate_assertions} RealKeysI(ks: seq<Key>) returns (out: seq<Key>)
+    ensures out == RealKeys(ks)
+  {
+    var b := new D.Buf<Key>([]);
+    var i := 0;
+    assert ks[..0] == [];
+    while i < |ks|
+      invariant 0 <= i <= |ks| && b.Valid() && fresh(b.Repr) && b.Seq() == RealKeys(ks[..i])
+    {
+      assert ks[..i + 1][..i] == ks[..i];
+      assert ks[..i + 1][i] == ks[i];
+      if !AllNullI(ks[i]) { b.Push(ks[i]); }
+      i := i + 1;
+    }
+    assert ks[..i] == ks;
+    out := b.ToSeq();
+  }
+
+  // The keys of a target node (CNS-012).
+  method {:isolate_assertions} KeysI(kfs: seq<KeyField>, t: Node) returns (out: seq<Key>)
+    ensures out == KeysOf(kfs, t)
+  {
+    var ks: seq<Key> := [[]];
+    var i := 0;
+    while i < |kfs|
+      invariant 0 <= i <= |kfs| && ks == KeyCombos(kfs, t, i)
+    {
+      var vs := KeyFieldValuesI(kfs[i], t);
+      ks := ExtendKeysI(ks, vs);
+      i := i + 1;
+    }
+    out := RealKeysI(ks);
+  }
+
+  // A number for a key: the numbers of its values, combined from the first value to the last. The value `None`
+  // gives 0, and a string gives its number plus 1.
+  ghost function HashOpt(o: Option<string>): nat {
+    match o case None => 0 case Some(s) => (HashStr(s) + 1) % MOD
+  }
+  ghost function HashKey(k: Key): nat decreases |k| {
+    if |k| == 0 then 0 else (HashKey(k[..|k| - 1]) * 1_000_003 + HashOpt(k[|k| - 1])) % MOD
+  }
+
+  method HashKeyI(k: Key) returns (h: nat)
+    ensures h == HashKey(k)
+  {
+    h := 0;
+    var i := 0;
+    while i < |k|
+      invariant 0 <= i <= |k| && h == HashKey(k[..i])
+    {
+      assert k[..i + 1][..i] == k[..i];
+      assert k[..i + 1][i] == k[i];
+      var o := 0;
+      if k[i].Some? { var hs := HashStrI(k[i].v); o := (hs + 1) % MOD; }
+      h := (h * 1_000_003 + o) % MOD;
+      i := i + 1;
+    }
+    assert k[..i] == k;
+  }
+
+  // The keys of the target node j of a list. Opaque, so that the solver does not unfold the keys in the proofs
+  // about the table. `KeysAtDef` says what it is.
+  ghost function {:opaque} KeysAt(kfs: seq<KeyField>, ts: seq<Node>, j: nat): seq<Key> requires j < |ts| {
+    KeysOf(kfs, ts[j])
+  }
+  lemma KeysAtDef(kfs: seq<KeyField>, ts: seq<Node>, j: nat)
+    requires j < |ts|
+    ensures KeysAt(kfs, ts, j) == KeysOf(kfs, ts[j])
+  { reveal KeysAt(); }
+
+  // What the table of the first pass holds after the keys of the first n target nodes, and the first keys `ek` of
+  // the node n (`ep` is its location):
+  //   A. each key of the table has a holder: a node before n, or `ek`, with that key and that location.
+  //   B. each key of each node before n, and each key of `ek`, is in the table, and no holder of the key has a
+  //      location before the location in the table.
+  // So the location of a key in the table is the least location of its holders.
+  ghost predicate {:opaque} LeastHeld(m: map<Key, Path>, kfs: seq<KeyField>, ts: seq<Node>, n: nat, ek: seq<Key>, ep: Path)
+    requires n <= |ts|
+  {
+    (forall k :: k in m ==>
+       (exists j :: 0 <= j < n && k in KeysAt(kfs, ts, j) && ts[j].path == m[k]) || (k in ek && ep == m[k])) &&
+    (forall j, k :: 0 <= j < n && k in KeysAt(kfs, ts, j) ==> k in m && !PathLess(ts[j].path, m[k])) &&
+    (forall k :: k in ek ==> k in m && !PathLess(ep, m[k]))
+  }
+
+  lemma LeastHeldEmpty(kfs: seq<KeyField>, ts: seq<Node>)
+    ensures LeastHeld(map[], kfs, ts, 0, [], [])
+  { reveal LeastHeld(); }
+
+  // With no key of the node n yet, the location of the node n plays no part.
+  lemma LeastHeldNoKeys(m: map<Key, Path>, kfs: seq<KeyField>, ts: seq<Node>, n: nat, ep: Path, ep2: Path)
+    requires n <= |ts| && LeastHeld(m, kfs, ts, n, [], ep)
+    ensures LeastHeld(m, kfs, ts, n, [], ep2)
+  { reveal LeastHeld(); }
+
+  // The two parts of `LeastHeld` that the second pass reads.
+  lemma LeastHeldBefore(m: map<Key, Path>, kfs: seq<KeyField>, ts: seq<Node>, n: nat, ek: seq<Key>, ep: Path,
+                        j: nat, k: Key)
+    requires n <= |ts| && LeastHeld(m, kfs, ts, n, ek, ep) && j < n && k in KeysAt(kfs, ts, j)
+    ensures k in m && !PathLess(ts[j].path, m[k])
+  { reveal LeastHeld(); }
+
+  lemma LeastHeldHolder(m: map<Key, Path>, kfs: seq<KeyField>, ts: seq<Node>, n: nat, k: Key)
+    requires n <= |ts| && LeastHeld(m, kfs, ts, n, [], []) && k in m
+    ensures exists j :: 0 <= j < n && k in KeysAt(kfs, ts, j) && ts[j].path == m[k]
+  { reveal LeastHeld(); }
+
+  // The step of the first pass: the table gets the location `p` for the key `key` unless it holds a location that
+  // is not after `p`. `LeastHeld` holds again, with `key` added to the keys of the node.
+  lemma {:isolate_assertions} LeastHeldStep(m: map<Key, Path>, kfs: seq<KeyField>, ts: seq<Node>, n: nat,
+                                            ek: seq<Key>, ep: Path, key: Key, g: D.Maybe<Path>, m2: map<Key, Path>)
+    requires n <= |ts| && LeastHeld(m, kfs, ts, n, ek, ep)
+    requires g == (if key in m then D.Just(m[key]) else D.Nothing)
+    requires if g.Nothing? || PathLess(ep, g.v) then m2 == m[key := ep] else m2 == m
+    ensures LeastHeld(m2, kfs, ts, n, ek + [key], ep)
+  {
+    reveal LeastHeld();
+    var ek2 := ek + [key];
+    if g.Nothing? || PathLess(ep, g.v) {
+      forall k | k in m2
+        ensures (exists j :: 0 <= j < n && k in KeysAt(kfs, ts, j) && ts[j].path == m2[k]) || (k in ek2 && ep == m2[k])
+      {
+        if k == key { assert k in ek2 && ep == m2[k]; } else { assert k in m && m2[k] == m[k]; }
+      }
+      forall j, k | 0 <= j < n && k in KeysAt(kfs, ts, j) ensures k in m2 && !PathLess(ts[j].path, m2[k]) {
+        assert k in m && !PathLess(ts[j].path, m[k]);
+        if k == key {
+          assert g.Just?;
+          if PathLess(ts[j].path, ep) { PathLessTrans(ts[j].path, ep, g.v); }
+        }
+      }
+      forall k | k in ek2 ensures k in m2 && !PathLess(ep, m2[k]) {
+        if k == key { PathLessIrrefl(ep); } else { assert k in ek; }
+      }
+    } else {
+      forall k | k in ek2 ensures k in m2 && !PathLess(ep, m2[k]) {
+        if k == key { assert g.Just?; } else { assert k in ek; }
+      }
+    }
+  }
+
+  // When the first pass has handled all keys of the node n, the node n is one of the nodes before n + 1.
+  lemma {:isolate_assertions} LeastHeldNext(m: map<Key, Path>, kfs: seq<KeyField>, ts: seq<Node>, n: nat, ek: seq<Key>)
+    requires n < |ts| && ek == KeysAt(kfs, ts, n) && LeastHeld(m, kfs, ts, n, ek, ts[n].path)
+    ensures LeastHeld(m, kfs, ts, n + 1, [], [])
+  {
+    reveal LeastHeld();
+    forall k | k in m ensures exists j :: 0 <= j < n + 1 && k in KeysAt(kfs, ts, j) && ts[j].path == m[k] {
+      if !(exists j :: 0 <= j < n && k in KeysAt(kfs, ts, j) && ts[j].path == m[k]) {
+        assert k in ek && ts[n].path == m[k];
+        assert 0 <= n < n + 1 && k in KeysAt(kfs, ts, n) && ts[n].path == m[k];
+      }
+    }
+  }
+
+  // The step of the second pass. When the table holds the least location of each key of a target node, the node
+  // fails (Spec.UniqFails) exactly when, for one of its keys, the table holds another location.
+  lemma {:isolate_assertions} UniqFailsIffOnly(kfs: seq<KeyField>, ts: seq<Node>, m: map<Key, Path>, i: nat)
+    requires i < |ts| && LeastHeld(m, kfs, ts, |ts|, [], [])
+    requires UniqFails(kfs, ts, ts[i])
+    ensures exists k :: k in KeysOf(kfs, ts[i]) && k in m && m[k] != ts[i].path
+  {
+    var t := ts[i];
+    var u :| u in ts && PathLess(u.path, t.path) && SharesKey(kfs, u, t);
+    var k :| k in KeysOf(kfs, u) && k in KeysOf(kfs, t);
+    var j :| 0 <= j < |ts| && ts[j] == u;
+    KeysAtDef(kfs, ts, j);
+    LeastHeldBefore(m, kfs, ts, |ts|, [], [], j, k);
+    assert k in m && !PathLess(u.path, m[k]);
+    assert m[k] != t.path;
+  }
+
+  lemma {:isolate_assertions} UniqFailsIffIf(kfs: seq<KeyField>, ts: seq<Node>, m: map<Key, Path>, i: nat, k: Key)
+    requires i < |ts| && LeastHeld(m, kfs, ts, |ts|, [], [])
+    requires k in KeysOf(kfs, ts[i]) && k in m && m[k] != ts[i].path
+    ensures UniqFails(kfs, ts, ts[i])
+  {
+    var t := ts[i];
+    KeysAtDef(kfs, ts, i);
+    LeastHeldBefore(m, kfs, ts, |ts|, [], [], i, k);
+    PathLessTotal(t.path, m[k]);
+    LeastHeldHolder(m, kfs, ts, |ts|, k);
+    var j :| 0 <= j < |ts| && k in KeysAt(kfs, ts, j) && ts[j].path == m[k];
+    KeysAtDef(kfs, ts, j);
+    assert ts[j] in ts && SharesKey(kfs, ts[j], t);
+  }
+
+  lemma UniqFailsIff(kfs: seq<KeyField>, ts: seq<Node>, m: map<Key, Path>, i: nat)
+    requires i < |ts| && LeastHeld(m, kfs, ts, |ts|, [], [])
+    ensures UniqFails(kfs, ts, ts[i]) <==> exists k :: k in KeysOf(kfs, ts[i]) && k in m && m[k] != ts[i].path
+  {
+    if UniqFails(kfs, ts, ts[i]) { UniqFailsIffOnly(kfs, ts, m, i); }
+    if exists k :: k in KeysOf(kfs, ts[i]) && k in m && m[k] != ts[i].path {
+      var k :| k in KeysOf(kfs, ts[i]) && k in m && m[k] != ts[i].path;
+      UniqFailsIffIf(kfs, ts, m, i, k);
+    }
+  }
+
+  // The first pass for one node: the table gets the location of the node i for each of its keys, unless it holds a
+  // location that is not after it.
+  method {:isolate_assertions} AddNodeKeysI(kfs: seq<KeyField>, ts: seq<Node>, i: nat, tbl: D.HTable<Key, Path>)
+    requires i < |ts| && tbl.Valid() && tbl.hf == HashKey && LeastHeld(tbl.m, kfs, ts, i, [], [])
+    modifies tbl.Repr
+    ensures tbl.Valid() && tbl.hf == HashKey && tbl.Repr == old(tbl.Repr)
+    ensures LeastHeld(tbl.m, kfs, ts, i + 1, [], [])
+  {
+    var keys := KeysI(kfs, ts[i]);
+    var j := 0;
+    LeastHeldNoKeys(tbl.m, kfs, ts, i, [], ts[i].path);
+    assert keys[..0] == [];
+    while j < |keys|
+      invariant 0 <= j <= |keys| && tbl.Valid() && tbl.hf == HashKey && tbl.Repr == old(tbl.Repr)
+      invariant LeastHeld(tbl.m, kfs, ts, i, keys[..j], ts[i].path)
+    {
+      var h := HashKeyI(keys[j]);
+      var g := tbl.Get(keys[j], h);
+      ghost var m0 := tbl.m;
+      ghost var ek := keys[..j];
+      var key := keys[j];
+      var ep := ts[i].path;
+      if g.Nothing? || PathLessI(ep, g.v) {
+        tbl.Put(key, h, ep);
+        assert tbl.m == m0[key := ep];
+      } else {
+        assert tbl.m == m0;
+      }
+      assert g == (if key in m0 then D.Just(m0[key]) else D.Nothing);
+      LeastHeldStep(m0, kfs, ts, i, ek, ep, key, g, tbl.m);
+      assert keys[..j + 1] == ek + [key];
+      j := j + 1;
+    }
+    assert keys[..j] == keys;
+    KeysAtDef(kfs, ts, i);
+    LeastHeldNext(tbl.m, kfs, ts, i, keys);
+  }
+
+  // The first pass: the table holds the least location of each key of the target nodes.
+  method {:isolate_assertions} LeastLocationsI(kfs: seq<KeyField>, ts: seq<Node>) returns (tbl: D.HTable<Key, Path>)
+    ensures tbl.Valid() && fresh(tbl.Repr) && tbl.hf == HashKey && LeastHeld(tbl.m, kfs, ts, |ts|, [], [])
+  {
+    tbl := new D.HTable<Key, Path>(HashKey, [], 2 * |ts| + 1);
+    LeastHeldEmpty(kfs, ts);
+    var i := 0;
+    while i < |ts|
+      invariant 0 <= i <= |ts| && tbl.Valid() && fresh(tbl.Repr) && tbl.hf == HashKey
+      invariant LeastHeld(tbl.m, kfs, ts, i, [], [])
+    {
+      AddNodeKeysI(kfs, ts, i, tbl);
+      i := i + 1;
+    }
+  }
+
+  // The second pass for one node: it fails when, for one of its keys, the table holds another location.
+  method {:isolate_assertions} NodeFailsI(kfs: seq<KeyField>, ts: seq<Node>, i: nat, tbl: D.HTable<Key, Path>)
+      returns (fails: bool)
+    requires i < |ts| && tbl.Valid() && tbl.hf == HashKey && LeastHeld(tbl.m, kfs, ts, |ts|, [], [])
+    ensures fails == UniqFails(kfs, ts, ts[i])
+  {
+    var keys := KeysI(kfs, ts[i]);
+    fails := false;
+    var j := 0;
+    while j < |keys|
+      invariant 0 <= j <= |keys|
+      invariant fails == exists jj :: 0 <= jj < j && keys[jj] in tbl.m && tbl.m[keys[jj]] != ts[i].path
+    {
+      var h := HashKeyI(keys[j]);
+      var g := tbl.Get(keys[j], h);
+      if g.Just? && g.v != ts[i].path { fails := true; }
+      j := j + 1;
+    }
+    UniqFailsIff(kfs, ts, tbl.m, i);
+    assert forall k :: k in KeysOf(kfs, ts[i]) ==> exists jj :: 0 <= jj < |keys| && keys[jj] == k;
+  }
+
+  // The failing target nodes of one context node, in the order of the target nodes.
+  method {:isolate_assertions} UniqContextFailingI(e: UniqEntry, c: Node) returns (out: seq<Node>)
+    ensures out == UniqContextFailing(e, c)
+  {
+    var kfs := e.keyFields;
+    var ts := TargetsOfI(UniqAsEntry(e), c);
+    var tbl := LeastLocationsI(kfs, ts);
+    var fb := new D.Buf<Node>(dummy);
+    var i := 0;
+    assert ts[..0] == [];
+    while i < |ts|
+      invariant 0 <= i <= |ts| && tbl.Valid() && tbl.hf == HashKey && fb.Valid() && fresh(fb.Repr) && tbl.Repr !! fb.Repr
+      invariant LeastHeld(tbl.m, kfs, ts, |ts|, [], [])
+      invariant fb.Seq() == FailingNodes(kfs, ts, ts[..i])
+    {
+      assert ts[..i + 1][..i] == ts[..i];
+      assert ts[..i + 1][i] == ts[i];
+      var fails := NodeFailsI(kfs, ts, i, tbl);
+      if fails { fb.Push(ts[i]); }
+      i := i + 1;
+    }
+    assert ts[..i] == ts;
+    out := fb.ToSeq();
+  }
+
+  // One failure for each node of a list, in order.
+  method {:isolate_assertions} FailuresAtI(id: Option<string>, ns: seq<Node>) returns (out: seq<Failure>)
+    ensures out == FailuresAt(id, ns)
+  {
+    var b := new D.Buf<Failure>(Failure(None, []));
+    var i := 0;
+    assert ns[..0] == [];
+    while i < |ns|
+      invariant 0 <= i <= |ns| && b.Valid() && fresh(b.Repr) && b.Seq() == FailuresAt(id, ns[..i])
+    {
+      assert ns[..i + 1][..i] == ns[..i];
+      assert ns[..i + 1][i] == ns[i];
+      b.Push(Failure(id, ns[i].path));
+      i := i + 1;
+    }
+    assert ns[..i] == ns;
+    out := b.ToSeq();
+  }
+
+  // The failures of one entry: the failing nodes of its context nodes, each location once.
+  method {:isolate_assertions} UniqEntryFailuresI(e: UniqEntry, doc: Json, idx: QIndex) returns (out: seq<Failure>)
+    requires idx.Valid() && idx.doc == doc
+    ensures out == UniqEntryFailures(e, doc)
+  {
+    var cs := ContextNodesI(UniqAsEntry(e), doc, idx);
+    var b := new D.Buf<Node>(dummy);
+    var i := 0;
+    assert cs[..0] == [];
+    while i < |cs|
+      invariant 0 <= i <= |cs| && b.Valid() && fresh(b.Repr) && b.Seq() == UniqFailingAll(e, cs[..i])
+    {
+      var f := UniqContextFailingI(e, cs[i]);
+      assert cs[..i + 1][..i] == cs[..i];
+      assert cs[..i + 1][i] == cs[i];
+      b.AppendSeq(f);
+      i := i + 1;
+    }
+    assert cs[..i] == cs;
+    var all := b.ToSeq();
+    var nodes := DedupI(all);
+    out := FailuresAtI(e.id, nodes);
+  }
+
+  // THE MAIN METHOD for is-unique. Its promise is the theorem of this kind: the result equals the spec's
+  // UniqFailures. Api.CheckIsUnique calls it.
+  method {:isolate_assertions} CheckIsUnique(es: seq<UniqEntry>, doc: Json) returns (out: seq<Failure>)
+    ensures out == UniqFailures(es, doc)
+  {
+    var mapped := seq(|es|, i requires 0 <= i < |es| => UniqAsEntry(es[i]));
+    var idx := BuildQIndexI(mapped, doc);
+    var ob := new D.Buf<Failure>(Failure(None, []));
+    var i := 0;
+    while i < |es|
+      invariant 0 <= i <= |es|
+      invariant idx.Valid() && idx.doc == doc && ob.Valid() && fresh(ob.Repr) && idx.Repr !! ob.Repr
+      invariant ob.Seq() == UniqFailuresUpTo(es, doc, i)
+    {
+      var f := UniqEntryFailuresI(es[i], doc, idx);
+      ob.AppendSeq(f);
+      i := i + 1;
+    }
+    out := ob.ToSeq();
+  }
 }

@@ -13,8 +13,8 @@
  *
  * Proving a parser correct needs a formal grammar of the query text to prove it against, and RFC 9535's
  * grammar is large. Instead, the parser is checked by use: it parses all 494 queries of the allowed-values
- * entries and the 18 queries of the 7 has-cardinality entries, and the results agree with the corpus in
- * JavaScript and Python. A wrong parse would make the theorem in Api.dfy talk about the wrong query, so
+ * entries, the 18 queries of the 7 has-cardinality entries, and the 151 queries of the 47 is-unique entries and
+ * their key fields, and the results agree with the corpus in JavaScript and Python. A wrong parse would make the theorem in Api.dfy talk about the wrong query, so
  * this file is part of what must be trusted.
  *
  * HOW IT WORKS
@@ -328,5 +328,25 @@ module Parser {
       match ParseAll(target)
       case Err(m) => Err(m)
       case Ok(tg) => Ok(CardEntry(id, dc, tg, min, max))
+  }
+  // Builds a Spec.KeyField from the query strings of one key field of a manifest entry, and its prefix. A prefix
+  // that the key field omits is None.
+  function BuildKeyField(target: seq<string>, prefix: Option<string>): Result<KeyField>
+  {
+    match ParseAll(target)
+    case Err(m) => Err(m)
+    case Ok(tg) => Ok(KeyField(tg, prefix))
+  }
+  // Builds a Spec.UniqEntry from the fields of one is-unique entry of the manifest: the id, the two lists of query
+  // strings, and its key fields, which BuildKeyField built.
+  function BuildUniqEntry(id: Option<string>, docContext: seq<string>, target: seq<string>,
+                          keyFields: seq<KeyField>): Result<UniqEntry>
+  {
+    match ParseAll(docContext)
+    case Err(m) => Err(m)
+    case Ok(dc) =>
+      match ParseAll(target)
+      case Err(m) => Err(m)
+      case Ok(tg) => Ok(UniqEntry(id, dc, tg, keyFields))
   }
 }

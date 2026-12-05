@@ -3,9 +3,13 @@
  * Properties of the specification
  * ===========================================================================================================
  *
- * Spec.dfy DEFINES the failures. This file PROVES that the definition has a property that the prose requires:
+ * Spec.dfy DEFINES the failures. This file PROVES that the definition has the properties that the prose requires:
  *
  *     CNS-017: "An entry SHALL give at most one failure for one location."
+ *     CNS-012, CNS-013 and CNS-026: the scenarios of keys, of is-unique failures and of the order of locations.
+ *
+ * It states the scenarios as lemmas because the corpus cannot test each of them: no is-unique entry of the manifest
+ * has a prefix or a key field that selects several values.
  *
  * Nothing here runs, and the program in Impl.dfy does not use it. Its job is to catch a definition in
  * Spec.dfy that says something the prose does not. If someone changed Spec.dfy so that an entry could fail
@@ -172,5 +176,179 @@ module SpecProps {
   {
     DedupDistinct(RunAll(AsEntry(es[i]).docContext, [Node([], doc)]));
     CardNodeFailuresDistinct(es[i], ContextNodes(AsEntry(es[i]), doc));
+  }
+
+  // =========================================================================================================
+  // The order of locations (CNS-026). The lemmas that `PathLess` is a strict total order are in Spec.dfy, because
+  // Impl.dfy uses them.
+  // =========================================================================================================
+
+  // CNS-026.01: the index segments 2 and 10 compare as numbers.
+  lemma TwoIndexSegments()
+    ensures PathLess([SIdx(2)], [SIdx(10)]) && !PathLess([SIdx(10)], [SIdx(2)])
+  {
+    assert [SIdx(2)][1..] == [] && [SIdx(10)][1..] == [];
+  }
+
+  // CNS-026.02: the name `B` (U+0042) comes before the name `a` (U+0061).
+  lemma TwoNames()
+    ensures PathLess([SKey("B")], [SKey("a")]) && !PathLess([SKey("a")], [SKey("B")])
+  {
+  }
+
+  // CNS-026.03: the name U+FF5E comes before the name U+1F600. A `char` is a code point (`--unicode-char=true`), so
+  // the order is that of the code points, not that of UTF-16 code units.
+  lemma TwoNamesOutsideTheBasicMultilingualPlane()
+    ensures PathLess([SKey("\U{FF5E}")], [SKey("\U{1F600}")]) && !PathLess([SKey("\U{1F600}")], [SKey("\U{FF5E}")])
+  {
+  }
+
+  // CNS-026.04: the location `$['a']` is a prefix of the location `$['a']['b']`, and it comes first.
+  lemma ALocationThatIsAPrefix()
+    ensures PathLess([SKey("a")], [SKey("a"), SKey("b")]) && !PathLess([SKey("a"), SKey("b")], [SKey("a")])
+  {
+    assert [SKey("a")][1..] == [] && [SKey("a"), SKey("b")][1..] == [SKey("b")];
+  }
+
+  // =========================================================================================================
+  // Keys (CNS-012) and is-unique failures (CNS-013, CNS-017)
+  // =========================================================================================================
+
+  // CNS-012.01: a key field that selects no node gives the one value `None`, and a target node whose one key field
+  // selects nothing has no key.
+  lemma KeyFieldThatSelectsNothing(kf: KeyField, t: Node)
+    requires KeyFieldNodes(kf, t) == []
+    ensures KeyFieldValues(kf, t) == [None]
+    ensures KeysOf([kf], t) == []
+  {
+    var vs: seq<Option<string>> := [None];
+    var empty: Key := [];
+    assert [kf][..0] == [];
+    assert KeyCombos([], t, 0) == [empty];
+    assert KeyCombos([kf], t, 1) == ExtendKeys([empty], vs);
+    assert [empty][..0] == [];
+    assert ExtendKeys([], vs) == [];
+    assert vs[..0] == [];
+    assert AppendEach(empty, []) == [];
+    assert empty + [None] == [None];
+    assert AppendEach(empty, vs) == [[None]];
+    assert ExtendKeys([empty], vs) == [[None]];
+    assert AllNull([None]);
+    var ks: seq<Key> := [[None]];
+    assert ks[..0] == [];
+    assert RealKeys(ks) == [];
+  }
+
+  // CNS-012.02: a key field with the prefix `#` gives the value `a1b2` for the string `#a1b2`.
+  lemma KeyFieldWithAPrefix(target: seq<Query>, p: Path)
+    ensures KeyFieldValue(KeyField(target, Some("#")), Node(p, JStr("#a1b2"))) == Some("a1b2")
+  {
+    assert "#" <= "#a1b2";
+    assert "#a1b2"[1..] == "a1b2";
+  }
+
+  // CLAIM, for a list of nodes: the nodes of `FailingNodes` are nodes of the list, and the result is not longer
+  // than the list.
+  lemma FailingNodesSubset(kfs: seq<KeyField>, ts: seq<Node>, ns: seq<Node>)
+    ensures forall f :: f in FailingNodes(kfs, ts, ns) ==> f in ns
+    ensures DistinctPaths(ns) ==> DistinctPaths(FailingNodes(kfs, ts, ns))
+    decreases |ns|
+  {
+    if |ns| > 0 {
+      var pre := ns[..|ns| - 1];
+      FailingNodesSubset(kfs, ts, pre);
+      var last := ns[|ns| - 1];
+      var fs := FailingNodes(kfs, ts, pre);
+      assert FailingNodes(kfs, ts, ns) == fs + (if UniqFails(kfs, ts, last) then [last] else []);
+      forall f | f in fs ensures f in ns { assert f in pre; }
+      if DistinctPaths(ns) {
+        assert DistinctPaths(pre);
+        if UniqFails(kfs, ts, last) {
+          forall a, b | 0 <= a < b < |fs + [last]| ensures (fs + [last])[a].path != (fs + [last])[b].path {
+            if b == |fs| {
+              var x := fs[a];
+              assert x in fs;
+              var k :| 0 <= k < |pre| && pre[k] == x;
+              assert ns[k] == x;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // The first of three nodes with the same key gives no failure.
+  lemma FirstNodeDoesNotFail(kfs: seq<KeyField>, ts: seq<Node>, k: Key)
+    requires |ts| == 3 && (forall i :: 0 <= i < 3 ==> k in KeysOf(kfs, ts[i]))
+    requires PathLess(ts[0].path, ts[1].path) && PathLess(ts[1].path, ts[2].path)
+    ensures !UniqFails(kfs, ts, ts[0])
+  {
+    PathLessTrans(ts[0].path, ts[1].path, ts[2].path);
+    PathLessAsym(ts[0].path, ts[1].path);
+    PathLessAsym(ts[0].path, ts[2].path);
+    PathLessIrrefl(ts[0].path);
+    if UniqFails(kfs, ts, ts[0]) {
+      var u :| u in ts && PathLess(u.path, ts[0].path) && SharesKey(kfs, u, ts[0]);
+      var i :| 0 <= i < 3 && ts[i] == u;
+      assert i == 0 || i == 1 || i == 2;
+      assert false;
+    }
+  }
+
+  // A node after another node with the same key fails.
+  lemma LaterNodeFails(kfs: seq<KeyField>, ts: seq<Node>, k: Key, i: nat, j: nat)
+    requires i < j < |ts| && k in KeysOf(kfs, ts[i]) && k in KeysOf(kfs, ts[j])
+    requires PathLess(ts[i].path, ts[j].path)
+    ensures UniqFails(kfs, ts, ts[j])
+  {
+    assert ts[i] in ts;
+    assert SharesKey(kfs, ts[i], ts[j]);
+  }
+
+  // CNS-013.01: three target nodes of one context node have the same one key, and they are in the order of their
+  // locations. The first gives no failure, and each of the other two gives one.
+  lemma ThreeNodesWithTheSameKey(e: UniqEntry, c: Node, ts: seq<Node>, k: Key)
+    requires ts == TargetsOf(UniqAsEntry(e), c)
+    requires |ts| == 3 && (forall i :: 0 <= i < 3 ==> KeysOf(e.keyFields, ts[i]) == [k])
+    requires PathLess(ts[0].path, ts[1].path) && PathLess(ts[1].path, ts[2].path)
+    ensures UniqContextFailing(e, c) == [ts[1], ts[2]]
+  {
+    var kfs := e.keyFields;
+    assert forall i :: 0 <= i < 3 ==> k in KeysOf(kfs, ts[i]);
+    PathLessTrans(ts[0].path, ts[1].path, ts[2].path);
+    FirstNodeDoesNotFail(kfs, ts, k);
+    LaterNodeFails(kfs, ts, k, 0, 1);
+    LaterNodeFails(kfs, ts, k, 0, 2);
+    assert ts[..3] == ts && ts[..2][..1] == ts[..1] && ts[..1][..0] == [] && ts[..3][..2] == ts[..2];
+    assert FailingNodes(kfs, ts, ts[..0]) == [];
+    assert FailingNodes(kfs, ts, ts[..1]) == [];
+    assert FailingNodes(kfs, ts, ts[..2]) == [ts[1]];
+    assert FailingNodes(kfs, ts, ts) == [ts[1], ts[2]];
+  }
+
+  // CLAIM (CNS-017): for any manifest, any document and any is-unique entry, the failures of that entry have
+  // pairwise different locations.
+  //
+  // Proof: the failures are at the nodes of `Dedup`, which have distinct locations (DedupDistinct), and
+  // `FailuresAt` gives one failure at the location of each node.
+  lemma FailuresAtLocations(id: Option<string>, ns: seq<Node>)
+    ensures |FailuresAt(id, ns)| == |ns|
+    ensures forall a :: 0 <= a < |ns| ==> FailuresAt(id, ns)[a].location == ns[a].path
+    decreases |ns|
+  {
+    if |ns| > 0 {
+      FailuresAtLocations(id, ns[..|ns| - 1]);
+    }
+  }
+
+  lemma UniqAtMostOneFailurePerLocation(es: seq<UniqEntry>, doc: Json, i: nat)
+    requires i < |es|
+    ensures forall a, b :: 0 <= a < b < |UniqEntryFailures(es[i], doc)| ==>
+              UniqEntryFailures(es[i], doc)[a].location != UniqEntryFailures(es[i], doc)[b].location
+  {
+    var e := es[i];
+    var all := UniqFailingAll(e, ContextNodes(UniqAsEntry(e), doc));
+    DedupDistinct(all);
+    FailuresAtLocations(e.id, UniqEntryNodes(e, doc));
   }
 }

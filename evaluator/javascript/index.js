@@ -1204,6 +1204,12 @@ let Spec = (function() {
     static AsEntry(e) {
       return Spec.Entry.create_Entry((e).dtor_id, (e).dtor_docContext, (e).dtor_target, _dafny.Seq.of(), true);
     };
+    static UniqAsEntry(e) {
+      return Spec.Entry.create_Entry((e).dtor_id, (e).dtor_docContext, (e).dtor_target, _dafny.Seq.of(), true);
+    };
+    static KeyFieldAsEntry(kf) {
+      return Spec.Entry.create_Entry(Spec.Option.create_None(), _dafny.Seq.of(), (kf).dtor_target, _dafny.Seq.of(), true);
+    };
   };
 
   $module.Option = class Option {
@@ -1864,6 +1870,92 @@ let Spec = (function() {
       return class {
         static get Default() {
           return CardEntry.Default();
+        }
+      };
+    }
+  }
+
+  $module.KeyField = class KeyField {
+    constructor(tag) {
+      this.$tag = tag;
+    }
+    static create_KeyField(target, prefix) {
+      let $dt = new KeyField(0);
+      $dt.target = target;
+      $dt.prefix = prefix;
+      return $dt;
+    }
+    get is_KeyField() { return this.$tag === 0; }
+    get dtor_target() { return this.target; }
+    get dtor_prefix() { return this.prefix; }
+    toString() {
+      if (this.$tag === 0) {
+        return "Spec.KeyField.KeyField" + "(" + _dafny.toString(this.target) + ", " + _dafny.toString(this.prefix) + ")";
+      } else  {
+        return "<unexpected>";
+      }
+    }
+    equals(other) {
+      if (this === other) {
+        return true;
+      } else if (this.$tag === 0) {
+        return other.$tag === 0 && _dafny.areEqual(this.target, other.target) && _dafny.areEqual(this.prefix, other.prefix);
+      } else  {
+        return false; // unexpected
+      }
+    }
+    static Default() {
+      return Spec.KeyField.create_KeyField(_dafny.Seq.of(), Spec.Option.Default());
+    }
+    static Rtd() {
+      return class {
+        static get Default() {
+          return KeyField.Default();
+        }
+      };
+    }
+  }
+
+  $module.UniqEntry = class UniqEntry {
+    constructor(tag) {
+      this.$tag = tag;
+    }
+    static create_UniqEntry(id, docContext, target, keyFields) {
+      let $dt = new UniqEntry(0);
+      $dt.id = id;
+      $dt.docContext = docContext;
+      $dt.target = target;
+      $dt.keyFields = keyFields;
+      return $dt;
+    }
+    get is_UniqEntry() { return this.$tag === 0; }
+    get dtor_id() { return this.id; }
+    get dtor_docContext() { return this.docContext; }
+    get dtor_target() { return this.target; }
+    get dtor_keyFields() { return this.keyFields; }
+    toString() {
+      if (this.$tag === 0) {
+        return "Spec.UniqEntry.UniqEntry" + "(" + _dafny.toString(this.id) + ", " + _dafny.toString(this.docContext) + ", " + _dafny.toString(this.target) + ", " + _dafny.toString(this.keyFields) + ")";
+      } else  {
+        return "<unexpected>";
+      }
+    }
+    equals(other) {
+      if (this === other) {
+        return true;
+      } else if (this.$tag === 0) {
+        return other.$tag === 0 && _dafny.areEqual(this.id, other.id) && _dafny.areEqual(this.docContext, other.docContext) && _dafny.areEqual(this.target, other.target) && _dafny.areEqual(this.keyFields, other.keyFields);
+      } else  {
+        return false; // unexpected
+      }
+    }
+    static Default() {
+      return Spec.UniqEntry.create_UniqEntry(Spec.Option.Default(), _dafny.Seq.of(), _dafny.Seq.of(), _dafny.Seq.of());
+    }
+    static Rtd() {
+      return class {
+        static get Default() {
+          return UniqEntry.Default();
         }
       };
     }
@@ -3096,6 +3188,390 @@ let Impl = (function() {
       out = _out2;
       return out;
     }
+    static NameLessI(a, b) {
+      TAIL_CALL_START: while (true) {
+        if ((new BigNumber((a).length)).isEqualTo(_dafny.ZERO)) {
+          return (_dafny.ZERO).isLessThan(new BigNumber((b).length));
+        } else if ((new BigNumber((b).length)).isEqualTo(_dafny.ZERO)) {
+          return false;
+        } else if (!_dafny.areEqual((a)[_dafny.ZERO], (b)[_dafny.ZERO])) {
+          return ((a)[_dafny.ZERO]).isLessThan((b)[_dafny.ZERO]);
+        } else {
+          let _in0 = (a).slice(_dafny.ONE);
+          let _in1 = (b).slice(_dafny.ONE);
+          a = _in0;
+          b = _in1;
+          continue TAIL_CALL_START;
+        }
+      }
+    };
+    static SegLessI(a, b) {
+      let _source0 = _dafny.Tuple.of(a, b);
+      {
+        let _00 = (_source0)[0];
+        if (_00.is_SIdx) {
+          let _0_i = (_00).i;
+          let _10 = (_source0)[1];
+          if (_10.is_SIdx) {
+            let _1_j = (_10).i;
+            return (_0_i).isLessThan(_1_j);
+          }
+        }
+      }
+      {
+        let _01 = (_source0)[0];
+        if (_01.is_SKey) {
+          let _2_k = (_01).k;
+          let _11 = (_source0)[1];
+          if (_11.is_SKey) {
+            let _3_l = (_11).k;
+            return Impl.__default.NameLessI(_2_k, _3_l);
+          }
+        }
+      }
+      {
+        let _02 = (_source0)[0];
+        if (_02.is_SIdx) {
+          let _12 = (_source0)[1];
+          if (_12.is_SKey) {
+            return true;
+          }
+        }
+      }
+      {
+        let _03 = (_source0)[0];
+        let _13 = (_source0)[1];
+        return false;
+      }
+    };
+    static PathLessI(p, q) {
+      TAIL_CALL_START: while (true) {
+        if ((new BigNumber((p).length)).isEqualTo(_dafny.ZERO)) {
+          return (_dafny.ZERO).isLessThan(new BigNumber((q).length));
+        } else if ((new BigNumber((q).length)).isEqualTo(_dafny.ZERO)) {
+          return false;
+        } else if (!_dafny.areEqual((p)[_dafny.ZERO], (q)[_dafny.ZERO])) {
+          return Impl.__default.SegLessI((p)[_dafny.ZERO], (q)[_dafny.ZERO]);
+        } else {
+          let _in0 = (p).slice(_dafny.ONE);
+          let _in1 = (q).slice(_dafny.ONE);
+          p = _in0;
+          q = _in1;
+          continue TAIL_CALL_START;
+        }
+      }
+    };
+    static KeyFieldValueI(kf, n) {
+      if (!(((n).dtor_val).is_JStr)) {
+        return Spec.Option.create_None();
+      } else {
+        let _source0 = (kf).dtor_prefix;
+        {
+          if (_source0.is_None) {
+            return Spec.Option.create_Some(((n).dtor_val).dtor_s);
+          }
+        }
+        {
+          let _0_p = (_source0).v;
+          if (_dafny.Seq.IsPrefixOf(_0_p, ((n).dtor_val).dtor_s)) {
+            return Spec.Option.create_Some((((n).dtor_val).dtor_s).slice(new BigNumber((_0_p).length)));
+          } else {
+            return Spec.Option.create_None();
+          }
+        }
+      }
+    };
+    static KeyFieldValuesI(kf, t) {
+      let out = _dafny.Seq.of();
+      let _0_ns;
+      let _out0;
+      _out0 = Impl.__default.TargetsOfI(Spec.__default.KeyFieldAsEntry(kf), t);
+      _0_ns = _out0;
+      if ((new BigNumber((_0_ns).length)).isEqualTo(_dafny.ZERO)) {
+        out = _dafny.Seq.of(Spec.Option.create_None());
+        return out;
+      }
+      let _1_b;
+      let _nw0 = new Data.Buf();
+      _nw0.__ctor(Spec.Option.create_None());
+      _1_b = _nw0;
+      let _2_i;
+      _2_i = _dafny.ZERO;
+      while ((_2_i).isLessThan(new BigNumber((_0_ns).length))) {
+        (_1_b).Push(Impl.__default.KeyFieldValueI(kf, (_0_ns)[_2_i]));
+        _2_i = (_2_i).plus(_dafny.ONE);
+      }
+      let _out1;
+      _out1 = (_1_b).ToSeq();
+      out = _out1;
+      return out;
+    }
+    static ExtendKeysI(cs, vs) {
+      let out = _dafny.Seq.of();
+      let _0_b;
+      let _nw0 = new Data.Buf();
+      _nw0.__ctor(_dafny.Seq.of());
+      _0_b = _nw0;
+      let _1_i;
+      _1_i = _dafny.ZERO;
+      while ((_1_i).isLessThan(new BigNumber((cs).length))) {
+        let _2_j;
+        _2_j = _dafny.ZERO;
+        while ((_2_j).isLessThan(new BigNumber((vs).length))) {
+          (_0_b).Push(_dafny.Seq.Concat((cs)[_1_i], _dafny.Seq.of((vs)[_2_j])));
+          _2_j = (_2_j).plus(_dafny.ONE);
+        }
+        _1_i = (_1_i).plus(_dafny.ONE);
+      }
+      let _out0;
+      _out0 = (_0_b).ToSeq();
+      out = _out0;
+      return out;
+    }
+    static AllNullI(key) {
+      return _dafny.Quantifier(_dafny.IntegerRange(_dafny.ZERO, new BigNumber((key).length)), true, function (_forall_var_0) {
+        let _0_i = _forall_var_0;
+        return !(((_dafny.ZERO).isLessThanOrEqualTo(_0_i)) && ((_0_i).isLessThan(new BigNumber((key).length)))) || (((key)[_0_i]).is_None);
+      });
+    };
+    static RealKeysI(ks) {
+      let out = _dafny.Seq.of();
+      let _0_b;
+      let _nw0 = new Data.Buf();
+      _nw0.__ctor(_dafny.Seq.of());
+      _0_b = _nw0;
+      let _1_i;
+      _1_i = _dafny.ZERO;
+      while ((_1_i).isLessThan(new BigNumber((ks).length))) {
+        if (!(Impl.__default.AllNullI((ks)[_1_i]))) {
+          (_0_b).Push((ks)[_1_i]);
+        }
+        _1_i = (_1_i).plus(_dafny.ONE);
+      }
+      let _out0;
+      _out0 = (_0_b).ToSeq();
+      out = _out0;
+      return out;
+    }
+    static KeysI(kfs, t) {
+      let out = _dafny.Seq.of();
+      let _0_ks;
+      _0_ks = _dafny.Seq.of(_dafny.Seq.of());
+      let _1_i;
+      _1_i = _dafny.ZERO;
+      while ((_1_i).isLessThan(new BigNumber((kfs).length))) {
+        let _2_vs;
+        let _out0;
+        _out0 = Impl.__default.KeyFieldValuesI((kfs)[_1_i], t);
+        _2_vs = _out0;
+        let _out1;
+        _out1 = Impl.__default.ExtendKeysI(_0_ks, _2_vs);
+        _0_ks = _out1;
+        _1_i = (_1_i).plus(_dafny.ONE);
+      }
+      let _out2;
+      _out2 = Impl.__default.RealKeysI(_0_ks);
+      out = _out2;
+      return out;
+    }
+    static HashKeyI(k) {
+      let h = _dafny.ZERO;
+      h = _dafny.ZERO;
+      let _0_i;
+      _0_i = _dafny.ZERO;
+      while ((_0_i).isLessThan(new BigNumber((k).length))) {
+        let _1_o;
+        _1_o = _dafny.ZERO;
+        if (((k)[_0_i]).is_Some) {
+          let _2_hs;
+          let _out0;
+          _out0 = Impl.__default.HashStrI(((k)[_0_i]).dtor_v);
+          _2_hs = _out0;
+          _1_o = ((_2_hs).plus(_dafny.ONE)).mod(Impl.__default.MOD);
+        }
+        h = (((h).multipliedBy(new BigNumber(1000003))).plus(_1_o)).mod(Impl.__default.MOD);
+        _0_i = (_0_i).plus(_dafny.ONE);
+      }
+      return h;
+    }
+    static AddNodeKeysI(kfs, ts, i, tbl) {
+      let _0_keys;
+      let _out0;
+      _out0 = Impl.__default.KeysI(kfs, (ts)[i]);
+      _0_keys = _out0;
+      let _1_j;
+      _1_j = _dafny.ZERO;
+      while ((_1_j).isLessThan(new BigNumber((_0_keys).length))) {
+        let _2_h;
+        let _out1;
+        _out1 = Impl.__default.HashKeyI((_0_keys)[_1_j]);
+        _2_h = _out1;
+        let _3_g;
+        let _out2;
+        _out2 = (tbl).Get((_0_keys)[_1_j], _2_h);
+        _3_g = _out2;
+        let _4_key;
+        _4_key = (_0_keys)[_1_j];
+        let _5_ep;
+        _5_ep = ((ts)[i]).dtor_path;
+        if (((_3_g).is_Nothing) || (Impl.__default.PathLessI(_5_ep, (_3_g).dtor_v))) {
+          (tbl).Put(_4_key, _2_h, _5_ep);
+        } else {
+        }
+        _1_j = (_1_j).plus(_dafny.ONE);
+      }
+      return;
+    }
+    static LeastLocationsI(kfs, ts) {
+      let tbl = undefined;
+      let _nw0 = new Data.HTable();
+      _nw0.__ctor(_dafny.Seq.of(), ((new BigNumber(2)).multipliedBy(new BigNumber((ts).length))).plus(_dafny.ONE));
+      tbl = _nw0;
+      let _0_i;
+      _0_i = _dafny.ZERO;
+      while ((_0_i).isLessThan(new BigNumber((ts).length))) {
+        Impl.__default.AddNodeKeysI(kfs, ts, _0_i, tbl);
+        _0_i = (_0_i).plus(_dafny.ONE);
+      }
+      return tbl;
+    }
+    static NodeFailsI(kfs, ts, i, tbl) {
+      let fails = false;
+      let _0_keys;
+      let _out0;
+      _out0 = Impl.__default.KeysI(kfs, (ts)[i]);
+      _0_keys = _out0;
+      fails = false;
+      let _1_j;
+      _1_j = _dafny.ZERO;
+      while ((_1_j).isLessThan(new BigNumber((_0_keys).length))) {
+        let _2_h;
+        let _out1;
+        _out1 = Impl.__default.HashKeyI((_0_keys)[_1_j]);
+        _2_h = _out1;
+        let _3_g;
+        let _out2;
+        _out2 = (tbl).Get((_0_keys)[_1_j], _2_h);
+        _3_g = _out2;
+        if (((_3_g).is_Just) && (!_dafny.areEqual((_3_g).dtor_v, ((ts)[i]).dtor_path))) {
+          fails = true;
+        }
+        _1_j = (_1_j).plus(_dafny.ONE);
+      }
+      return fails;
+    }
+    static UniqContextFailingI(e, c) {
+      let out = _dafny.Seq.of();
+      let _0_kfs;
+      _0_kfs = (e).dtor_keyFields;
+      let _1_ts;
+      let _out0;
+      _out0 = Impl.__default.TargetsOfI(Spec.__default.UniqAsEntry(e), c);
+      _1_ts = _out0;
+      let _2_tbl;
+      let _out1;
+      _out1 = Impl.__default.LeastLocationsI(_0_kfs, _1_ts);
+      _2_tbl = _out1;
+      let _3_fb;
+      let _nw0 = new Data.Buf();
+      _nw0.__ctor(Impl.__default.dummy);
+      _3_fb = _nw0;
+      let _4_i;
+      _4_i = _dafny.ZERO;
+      while ((_4_i).isLessThan(new BigNumber((_1_ts).length))) {
+        let _5_fails;
+        let _out2;
+        _out2 = Impl.__default.NodeFailsI(_0_kfs, _1_ts, _4_i, _2_tbl);
+        _5_fails = _out2;
+        if (_5_fails) {
+          (_3_fb).Push((_1_ts)[_4_i]);
+        }
+        _4_i = (_4_i).plus(_dafny.ONE);
+      }
+      let _out3;
+      _out3 = (_3_fb).ToSeq();
+      out = _out3;
+      return out;
+    }
+    static FailuresAtI(id, ns) {
+      let out = _dafny.Seq.of();
+      let _0_b;
+      let _nw0 = new Data.Buf();
+      _nw0.__ctor(Spec.Failure.create_Failure(Spec.Option.create_None(), _dafny.Seq.of()));
+      _0_b = _nw0;
+      let _1_i;
+      _1_i = _dafny.ZERO;
+      while ((_1_i).isLessThan(new BigNumber((ns).length))) {
+        (_0_b).Push(Spec.Failure.create_Failure(id, ((ns)[_1_i]).dtor_path));
+        _1_i = (_1_i).plus(_dafny.ONE);
+      }
+      let _out0;
+      _out0 = (_0_b).ToSeq();
+      out = _out0;
+      return out;
+    }
+    static UniqEntryFailuresI(e, doc, idx) {
+      let out = _dafny.Seq.of();
+      let _0_cs;
+      let _out0;
+      _out0 = Impl.__default.ContextNodesI(Spec.__default.UniqAsEntry(e), doc, idx);
+      _0_cs = _out0;
+      let _1_b;
+      let _nw0 = new Data.Buf();
+      _nw0.__ctor(Impl.__default.dummy);
+      _1_b = _nw0;
+      let _2_i;
+      _2_i = _dafny.ZERO;
+      while ((_2_i).isLessThan(new BigNumber((_0_cs).length))) {
+        let _3_f;
+        let _out1;
+        _out1 = Impl.__default.UniqContextFailingI(e, (_0_cs)[_2_i]);
+        _3_f = _out1;
+        (_1_b).AppendSeq(_3_f);
+        _2_i = (_2_i).plus(_dafny.ONE);
+      }
+      let _4_all;
+      let _out2;
+      _out2 = (_1_b).ToSeq();
+      _4_all = _out2;
+      let _5_nodes;
+      let _out3;
+      _out3 = Impl.__default.DedupI(_4_all);
+      _5_nodes = _out3;
+      let _out4;
+      _out4 = Impl.__default.FailuresAtI((e).dtor_id, _5_nodes);
+      out = _out4;
+      return out;
+    }
+    static CheckIsUnique(es, doc) {
+      let out = _dafny.Seq.of();
+      let _0_mapped;
+      _0_mapped = _dafny.Seq.Create(new BigNumber((es).length), ((_1_es) => function (_2_i) {
+        return Spec.__default.UniqAsEntry((_1_es)[_2_i]);
+      })(es));
+      let _3_idx;
+      let _out0;
+      _out0 = Impl.__default.BuildQIndexI(_0_mapped, doc);
+      _3_idx = _out0;
+      let _4_ob;
+      let _nw0 = new Data.Buf();
+      _nw0.__ctor(Spec.Failure.create_Failure(Spec.Option.create_None(), _dafny.Seq.of()));
+      _4_ob = _nw0;
+      let _5_i;
+      _5_i = _dafny.ZERO;
+      while ((_5_i).isLessThan(new BigNumber((es).length))) {
+        let _6_f;
+        let _out1;
+        _out1 = Impl.__default.UniqEntryFailuresI((es)[_5_i], doc, _3_idx);
+        _6_f = _out1;
+        (_4_ob).AppendSeq(_6_f);
+        _5_i = (_5_i).plus(_dafny.ONE);
+      }
+      let _out2;
+      _out2 = (_4_ob).ToSeq();
+      out = _out2;
+      return out;
+    }
     static get dummy() {
       return Spec.Node.create_Node(_dafny.Seq.of(), Spec.Json.create_JNull());
     };
@@ -3677,6 +4153,42 @@ let Parser = (function() {
         }
       }
     };
+    static BuildKeyField(target, prefix) {
+      let _source0 = Parser.__default.ParseAll(target);
+      {
+        if (_source0.is_Err) {
+          let _0_m = (_source0).msg;
+          return Parser.Result.create_Err(_0_m);
+        }
+      }
+      {
+        let _1_tg = (_source0).value;
+        return Parser.Result.create_Ok(Spec.KeyField.create_KeyField(_1_tg, prefix));
+      }
+    };
+    static BuildUniqEntry(id, docContext, target, keyFields) {
+      let _source0 = Parser.__default.ParseAll(docContext);
+      {
+        if (_source0.is_Err) {
+          let _0_m = (_source0).msg;
+          return Parser.Result.create_Err(_0_m);
+        }
+      }
+      {
+        let _1_dc = (_source0).value;
+        let _source1 = Parser.__default.ParseAll(target);
+        {
+          if (_source1.is_Err) {
+            let _2_m = (_source1).msg;
+            return Parser.Result.create_Err(_2_m);
+          }
+        }
+        {
+          let _3_tg = (_source1).value;
+          return Parser.Result.create_Ok(Spec.UniqEntry.create_UniqEntry(id, _1_dc, _3_tg, keyFields));
+        }
+      }
+    };
   };
 
   $module.Result = class Result {
@@ -3803,6 +4315,13 @@ let Api = (function() {
       let out = _dafny.Seq.of();
       let _out0;
       _out0 = Impl.__default.CheckHasCardinality(entries, doc);
+      out = _out0;
+      return out;
+    }
+    static CheckIsUnique(entries, doc) {
+      let out = _dafny.Seq.of();
+      let _out0;
+      _out0 = Impl.__default.CheckIsUnique(entries, doc);
       out = _out0;
       return out;
     }

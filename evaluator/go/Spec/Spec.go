@@ -53,6 +53,12 @@ var _ _dafny.TraitOffspring = &Default__{}
 func (_static *CompanionStruct_Default___) AsEntry(e CardEntry) Entry {
 	return Companion_Entry_.Create_Entry_((e).Dtor_id(), (e).Dtor_docContext(), (e).Dtor_target(), _dafny.SeqOf(), true)
 }
+func (_static *CompanionStruct_Default___) UniqAsEntry(e UniqEntry) Entry {
+	return Companion_Entry_.Create_Entry_((e).Dtor_id(), (e).Dtor_docContext(), (e).Dtor_target(), _dafny.SeqOf(), true)
+}
+func (_static *CompanionStruct_Default___) KeyFieldAsEntry(kf KeyField) Entry {
+	return Companion_Entry_.Create_Entry_(Companion_Option_.Create_None_(), _dafny.SeqOf(), (kf).Dtor_target(), _dafny.SeqOf(), true)
+}
 
 // End of class Default__
 
@@ -1725,3 +1731,217 @@ func (_this CardEntry) ParentTraits_() []*_dafny.TraitID {
 var _ _dafny.TraitOffspring = CardEntry{}
 
 // End of datatype CardEntry
+
+// Definition of datatype KeyField
+type KeyField struct {
+	Data_KeyField_
+}
+
+func (_this KeyField) Get_() Data_KeyField_ {
+	return _this.Data_KeyField_
+}
+
+type Data_KeyField_ interface {
+	isKeyField()
+}
+
+type CompanionStruct_KeyField_ struct {
+}
+
+var Companion_KeyField_ = CompanionStruct_KeyField_{}
+
+type KeyField_KeyField struct {
+	Target _dafny.Sequence
+	Prefix Option
+}
+
+func (KeyField_KeyField) isKeyField() {}
+
+func (CompanionStruct_KeyField_) Create_KeyField_(Target _dafny.Sequence, Prefix Option) KeyField {
+	return KeyField{KeyField_KeyField{Target, Prefix}}
+}
+
+func (_this KeyField) Is_KeyField() bool {
+	_, ok := _this.Get_().(KeyField_KeyField)
+	return ok
+}
+
+func (CompanionStruct_KeyField_) Default() KeyField {
+	return Companion_KeyField_.Create_KeyField_(_dafny.EmptySeq, Companion_Option_.Default())
+}
+
+func (_this KeyField) Dtor_target() _dafny.Sequence {
+	return _this.Get_().(KeyField_KeyField).Target
+}
+
+func (_this KeyField) Dtor_prefix() Option {
+	return _this.Get_().(KeyField_KeyField).Prefix
+}
+
+func (_this KeyField) String() string {
+	switch data := _this.Get_().(type) {
+	case nil:
+		return "null"
+	case KeyField_KeyField:
+		{
+			return "Spec.KeyField.KeyField" + "(" + _dafny.String(data.Target) + ", " + _dafny.String(data.Prefix) + ")"
+		}
+	default:
+		{
+			return "<unexpected>"
+		}
+	}
+}
+
+func (_this KeyField) Equals(other KeyField) bool {
+	switch data1 := _this.Get_().(type) {
+	case KeyField_KeyField:
+		{
+			data2, ok := other.Get_().(KeyField_KeyField)
+			return ok && data1.Target.Equals(data2.Target) && data1.Prefix.Equals(data2.Prefix)
+		}
+	default:
+		{
+			return false // unexpected
+		}
+	}
+}
+
+func (_this KeyField) EqualsGeneric(other interface{}) bool {
+	typed, ok := other.(KeyField)
+	return ok && _this.Equals(typed)
+}
+
+func Type_KeyField_() _dafny.TypeDescriptor {
+	return type_KeyField_{}
+}
+
+type type_KeyField_ struct {
+}
+
+func (_this type_KeyField_) Default() interface{} {
+	return Companion_KeyField_.Default()
+}
+
+func (_this type_KeyField_) String() string {
+	return "Spec.KeyField"
+}
+func (_this KeyField) ParentTraits_() []*_dafny.TraitID {
+	return [](*_dafny.TraitID){}
+}
+
+var _ _dafny.TraitOffspring = KeyField{}
+
+// End of datatype KeyField
+
+// Definition of datatype UniqEntry
+type UniqEntry struct {
+	Data_UniqEntry_
+}
+
+func (_this UniqEntry) Get_() Data_UniqEntry_ {
+	return _this.Data_UniqEntry_
+}
+
+type Data_UniqEntry_ interface {
+	isUniqEntry()
+}
+
+type CompanionStruct_UniqEntry_ struct {
+}
+
+var Companion_UniqEntry_ = CompanionStruct_UniqEntry_{}
+
+type UniqEntry_UniqEntry struct {
+	Id         Option
+	DocContext _dafny.Sequence
+	Target     _dafny.Sequence
+	KeyFields  _dafny.Sequence
+}
+
+func (UniqEntry_UniqEntry) isUniqEntry() {}
+
+func (CompanionStruct_UniqEntry_) Create_UniqEntry_(Id Option, DocContext _dafny.Sequence, Target _dafny.Sequence, KeyFields _dafny.Sequence) UniqEntry {
+	return UniqEntry{UniqEntry_UniqEntry{Id, DocContext, Target, KeyFields}}
+}
+
+func (_this UniqEntry) Is_UniqEntry() bool {
+	_, ok := _this.Get_().(UniqEntry_UniqEntry)
+	return ok
+}
+
+func (CompanionStruct_UniqEntry_) Default() UniqEntry {
+	return Companion_UniqEntry_.Create_UniqEntry_(Companion_Option_.Default(), _dafny.EmptySeq, _dafny.EmptySeq, _dafny.EmptySeq)
+}
+
+func (_this UniqEntry) Dtor_id() Option {
+	return _this.Get_().(UniqEntry_UniqEntry).Id
+}
+
+func (_this UniqEntry) Dtor_docContext() _dafny.Sequence {
+	return _this.Get_().(UniqEntry_UniqEntry).DocContext
+}
+
+func (_this UniqEntry) Dtor_target() _dafny.Sequence {
+	return _this.Get_().(UniqEntry_UniqEntry).Target
+}
+
+func (_this UniqEntry) Dtor_keyFields() _dafny.Sequence {
+	return _this.Get_().(UniqEntry_UniqEntry).KeyFields
+}
+
+func (_this UniqEntry) String() string {
+	switch data := _this.Get_().(type) {
+	case nil:
+		return "null"
+	case UniqEntry_UniqEntry:
+		{
+			return "Spec.UniqEntry.UniqEntry" + "(" + _dafny.String(data.Id) + ", " + _dafny.String(data.DocContext) + ", " + _dafny.String(data.Target) + ", " + _dafny.String(data.KeyFields) + ")"
+		}
+	default:
+		{
+			return "<unexpected>"
+		}
+	}
+}
+
+func (_this UniqEntry) Equals(other UniqEntry) bool {
+	switch data1 := _this.Get_().(type) {
+	case UniqEntry_UniqEntry:
+		{
+			data2, ok := other.Get_().(UniqEntry_UniqEntry)
+			return ok && data1.Id.Equals(data2.Id) && data1.DocContext.Equals(data2.DocContext) && data1.Target.Equals(data2.Target) && data1.KeyFields.Equals(data2.KeyFields)
+		}
+	default:
+		{
+			return false // unexpected
+		}
+	}
+}
+
+func (_this UniqEntry) EqualsGeneric(other interface{}) bool {
+	typed, ok := other.(UniqEntry)
+	return ok && _this.Equals(typed)
+}
+
+func Type_UniqEntry_() _dafny.TypeDescriptor {
+	return type_UniqEntry_{}
+}
+
+type type_UniqEntry_ struct {
+}
+
+func (_this type_UniqEntry_) Default() interface{} {
+	return Companion_UniqEntry_.Default()
+}
+
+func (_this type_UniqEntry_) String() string {
+	return "Spec.UniqEntry"
+}
+func (_this UniqEntry) ParentTraits_() []*_dafny.TraitID {
+	return [](*_dafny.TraitID){}
+}
+
+var _ _dafny.TraitOffspring = UniqEntry{}
+
+// End of datatype UniqEntry

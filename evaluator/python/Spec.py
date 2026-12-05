@@ -17,6 +17,14 @@ class default__:
     def AsEntry(e):
         return Entry_Entry((e).id_, (e).docContext, (e).target, _dafny.SeqWithoutIsStrInference([]), True)
 
+    @staticmethod
+    def UniqAsEntry(e):
+        return Entry_Entry((e).id_, (e).docContext, (e).target, _dafny.SeqWithoutIsStrInference([]), True)
+
+    @staticmethod
+    def KeyFieldAsEntry(kf):
+        return Entry_Entry(Option_None(), _dafny.SeqWithoutIsStrInference([]), (kf).target, _dafny.SeqWithoutIsStrInference([]), True)
+
 
 class Option:
     @classmethod
@@ -418,6 +426,44 @@ class CardEntry_CardEntry(CardEntry, NamedTuple('CardEntry', [('id_', Any), ('do
         return f'Spec.CardEntry.CardEntry({_dafny.string_of(self.id_)}, {_dafny.string_of(self.docContext)}, {_dafny.string_of(self.target)}, {_dafny.string_of(self.min_)}, {_dafny.string_of(self.max_)})'
     def __eq__(self, __o: object) -> bool:
         return isinstance(__o, CardEntry_CardEntry) and self.id_ == __o.id_ and self.docContext == __o.docContext and self.target == __o.target and self.min_ == __o.min_ and self.max_ == __o.max_
+    def __hash__(self) -> int:
+        return super().__hash__()
+
+
+class KeyField:
+    @classmethod
+    def default(cls, ):
+        return lambda: KeyField_KeyField(_dafny.Seq({}), Option.default()())
+    def __ne__(self, __o: object) -> bool:
+        return not self.__eq__(__o)
+    @property
+    def is_KeyField(self) -> bool:
+        return isinstance(self, KeyField_KeyField)
+
+class KeyField_KeyField(KeyField, NamedTuple('KeyField', [('target', Any), ('prefix', Any)])):
+    def __dafnystr__(self) -> str:
+        return f'Spec.KeyField.KeyField({_dafny.string_of(self.target)}, {_dafny.string_of(self.prefix)})'
+    def __eq__(self, __o: object) -> bool:
+        return isinstance(__o, KeyField_KeyField) and self.target == __o.target and self.prefix == __o.prefix
+    def __hash__(self) -> int:
+        return super().__hash__()
+
+
+class UniqEntry:
+    @classmethod
+    def default(cls, ):
+        return lambda: UniqEntry_UniqEntry(Option.default()(), _dafny.Seq({}), _dafny.Seq({}), _dafny.Seq({}))
+    def __ne__(self, __o: object) -> bool:
+        return not self.__eq__(__o)
+    @property
+    def is_UniqEntry(self) -> bool:
+        return isinstance(self, UniqEntry_UniqEntry)
+
+class UniqEntry_UniqEntry(UniqEntry, NamedTuple('UniqEntry', [('id_', Any), ('docContext', Any), ('target', Any), ('keyFields', Any)])):
+    def __dafnystr__(self) -> str:
+        return f'Spec.UniqEntry.UniqEntry({_dafny.string_of(self.id_)}, {_dafny.string_of(self.docContext)}, {_dafny.string_of(self.target)}, {_dafny.string_of(self.keyFields)})'
+    def __eq__(self, __o: object) -> bool:
+        return isinstance(__o, UniqEntry_UniqEntry) and self.id_ == __o.id_ and self.docContext == __o.docContext and self.target == __o.target and self.keyFields == __o.keyFields
     def __hash__(self) -> int:
         return super().__hash__()
 

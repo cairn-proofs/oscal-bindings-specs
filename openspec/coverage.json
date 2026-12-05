@@ -6639,6 +6639,16 @@
     },
     {
       "capability": "contract-store",
+      "id": "STO-070.05",
+      "self-test": [
+        {
+          "script": "scripts/formal-check.ts",
+          "test": "STO-070.05: an is-unique failure at the first node with a key fails the harness and names the case"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
       "id": "STO-072.01",
       "self-test": [
         {
@@ -6772,6 +6782,16 @@
         {
           "script": "scripts/check-evaluator-corpus.ts",
           "test": "STO-074.04: an evaluator that gives no failure for a has-cardinality entry that a case expects fails and names the case"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-074.05",
+      "self-test": [
+        {
+          "script": "scripts/check-evaluator-corpus.ts",
+          "test": "STO-074.05: an evaluator that gives an is-unique failure at the first node with a key fails and names the case"
         }
       ]
     },
