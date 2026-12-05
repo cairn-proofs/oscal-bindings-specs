@@ -1,6 +1,7 @@
 /**
  * Generates and checks the shipped constraint evaluator, `evaluator/<language>/` for `javascript`, `python` and `go`
- * (STO-072, STO-073). The source is the Dafny checker in formal/dafny/ (`Api.Check`). The generation has four steps:
+ * (STO-072, STO-073). The source is the Dafny checker in formal/dafny/ (`Api.Check` and `Api.CheckCardinality`). The
+ * generation has four steps:
  *
  * 1. `dafny verify` proves the source. The generation stops when Dafny does not prove it. Only `--write` runs this
  *    step. `--check` leaves the proof to `npm run formal:check`, which proves the same source in the same run.

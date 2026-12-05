@@ -360,7 +360,8 @@ Usability verdict: fine as a conformance oracle in a test suite, not for product
    8. Items 6 and 7 are unreachable by `@['k'] == 'literal'`, but a later kind would need them.
 3. **The parser** (`Parser.dfy`, 228 lines at the pilot, 238 with `BuildCardEntry`).
    1. No postcondition relates a string to its AST. Dafny checked only termination and index safety.
-   2. It is compiled to both languages from one source and parses all 494 queries.
+   2. It is compiled to both languages from one source. It parses all 494 queries of the
+      `allowed-values` entries and the 18 queries of the 7 `has-cardinality` entries.
    3. A parser bug would make the theorem about the wrong query. Corpus agreement is evidence for it, not proof.
 4. **The adapters** (33 lines JS, 39 lines Python) and the host JSON parsers. Number lexemes are lost, JS reorders
    integer-like keys (order only), and duplicate keys keep the last member.
@@ -611,8 +612,9 @@ section 2.
 2. **Time:** the test programs of `scripts/evaluator-corpus/` time `Api.Check` and
    `Api.CheckCardinality` together. Each call walks the document once. The figures come from one run
    of `npm run evaluator:large:check` on the machine of this change (Apple silicon). The limit of
-   STO-075 is 60 s. The ratio is the time at 10 MB divided by the time at 5 MB. The limit of the
-   ratio is 2.5.
+   STO-075 is 60 s. The ratio is the time at 10 MB divided by the time at 5 MB. Task 4.3 of the
+   change `add-has-cardinality-to-verified-checker` accepted a ratio of at most 2.5, once. STO-075
+   and `evaluator:large:check` do not check the ratio.
 
 | Language | 5 MB | 10 MB | Ratio |
 |---|---|---|---|
@@ -620,8 +622,8 @@ section 2.
 | Python | 10.0 s | 21.1 s | 2.11 |
 | Go | 1.2 s | 2.5 s | 2.05 |
 
-3. **Result:** each language gives the planted failures, stays below 60 s, and stays below the
-   ratio of 2.5. The figures of section 9.3 time `Api.Check` alone on another document, so they do
+3. **Result:** each language gives the planted failures, stays below 60 s, and in this run stays
+   below the ratio of 2.5. The figures of section 9.3 time `Api.Check` alone on another document, so they do
    not compare with this table.
 
 [CNS-008]: ../openspec/specs/constraint-validation/spec.md#requirement-cns-008-an-allowed-values-entry-checks-the-value-against-its-applicable-set
