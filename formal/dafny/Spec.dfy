@@ -1,19 +1,19 @@
 /*
  * ===========================================================================================================
- * Formal specification of the `allowed-values` constraint kind of the OSCAL constraint manifest
+ * Formal specification of the `allowed-values` and `has-cardinality` constraint kinds of the OSCAL manifest
  * ===========================================================================================================
  *
  * WHAT THIS FILE IS
  *
- * This file states, in a precise language, which failures a document gives for the `allowed-values` entries
- * of `manifest/<release>/constraints.json`. It is the same rule that the prose of
- * `openspec/specs/constraint-validation/spec.md` states (CNS-006, CNS-007, CNS-008, CNS-017, CNS-024,
+ * This file states, in a precise language, which failures a document gives for the `allowed-values` and
+ * `has-cardinality` entries of `manifest/<release>/constraints.json`. It is the same rule that the prose of
+ * `openspec/specs/constraint-validation/spec.md` states (CNS-006, CNS-007, CNS-008, CNS-011, CNS-017, CNS-024,
  * CNS-025), with the query language of RFC 9535 (JSONPath).
  *
- * The file computes nothing at run time. It only defines things. `Impl.dfy` holds a program that computes the
- * failures, and Dafny proves that the program gives exactly the failures that this file defines
- * (see `Api.Check` in `Api.dfy`). `SpecProps.dfy` proves a property that the prose requires of this
- * definition.
+ * The file computes nothing at run time, except `AsEntry` (section 9). It only defines things. `Impl.dfy`
+ * holds a program that computes the failures, and Dafny proves that the program gives exactly the failures
+ * that this file defines (see `Api.Check` and `Api.CheckCardinality` in `Api.dfy`). `SpecProps.dfy` proves a
+ * property that the prose requires of this definition.
  *
  * HOW TO READ DAFNY (the few constructs this file uses)
  *
@@ -55,13 +55,15 @@
  *   6. Union of queries (CNS-006).          Several queries, each node once.
  *   7. Context and target nodes (CNS-007).  Which nodes an entry looks at.
  *   8. Failures (CNS-008, CNS-017).         When a node fails, and the final answer `Failures`.
+ *   9. Cardinality (CNS-011, CNS-017).      When a context node fails a `has-cardinality` entry, and the
+ *                                           final answer `CardFailures`.
  *
  * WHAT IS LEFT OUT
  *
- * Only the part of RFC 9535 that the manifest's `allowed-values` entries use is defined: one selector per
- * segment; selectors `['k']`, `[*]`, `[n]` and `[?filter]`; filters with `!`, `||`, `&&`, `@['k']` and `==`.
- * There are no functions (such as `match()`), no slices, no negative indexes and no `<`. REPORT.md lists
- * the rest of the limits.
+ * Only the part of RFC 9535 that the manifest's `allowed-values` and `has-cardinality` entries use is defined: one
+ * selector per segment; selectors `['k']`, `[*]`, `[n]` and `[?filter]`; filters with `!`, `||`, `&&`, `@['k']`
+ * and `==`. There are no functions (such as `match()`), no slices, no negative indexes and no `<`. REPORT.md
+ * lists the rest of the limits.
  */
 module Spec {
 
@@ -452,4 +454,70 @@ module Spec {
 
   // CNS-017, for allowed-values entries only: a document meets the manifest when no entry fails for it.
   ghost predicate Meets(es: seq<Entry>, doc: Json) { Failures(es, doc) == [] }
+
+  // =========================================================================================================
+  // 9. CARDINALITY (CNS-011, CNS-017)
+  // =========================================================================================================
+  //
+  // A has-cardinality entry has the same context and target queries as an allowed-values entry. It counts the
+  // target nodes of each context node, and the context node fails when the count is outside the bounds. The
+  // failure is at the context node (CNS-017).
+  //
+  // Example: an entry with the minimum 1 and no maximum. A context node with no target node has the count 0,
+  // so it gives one failure at its own location. A context node with 3 target nodes gives none.
+
+  // One `has-cardinality` entry of the manifest, with only the fields that decide failures: `id`, `docContext`
+  // and `target` are as in `Entry`. `min` and `max` are the bounds `min-occurs` and `max-occurs`. A bound that
+  // is `None` does not apply: an entry can omit either bound (CNS-011).
+  datatype CardEntry = CardEntry(id: Option<string>, docContext: seq<Query>, target: seq<Query>,
+                                 min: Option<nat>, max: Option<nat>)
+
+  // The `Entry` that has the queries of a `CardEntry`. The other fields of `Entry` have no effect on the
+  // context nodes and the target nodes, so they take fixed values. This is the one definition in this file
+  // that a program runs (`function`, not `ghost function`): the implementation passes its result to the
+  // programs that compute the context nodes and the target nodes.
+  function AsEntry(e: CardEntry): Entry {
+    Entry(e.id, e.docContext, e.target, [], true)
+  }
+
+  // The count of a context node: the number of its target nodes. The list has each node once (CNS-006,
+  // CNS-024). A context node with no target node has the count 0.
+  ghost function Count(e: CardEntry, c: Node): nat { |TargetsOf(AsEntry(e), c)| }
+
+  // Whether a count is outside the bounds of an entry.
+  ghost predicate OutOfBounds(e: CardEntry, count: nat) {
+    (e.min.Some? && count < e.min.v) || (e.max.Some? && count > e.max.v)
+  }
+
+  // The failure of one context node: one failure at the node when its count is outside the bounds;
+  // otherwise none.
+  ghost function CardNodeFailure(e: CardEntry, c: Node): seq<Failure> {
+    if OutOfBounds(e, Count(e, c)) then [Failure(e.id, c.path)] else []
+  }
+
+  // The failures of an entry for each context node of a list; joined in order.
+  ghost function CardNodeFailures(e: CardEntry, cs: seq<Node>): seq<Failure> decreases |cs| {
+    if |cs| == 0 then []
+    else CardNodeFailures(e, cs[..|cs| - 1]) + CardNodeFailure(e, cs[|cs| - 1])
+  }
+
+  // All failures of one entry: one check per context node. The context nodes come from Dedup, so their
+  // locations differ.
+  ghost function CardEntryFailures(e: CardEntry, doc: Json): seq<Failure> {
+    CardNodeFailures(e, ContextNodes(AsEntry(e), doc))
+  }
+
+  // The failures of the first k entries: entry 0's failures, then entry 1's, and so on.
+  ghost function CardFailuresUpTo(es: seq<CardEntry>, doc: Json, k: nat): seq<Failure>
+    requires k <= |es| decreases k {
+    if k == 0 then [] else CardFailuresUpTo(es, doc, k - 1) + CardEntryFailures(es[k - 1], doc)
+  }
+
+  // ---------------------------------------------------------------------------------------------------------
+  // THE ANSWER. All failures that the has-cardinality entries `es` give for the document `doc`, in entry order
+  // and then in the order of the context nodes. This is the value that `Api.CheckCardinality` is proved to
+  // return. The two kinds do not interact (CNS-008 looks at allowed-values entries only), so the failures of
+  // the two kinds are two separate lists.
+  // ---------------------------------------------------------------------------------------------------------
+  ghost function CardFailures(es: seq<CardEntry>, doc: Json): seq<Failure> { CardFailuresUpTo(es, doc, |es|) }
 }

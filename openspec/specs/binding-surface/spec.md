@@ -269,11 +269,11 @@ hold only identifiers of cases of that corpus, and no case more than once in the
 
 ### Requirement: SRF-020 A binding that runs the shipped evaluator keeps its files unchanged and records them
 
-A binding MAY check a document against the `allowed-values` entries of the constraint manifest with
-the evaluator in `evaluator/<language>/` of the spec artifact that it pins. Such a binding SHALL
-hold the files of that directory with no change. It SHALL give the `language` and the `path` of its
-copy in the member `evaluator` of its traceability record. The `path` is relative to the root of the
-repository of the binding.
+A binding MAY check a document with the evaluator in `evaluator/<language>/` of the spec artifact
+that it pins. The evaluator checks the entries of the kinds that `docs/evaluator.md` lists. Such a
+binding SHALL hold the files of that directory with no change. It SHALL give the `language` and the
+`path` of its copy in the member `evaluator` of its traceability record. The `path` is relative to
+the root of the repository of the binding.
 
 #### Scenario: SRF-020.01 Record names the copy
 

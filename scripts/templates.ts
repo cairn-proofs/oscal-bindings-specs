@@ -266,9 +266,9 @@ on a failure, 2 on a usage error, and 0 otherwise.
 
 ## Use the evaluator
 
-The archive holds a verified evaluator for the \`allowed-values\` constraints in \`evaluator/javascript/\`,
-\`evaluator/python/\` and \`evaluator/go/\`. A binding can use one of them. \`docs/evaluator.md\` of the archive gives
-the API and the path for each language. To use it:
+The archive holds a verified evaluator for the \`allowed-values\` and \`has-cardinality\` constraints in
+\`evaluator/javascript/\`, \`evaluator/python/\` and \`evaluator/go/\`. A binding can use one of them.
+\`docs/evaluator.md\` of the archive gives the API and the path for each language. To use it:
 
 1. Copy the directory of one language from the archive, with no change, to a path in the binding repository.
 2. Add the member \`evaluator\` to the record. \`language\` is \`javascript\`, \`python\` or \`go\`. \`path\` is the

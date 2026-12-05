@@ -3,9 +3,9 @@
 //   LIB       the index.js of a copy of evaluator/javascript/
 //   MANIFEST  manifest/<release>/constraints.json
 //   WORK      a JSON list of { id, input }, where input is the path of a JSON document
-// For each work item it prints one JSON line, { id, failures: [{ id, location }], ms }, where ms is the time of
-// `Api.Check` alone, in milliseconds. The location is an RFC 9535
-// Normalized Path. A failure of an entry without an identifier has the identifier "<null-id>".
+// For each work item it prints one JSON line, { id, failures: [{ id, location }], ms }. The failures are those of
+// `Api.Check` and `Api.CheckCardinality`, in one list. ms is the time of both calls together, in milliseconds.
+// The location is an RFC 9535 Normalized Path. A failure of an entry without an identifier has the identifier "<null-id>".
 "use strict";
 const fs = require("fs");
 const path = require("path");
@@ -40,25 +40,36 @@ const normalizedPath = (p) => {
   return out;
 };
 
+// A bound of a has-cardinality entry is an Option<nat>. The manifest omits a bound that does not apply.
+const bound = (n) => (n === undefined ? Spec.Option.create_None() : Spec.Option.create_Some(_dafny.ZERO.plus(n)));
+
 const entries = [];
+const cardEntries = [];
 for (const e of JSON.parse(fs.readFileSync(manifestFile, "utf8")).entries) {
-  if (e.kind !== "allowed-values") continue;
+  if (e.kind !== "allowed-values" && e.kind !== "has-cardinality") continue;
   const id = e.id === null ? Spec.Option.create_None() : Spec.Option.create_Some(S(e.id));
-  const r = Parser.__default.BuildEntry(id, seqOf(e.context.document.map(S)), seqOf(e.target.map(S)), seqOf(e.values.map(S)), e["allow-other"]);
+  const context = seqOf(e.context.document.map(S));
+  const target = seqOf(e.target.map(S));
+  const r = e.kind === "allowed-values"
+    ? Parser.__default.BuildEntry(id, context, target, seqOf(e.values.map(S)), e["allow-other"])
+    : Parser.__default.BuildCardEntry(id, context, target, bound(e["min-occurs"]), bound(e["max-occurs"]));
   if (!r.is_Ok) throw new Error(`entry ${e.id}: ${fromStr(r.dtor_msg)}`);
-  entries.push(r.dtor_value);
+  (e.kind === "allowed-values" ? entries : cardEntries).push(r.dtor_value);
 }
 const entrySeq = seqOf(entries);
+const cardSeq = seqOf(cardEntries);
 
 for (const w of JSON.parse(fs.readFileSync(workFile, "utf8"))) {
   const doc = toJson(JSON.parse(fs.readFileSync(w.input, "utf8")));
   const start = process.hrtime.bigint();
-  const fails = Api.__default.Check(entrySeq, doc);
+  const fails = [Api.__default.Check(entrySeq, doc), Api.__default.CheckCardinality(cardSeq, doc)];
   const ms = Number(process.hrtime.bigint() - start) / 1e6;
   const failures = [];
-  for (let i = 0; i < fails.length; i++) {
-    const id = fails[i].dtor_id;
-    failures.push({ id: id.is_Some ? fromStr(id.dtor_v) : "<null-id>", location: normalizedPath(fails[i].dtor_location) });
+  for (const list of fails) {
+    for (let i = 0; i < list.length; i++) {
+      const id = list[i].dtor_id;
+      failures.push({ id: id.is_Some ? fromStr(id.dtor_v) : "<null-id>", location: normalizedPath(list[i].dtor_location) });
+    }
   }
   console.log(JSON.stringify({ id: w.id, failures, ms }));
 }

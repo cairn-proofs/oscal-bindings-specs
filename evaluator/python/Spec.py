@@ -9,6 +9,14 @@ from . import System_ as System_
 
 # Module: Spec
 
+class default__:
+    def  __init__(self):
+        pass
+
+    @staticmethod
+    def AsEntry(e):
+        return Entry_Entry((e).id_, (e).docContext, (e).target, _dafny.SeqWithoutIsStrInference([]), True)
+
 
 class Option:
     @classmethod
@@ -391,6 +399,25 @@ class Failure_Failure(Failure, NamedTuple('Failure', [('id_', Any), ('location',
         return f'Spec.Failure.Failure({_dafny.string_of(self.id_)}, {_dafny.string_of(self.location)})'
     def __eq__(self, __o: object) -> bool:
         return isinstance(__o, Failure_Failure) and self.id_ == __o.id_ and self.location == __o.location
+    def __hash__(self) -> int:
+        return super().__hash__()
+
+
+class CardEntry:
+    @classmethod
+    def default(cls, ):
+        return lambda: CardEntry_CardEntry(Option.default()(), _dafny.Seq({}), _dafny.Seq({}), Option.default()(), Option.default()())
+    def __ne__(self, __o: object) -> bool:
+        return not self.__eq__(__o)
+    @property
+    def is_CardEntry(self) -> bool:
+        return isinstance(self, CardEntry_CardEntry)
+
+class CardEntry_CardEntry(CardEntry, NamedTuple('CardEntry', [('id_', Any), ('docContext', Any), ('target', Any), ('min_', Any), ('max_', Any)])):
+    def __dafnystr__(self) -> str:
+        return f'Spec.CardEntry.CardEntry({_dafny.string_of(self.id_)}, {_dafny.string_of(self.docContext)}, {_dafny.string_of(self.target)}, {_dafny.string_of(self.min_)}, {_dafny.string_of(self.max_)})'
+    def __eq__(self, __o: object) -> bool:
+        return isinstance(__o, CardEntry_CardEntry) and self.id_ == __o.id_ and self.docContext == __o.docContext and self.target == __o.target and self.min_ == __o.min_ and self.max_ == __o.max_
     def __hash__(self) -> int:
         return super().__hash__()
 

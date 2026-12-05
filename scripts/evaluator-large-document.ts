@@ -9,9 +9,16 @@
  *
  * The document repeats one group of the shape of corpus/<release>/documents/valid/catalog.json: a group with props, and
  * controls with props, parts and nested controls, three levels deep. A repeated group changes only its identifiers, so
- * the output is the same for the same size. The planted failures are props and parts with a name that the manifest does
- * not list. Each planted node fails the `allowed-values` entries that apply to it, and the list names the identifier of
- * each entry and the RFC 9535 Normalized Path of the node.
+ * the output is the same for the same size. The planted failures are of two kinds:
+ *
+ * 1. Props and parts with a name that the manifest does not list. Each planted node fails the `allowed-values` entries
+ *    that apply to it.
+ * 2. Locations of the metadata that have none of `title`, `address`, `email-addresses` and `telephone-numbers`. Each
+ *    planted location fails the `has-cardinality` entry LOCATION_ENTRY. The other locations have a title.
+ *
+ * The list names the identifier of each entry and the RFC 9535 Normalized Path of the node. The metadata holds
+ * LOCATIONS_PER_GROUP locations for each group, so that the number of context nodes of the `has-cardinality` entry
+ * grows with the size of the document.
  */
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -36,6 +43,13 @@ export const DEFAULT_BYTES = 10 * 1024 * 1024;
 const PROSE =
   "Allocation of information security responsibilities should be done in accordance with the information security policies. " +
   "Responsibilities for the protection of individual assets and for carrying out specific information security processes should be identified.";
+
+/** The `has-cardinality` entry that each planted location fails. */
+export const LOCATION_ENTRY = "oscal-metadata-location-title-address-email-address-telephone-cardinality";
+
+/** The number of locations that the metadata gets for each group. Every fifth location is planted. */
+const LOCATIONS_PER_GROUP = 3;
+const PLANTED_LOCATION_REMAINDER = 3;
 
 /** The failing entries of a node with a name that the manifest does not list, for each kind of planted node. */
 const FAILING = {
@@ -100,9 +114,23 @@ function group(g: number, path: string, failures: PlantedFailure[]): unknown {
   };
 }
 
-/** The document with `groups` groups, and its planted failures. The locations follow the order of the groups. */
+/** The location `n` of the metadata. A planted location has a `uuid` only, and so holds no target node of LOCATION_ENTRY. */
+function location(n: number, failures: PlantedFailure[]): unknown {
+  const uuid = `00000000-0000-4000-8000-${n.toString(16).padStart(12, "0")}`;
+  if (n % 5 === PLANTED_LOCATION_REMAINDER) {
+    failures.push({ id: LOCATION_ENTRY, location: `$['catalog']['metadata']['locations'][${n}]` });
+    return { uuid };
+  }
+  return { uuid, title: `Location ${n}` };
+}
+
+/**
+ * The document with `groups` groups, and its planted failures. The failures follow the order of the document: the
+ * locations of the metadata, then the groups in their order.
+ */
 export function build(groups: number): { document: unknown; failures: PlantedFailure[] } {
   const failures: PlantedFailure[] = [];
+  const locations = Array.from({ length: groups * LOCATIONS_PER_GROUP }, (_, n) => location(n, failures));
   const list = Array.from({ length: groups }, (_, g) => {
     // Failures of one group come in the order of the group, group prop first, then controls. Keep that order.
     const own: PlantedFailure[] = [];
@@ -119,6 +147,7 @@ export function build(groups: number): { document: unknown; failures: PlantedFai
           "last-modified": "2026-05-12T09:16:10.00000-00:00",
           version: "1.0.0",
           "oscal-version": "1.2.3",
+          locations,
         },
         groups: list,
       },
@@ -176,6 +205,12 @@ function selfTest(): number {
   check(
     "the document plants both kinds of failure",
     small.failures.some((f) => f.id === "oscal-group-prop-name") && small.failures.some((f) => f.id === "oscal-control-prop-name"),
+  );
+  const locationFailures = small.failures.filter((f) => f.id === LOCATION_ENTRY).length;
+  check(
+    "the document plants a has-cardinality failure, and the locations grow with its size",
+    locationFailures > 0 && largeDocument(1_000_000).failures.filter((f) => f.id === LOCATION_ENTRY).length > locationFailures,
+    String(locationFailures),
   );
 
   // The manifest evaluator in TypeScript reports exactly the planted failures.

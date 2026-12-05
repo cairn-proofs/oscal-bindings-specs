@@ -16,6 +16,46 @@ var _ m__System.Dummy__
 
 type Dummy__ struct{}
 
+// Definition of class Default__
+type Default__ struct {
+	dummy byte
+}
+
+func New_Default___() *Default__ {
+	_this := Default__{}
+
+	return &_this
+}
+
+type CompanionStruct_Default___ struct {
+}
+
+var Companion_Default___ = CompanionStruct_Default___{}
+
+func (_this *Default__) Equals(other *Default__) bool {
+	return _this == other
+}
+
+func (_this *Default__) EqualsGeneric(x interface{}) bool {
+	other, ok := x.(*Default__)
+	return ok && _this.Equals(other)
+}
+
+func (*Default__) String() string {
+	return "Spec.Default__"
+}
+func (_this *Default__) ParentTraits_() []*_dafny.TraitID {
+	return [](*_dafny.TraitID){}
+}
+
+var _ _dafny.TraitOffspring = &Default__{}
+
+func (_static *CompanionStruct_Default___) AsEntry(e CardEntry) Entry {
+	return Companion_Entry_.Create_Entry_((e).Dtor_id(), (e).Dtor_docContext(), (e).Dtor_target(), _dafny.SeqOf(), true)
+}
+
+// End of class Default__
+
 // Definition of datatype Option
 type Option struct {
 	Data_Option_
@@ -1568,3 +1608,120 @@ func (_this Failure) ParentTraits_() []*_dafny.TraitID {
 var _ _dafny.TraitOffspring = Failure{}
 
 // End of datatype Failure
+
+// Definition of datatype CardEntry
+type CardEntry struct {
+	Data_CardEntry_
+}
+
+func (_this CardEntry) Get_() Data_CardEntry_ {
+	return _this.Data_CardEntry_
+}
+
+type Data_CardEntry_ interface {
+	isCardEntry()
+}
+
+type CompanionStruct_CardEntry_ struct {
+}
+
+var Companion_CardEntry_ = CompanionStruct_CardEntry_{}
+
+type CardEntry_CardEntry struct {
+	Id         Option
+	DocContext _dafny.Sequence
+	Target     _dafny.Sequence
+	Min        Option
+	Max        Option
+}
+
+func (CardEntry_CardEntry) isCardEntry() {}
+
+func (CompanionStruct_CardEntry_) Create_CardEntry_(Id Option, DocContext _dafny.Sequence, Target _dafny.Sequence, Min Option, Max Option) CardEntry {
+	return CardEntry{CardEntry_CardEntry{Id, DocContext, Target, Min, Max}}
+}
+
+func (_this CardEntry) Is_CardEntry() bool {
+	_, ok := _this.Get_().(CardEntry_CardEntry)
+	return ok
+}
+
+func (CompanionStruct_CardEntry_) Default() CardEntry {
+	return Companion_CardEntry_.Create_CardEntry_(Companion_Option_.Default(), _dafny.EmptySeq, _dafny.EmptySeq, Companion_Option_.Default(), Companion_Option_.Default())
+}
+
+func (_this CardEntry) Dtor_id() Option {
+	return _this.Get_().(CardEntry_CardEntry).Id
+}
+
+func (_this CardEntry) Dtor_docContext() _dafny.Sequence {
+	return _this.Get_().(CardEntry_CardEntry).DocContext
+}
+
+func (_this CardEntry) Dtor_target() _dafny.Sequence {
+	return _this.Get_().(CardEntry_CardEntry).Target
+}
+
+func (_this CardEntry) Dtor_min() Option {
+	return _this.Get_().(CardEntry_CardEntry).Min
+}
+
+func (_this CardEntry) Dtor_max() Option {
+	return _this.Get_().(CardEntry_CardEntry).Max
+}
+
+func (_this CardEntry) String() string {
+	switch data := _this.Get_().(type) {
+	case nil:
+		return "null"
+	case CardEntry_CardEntry:
+		{
+			return "Spec.CardEntry.CardEntry" + "(" + _dafny.String(data.Id) + ", " + _dafny.String(data.DocContext) + ", " + _dafny.String(data.Target) + ", " + _dafny.String(data.Min) + ", " + _dafny.String(data.Max) + ")"
+		}
+	default:
+		{
+			return "<unexpected>"
+		}
+	}
+}
+
+func (_this CardEntry) Equals(other CardEntry) bool {
+	switch data1 := _this.Get_().(type) {
+	case CardEntry_CardEntry:
+		{
+			data2, ok := other.Get_().(CardEntry_CardEntry)
+			return ok && data1.Id.Equals(data2.Id) && data1.DocContext.Equals(data2.DocContext) && data1.Target.Equals(data2.Target) && data1.Min.Equals(data2.Min) && data1.Max.Equals(data2.Max)
+		}
+	default:
+		{
+			return false // unexpected
+		}
+	}
+}
+
+func (_this CardEntry) EqualsGeneric(other interface{}) bool {
+	typed, ok := other.(CardEntry)
+	return ok && _this.Equals(typed)
+}
+
+func Type_CardEntry_() _dafny.TypeDescriptor {
+	return type_CardEntry_{}
+}
+
+type type_CardEntry_ struct {
+}
+
+func (_this type_CardEntry_) Default() interface{} {
+	return Companion_CardEntry_.Default()
+}
+
+func (_this type_CardEntry_) String() string {
+	return "Spec.CardEntry"
+}
+func (_this CardEntry) ParentTraits_() []*_dafny.TraitID {
+	return [](*_dafny.TraitID){}
+}
+
+var _ _dafny.TraitOffspring = CardEntry{}
+
+// End of datatype CardEntry

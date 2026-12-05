@@ -6629,6 +6629,16 @@
     },
     {
       "capability": "contract-store",
+      "id": "STO-070.04",
+      "self-test": [
+        {
+          "script": "scripts/formal-check.ts",
+          "test": "STO-070.04: a has-cardinality failure at a target node fails the harness and names the case"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
       "id": "STO-072.01",
       "self-test": [
         {
@@ -6752,6 +6762,16 @@
         {
           "script": "scripts/check-evaluator-corpus.ts",
           "test": "STO-074.03: a runner that skips one input fails and names the language and the input"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-074.04",
+      "self-test": [
+        {
+          "script": "scripts/check-evaluator-corpus.ts",
+          "test": "STO-074.04: an evaluator that gives no failure for a has-cardinality entry that a case expects fails and names the case"
         }
       ]
     },

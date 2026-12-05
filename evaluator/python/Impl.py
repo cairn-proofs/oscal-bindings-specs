@@ -899,6 +899,63 @@ class default__:
         elif True:
             return Spec.Option_None()
 
+    @staticmethod
+    def OutOfBoundsI(e, count):
+        return ((((e).min_).is_Some) and ((count) < (((e).min_).v))) or ((((e).max_).is_Some) and ((count) > (((e).max_).v)))
+
+    @staticmethod
+    def CardEntryFailuresI(e, doc, idx):
+        out: _dafny.Seq = _dafny.Seq({})
+        d_0_cs_: _dafny.Seq
+        out0_: _dafny.Seq
+        out0_ = default__.ContextNodesI(Spec.default__.AsEntry(e), doc, idx)
+        d_0_cs_ = out0_
+        d_1_b_: Data.Buf
+        nw0_ = Data.Buf()
+        nw0_.ctor__(Spec.Failure_Failure(Spec.Option_None(), _dafny.SeqWithoutIsStrInference([])))
+        d_1_b_ = nw0_
+        d_2_i_: int
+        d_2_i_ = 0
+        while (d_2_i_) < (len(d_0_cs_)):
+            d_3_t_: _dafny.Seq
+            out1_: _dafny.Seq
+            out1_ = default__.TargetsOfI(Spec.default__.AsEntry(e), (d_0_cs_)[d_2_i_])
+            d_3_t_ = out1_
+            if default__.OutOfBoundsI(e, len(d_3_t_)):
+                (d_1_b_).Push(Spec.Failure_Failure((e).id_, ((d_0_cs_)[d_2_i_]).path))
+            d_2_i_ = (d_2_i_) + (1)
+        out2_: _dafny.Seq
+        out2_ = (d_1_b_).ToSeq()
+        out = out2_
+        return out
+
+    @staticmethod
+    def CheckHasCardinality(es, doc):
+        out: _dafny.Seq = _dafny.Seq({})
+        d_0_mapped_: _dafny.Seq
+        d_0_mapped_ = _dafny.SeqWithoutIsStrInference([Spec.default__.AsEntry((es)[d_1_i_]) for d_1_i_ in range(len(es))])
+        d_2_idx_: QIndex
+        out0_: QIndex
+        out0_ = default__.BuildQIndexI(d_0_mapped_, doc)
+        d_2_idx_ = out0_
+        d_3_ob_: Data.Buf
+        nw0_ = Data.Buf()
+        nw0_.ctor__(Spec.Failure_Failure(Spec.Option_None(), _dafny.SeqWithoutIsStrInference([])))
+        d_3_ob_ = nw0_
+        d_4_i_: int
+        d_4_i_ = 0
+        while (d_4_i_) < (len(es)):
+            d_5_f_: _dafny.Seq
+            out1_: _dafny.Seq
+            out1_ = default__.CardEntryFailuresI((es)[d_4_i_], doc, d_2_idx_)
+            d_5_f_ = out1_
+            (d_3_ob_).AppendSeq(d_5_f_)
+            d_4_i_ = (d_4_i_) + (1)
+        out2_: _dafny.Seq
+        out2_ = (d_3_ob_).ToSeq()
+        out = out2_
+        return out
+
     @_dafny.classproperty
     def dummy(instance):
         return Spec.Node_Node(_dafny.SeqWithoutIsStrInference([]), Spec.Json_JNull())

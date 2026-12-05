@@ -1453,7 +1453,7 @@ each JSON `round-trip` case. They SHALL fail when:
 
 1. Dafny rejects a proof.
 2. a Dafny file holds `assume`, `{:axiom}`, `{:verify false}` or an `{:extern` attribute.
-3. the `allowed-values` failures of the checker for a case differ from the expected ones in
+3. the `allowed-values` or `has-cardinality` failures of a case differ from the expected ones in
    identifier or location.
 
 #### Scenario: STO-070.01 A Dafny file with an assume statement
@@ -1472,13 +1472,19 @@ each JSON `round-trip` case. They SHALL fail when:
   the expected location
 - **THEN** the contract store checks fail and name the case
 
+#### Scenario: STO-070.04 A has-cardinality failure at a target node
+
+- **WHEN** a case expects a `has-cardinality` failure at a context node, and the checker gives it
+  at a target node of that context node
+- **THEN** the contract store checks fail and name the case
+
 ### Requirement: STO-072 The spec artifact holds the verified constraint evaluator for each language
 
 The spec artifact SHALL hold `evaluator/<language>/` for each of `javascript`, `python` and `go`. A
 directory SHALL hold the translation of the Dafny checker into that language, with the runtime that
-it needs and no other dependency. The checker gives the failures of a document for the
-`allowed-values` entries, as [CNS-008] and [CNS-017] state. A copy of a directory SHALL work, with
-no edit, at the path that `docs/evaluator.md` gives for the language.
+it needs and no other dependency. The checker gives the failures of the `allowed-values` and
+`has-cardinality` entries of a document, as [CNS-008], [CNS-011] and [CNS-017] state. A copy of a
+directory SHALL work, with no edit, at the path that `docs/evaluator.md` gives for the language.
 
 #### Scenario: STO-072.01 Spec artifact holds one directory for each language
 
@@ -1528,10 +1534,11 @@ new generation, is missing from it, or is not in it.
 
 ### Requirement: STO-074 Each shipped evaluator gives the expected failures of the corpus
 
-The contract store checks SHALL run each `evaluator/<language>/` on each `parse` case of the corpus that has a JSON
-document and `expected-constraints`, and on each valid JSON document. They MUST fail when, for a case, the failures of
-the `allowed-values` entries differ from the expected ones in identifier or location. They MUST fail on any failure for
-a valid document. They MUST fail when a runner skips an input.
+The contract store checks SHALL run each `evaluator/<language>/` on each `parse` case of the corpus
+that has a JSON document and `expected-constraints`, and on each valid JSON document. They MUST fail
+when, for a case, the failures of the `allowed-values` and `has-cardinality` entries differ from the
+expected ones in identifier or location. They MUST fail on any failure for a valid document. They
+MUST fail when a runner skips an input.
 
 #### Scenario: STO-074.01 A failure at the wrong location
 
@@ -1548,6 +1555,11 @@ a valid document. They MUST fail when a runner skips an input.
 
 - **WHEN** the runner of a language runs one input fewer than the sets hold
 - **THEN** the contract store checks fail and name the language
+
+#### Scenario: STO-074.04 An evaluator that omits a has-cardinality failure
+
+- **WHEN** an evaluator gives no failure for a `has-cardinality` entry that a case expects
+- **THEN** the contract store checks fail and name the case and the language
 
 ### Requirement: STO-075 Each shipped evaluator checks a large document within a time limit
 

@@ -13,8 +13,9 @@
  *
  * Proving a parser correct needs a formal grammar of the query text to prove it against, and RFC 9535's
  * grammar is large. Instead, the parser is checked by use: it parses all 494 queries of the allowed-values
- * entries, and the results agree with the corpus in JavaScript and Python. A wrong parse would make the
- * theorem in Api.dfy talk about the wrong query, so this file is part of what must be trusted.
+ * entries and the 18 queries of the 7 has-cardinality entries, and the results agree with the corpus in
+ * JavaScript and Python. A wrong parse would make the theorem in Api.dfy talk about the wrong query, so
+ * this file is part of what must be trusted.
  *
  * HOW IT WORKS
  *
@@ -314,5 +315,18 @@ module Parser {
       match ParseAll(target)
       case Err(m) => Err(m)
       case Ok(tg) => Ok(Entry(id, dc, tg, values, allowOther))
+  }
+
+  // Builds a Spec.CardEntry from the fields of one has-cardinality entry of the manifest: the id, the two lists
+  // of query strings, and the bounds min-occurs and max-occurs. A bound that the entry omits is None.
+  function BuildCardEntry(id: Option<string>, docContext: seq<string>, target: seq<string>,
+                          min: Option<nat>, max: Option<nat>): Result<CardEntry>
+  {
+    match ParseAll(docContext)
+    case Err(m) => Err(m)
+    case Ok(dc) =>
+      match ParseAll(target)
+      case Err(m) => Err(m)
+      case Ok(tg) => Ok(CardEntry(id, dc, tg, min, max))
   }
 }

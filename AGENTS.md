@@ -113,9 +113,9 @@ The release steps are in [README.md, Release](README.md#release).
 | `corpus/<release>/expected/` | Canonical expected outputs | No. Run `npm run corpus:write`. |
 | `schemas/<release>/` | NIST schema files, byte-for-byte | Never |
 | `metaschema/<release>/` | NIST Metaschema modules and the datatypes XSD, byte-for-byte | Never |
-| `evaluator/javascript/`, `evaluator/python/`, `evaluator/go/` | The translated, proved evaluator of the `allowed-values` kind, one directory for each language. It is in the archive. | No. Run `npm run evaluator:write`. |
+| `evaluator/javascript/`, `evaluator/python/`, `evaluator/go/` | The translated, proved evaluator of the `allowed-values` and `has-cardinality` kinds, one directory for each language. It is in the archive. | No. Run `npm run evaluator:write`. |
 | `docs/` | Rule documents that specs cite, shipped in the archive | Yes |
-| `formal/` | Dafny pilot of a verified `allowed-values` checker, with JS and Python harnesses. `npm run formal:check` runs it in `npm run check` and CI. It is not part of the archive. Read `formal/REPORT.md` first. | Yes. Dafny is pinned in `mise.toml`. |
+| `formal/` | Dafny pilot of a verified checker of the `allowed-values` and `has-cardinality` kinds, with JS and Python harnesses. `npm run formal:check` runs it in `npm run check` and CI. It is not part of the archive. Read `formal/REPORT.md` first. | Yes. Dafny is pinned in `mise.toml`. |
 | `templates/binding/bin/check-binding.mjs`, `templates/binding/openspec/config.yaml`, `templates/binding/README.md` | The binding checker, the binding config and its README | No. Run `npm run templates:write`. |
 | `templates/binding/openspec/spec-ids.yaml`, `openspec/traceability.json`, `hooks/pre-commit`, `AGENTS.md`, `bin/install.sh` | The empty ledger, the empty record, the hook, the agent guide and the install script of a binding | Yes. A change to the boundary or to the rules of a binding changes the agent guide too. |
 
@@ -149,9 +149,10 @@ These rules are not obvious from the code:
     Requirements that the contract store itself runs or publishes use `STO`.
 12. `schemas:verify` and `metaschema:verify` in `package.json` name the release `1.2.3`. A new OSCAL release needs
     them changed.
-13. `npm run formal:check` verifies `formal/dafny/` and runs the JavaScript harness on the corpus, so a change to
-    `constraints-manifest.ts` or to the corpus failure format fails there when it touches the `allowed-values` kind. It
-    fails on a machine without `dafny`. The Python harness, `formal/harness/run.py`, is the only part that stays manual.
+13. `npm run formal:check` verifies `formal/dafny/` and runs the JavaScript harness on the corpus,
+    so a change to `constraints-manifest.ts` or to the corpus failure format fails there when it
+    touches the `allowed-values` or `has-cardinality` kind. It fails on a machine without `dafny`.
+    The Python harness, `formal/harness/run.py`, is the only part that stays manual.
 14. `evaluator/` comes from `formal/dafny/`, not from the manifests. After a change to a file in `formal/dafny/`, run
     `npm run evaluator:write` and commit `evaluator/` with it. `npm run evaluator:check` fails until then ([STO-073]).
     Then run `npm run evaluator:corpus:check` and `npm run evaluator:large:check`. After a naming or constraint input
