@@ -1,0 +1,1698 @@
+{
+  "schema": 2,
+  "kind": "benchmark",
+  "tier": "full",
+  "createdAt": "2026-12-05T16:58:25.373Z",
+  "timedRegion": "Timed: the calls of Api.Check and/or Api.CheckCardinality on a document that is already converted to Dafny values, with the manifest entries already built. Not timed: reading and parsing the JSON document, parsing the manifest, building the entries, converting the document to Dafny values, comparing the failures with the expected ones, and starting the process.",
+  "statistic": "median",
+  "options": {
+    "samples": 3,
+    "repeats": 3,
+    "phases": true,
+    "memory": true,
+    "languages": [
+      "javascript",
+      "python",
+      "go"
+    ],
+    "sizesMb": [
+      5,
+      10
+    ],
+    "corpus": "all"
+  },
+  "environment": {
+    "commit": "6512a1a4612c0fb19649bdcbc94ed04bbee40261",
+    "dirty": true,
+    "toolchain": {
+      "node": "v26.13.0",
+      "python": "Python 3.14.8",
+      "go": "go version go1.27.4 darwin/arm64"
+    },
+    "host": {
+      "os": "Darwin",
+      "release": "25.6.0",
+      "arch": "arm64",
+      "cpuModel": "Apple M4 Max",
+      "cores": 16,
+      "performanceCores": 12,
+      "efficiencyCores": 4,
+      "memoryBytes": 68719476736
+    }
+  },
+  "concurrency": {
+    "jobs": 1,
+    "loadAverageStart": [
+      2.818359375,
+      4.11669921875,
+      4.8603515625
+    ],
+    "loadAverageEnd": [
+      3.98388671875,
+      3.53662109375,
+      4.197265625
+    ],
+    "seconds": 676.779
+  },
+  "inputs": [
+    {
+      "id": "large-5mb",
+      "kind": "large",
+      "bytes": 5307424
+    },
+    {
+      "id": "large-10mb",
+      "kind": "large",
+      "bytes": 10632148
+    },
+    {
+      "id": "corpus",
+      "kind": "corpus",
+      "bytes": 338418,
+      "documents": 263
+    }
+  ],
+  "results": [
+    {
+      "language": "javascript",
+      "input": "large-5mb",
+      "inputKind": "large",
+      "bytes": 5307424,
+      "entry": "check",
+      "entryName": "allowed-values",
+      "samples": [
+        7670.138792,
+        7531.973708,
+        7554.976666
+      ],
+      "median": 7554.976666,
+      "min": 7531.973708,
+      "max": 7670.138792,
+      "firstSample": {
+        "ratio": 1.0167911475626359,
+        "flagged": false
+      },
+      "phases": [
+        {
+          "name": "index",
+          "samples": [
+            898.69375
+          ],
+          "median": 898.69375
+        },
+        {
+          "name": "targets",
+          "samples": [
+            5121.961875
+          ],
+          "median": 5121.961875
+        },
+        {
+          "name": "table",
+          "samples": [
+            976.348208
+          ],
+          "median": 976.348208
+        },
+        {
+          "name": "failures",
+          "samples": [
+            922.912875
+          ],
+          "median": 922.912875
+        }
+      ],
+      "phasesSumMedian": 7919.916708000001,
+      "memory": {
+        "peakRssBytes": 482344960,
+        "rssBeforeBytes": 388202496,
+        "growthBytes": 94142464,
+        "peakRaisedByCall": true
+      }
+    },
+    {
+      "language": "javascript",
+      "input": "large-5mb",
+      "inputKind": "large",
+      "bytes": 5307424,
+      "entry": "cardinality",
+      "entryName": "has-cardinality",
+      "samples": [
+        827.932583,
+        833.971625,
+        831.769416
+      ],
+      "median": 831.769416,
+      "min": 827.932583,
+      "max": 833.971625,
+      "firstSample": {
+        "ratio": 0.9940711822804875,
+        "flagged": false
+      },
+      "phases": [
+        {
+          "name": "card-index",
+          "samples": [
+            837.428417
+          ],
+          "median": 837.428417
+        },
+        {
+          "name": "card-failures",
+          "samples": [
+            24.193375
+          ],
+          "median": 24.193375
+        }
+      ],
+      "phasesSumMedian": 861.6217919999999,
+      "memory": {
+        "peakRssBytes": 403292160,
+        "rssBeforeBytes": 388268032,
+        "growthBytes": 15024128,
+        "peakRaisedByCall": true
+      }
+    },
+    {
+      "language": "javascript",
+      "input": "large-5mb",
+      "inputKind": "large",
+      "bytes": 5307424,
+      "entry": "both",
+      "entryName": "combined",
+      "samples": [
+        8292.418666,
+        8305.773375,
+        8780.814333
+      ],
+      "median": 8305.773375,
+      "min": 8292.418666,
+      "max": 8780.814333,
+      "firstSample": {
+        "ratio": 0.970634840345268,
+        "flagged": false
+      },
+      "coldRunMs": 8251.201792,
+      "memory": {
+        "peakRssBytes": 482410496,
+        "rssBeforeBytes": 387284992,
+        "growthBytes": 95125504,
+        "peakRaisedByCall": true
+      }
+    },
+    {
+      "language": "javascript",
+      "input": "large-10mb",
+      "inputKind": "large",
+      "bytes": 10632148,
+      "entry": "check",
+      "entryName": "allowed-values",
+      "samples": [
+        15933.449791,
+        16281.94875,
+        16169.994042
+      ],
+      "median": 16169.994042,
+      "min": 15933.449791,
+      "max": 16281.94875,
+      "firstSample": {
+        "ratio": 0.9819720127774838,
+        "flagged": false
+      },
+      "phases": [
+        {
+          "name": "index",
+          "samples": [
+            1843.101375
+          ],
+          "median": 1843.101375
+        },
+        {
+          "name": "targets",
+          "samples": [
+            10612.422792
+          ],
+          "median": 10612.422792
+        },
+        {
+          "name": "table",
+          "samples": [
+            2019.109416
+          ],
+          "median": 2019.109416
+        },
+        {
+          "name": "failures",
+          "samples": [
+            1899.960417
+          ],
+          "median": 1899.960417
+        }
+      ],
+      "phasesSumMedian": 16374.594,
+      "memory": {
+        "peakRssBytes": 828096512,
+        "rssBeforeBytes": 654868480,
+        "growthBytes": 173228032,
+        "peakRaisedByCall": true
+      }
+    },
+    {
+      "language": "javascript",
+      "input": "large-10mb",
+      "inputKind": "large",
+      "bytes": 10632148,
+      "entry": "cardinality",
+      "entryName": "has-cardinality",
+      "samples": [
+        1763.042875,
+        1775.35125,
+        1769.209208
+      ],
+      "median": 1769.209208,
+      "min": 1763.042875,
+      "max": 1775.35125,
+      "firstSample": {
+        "ratio": 0.9947878705360201,
+        "flagged": false
+      },
+      "phases": [
+        {
+          "name": "card-index",
+          "samples": [
+            1737.120458
+          ],
+          "median": 1737.120458
+        },
+        {
+          "name": "card-failures",
+          "samples": [
+            49.22025
+          ],
+          "median": 49.22025
+        }
+      ],
+      "phasesSumMedian": 1786.3407080000002,
+      "memory": {
+        "peakRssBytes": 657899520,
+        "rssBeforeBytes": 647495680,
+        "growthBytes": 10403840,
+        "peakRaisedByCall": true
+      }
+    },
+    {
+      "language": "javascript",
+      "input": "large-10mb",
+      "inputKind": "large",
+      "bytes": 10632148,
+      "entry": "both",
+      "entryName": "combined",
+      "samples": [
+        18024.667208,
+        18020.411833,
+        18141.590291
+      ],
+      "median": 18024.667208,
+      "min": 18020.411833,
+      "max": 18141.590291,
+      "firstSample": {
+        "ratio": 0.9968843619992703,
+        "flagged": false
+      },
+      "coldRunMs": 17386.996417,
+      "memory": {
+        "peakRssBytes": 828882944,
+        "rssBeforeBytes": 647528448,
+        "growthBytes": 181354496,
+        "peakRaisedByCall": true
+      }
+    },
+    {
+      "language": "javascript",
+      "input": "corpus",
+      "inputKind": "corpus",
+      "bytes": 338418,
+      "entry": "both",
+      "entryName": "combined",
+      "samples": [
+        2709.856167,
+        2705.99425,
+        2711.24325
+      ],
+      "median": 2709.856167,
+      "min": 2705.99425,
+      "max": 2711.24325,
+      "firstSample": {
+        "ratio": 1.0004568442864097,
+        "flagged": false
+      },
+      "documents": 263,
+      "perDocumentMedianMs": {
+        "parse/nested-control-part-name": 11.626208,
+        "parse/nested-control-part-name-three-levels": 13.002083,
+        "parse/allowed-value-case": 9.947584,
+        "parse/index-nested-control-id": 10.359667,
+        "parse/index-parts-in-two-members": 9.546083,
+        "parse/index-control-ids-2-and-10": 12.872125,
+        "parse/constraint/oscal-assessment-objective-types": 9.622583,
+        "parse/constraint/oscal-assessment-objective-cardinality": 9.831917,
+        "parse/constraint/oscal-assessment-method-cardinality": 9.671167,
+        "parse/constraint/oscal-assessment-objects-cardinality": 9.710042,
+        "parse/constraint/oscal-unique-step-responsible-role": 9.937625,
+        "parse/constraint/oscal-activity-values": 9.523792,
+        "parse/constraint/oscal-activity-type-cardinality": 9.367458,
+        "parse/constraint/oscal-activity-type-values": 9.622167,
+        "parse/constraint/oscal-unique-activity-responsible-role": 9.985125,
+        "parse/constraint/oscal-unique-associated-activity-responsible-role": 9.594833,
+        "parse/constraint/oscal-unique-ssp-uses-component-responsible-party": 9.917541,
+        "parse/constraint/oscal-unique-ssp-assessment-assets-component": 10.374625,
+        "parse/constraint/oscal-unique-ssp-related-task-responsible-party": 9.946,
+        "parse/constraint/oscal-risk-prop-name-values-entry": 9.641458,
+        "parse/constraint/oscal-risk-prop-name-values-risk": 9.380875,
+        "parse/constraint/oscal-risk-priority-datatype": 9.587375,
+        "parse/constraint/oscal-facet-prop-name-values": 10.30125,
+        "parse/constraint/oscal-facet-prop-state-values": 10.398542,
+        "parse/constraint/oscal-facet-name-core-values": 10.099667,
+        "parse/constraint/oscal-facet-fedramp-values": 10.207459,
+        "parse/constraint/oscal-facet-cve-values": 10.192166,
+        "parse/constraint/oscal-facet-cvss2-name-values": 10.120584,
+        "parse/constraint/oscal-facet-cvss2-access-vector-values": 10.304584,
+        "parse/constraint/oscal-facet-cvss2-access-complexity-values": 10.122292,
+        "parse/constraint/oscal-facet-cvss2-authentication-values": 10.222291,
+        "parse/constraint/oscal-facet-cvss2-confidentiality-impact-values": 10.245291,
+        "parse/constraint/oscal-facet-cvss2-exploitability-values": 10.218,
+        "parse/constraint/oscal-facet-cvss2-remediation-level-values": 10.304375,
+        "parse/constraint/oscal-facet-cvss2-report-confidence-values": 10.291375,
+        "parse/constraint/oscal-facet-cvss2-collateral-damage-potential-values": 10.287834,
+        "parse/constraint/oscal-facet-cvss2-cia-requirement-values": 10.22725,
+        "parse/constraint/oscal-facet-cvss3-name-values": 10.549125,
+        "parse/constraint/oscal-facet-cvss3-access-vector-values": 10.493625,
+        "parse/constraint/oscal-facet-cvss3-access-complexity-values": 10.3825,
+        "parse/constraint/oscal-facet-cvss3-cia-impact-values": 10.293209,
+        "parse/constraint/oscal-facet-cvss3-user-interaction": 10.197416,
+        "parse/constraint/oscal-facet-cvss3-scope": 10.131375,
+        "parse/constraint/oscal-facet-cvss3-exploit-code-maturity-values": 10.081708,
+        "parse/constraint/oscal-facet-cvss3-remediation-level": 10.257167,
+        "parse/constraint/oscal-facet-cvss3-report-confidence-values": 10.243083,
+        "parse/constraint/oscal-facet-cvss3-cia-requirement-values": 10.291083,
+        "parse/constraint/oscal-facet-cvss3-modified-attack-vector-values": 10.378875,
+        "parse/constraint/oscal-facet-cvss3-modified-attack-complexity-values": 10.216042,
+        "parse/constraint/oscal-facet-cvss3-modified-cia-values": 10.235667,
+        "parse/constraint/oscal-facet-cvss3-modified-user-interaction-values": 10.183375,
+        "parse/constraint/oscal-facet-cvss3-modified-scope-values": 10.193209,
+        "parse/constraint/oscal-cvss-v4.0-vectors": 10.144125,
+        "parse/constraint/oscal-cvss-v4.0-av-values": 10.121292,
+        "parse/constraint/oscal-cvss-v4.0-ac-values": 10.135666,
+        "parse/constraint/oscal-cvss-v4.0-at-values": 10.144125,
+        "parse/constraint/oscal-cvss-v4.0-pr-cia-values": 10.141208,
+        "parse/constraint/oscal-cvss-v4.0-ui-values": 10.193291,
+        "parse/constraint/oscal-cvss-v4.0-s-values": 10.108,
+        "parse/constraint/oscal-cvss-v4.0-au-values": 10.132666,
+        "parse/constraint/oscal-cvss-v4.0-r-values": 10.182042,
+        "parse/constraint/oscal-cvss-v4.0-v-values": 10.2535,
+        "parse/constraint/oscal-cvss-v4.0-re-values": 10.270042,
+        "parse/constraint/oscal-cvss-v4.0-u-values": 10.125791,
+        "parse/constraint/oscal-cvss-v4.0-mav-values": 10.197292,
+        "parse/constraint/oscal-cvss-v4.0-mac-values": 10.196584,
+        "parse/constraint/oscal-cvss-v4.0-mat-values": 10.293417,
+        "parse/constraint/oscal-cvss-v4.0-mpr-mvs-cia-values": 10.150084,
+        "parse/constraint/oscal-cvss-v4.0-mui-values": 10.035542,
+        "parse/constraint/oscal-cvss-v4.0-msc-values": 10.169917,
+        "parse/constraint/oscal-cvss-v4.0-msi-msa-cia-values": 10.123417,
+        "parse/constraint/oscal-cvss-v4.0-env-cia-values": 10.148792,
+        "parse/constraint/oscal-cvss-v4.0-e-values": 10.296834,
+        "parse/constraint/oscal-response-prop-name": 9.684625,
+        "parse/constraint/oscal-response-prop-type-value": 9.860291,
+        "parse/constraint/oscal-assesment-part-objective-name": 9.571708,
+        "parse/constraint/oscal-assesment-part-objective-method-value": 9.658667,
+        "parse/constraint/oscal-unique-ap-local-definitions-component": 10.178541,
+        "parse/constraint/oscal-unique-ap-local-definitions-user": 9.449541,
+        "parse/constraint/oscal-terms-and-conditions-part-name": 9.4845,
+        "parse/constraint/oscal-unique-ar-local-definitions-component": 10.518334,
+        "parse/constraint/oscal-unique-ar-local-definitions-user": 9.648958,
+        "parse/constraint/oscal-unique-ar-attestation-responsible-party": 10.313958,
+        "parse/constraint/oscal-catalog-metadata-prop-name": 9.192333,
+        "parse/constraint/oscal-catalog-parts": 9.62675,
+        "parse/constraint/oscal-catalog-props": 9.230667,
+        "parse/constraint/oscal-catalog-groups-controls-parts": 9.740583,
+        "parse/constraint/oscal-catalog-controls": 9.604834,
+        "parse/constraint/oscal-catalog-params": 9.007917,
+        "parse/constraint/oscal-catalog-groups": 9.036125,
+        "parse/constraint/oscal-group-prop-name": 9.182167,
+        "parse/constraint/oscal-group-part-name": 8.996042,
+        "parse/constraint/oscal-catalog-control-require-statement-when-appropriate": 8.984,
+        "parse/constraint/oscal-control-prop-name": 9.491,
+        "parse/constraint/oscal-control-part-name": 9.287875,
+        "parse/constraint/oscal-control-statement-part-subpart-name": 9.611084,
+        "parse/constraint/oscal-control-statement-part-name": 9.169875,
+        "parse/constraint/oscal-control-objective-part-subpart-name": 9.49025,
+        "parse/constraint/oscal-control-statement-part-prop-name": 9.413208,
+        "parse/constraint/oscal-control-statement-part-rmf-prop-name": 9.373875,
+        "parse/constraint/oscal-control-objective-part-method-prop-value": 9.362166,
+        "parse/constraint/oscal-index-system-component-uuid": 9.48,
+        "parse/constraint/oscal-unique-component-definition-capability": 9.122333,
+        "parse/constraint/oscal-component-prop-name": 9.355875,
+        "parse/constraint/oscal-component-allows-authenticated-scan-value": 9.384916,
+        "parse/constraint/oscal-component-virtual-value": 9.537083,
+        "parse/constraint/oscal-component-public-value": 9.428833,
+        "parse/constraint/oscal-component-implementation-point-value": 9.4035,
+        "parse/constraint/oscal-index-metadata-location-uuid-defined-component": 9.392708,
+        "parse/constraint/oscal-component-inherited-uuid-value-datatype-defined-component": 9.316875,
+        "parse/constraint/oscal-component-release-date-value-datatype-defined-component": 9.451334,
+        "parse/constraint/oscal-software-component-prop-name": 9.377459,
+        "parse/constraint/oscal-unique-defined-component-responsible-role": 9.558583,
+        "parse/constraint/oscal-unique-component-definition-capability-incorporates-component": 9.354709,
+        "parse/constraint/oscal-unique-component-definition-control-implementation-set-parameter": 9.847,
+        "parse/constraint/oscal-unique-component-definition-implemented-requirement-set-parameter": 9.806292,
+        "parse/constraint/oscal-unique-component-definition-implemented-requirement-responsible-role": 9.969334,
+        "parse/constraint/oscal-unique-component-definition-implemented-requirement-statement": 10.021542,
+        "parse/constraint/oscal-unique-component-definition-statement-responsible-role": 10.092333,
+        "parse/constraint/oscal-part-prop-name": 9.387,
+        "parse/constraint/oscal-parameter-prop-name": 9.070709,
+        "parse/constraint/oscal-rmf-parameter-prop-name": 9.056375,
+        "parse/constraint/oscal-parameter-depends-on-deprecated": 8.941542,
+        "parse/constraint/oscal-component-prop-name-values": 9.791292,
+        "parse/constraint/oscal-component-prop-allows-authenticated-scan-values": 9.905375,
+        "parse/constraint/oscal-component-prop-is-public-values": 9.961959,
+        "parse/constraint/oscal-component-prop-is-virtual-values": 9.94925,
+        "parse/constraint/oscal-component-prop-implementation-point-values": 9.875417,
+        "parse/constraint/oscal-component-prop-physical-location": 9.818584,
+        "parse/constraint/oscal-component-inherited-uuid-value-datatype-system-component": 9.924667,
+        "parse/constraint/oscal-component-release-date-value-datatype-system-component": 9.916917,
+        "parse/constraint/oscal-component-hardware-service-software-prop-name-values": 10.0195,
+        "parse/constraint/oscal-component-software-prop-name-values": 9.916542,
+        "parse/constraint/oscal-component-interconnection-prop-name-values": 10.043334,
+        "parse/constraint/oscal-component-interconnection-service-software-system-prop-name-values": 10.019416,
+        "parse/constraint/oscal-component-prop-ipaddress-class-values": 9.926583,
+        "parse/constraint/oscal-component-prop-isa-date-value-datatype": 9.95075,
+        "parse/constraint/oscal-component-prop-ipv4address-value-datatype": 10.036709,
+        "parse/constraint/oscal-component-prop-ipv6address-value-datatype": 10.053541,
+        "parse/constraint/oscal-component-prop-uri-value-datatype": 10.092584,
+        "parse/constraint/oscal-component-prop-direction-values": 10.044,
+        "parse/constraint/oscal-unique-system-component-responsible-role": 9.984292,
+        "parse/constraint/oscal-user-prop-name-values": 9.578709,
+        "parse/constraint/oscal-user-prop-type-values": 9.57825,
+        "parse/constraint/oscal-user-prop-privilege-level-values": 9.561333,
+        "parse/constraint/oscal-implemented-component-prop-name-values": 9.724375,
+        "parse/constraint/oscal-unique-implemented-component-responsible-party": 10.187666,
+        "parse/constraint/oscal-inventory-item-prop-name-values": 9.72475,
+        "parse/constraint/oscal-inventory-item-prop-is-scanned-values": 9.659,
+        "parse/constraint/oscal-index-inventory-item-responsible-party-role-id": 9.814417,
+        "parse/constraint/oscal-index-inventory-item-responsible-party-party-uuid": 9.649042,
+        "parse/constraint/oscal-unique-inventory-item-responsible-party": 10.153291,
+        "parse/constraint/oscal-metadata-location-prop-name-values": 9.676917,
+        "parse/constraint/oscal-metadata-location-title-address-email-address-telephone-cardinality": 9.337541,
+        "parse/constraint/oscal-index-metadata-party-organizations-uuid-member-of-organization": 9.313833,
+        "parse/constraint/oscal-metadata-party-prop-name-values": 9.457709,
+        "parse/constraint/oscal-index-metadata-roles": 9.234833,
+        "parse/constraint/oscal-unique-metadata-doc-id": 9.689875,
+        "parse/constraint/oscal-unique-metadata-property": 9.538208,
+        "parse/constraint/oscal-index-metadata-property-uuid": 9.478291,
+        "parse/constraint/oscal-index-metadata-role-id-metadata": 9.180791,
+        "parse/constraint/oscal-index-metadata-location-uuid-metadata": 9.493667,
+        "parse/constraint/oscal-index-metadata-party-uuid-metadata": 9.299083,
+        "parse/constraint/oscal-index-metadata-party-organizations-uuid-metadata": 9.613917,
+        "parse/constraint/oscal-unique-metadata-responsible-party": 9.68725,
+        "parse/constraint/oscal-metadata-prop-name-values-metadata": 9.368875,
+        "parse/constraint/oscal-metadata-unique-document-id": 9.566875,
+        "parse/constraint/oscal-index-metadata-location-uuid-location-uuid": 9.313542,
+        "parse/constraint/oscal-index-metadata-party-uuid-party-uuid": 9.35575,
+        "parse/constraint/oscal-index-metadata-role-id-role-id": 9.403292,
+        "parse/constraint/oscal-back-matter-resource-prop-name-values": 9.481584,
+        "parse/constraint/oscal-back-matter-resource-prop-published-datatype": 9.570625,
+        "parse/constraint/oscal-back-matter-resource-prop-type-values": 9.654625,
+        "parse/constraint/oscal-unique-resource-rlink-href": 9.461417,
+        "parse/constraint/oscal-back-matter-resource-citation-title": 9.296916,
+        "parse/constraint/oscal-back-matter-resource-uuid-index": 9.334167,
+        "parse/constraint/oscal-metadata-prop-name-values-property": 9.359541,
+        "parse/constraint/oscal-metadata-link-uri-reference-no-media-type": 9.309833,
+        "parse/constraint/oscal-metadata-link-reference-index-back-matter-resource": 9.404,
+        "parse/constraint/oscal-metadata-link-reference-href-datatype-uri": 9.3505,
+        "parse/constraint/oscal-metadata-link-resource-fragment-datatype": 9.42275,
+        "parse/constraint/oscal-metadata-responsible-party-index-metadata-role-id": 9.569833,
+        "parse/constraint/oscal-metadata-action-name-index-metadata-role-id": 9.735334,
+        "parse/constraint/oscal-metadata-action-name-index-metadata-party-uuid": 9.630125,
+        "parse/constraint/oscal-check-hash-length-SHA2-3-224": 9.662958,
+        "parse/constraint/oscal-check-hash-length-SHA2-3-256": 9.576916,
+        "parse/constraint/oscal-check-hash-length-SHA2-3-384": 9.642333,
+        "parse/constraint/oscal-check-hash-length-SHA2-3-512": 9.547542,
+        "parse/constraint/oscal-metadata-location-address-country-regex": 9.465542,
+        "parse/constraint/oscal-unique-poam-local-definitions-component": 10.11725,
+        "parse/constraint/oscal-profile-modify-alter-prop-name-values": 9.431209,
+        "parse/constraint/oscal-unique-profile-modify-set-parameter": 9.23675,
+        "parse/constraint/oscal-ssp-by-component-uuid-index": 11.391292,
+        "parse/constraint/oscal-system-characteristics-prop-name-values-system-characteristics-allowed-values-1": 11.444042,
+        "parse/constraint/oscal-system-characteristics-prop-sp-800-63-assurance-level-values": 11.425458,
+        "parse/constraint/oscal-system-characteristics-prop-name-values-system-characteristics-allowed-values-2": 11.38875,
+        "parse/constraint/oscal-system-characteristics-prop-cloud-deployment-model-values": 11.501292,
+        "parse/constraint/oscal-system-characteristics-prop-cloud-service-model-values": 11.392,
+        "parse/constraint/oscal-unique-ssp-system-characteristics-responsible-party": 11.730708,
+        "parse/constraint/oscal-system-information-prop-name-values": 11.342667,
+        "parse/constraint/oscal-system-information-prop-privacy-designation-values": 11.252625,
+        "parse/constraint/oscal-system-information-index-back-matter-resource-pia-link-rel": 11.170834,
+        "parse/constraint/oscal-system-information-pia-datatype-uri": 11.214375,
+        "parse/constraint/oscal-unique-ssp-authorization-boundary-diagram": 11.244417,
+        "parse/constraint/oscal-diagram-index-back-matter-resource-link-rel": 11.442958,
+        "parse/constraint/oscal-diagram-datatype-uri": 11.353792,
+        "parse/constraint/oscal-unique-ssp-network-architecture-diagram": 11.585333,
+        "parse/constraint/oscal-unique-ssp-data-flow-diagram": 11.461792,
+        "parse/constraint/oscal-leveraged-authorization-index-back-matter-resource-ssp": 11.493,
+        "parse/constraint/oscal-leveraged-authorization-link-rel-ssp-datatype-uri": 11.562708,
+        "parse/constraint/oscal-system-implementation-component-leveraged-authorization-uuid-index": 11.602792,
+        "parse/constraint/oscal-system-implementation-component-prop-leveraged-authorization-uuid-index": 11.304291,
+        "parse/constraint/oscal-system-implementation-component-uuid-index": 11.587625,
+        "parse/constraint/oscal-system-implementation-component-depends-on-link-index": 11.12225,
+        "parse/constraint/oscal-system-implementation-component-validation-uuid-index": 11.715375,
+        "parse/constraint/oscal-index-system-implementation-component-uuid-service-system-implementation-index": 11.681375,
+        "parse/constraint/oscal-index-system-implementation-component-uuid-service-system-implementation-index-has-key": 11.1935,
+        "parse/constraint/oscal-component-inventory-item-allows-authenticated-scan-values": 11.37975,
+        "parse/constraint/oscal-unique-ssp-system-implementation-user": 11.246583,
+        "parse/constraint/oscal-unique-ssp-control-implementation-set-parameter": 11.303417,
+        "parse/constraint/oscal-by-component-export-provided-uuid-index-control-implementation": 11.574958,
+        "parse/constraint/oscal-implemented-requirement-statement-by-component-prop-name-values": 11.401792,
+        "parse/constraint/oscal-implemented-requirement-statement-by-component-prop-control-origination-values": 11.36675,
+        "parse/constraint/oscal-implemented-requirement-index-metadata-role-id": 11.307167,
+        "parse/constraint/oscal-implemented-requirement-index-metadata-party-uuid": 11.455625,
+        "parse/constraint/oscal-implemented-requirement-by-component-cardinality": 10.938084,
+        "parse/constraint/oscal-unique-ssp-implemented-requirement-set-parameter": 11.378083,
+        "parse/constraint/oscal-unique-ssp-implemented-requirement-responsible-role": 11.472,
+        "parse/constraint/oscal-unique-ssp-implemented-requirement-statement": 11.427875,
+        "parse/constraint/oscal-unique-ssp-implemented-requirement-by-component": 11.488208,
+        "parse/constraint/oscal-unique-ssp-statement-responsible-role": 11.758292,
+        "parse/constraint/oscal-unique-ssp-implemented-requirement-statement-by-component": 11.880791,
+        "parse/constraint/oscal-unique-provided-responsible-role": 11.831041,
+        "parse/constraint/oscal-unique-responsibility-responsible-role": 11.886959,
+        "parse/constraint/oscal-by-component-export-provided-responsibility-cardinality": 11.299584,
+        "parse/constraint/oscal-by-component-export-provided-uuid-index-export": 11.730208,
+        "parse/constraint/oscal-unique-inherited-responsible-role": 11.744708,
+        "parse/constraint/oscal-unique-satisfied-responsible-role": 11.768042,
+        "parse/constraint/oscal-unique-ssp-by-component-set-parameter": 11.500042,
+        "valid/assessment-plan-at-frequency.json": 10.115375,
+        "valid/assessment-plan-equal-instant.json": 9.648917,
+        "valid/assessment-plan-mixed-offsets.json": 9.7425,
+        "valid/assessment-plan-on-date.json": 9.398375,
+        "valid/assessment-plan-timing-kinds.json": 10.365666,
+        "valid/assessment-plan.json": 14.169625,
+        "valid/assessment-results-seventh-fraction-digit.json": 9.811417,
+        "valid/assessment-results.json": 15.831209,
+        "valid/catalog-unused-structures.json": 12.761167,
+        "valid/catalog.json": 19.562875,
+        "valid/component-definition.json": 11.311709,
+        "valid/datetime-forms.json": 9.21825,
+        "valid/email-forms.json": 9.113625,
+        "valid/group-without-distinguishing-property.json": 8.949375,
+        "valid/mapping-collection.json": 10.414,
+        "valid/minimal-catalog.json": 8.915625,
+        "valid/open-enum-off-list.json": 9.193125,
+        "valid/plan-of-action-and-milestones.json": 17.79075,
+        "valid/profile-unused-structures.json": 9.363042,
+        "valid/profile.json": 9.962791,
+        "valid/seven-fraction-digits.json": 8.741208,
+        "valid/surrogate-pair.json": 9.064209,
+        "valid/system-security-plan.json": 29.494708,
+        "valid/uri-forms.json": 9.602375
+      }
+    },
+    {
+      "language": "python",
+      "input": "large-5mb",
+      "inputKind": "large",
+      "bytes": 5307424,
+      "entry": "check",
+      "entryName": "allowed-values",
+      "samples": [
+        10344.340791983996,
+        9698.271417000797,
+        10165.68512498634
+      ],
+      "median": 10165.68512498634,
+      "min": 9698.271417000797,
+      "max": 10344.340791983996,
+      "firstSample": {
+        "ratio": 1.0415186692659946,
+        "flagged": false
+      },
+      "phases": [
+        {
+          "name": "index",
+          "samples": [
+            550.8465830353089
+          ],
+          "median": 550.8465830353089
+        },
+        {
+          "name": "targets",
+          "samples": [
+            8093.082792009227
+          ],
+          "median": 8093.082792009227
+        },
+        {
+          "name": "table",
+          "samples": [
+            1023.6080000177026
+          ],
+          "median": 1023.6080000177026
+        },
+        {
+          "name": "failures",
+          "samples": [
+            511.85279100900516
+          ],
+          "median": 511.85279100900516
+        }
+      ],
+      "phasesSumMedian": 10179.390166071244,
+      "memory": {
+        "peakRssBytes": 889208832,
+        "rssBeforeBytes": 844283904,
+        "growthBytes": 44924928,
+        "peakRaisedByCall": true
+      }
+    },
+    {
+      "language": "python",
+      "input": "large-5mb",
+      "inputKind": "large",
+      "bytes": 5307424,
+      "entry": "cardinality",
+      "entryName": "has-cardinality",
+      "samples": [
+        568.0213330197148,
+        1012.8257080214098,
+        559.833749954123
+      ],
+      "median": 568.0213330197148,
+      "min": 559.833749954123,
+      "max": 1012.8257080214098,
+      "firstSample": {
+        "ratio": 0.7223704154628904,
+        "flagged": true
+      },
+      "phases": [
+        {
+          "name": "card-index",
+          "samples": [
+            498.91733296681195
+          ],
+          "median": 498.91733296681195
+        },
+        {
+          "name": "card-failures",
+          "samples": [
+            62.255209020804614
+          ],
+          "median": 62.255209020804614
+        }
+      ],
+      "phasesSumMedian": 561.1725419876166,
+      "memory": {
+        "peakRssBytes": 855736320,
+        "rssBeforeBytes": 844201984,
+        "growthBytes": 11534336,
+        "peakRaisedByCall": false
+      }
+    },
+    {
+      "language": "python",
+      "input": "large-5mb",
+      "inputKind": "large",
+      "bytes": 5307424,
+      "entry": "both",
+      "entryName": "combined",
+      "samples": [
+        11085.511707991827,
+        10190.041583962739,
+        10723.241457948461
+      ],
+      "median": 10723.241457948461,
+      "min": 10190.041583962739,
+      "max": 11085.511707991827,
+      "firstSample": {
+        "ratio": 1.0601407426826235,
+        "flagged": false
+      },
+      "coldRunMs": 10352.187165990472,
+      "memory": {
+        "peakRssBytes": 889257984,
+        "rssBeforeBytes": 844267520,
+        "growthBytes": 44990464,
+        "peakRaisedByCall": true
+      }
+    },
+    {
+      "language": "python",
+      "input": "large-10mb",
+      "inputKind": "large",
+      "bytes": 10632148,
+      "entry": "check",
+      "entryName": "allowed-values",
+      "samples": [
+        20328.734207956586,
+        20422.340833058115,
+        19355.632332968526
+      ],
+      "median": 20328.734207956586,
+      "min": 19355.632332968526,
+      "max": 20422.340833058115,
+      "firstSample": {
+        "ratio": 1.0221101071745327,
+        "flagged": false
+      },
+      "phases": [
+        {
+          "name": "index",
+          "samples": [
+            1107.6306669856422
+          ],
+          "median": 1107.6306669856422
+        },
+        {
+          "name": "targets",
+          "samples": [
+            17189.243124972563
+          ],
+          "median": 17189.243124972563
+        },
+        {
+          "name": "table",
+          "samples": [
+            1028.2517499872483
+          ],
+          "median": 1028.2517499872483
+        },
+        {
+          "name": "failures",
+          "samples": [
+            1033.853959001135
+          ],
+          "median": 1033.853959001135
+        }
+      ],
+      "phasesSumMedian": 20358.97950094659,
+      "memory": {
+        "peakRssBytes": 1745862656,
+        "rssBeforeBytes": 1648640000,
+        "growthBytes": 97222656,
+        "peakRaisedByCall": true
+      }
+    },
+    {
+      "language": "python",
+      "input": "large-10mb",
+      "inputKind": "large",
+      "bytes": 10632148,
+      "entry": "cardinality",
+      "entryName": "has-cardinality",
+      "samples": [
+        1121.437041030731,
+        1124.1927919909358,
+        1116.9972500065342
+      ],
+      "median": 1121.437041030731,
+      "min": 1116.9972500065342,
+      "max": 1124.1927919909358,
+      "firstSample": {
+        "ratio": 1.0007514044023198,
+        "flagged": false
+      },
+      "phases": [
+        {
+          "name": "card-index",
+          "samples": [
+            997.7141669951379
+          ],
+          "median": 997.7141669951379
+        },
+        {
+          "name": "card-failures",
+          "samples": [
+            124.32887498289347
+          ],
+          "median": 124.32887498289347
+        }
+      ],
+      "phasesSumMedian": 1122.0430419780314,
+      "memory": {
+        "peakRssBytes": 1674592256,
+        "rssBeforeBytes": 1648427008,
+        "growthBytes": 26165248,
+        "peakRaisedByCall": false
+      }
+    },
+    {
+      "language": "python",
+      "input": "large-10mb",
+      "inputKind": "large",
+      "bytes": 10632148,
+      "entry": "both",
+      "entryName": "combined",
+      "samples": [
+        21453.865082992706,
+        21525.853166996967,
+        21460.397833026946
+      ],
+      "median": 21460.397833026946,
+      "min": 21453.865082992706,
+      "max": 21525.853166996967,
+      "firstSample": {
+        "ratio": 0.9981733500314215,
+        "flagged": false
+      },
+      "coldRunMs": 20453.417583019473,
+      "memory": {
+        "peakRssBytes": 1745584128,
+        "rssBeforeBytes": 1648492544,
+        "growthBytes": 97091584,
+        "peakRaisedByCall": true
+      }
+    },
+    {
+      "language": "python",
+      "input": "corpus",
+      "inputKind": "corpus",
+      "bytes": 338418,
+      "entry": "both",
+      "entryName": "combined",
+      "samples": [
+        2645.0872919522226,
+        2587.471832986921,
+        2609.848000050988
+      ],
+      "median": 2609.848000050988,
+      "min": 2587.471832986921,
+      "max": 2645.0872919522226,
+      "firstSample": {
+        "ratio": 1.0178658912380731,
+        "flagged": false
+      },
+      "documents": 263,
+      "perDocumentMedianMs": {
+        "parse/nested-control-part-name": 11.496624967548996,
+        "parse/nested-control-part-name-three-levels": 13.089041982311755,
+        "parse/allowed-value-case": 8.790749998297542,
+        "parse/index-nested-control-id": 10.364709014538676,
+        "parse/index-parts-in-two-members": 9.20183298876509,
+        "parse/index-control-ids-2-and-10": 16.001125040929765,
+        "parse/constraint/oscal-assessment-objective-types": 8.681459003128111,
+        "parse/constraint/oscal-assessment-objective-cardinality": 8.914375037420541,
+        "parse/constraint/oscal-assessment-method-cardinality": 8.636332990135998,
+        "parse/constraint/oscal-assessment-objects-cardinality": 8.87591700302437,
+        "parse/constraint/oscal-unique-step-responsible-role": 8.776333008427173,
+        "parse/constraint/oscal-activity-values": 8.587207994423807,
+        "parse/constraint/oscal-activity-type-cardinality": 8.22837499435991,
+        "parse/constraint/oscal-activity-type-values": 8.823790994938463,
+        "parse/constraint/oscal-unique-activity-responsible-role": 8.723250008188188,
+        "parse/constraint/oscal-unique-associated-activity-responsible-role": 8.622208028100431,
+        "parse/constraint/oscal-unique-ssp-uses-component-responsible-party": 8.616791979875416,
+        "parse/constraint/oscal-unique-ssp-assessment-assets-component": 9.85087500885129,
+        "parse/constraint/oscal-unique-ssp-related-task-responsible-party": 8.880499983206391,
+        "parse/constraint/oscal-risk-prop-name-values-entry": 8.642749977298081,
+        "parse/constraint/oscal-risk-prop-name-values-risk": 8.54987499769777,
+        "parse/constraint/oscal-risk-priority-datatype": 8.455374976620078,
+        "parse/constraint/oscal-facet-prop-name-values": 10.482374986167997,
+        "parse/constraint/oscal-facet-prop-state-values": 10.443667008075863,
+        "parse/constraint/oscal-facet-name-core-values": 10.08341700071469,
+        "parse/constraint/oscal-facet-fedramp-values": 10.17091702669859,
+        "parse/constraint/oscal-facet-cve-values": 10.218749986961484,
+        "parse/constraint/oscal-facet-cvss2-name-values": 10.203708021435887,
+        "parse/constraint/oscal-facet-cvss2-access-vector-values": 10.367457987740636,
+        "parse/constraint/oscal-facet-cvss2-access-complexity-values": 10.25683298939839,
+        "parse/constraint/oscal-facet-cvss2-authentication-values": 10.281166003551334,
+        "parse/constraint/oscal-facet-cvss2-confidentiality-impact-values": 10.39125001989305,
+        "parse/constraint/oscal-facet-cvss2-exploitability-values": 10.24991599842906,
+        "parse/constraint/oscal-facet-cvss2-remediation-level-values": 10.222959041129798,
+        "parse/constraint/oscal-facet-cvss2-report-confidence-values": 10.267916019074619,
+        "parse/constraint/oscal-facet-cvss2-collateral-damage-potential-values": 10.303249990101904,
+        "parse/constraint/oscal-facet-cvss2-cia-requirement-values": 10.375707992352545,
+        "parse/constraint/oscal-facet-cvss3-name-values": 10.231915977783501,
+        "parse/constraint/oscal-facet-cvss3-access-vector-values": 10.248875012621284,
+        "parse/constraint/oscal-facet-cvss3-access-complexity-values": 10.312083002645522,
+        "parse/constraint/oscal-facet-cvss3-cia-impact-values": 10.388916998635978,
+        "parse/constraint/oscal-facet-cvss3-user-interaction": 10.41833299677819,
+        "parse/constraint/oscal-facet-cvss3-scope": 10.453833034262061,
+        "parse/constraint/oscal-facet-cvss3-exploit-code-maturity-values": 10.486832994502038,
+        "parse/constraint/oscal-facet-cvss3-remediation-level": 10.760999983176589,
+        "parse/constraint/oscal-facet-cvss3-report-confidence-values": 10.841374984011054,
+        "parse/constraint/oscal-facet-cvss3-cia-requirement-values": 10.610791970975697,
+        "parse/constraint/oscal-facet-cvss3-modified-attack-vector-values": 10.625958035234362,
+        "parse/constraint/oscal-facet-cvss3-modified-attack-complexity-values": 10.574457992333919,
+        "parse/constraint/oscal-facet-cvss3-modified-cia-values": 10.703459032811224,
+        "parse/constraint/oscal-facet-cvss3-modified-user-interaction-values": 10.627540992572904,
+        "parse/constraint/oscal-facet-cvss3-modified-scope-values": 10.642000008374453,
+        "parse/constraint/oscal-cvss-v4.0-vectors": 10.571749997325242,
+        "parse/constraint/oscal-cvss-v4.0-av-values": 10.741583013441414,
+        "parse/constraint/oscal-cvss-v4.0-ac-values": 10.609000048134476,
+        "parse/constraint/oscal-cvss-v4.0-at-values": 10.287540964782238,
+        "parse/constraint/oscal-cvss-v4.0-pr-cia-values": 10.389790986664593,
+        "parse/constraint/oscal-cvss-v4.0-ui-values": 10.302458016667515,
+        "parse/constraint/oscal-cvss-v4.0-s-values": 10.325582989025861,
+        "parse/constraint/oscal-cvss-v4.0-au-values": 10.645542002748698,
+        "parse/constraint/oscal-cvss-v4.0-r-values": 10.431665985379368,
+        "parse/constraint/oscal-cvss-v4.0-v-values": 10.45387500198558,
+        "parse/constraint/oscal-cvss-v4.0-re-values": 10.33833302790299,
+        "parse/constraint/oscal-cvss-v4.0-u-values": 10.350917000323534,
+        "parse/constraint/oscal-cvss-v4.0-mav-values": 10.304249997716397,
+        "parse/constraint/oscal-cvss-v4.0-mac-values": 10.368500021286309,
+        "parse/constraint/oscal-cvss-v4.0-mat-values": 10.331332974601537,
+        "parse/constraint/oscal-cvss-v4.0-mpr-mvs-cia-values": 10.258583002723753,
+        "parse/constraint/oscal-cvss-v4.0-mui-values": 10.399166960269213,
+        "parse/constraint/oscal-cvss-v4.0-msc-values": 10.455499985255301,
+        "parse/constraint/oscal-cvss-v4.0-msi-msa-cia-values": 10.360707994550467,
+        "parse/constraint/oscal-cvss-v4.0-env-cia-values": 10.458167002070695,
+        "parse/constraint/oscal-cvss-v4.0-e-values": 10.403791966382414,
+        "parse/constraint/oscal-response-prop-name": 8.802499971352518,
+        "parse/constraint/oscal-response-prop-type-value": 8.810290950350463,
+        "parse/constraint/oscal-assesment-part-objective-name": 8.911832992453128,
+        "parse/constraint/oscal-assesment-part-objective-method-value": 8.972082985565066,
+        "parse/constraint/oscal-unique-ap-local-definitions-component": 9.751458012033254,
+        "parse/constraint/oscal-unique-ap-local-definitions-user": 8.401542028877884,
+        "parse/constraint/oscal-terms-and-conditions-part-name": 8.575459010899067,
+        "parse/constraint/oscal-unique-ar-local-definitions-component": 10.034375009126961,
+        "parse/constraint/oscal-unique-ar-local-definitions-user": 8.693167008459568,
+        "parse/constraint/oscal-unique-ar-attestation-responsible-party": 9.101332980208099,
+        "parse/constraint/oscal-catalog-metadata-prop-name": 8.129083958920091,
+        "parse/constraint/oscal-catalog-parts": 9.087250044103712,
+        "parse/constraint/oscal-catalog-props": 8.334791054949164,
+        "parse/constraint/oscal-catalog-groups-controls-parts": 9.418792033102363,
+        "parse/constraint/oscal-catalog-controls": 9.391875006258488,
+        "parse/constraint/oscal-catalog-params": 8.1504579866305,
+        "parse/constraint/oscal-catalog-groups": 8.178666001185775,
+        "parse/constraint/oscal-group-prop-name": 8.29099997645244,
+        "parse/constraint/oscal-group-part-name": 8.22320900624618,
+        "parse/constraint/oscal-catalog-control-require-statement-when-appropriate": 8.255791966803372,
+        "parse/constraint/oscal-control-prop-name": 8.989041962195188,
+        "parse/constraint/oscal-control-part-name": 8.644499990623444,
+        "parse/constraint/oscal-control-statement-part-subpart-name": 9.078667033463717,
+        "parse/constraint/oscal-control-statement-part-name": 8.675624965690076,
+        "parse/constraint/oscal-control-objective-part-subpart-name": 9.058790979906917,
+        "parse/constraint/oscal-control-statement-part-prop-name": 9.068708051927388,
+        "parse/constraint/oscal-control-statement-part-rmf-prop-name": 9.162457950878888,
+        "parse/constraint/oscal-control-objective-part-method-prop-value": 9.09249996766448,
+        "parse/constraint/oscal-index-system-component-uuid": 8.898874977603555,
+        "parse/constraint/oscal-unique-component-definition-capability": 8.014374994672835,
+        "parse/constraint/oscal-component-prop-name": 8.915792044717818,
+        "parse/constraint/oscal-component-allows-authenticated-scan-value": 8.840042049996555,
+        "parse/constraint/oscal-component-virtual-value": 8.91041598515585,
+        "parse/constraint/oscal-component-public-value": 8.807958045508713,
+        "parse/constraint/oscal-component-implementation-point-value": 8.863165974617004,
+        "parse/constraint/oscal-index-metadata-location-uuid-defined-component": 8.830583014059812,
+        "parse/constraint/oscal-component-inherited-uuid-value-datatype-defined-component": 8.876540989149362,
+        "parse/constraint/oscal-component-release-date-value-datatype-defined-component": 8.760124968830496,
+        "parse/constraint/oscal-software-component-prop-name": 8.831750019453466,
+        "parse/constraint/oscal-unique-defined-component-responsible-role": 8.67441698210314,
+        "parse/constraint/oscal-unique-component-definition-capability-incorporates-component": 8.158290991559625,
+        "parse/constraint/oscal-unique-component-definition-control-implementation-set-parameter": 8.946957997977734,
+        "parse/constraint/oscal-unique-component-definition-implemented-requirement-set-parameter": 8.846834010910243,
+        "parse/constraint/oscal-unique-component-definition-implemented-requirement-responsible-role": 8.957208949141204,
+        "parse/constraint/oscal-unique-component-definition-implemented-requirement-statement": 9.016791998874396,
+        "parse/constraint/oscal-unique-component-definition-statement-responsible-role": 9.118375019170344,
+        "parse/constraint/oscal-part-prop-name": 8.978708006907254,
+        "parse/constraint/oscal-parameter-prop-name": 8.312416961416602,
+        "parse/constraint/oscal-rmf-parameter-prop-name": 8.170749992132187,
+        "parse/constraint/oscal-parameter-depends-on-deprecated": 8.168332977220416,
+        "parse/constraint/oscal-component-prop-name-values": 9.378624963574111,
+        "parse/constraint/oscal-component-prop-allows-authenticated-scan-values": 9.688332967925817,
+        "parse/constraint/oscal-component-prop-is-public-values": 9.558165969792753,
+        "parse/constraint/oscal-component-prop-is-virtual-values": 9.477166982833296,
+        "parse/constraint/oscal-component-prop-implementation-point-values": 9.541000006720424,
+        "parse/constraint/oscal-component-prop-physical-location": 9.519916027784348,
+        "parse/constraint/oscal-component-inherited-uuid-value-datatype-system-component": 9.490749973338097,
+        "parse/constraint/oscal-component-release-date-value-datatype-system-component": 9.417916007805616,
+        "parse/constraint/oscal-component-hardware-service-software-prop-name-values": 9.712416969705373,
+        "parse/constraint/oscal-component-software-prop-name-values": 9.638541960157454,
+        "parse/constraint/oscal-component-interconnection-prop-name-values": 9.637624956667423,
+        "parse/constraint/oscal-component-interconnection-service-software-system-prop-name-values": 9.550750022754073,
+        "parse/constraint/oscal-component-prop-ipaddress-class-values": 9.57454094896093,
+        "parse/constraint/oscal-component-prop-isa-date-value-datatype": 9.425666008610278,
+        "parse/constraint/oscal-component-prop-ipv4address-value-datatype": 9.421916969586164,
+        "parse/constraint/oscal-component-prop-ipv6address-value-datatype": 9.441290982067585,
+        "parse/constraint/oscal-component-prop-uri-value-datatype": 9.51650005299598,
+        "parse/constraint/oscal-component-prop-direction-values": 9.418250003363937,
+        "parse/constraint/oscal-unique-system-component-responsible-role": 9.147958015091717,
+        "parse/constraint/oscal-user-prop-name-values": 8.583332994021475,
+        "parse/constraint/oscal-user-prop-type-values": 8.632457989733666,
+        "parse/constraint/oscal-user-prop-privilege-level-values": 8.75050004106015,
+        "parse/constraint/oscal-implemented-component-prop-name-values": 8.721249992959201,
+        "parse/constraint/oscal-unique-implemented-component-responsible-party": 9.000040998216718,
+        "parse/constraint/oscal-inventory-item-prop-name-values": 8.911334036383778,
+        "parse/constraint/oscal-inventory-item-prop-is-scanned-values": 8.938874991144985,
+        "parse/constraint/oscal-index-inventory-item-responsible-party-role-id": 8.812749991193414,
+        "parse/constraint/oscal-index-inventory-item-responsible-party-party-uuid": 8.74058302724734,
+        "parse/constraint/oscal-unique-inventory-item-responsible-party": 9.094791021198034,
+        "parse/constraint/oscal-metadata-location-prop-name-values": 8.883249945938587,
+        "parse/constraint/oscal-metadata-location-title-address-email-address-telephone-cardinality": 8.49237502552569,
+        "parse/constraint/oscal-index-metadata-party-organizations-uuid-member-of-organization": 8.247416000813246,
+        "parse/constraint/oscal-metadata-party-prop-name-values": 8.544208016246557,
+        "parse/constraint/oscal-index-metadata-roles": 8.25395795982331,
+        "parse/constraint/oscal-unique-metadata-doc-id": 8.358667022548616,
+        "parse/constraint/oscal-unique-metadata-property": 8.497125003486872,
+        "parse/constraint/oscal-index-metadata-property-uuid": 8.543165982700884,
+        "parse/constraint/oscal-index-metadata-role-id-metadata": 8.200334035791457,
+        "parse/constraint/oscal-index-metadata-location-uuid-metadata": 8.618083025794476,
+        "parse/constraint/oscal-index-metadata-party-uuid-metadata": 8.367415983229876,
+        "parse/constraint/oscal-index-metadata-party-organizations-uuid-metadata": 8.454915951006114,
+        "parse/constraint/oscal-unique-metadata-responsible-party": 8.576457970775664,
+        "parse/constraint/oscal-metadata-prop-name-values-metadata": 8.274832973256707,
+        "parse/constraint/oscal-metadata-unique-document-id": 8.346749993506819,
+        "parse/constraint/oscal-index-metadata-location-uuid-location-uuid": 8.302375033963472,
+        "parse/constraint/oscal-index-metadata-party-uuid-party-uuid": 8.299375011119992,
+        "parse/constraint/oscal-index-metadata-role-id-role-id": 8.265500015113503,
+        "parse/constraint/oscal-back-matter-resource-prop-name-values": 8.451458008494228,
+        "parse/constraint/oscal-back-matter-resource-prop-published-datatype": 8.676750003360212,
+        "parse/constraint/oscal-back-matter-resource-prop-type-values": 8.612957957666367,
+        "parse/constraint/oscal-unique-resource-rlink-href": 8.369374962057918,
+        "parse/constraint/oscal-back-matter-resource-citation-title": 8.285334042739123,
+        "parse/constraint/oscal-back-matter-resource-uuid-index": 8.283582981675863,
+        "parse/constraint/oscal-metadata-prop-name-values-property": 8.270082995295525,
+        "parse/constraint/oscal-metadata-link-uri-reference-no-media-type": 8.200292009860277,
+        "parse/constraint/oscal-metadata-link-reference-index-back-matter-resource": 8.316166989970952,
+        "parse/constraint/oscal-metadata-link-reference-href-datatype-uri": 8.272916020359844,
+        "parse/constraint/oscal-metadata-link-resource-fragment-datatype": 8.191708999220282,
+        "parse/constraint/oscal-metadata-responsible-party-index-metadata-role-id": 8.349666022695601,
+        "parse/constraint/oscal-metadata-action-name-index-metadata-role-id": 8.39662499492988,
+        "parse/constraint/oscal-metadata-action-name-index-metadata-party-uuid": 8.358207996934652,
+        "parse/constraint/oscal-check-hash-length-SHA2-3-224": 8.402417006436735,
+        "parse/constraint/oscal-check-hash-length-SHA2-3-256": 8.376290963497013,
+        "parse/constraint/oscal-check-hash-length-SHA2-3-384": 8.416125026997179,
+        "parse/constraint/oscal-check-hash-length-SHA2-3-512": 8.381041989196092,
+        "parse/constraint/oscal-metadata-location-address-country-regex": 8.407874964177608,
+        "parse/constraint/oscal-unique-poam-local-definitions-component": 9.620875003747642,
+        "parse/constraint/oscal-profile-modify-alter-prop-name-values": 8.406792010646313,
+        "parse/constraint/oscal-unique-profile-modify-set-parameter": 8.055792015511543,
+        "parse/constraint/oscal-ssp-by-component-uuid-index": 11.64937496650964,
+        "parse/constraint/oscal-system-characteristics-prop-name-values-system-characteristics-allowed-values-1": 11.53741596499458,
+        "parse/constraint/oscal-system-characteristics-prop-sp-800-63-assurance-level-values": 11.513791047036648,
+        "parse/constraint/oscal-system-characteristics-prop-name-values-system-characteristics-allowed-values-2": 11.506124981679022,
+        "parse/constraint/oscal-system-characteristics-prop-cloud-deployment-model-values": 11.579916987102479,
+        "parse/constraint/oscal-system-characteristics-prop-cloud-service-model-values": 11.584999971091747,
+        "parse/constraint/oscal-unique-ssp-system-characteristics-responsible-party": 11.733375024050474,
+        "parse/constraint/oscal-system-information-prop-name-values": 11.343666992615908,
+        "parse/constraint/oscal-system-information-prop-privacy-designation-values": 11.49916701251641,
+        "parse/constraint/oscal-system-information-index-back-matter-resource-pia-link-rel": 11.412542022299021,
+        "parse/constraint/oscal-system-information-pia-datatype-uri": 11.30733295576647,
+        "parse/constraint/oscal-unique-ssp-authorization-boundary-diagram": 11.305083986371756,
+        "parse/constraint/oscal-diagram-index-back-matter-resource-link-rel": 11.395665991585702,
+        "parse/constraint/oscal-diagram-datatype-uri": 11.404416989535093,
+        "parse/constraint/oscal-unique-ssp-network-architecture-diagram": 11.46083400817588,
+        "parse/constraint/oscal-unique-ssp-data-flow-diagram": 11.417917034123093,
+        "parse/constraint/oscal-leveraged-authorization-index-back-matter-resource-ssp": 11.605374980717897,
+        "parse/constraint/oscal-leveraged-authorization-link-rel-ssp-datatype-uri": 11.622291000094265,
+        "parse/constraint/oscal-system-implementation-component-leveraged-authorization-uuid-index": 11.571041017305106,
+        "parse/constraint/oscal-system-implementation-component-prop-leveraged-authorization-uuid-index": 11.586125008761883,
+        "parse/constraint/oscal-system-implementation-component-uuid-index": 11.922625009901822,
+        "parse/constraint/oscal-system-implementation-component-depends-on-link-index": 11.326083971653134,
+        "parse/constraint/oscal-system-implementation-component-validation-uuid-index": 12.000499991700053,
+        "parse/constraint/oscal-index-system-implementation-component-uuid-service-system-implementation-index": 12.007415993139148,
+        "parse/constraint/oscal-index-system-implementation-component-uuid-service-system-implementation-index-has-key": 11.38529198942706,
+        "parse/constraint/oscal-component-inventory-item-allows-authenticated-scan-values": 11.742459028027952,
+        "parse/constraint/oscal-unique-ssp-system-implementation-user": 11.515707999933511,
+        "parse/constraint/oscal-unique-ssp-control-implementation-set-parameter": 11.333207949064672,
+        "parse/constraint/oscal-by-component-export-provided-uuid-index-control-implementation": 11.518083978444338,
+        "parse/constraint/oscal-implemented-requirement-statement-by-component-prop-name-values": 11.380125011783093,
+        "parse/constraint/oscal-implemented-requirement-statement-by-component-prop-control-origination-values": 11.56266697216779,
+        "parse/constraint/oscal-implemented-requirement-index-metadata-role-id": 11.28304103622213,
+        "parse/constraint/oscal-implemented-requirement-index-metadata-party-uuid": 11.493375001009554,
+        "parse/constraint/oscal-implemented-requirement-by-component-cardinality": 10.700875020120293,
+        "parse/constraint/oscal-unique-ssp-implemented-requirement-set-parameter": 11.450499994680285,
+        "parse/constraint/oscal-unique-ssp-implemented-requirement-responsible-role": 11.580541031435132,
+        "parse/constraint/oscal-unique-ssp-implemented-requirement-statement": 11.51425001444295,
+        "parse/constraint/oscal-unique-ssp-implemented-requirement-by-component": 11.365333979483694,
+        "parse/constraint/oscal-unique-ssp-statement-responsible-role": 11.789500014856458,
+        "parse/constraint/oscal-unique-ssp-implemented-requirement-statement-by-component": 12.091042008250952,
+        "parse/constraint/oscal-unique-provided-responsible-role": 11.890833033248782,
+        "parse/constraint/oscal-unique-responsibility-responsible-role": 11.845458997413516,
+        "parse/constraint/oscal-by-component-export-provided-responsibility-cardinality": 11.141833034344018,
+        "parse/constraint/oscal-by-component-export-provided-uuid-index-export": 11.701832991093397,
+        "parse/constraint/oscal-unique-inherited-responsible-role": 11.794084042776376,
+        "parse/constraint/oscal-unique-satisfied-responsible-role": 11.748166987672448,
+        "parse/constraint/oscal-unique-ssp-by-component-set-parameter": 11.569750029593706,
+        "valid/assessment-plan-at-frequency.json": 8.841957955155522,
+        "valid/assessment-plan-equal-instant.json": 8.547000004909933,
+        "valid/assessment-plan-mixed-offsets.json": 8.476708026137203,
+        "valid/assessment-plan-on-date.json": 8.250042039435357,
+        "valid/assessment-plan-timing-kinds.json": 9.128917008638382,
+        "valid/assessment-plan.json": 12.381499982438982,
+        "valid/assessment-results-seventh-fraction-digit.json": 8.5655830334872,
+        "valid/assessment-results.json": 13.911249989178032,
+        "valid/catalog-unused-structures.json": 12.958708975929767,
+        "valid/catalog.json": 20.36141697317362,
+        "valid/component-definition.json": 10.125166038051248,
+        "valid/datetime-forms.json": 7.911542023066431,
+        "valid/email-forms.json": 8.17324995296076,
+        "valid/group-without-distinguishing-property.json": 8.003750001080334,
+        "valid/mapping-collection.json": 9.149208024609834,
+        "valid/minimal-catalog.json": 7.9150000237859786,
+        "valid/open-enum-off-list.json": 8.213832974433899,
+        "valid/plan-of-action-and-milestones.json": 20.49516700208187,
+        "valid/profile-unused-structures.json": 8.136041986290365,
+        "valid/profile.json": 8.809832972474396,
+        "valid/seven-fraction-digits.json": 7.879125012550503,
+        "valid/surrogate-pair.json": 7.860708981752396,
+        "valid/system-security-plan.json": 35.873291024472564,
+        "valid/uri-forms.json": 8.717083022929728
+      }
+    },
+    {
+      "language": "go",
+      "input": "large-5mb",
+      "inputKind": "large",
+      "bytes": 5307424,
+      "entry": "check",
+      "entryName": "allowed-values",
+      "samples": [
+        1201.299125,
+        1203.6915,
+        1203.737666
+      ],
+      "median": 1203.6915,
+      "min": 1201.299125,
+      "max": 1203.737666,
+      "firstSample": {
+        "ratio": 0.997993329952039,
+        "flagged": false
+      },
+      "phases": [
+        {
+          "name": "index",
+          "samples": [
+            72.05325
+          ],
+          "median": 72.05325
+        },
+        {
+          "name": "targets",
+          "samples": [
+            879.681208
+          ],
+          "median": 879.681208
+        },
+        {
+          "name": "table",
+          "samples": [
+            126.408958
+          ],
+          "median": 126.408958
+        },
+        {
+          "name": "failures",
+          "samples": [
+            132.994917
+          ],
+          "median": 132.994917
+        }
+      ],
+      "phasesSumMedian": 1211.138333,
+      "memory": {
+        "peakRssBytes": 313753600,
+        "rssBeforeBytes": 127664128,
+        "growthBytes": 186089472,
+        "peakRaisedByCall": true
+      }
+    },
+    {
+      "language": "go",
+      "input": "large-5mb",
+      "inputKind": "large",
+      "bytes": 5307424,
+      "entry": "cardinality",
+      "entryName": "has-cardinality",
+      "samples": [
+        71.281958,
+        73.05325,
+        74.906125
+      ],
+      "median": 73.05325,
+      "min": 71.281958,
+      "max": 74.906125,
+      "firstSample": {
+        "ratio": 0.9635341863264831,
+        "flagged": false
+      },
+      "phases": [
+        {
+          "name": "card-index",
+          "samples": [
+            67.574833
+          ],
+          "median": 67.574833
+        },
+        {
+          "name": "card-failures",
+          "samples": [
+            4.782792
+          ],
+          "median": 4.782792
+        }
+      ],
+      "phasesSumMedian": 72.357625,
+      "memory": {
+        "peakRssBytes": 202063872,
+        "rssBeforeBytes": 127500288,
+        "growthBytes": 74563584,
+        "peakRaisedByCall": true
+      }
+    },
+    {
+      "language": "go",
+      "input": "large-5mb",
+      "inputKind": "large",
+      "bytes": 5307424,
+      "entry": "both",
+      "entryName": "combined",
+      "samples": [
+        1273.841334,
+        1272.993708,
+        1274.067458
+      ],
+      "median": 1273.841334,
+      "min": 1272.993708,
+      "max": 1274.067458,
+      "firstSample": {
+        "ratio": 1.0002440074892178,
+        "flagged": false
+      },
+      "coldRunMs": 1275.916542,
+      "memory": {
+        "peakRssBytes": 314343424,
+        "rssBeforeBytes": 127893504,
+        "growthBytes": 186449920,
+        "peakRaisedByCall": true
+      }
+    },
+    {
+      "language": "go",
+      "input": "large-10mb",
+      "inputKind": "large",
+      "bytes": 10632148,
+      "entry": "check",
+      "entryName": "allowed-values",
+      "samples": [
+        2465.507666,
+        2451.933375,
+        2439.506334
+      ],
+      "median": 2451.933375,
+      "min": 2439.506334,
+      "max": 2465.507666,
+      "firstSample": {
+        "ratio": 1.0080907923544846,
+        "flagged": false
+      },
+      "phases": [
+        {
+          "name": "index",
+          "samples": [
+            148.153416
+          ],
+          "median": 148.153416
+        },
+        {
+          "name": "targets",
+          "samples": [
+            1748.063042
+          ],
+          "median": 1748.063042
+        },
+        {
+          "name": "table",
+          "samples": [
+            244.62525
+          ],
+          "median": 244.62525
+        },
+        {
+          "name": "failures",
+          "samples": [
+            266.151167
+          ],
+          "median": 266.151167
+        }
+      ],
+      "phasesSumMedian": 2406.992875,
+      "memory": {
+        "peakRssBytes": 596246528,
+        "rssBeforeBytes": 245121024,
+        "growthBytes": 351125504,
+        "peakRaisedByCall": true
+      }
+    },
+    {
+      "language": "go",
+      "input": "large-10mb",
+      "inputKind": "large",
+      "bytes": 10632148,
+      "entry": "cardinality",
+      "entryName": "has-cardinality",
+      "samples": [
+        143.512542,
+        147.799125,
+        149.070584
+      ],
+      "median": 147.799125,
+      "min": 143.512542,
+      "max": 149.070584,
+      "firstSample": {
+        "ratio": 0.9668385668812037,
+        "flagged": false
+      },
+      "phases": [
+        {
+          "name": "card-index",
+          "samples": [
+            131.974
+          ],
+          "median": 131.974
+        },
+        {
+          "name": "card-failures",
+          "samples": [
+            15.783833
+          ],
+          "median": 15.783833
+        }
+      ],
+      "phasesSumMedian": 147.75783299999998,
+      "memory": {
+        "peakRssBytes": 388677632,
+        "rssBeforeBytes": 245678080,
+        "growthBytes": 142999552,
+        "peakRaisedByCall": true
+      }
+    },
+    {
+      "language": "go",
+      "input": "large-10mb",
+      "inputKind": "large",
+      "bytes": 10632148,
+      "entry": "both",
+      "entryName": "combined",
+      "samples": [
+        2569.685041,
+        2573.965084,
+        2570.06975
+      ],
+      "median": 2570.06975,
+      "min": 2569.685041,
+      "max": 2573.965084,
+      "firstSample": {
+        "ratio": 0.9990931725482947,
+        "flagged": false
+      },
+      "coldRunMs": 2582.820042,
+      "memory": {
+        "peakRssBytes": 608780288,
+        "rssBeforeBytes": 246464512,
+        "growthBytes": 362315776,
+        "peakRaisedByCall": true
+      }
+    },
+    {
+      "language": "go",
+      "input": "corpus",
+      "inputKind": "corpus",
+      "bytes": 338418,
+      "entry": "both",
+      "entryName": "combined",
+      "samples": [
+        431.638875,
+        439.035458,
+        438.73725
+      ],
+      "median": 438.73725,
+      "min": 431.638875,
+      "max": 439.035458,
+      "firstSample": {
+        "ratio": 0.9834866613328334,
+        "flagged": false
+      },
+      "documents": 263,
+      "perDocumentMedianMs": {
+        "parse/nested-control-part-name": 1.811209,
+        "parse/nested-control-part-name-three-levels": 2.368917,
+        "parse/allowed-value-case": 1.249042,
+        "parse/index-nested-control-id": 2.03725,
+        "parse/index-parts-in-two-members": 1.269167,
+        "parse/index-control-ids-2-and-10": 2.485083,
+        "parse/constraint/oscal-assessment-objective-types": 1.479375,
+        "parse/constraint/oscal-assessment-objective-cardinality": 1.550333,
+        "parse/constraint/oscal-assessment-method-cardinality": 1.172416,
+        "parse/constraint/oscal-assessment-objects-cardinality": 1.858875,
+        "parse/constraint/oscal-unique-step-responsible-role": 1.202667,
+        "parse/constraint/oscal-activity-values": 1.615,
+        "parse/constraint/oscal-activity-type-cardinality": 1.692459,
+        "parse/constraint/oscal-activity-type-values": 1.270083,
+        "parse/constraint/oscal-unique-activity-responsible-role": 1.840917,
+        "parse/constraint/oscal-unique-associated-activity-responsible-role": 1.174583,
+        "parse/constraint/oscal-unique-ssp-uses-component-responsible-party": 1.884208,
+        "parse/constraint/oscal-unique-ssp-assessment-assets-component": 1.287875,
+        "parse/constraint/oscal-unique-ssp-related-task-responsible-party": 1.9915,
+        "parse/constraint/oscal-risk-prop-name-values-entry": 1.215709,
+        "parse/constraint/oscal-risk-prop-name-values-risk": 1.554834,
+        "parse/constraint/oscal-risk-priority-datatype": 1.478,
+        "parse/constraint/oscal-facet-prop-name-values": 1.377208,
+        "parse/constraint/oscal-facet-prop-state-values": 2.09625,
+        "parse/constraint/oscal-facet-name-core-values": 1.39175,
+        "parse/constraint/oscal-facet-fedramp-values": 2.011042,
+        "parse/constraint/oscal-facet-cve-values": 1.258958,
+        "parse/constraint/oscal-facet-cvss2-name-values": 1.9285,
+        "parse/constraint/oscal-facet-cvss2-access-vector-values": 1.357875,
+        "parse/constraint/oscal-facet-cvss2-access-complexity-values": 2.029542,
+        "parse/constraint/oscal-facet-cvss2-authentication-values": 1.323,
+        "parse/constraint/oscal-facet-cvss2-confidentiality-impact-values": 1.997667,
+        "parse/constraint/oscal-facet-cvss2-exploitability-values": 1.30825,
+        "parse/constraint/oscal-facet-cvss2-remediation-level-values": 2.079959,
+        "parse/constraint/oscal-facet-cvss2-report-confidence-values": 1.342208,
+        "parse/constraint/oscal-facet-cvss2-collateral-damage-potential-values": 2.076083,
+        "parse/constraint/oscal-facet-cvss2-cia-requirement-values": 1.256083,
+        "parse/constraint/oscal-facet-cvss3-name-values": 2.027625,
+        "parse/constraint/oscal-facet-cvss3-access-vector-values": 1.339875,
+        "parse/constraint/oscal-facet-cvss3-access-complexity-values": 2.057542,
+        "parse/constraint/oscal-facet-cvss3-cia-impact-values": 1.272541,
+        "parse/constraint/oscal-facet-cvss3-user-interaction": 1.984083,
+        "parse/constraint/oscal-facet-cvss3-scope": 1.35375,
+        "parse/constraint/oscal-facet-cvss3-exploit-code-maturity-values": 2.047084,
+        "parse/constraint/oscal-facet-cvss3-remediation-level": 1.325791,
+        "parse/constraint/oscal-facet-cvss3-report-confidence-values": 2.017708,
+        "parse/constraint/oscal-facet-cvss3-cia-requirement-values": 1.336542,
+        "parse/constraint/oscal-facet-cvss3-modified-attack-vector-values": 1.993584,
+        "parse/constraint/oscal-facet-cvss3-modified-attack-complexity-values": 1.339125,
+        "parse/constraint/oscal-facet-cvss3-modified-cia-values": 1.823542,
+        "parse/constraint/oscal-facet-cvss3-modified-user-interaction-values": 1.449042,
+        "parse/constraint/oscal-facet-cvss3-modified-scope-values": 1.730583,
+        "parse/constraint/oscal-cvss-v4.0-vectors": 1.712917,
+        "parse/constraint/oscal-cvss-v4.0-av-values": 1.55,
+        "parse/constraint/oscal-cvss-v4.0-ac-values": 1.985542,
+        "parse/constraint/oscal-cvss-v4.0-at-values": 1.336916,
+        "parse/constraint/oscal-cvss-v4.0-pr-cia-values": 2.030125,
+        "parse/constraint/oscal-cvss-v4.0-ui-values": 1.276583,
+        "parse/constraint/oscal-cvss-v4.0-s-values": 2.139209,
+        "parse/constraint/oscal-cvss-v4.0-au-values": 1.3255,
+        "parse/constraint/oscal-cvss-v4.0-r-values": 2.095792,
+        "parse/constraint/oscal-cvss-v4.0-v-values": 1.344708,
+        "parse/constraint/oscal-cvss-v4.0-re-values": 2.36,
+        "parse/constraint/oscal-cvss-v4.0-u-values": 1.345,
+        "parse/constraint/oscal-cvss-v4.0-mav-values": 2.145333,
+        "parse/constraint/oscal-cvss-v4.0-mac-values": 1.346167,
+        "parse/constraint/oscal-cvss-v4.0-mat-values": 2.165584,
+        "parse/constraint/oscal-cvss-v4.0-mpr-mvs-cia-values": 1.432375,
+        "parse/constraint/oscal-cvss-v4.0-mui-values": 2.055041,
+        "parse/constraint/oscal-cvss-v4.0-msc-values": 1.358292,
+        "parse/constraint/oscal-cvss-v4.0-msi-msa-cia-values": 1.976334,
+        "parse/constraint/oscal-cvss-v4.0-env-cia-values": 1.454083,
+        "parse/constraint/oscal-cvss-v4.0-e-values": 2.006708,
+        "parse/constraint/oscal-response-prop-name": 1.351,
+        "parse/constraint/oscal-response-prop-type-value": 1.63225,
+        "parse/constraint/oscal-assesment-part-objective-name": 1.770792,
+        "parse/constraint/oscal-assesment-part-objective-method-value": 1.171291,
+        "parse/constraint/oscal-unique-ap-local-definitions-component": 2.027375,
+        "parse/constraint/oscal-unique-ap-local-definitions-user": 1.137042,
+        "parse/constraint/oscal-terms-and-conditions-part-name": 1.910791,
+        "parse/constraint/oscal-unique-ar-local-definitions-component": 1.321584,
+        "parse/constraint/oscal-unique-ar-local-definitions-user": 1.899458,
+        "parse/constraint/oscal-unique-ar-attestation-responsible-party": 1.253625,
+        "parse/constraint/oscal-catalog-metadata-prop-name": 1.591042,
+        "parse/constraint/oscal-catalog-parts": 1.393542,
+        "parse/constraint/oscal-catalog-props": 1.221167,
+        "parse/constraint/oscal-catalog-groups-controls-parts": 1.922125,
+        "parse/constraint/oscal-catalog-controls": 1.288125,
+        "parse/constraint/oscal-catalog-params": 1.87875,
+        "parse/constraint/oscal-catalog-groups": 1.18175,
+        "parse/constraint/oscal-group-prop-name": 1.667375,
+        "parse/constraint/oscal-group-part-name": 1.340042,
+        "parse/constraint/oscal-catalog-control-require-statement-when-appropriate": 1.329166,
+        "parse/constraint/oscal-control-prop-name": 1.922167,
+        "parse/constraint/oscal-control-part-name": 1.161292,
+        "parse/constraint/oscal-control-statement-part-subpart-name": 1.934542,
+        "parse/constraint/oscal-control-statement-part-name": 1.195209,
+        "parse/constraint/oscal-control-objective-part-subpart-name": 1.958625,
+        "parse/constraint/oscal-control-statement-part-prop-name": 1.32375,
+        "parse/constraint/oscal-control-statement-part-rmf-prop-name": 1.92525,
+        "parse/constraint/oscal-control-objective-part-method-prop-value": 1.257791,
+        "parse/constraint/oscal-index-system-component-uuid": 1.732959,
+        "parse/constraint/oscal-unique-component-definition-capability": 1.328834,
+        "parse/constraint/oscal-component-prop-name": 1.268125,
+        "parse/constraint/oscal-component-allows-authenticated-scan-value": 1.752875,
+        "parse/constraint/oscal-component-virtual-value": 1.178625,
+        "parse/constraint/oscal-component-public-value": 2.004542,
+        "parse/constraint/oscal-component-implementation-point-value": 1.200042,
+        "parse/constraint/oscal-index-metadata-location-uuid-defined-component": 1.947,
+        "parse/constraint/oscal-component-inherited-uuid-value-datatype-defined-component": 1.2385,
+        "parse/constraint/oscal-component-release-date-value-datatype-defined-component": 1.757458,
+        "parse/constraint/oscal-software-component-prop-name": 1.386625,
+        "parse/constraint/oscal-unique-defined-component-responsible-role": 1.327834,
+        "parse/constraint/oscal-unique-component-definition-capability-incorporates-component": 1.710459,
+        "parse/constraint/oscal-unique-component-definition-control-implementation-set-parameter": 1.278791,
+        "parse/constraint/oscal-unique-component-definition-implemented-requirement-set-parameter": 1.899208,
+        "parse/constraint/oscal-unique-component-definition-implemented-requirement-responsible-role": 1.198291,
+        "parse/constraint/oscal-unique-component-definition-implemented-requirement-statement": 1.999416,
+        "parse/constraint/oscal-unique-component-definition-statement-responsible-role": 1.260917,
+        "parse/constraint/oscal-part-prop-name": 1.957417,
+        "parse/constraint/oscal-parameter-prop-name": 1.142625,
+        "parse/constraint/oscal-rmf-parameter-prop-name": 1.522083,
+        "parse/constraint/oscal-parameter-depends-on-deprecated": 1.413333,
+        "parse/constraint/oscal-component-prop-name-values": 1.218958,
+        "parse/constraint/oscal-component-prop-allows-authenticated-scan-values": 1.949541,
+        "parse/constraint/oscal-component-prop-is-public-values": 1.294,
+        "parse/constraint/oscal-component-prop-is-virtual-values": 1.929167,
+        "parse/constraint/oscal-component-prop-implementation-point-values": 1.216583,
+        "parse/constraint/oscal-component-prop-physical-location": 1.891333,
+        "parse/constraint/oscal-component-inherited-uuid-value-datatype-system-component": 1.283375,
+        "parse/constraint/oscal-component-release-date-value-datatype-system-component": 1.994084,
+        "parse/constraint/oscal-component-hardware-service-software-prop-name-values": 1.257208,
+        "parse/constraint/oscal-component-software-prop-name-values": 1.856209,
+        "parse/constraint/oscal-component-interconnection-prop-name-values": 1.21675,
+        "parse/constraint/oscal-component-interconnection-service-software-system-prop-name-values": 1.652792,
+        "parse/constraint/oscal-component-prop-ipaddress-class-values": 1.65375,
+        "parse/constraint/oscal-component-prop-isa-date-value-datatype": 1.429958,
+        "parse/constraint/oscal-component-prop-ipv4address-value-datatype": 1.898209,
+        "parse/constraint/oscal-component-prop-ipv6address-value-datatype": 1.235666,
+        "parse/constraint/oscal-component-prop-uri-value-datatype": 1.975125,
+        "parse/constraint/oscal-component-prop-direction-values": 1.303625,
+        "parse/constraint/oscal-unique-system-component-responsible-role": 2.053375,
+        "parse/constraint/oscal-user-prop-name-values": 1.176167,
+        "parse/constraint/oscal-user-prop-type-values": 1.488333,
+        "parse/constraint/oscal-user-prop-privilege-level-values": 1.56375,
+        "parse/constraint/oscal-implemented-component-prop-name-values": 1.622167,
+        "parse/constraint/oscal-unique-implemented-component-responsible-party": 1.85475,
+        "parse/constraint/oscal-inventory-item-prop-name-values": 1.265958,
+        "parse/constraint/oscal-inventory-item-prop-is-scanned-values": 1.883458,
+        "parse/constraint/oscal-index-inventory-item-responsible-party-role-id": 1.250042,
+        "parse/constraint/oscal-index-inventory-item-responsible-party-party-uuid": 1.945875,
+        "parse/constraint/oscal-unique-inventory-item-responsible-party": 1.275917,
+        "parse/constraint/oscal-metadata-location-prop-name-values": 1.43025,
+        "parse/constraint/oscal-metadata-location-title-address-email-address-telephone-cardinality": 1.543917,
+        "parse/constraint/oscal-index-metadata-party-organizations-uuid-member-of-organization": 1.160708,
+        "parse/constraint/oscal-metadata-party-prop-name-values": 1.814,
+        "parse/constraint/oscal-index-metadata-roles": 1.14075,
+        "parse/constraint/oscal-unique-metadata-doc-id": 1.809292,
+        "parse/constraint/oscal-unique-metadata-property": 1.2725,
+        "parse/constraint/oscal-index-metadata-property-uuid": 1.789958,
+        "parse/constraint/oscal-index-metadata-role-id-metadata": 1.315875,
+        "parse/constraint/oscal-index-metadata-location-uuid-metadata": 1.225958,
+        "parse/constraint/oscal-index-metadata-party-uuid-metadata": 1.668416,
+        "parse/constraint/oscal-index-metadata-party-organizations-uuid-metadata": 1.182042,
+        "parse/constraint/oscal-unique-metadata-responsible-party": 1.864625,
+        "parse/constraint/oscal-metadata-prop-name-values-metadata": 1.195875,
+        "parse/constraint/oscal-metadata-unique-document-id": 1.496083,
+        "parse/constraint/oscal-index-metadata-location-uuid-location-uuid": 1.553917,
+        "parse/constraint/oscal-index-metadata-party-uuid-party-uuid": 1.166875,
+        "parse/constraint/oscal-index-metadata-role-id-role-id": 1.706709,
+        "parse/constraint/oscal-back-matter-resource-prop-name-values": 1.153,
+        "parse/constraint/oscal-back-matter-resource-prop-published-datatype": 1.918917,
+        "parse/constraint/oscal-back-matter-resource-prop-type-values": 1.2135,
+        "parse/constraint/oscal-unique-resource-rlink-href": 1.501209,
+        "parse/constraint/oscal-back-matter-resource-citation-title": 1.574,
+        "parse/constraint/oscal-back-matter-resource-uuid-index": 1.150791,
+        "parse/constraint/oscal-metadata-prop-name-values-property": 1.791417,
+        "parse/constraint/oscal-metadata-link-uri-reference-no-media-type": 1.122416,
+        "parse/constraint/oscal-metadata-link-reference-index-back-matter-resource": 1.899417,
+        "parse/constraint/oscal-metadata-link-reference-href-datatype-uri": 1.161,
+        "parse/constraint/oscal-metadata-link-resource-fragment-datatype": 1.908208,
+        "parse/constraint/oscal-metadata-responsible-party-index-metadata-role-id": 1.217167,
+        "parse/constraint/oscal-metadata-action-name-index-metadata-role-id": 1.518958,
+        "parse/constraint/oscal-metadata-action-name-index-metadata-party-uuid": 1.501875,
+        "parse/constraint/oscal-check-hash-length-SHA2-3-224": 1.217916,
+        "parse/constraint/oscal-check-hash-length-SHA2-3-256": 1.842333,
+        "parse/constraint/oscal-check-hash-length-SHA2-3-384": 1.169583,
+        "parse/constraint/oscal-check-hash-length-SHA2-3-512": 1.892917,
+        "parse/constraint/oscal-metadata-location-address-country-regex": 1.163167,
+        "parse/constraint/oscal-unique-poam-local-definitions-component": 1.732417,
+        "parse/constraint/oscal-profile-modify-alter-prop-name-values": 1.340541,
+        "parse/constraint/oscal-unique-profile-modify-set-parameter": 1.158292,
+        "parse/constraint/oscal-ssp-by-component-uuid-index": 2.261792,
+        "parse/constraint/oscal-system-characteristics-prop-name-values-system-characteristics-allowed-values-1": 1.514875,
+        "parse/constraint/oscal-system-characteristics-prop-sp-800-63-assurance-level-values": 2.086666,
+        "parse/constraint/oscal-system-characteristics-prop-name-values-system-characteristics-allowed-values-2": 1.715834,
+        "parse/constraint/oscal-system-characteristics-prop-cloud-deployment-model-values": 1.861459,
+        "parse/constraint/oscal-system-characteristics-prop-cloud-service-model-values": 1.8265,
+        "parse/constraint/oscal-unique-ssp-system-characteristics-responsible-party": 1.678292,
+        "parse/constraint/oscal-system-information-prop-name-values": 2.084125,
+        "parse/constraint/oscal-system-information-prop-privacy-designation-values": 1.599625,
+        "parse/constraint/oscal-system-information-index-back-matter-resource-pia-link-rel": 2.053375,
+        "parse/constraint/oscal-system-information-pia-datatype-uri": 1.579541,
+        "parse/constraint/oscal-unique-ssp-authorization-boundary-diagram": 2.129791,
+        "parse/constraint/oscal-diagram-index-back-matter-resource-link-rel": 1.404208,
+        "parse/constraint/oscal-diagram-datatype-uri": 2.22025,
+        "parse/constraint/oscal-unique-ssp-network-architecture-diagram": 1.530833,
+        "parse/constraint/oscal-unique-ssp-data-flow-diagram": 2.187458,
+        "parse/constraint/oscal-leveraged-authorization-index-back-matter-resource-ssp": 1.414,
+        "parse/constraint/oscal-leveraged-authorization-link-rel-ssp-datatype-uri": 2.263084,
+        "parse/constraint/oscal-system-implementation-component-leveraged-authorization-uuid-index": 1.531042,
+        "parse/constraint/oscal-system-implementation-component-prop-leveraged-authorization-uuid-index": 2.1575,
+        "parse/constraint/oscal-system-implementation-component-uuid-index": 1.887084,
+        "parse/constraint/oscal-system-implementation-component-depends-on-link-index": 1.680875,
+        "parse/constraint/oscal-system-implementation-component-validation-uuid-index": 1.979459,
+        "parse/constraint/oscal-index-system-implementation-component-uuid-service-system-implementation-index": 1.873125,
+        "parse/constraint/oscal-index-system-implementation-component-uuid-service-system-implementation-index-has-key": 2.158458,
+        "parse/constraint/oscal-component-inventory-item-allows-authenticated-scan-values": 1.421541,
+        "parse/constraint/oscal-unique-ssp-system-implementation-user": 2.200542,
+        "parse/constraint/oscal-unique-ssp-control-implementation-set-parameter": 1.392458,
+        "parse/constraint/oscal-by-component-export-provided-uuid-index-control-implementation": 2.174958,
+        "parse/constraint/oscal-implemented-requirement-statement-by-component-prop-name-values": 1.463958,
+        "parse/constraint/oscal-implemented-requirement-statement-by-component-prop-control-origination-values": 2.169041,
+        "parse/constraint/oscal-implemented-requirement-index-metadata-role-id": 1.376084,
+        "parse/constraint/oscal-implemented-requirement-index-metadata-party-uuid": 2.17125,
+        "parse/constraint/oscal-implemented-requirement-by-component-cardinality": 1.436625,
+        "parse/constraint/oscal-unique-ssp-implemented-requirement-set-parameter": 2.142459,
+        "parse/constraint/oscal-unique-ssp-implemented-requirement-responsible-role": 1.858542,
+        "parse/constraint/oscal-unique-ssp-implemented-requirement-statement": 1.865125,
+        "parse/constraint/oscal-unique-ssp-implemented-requirement-by-component": 1.959292,
+        "parse/constraint/oscal-unique-ssp-statement-responsible-role": 1.778292,
+        "parse/constraint/oscal-unique-ssp-implemented-requirement-statement-by-component": 2.240084,
+        "parse/constraint/oscal-unique-provided-responsible-role": 1.551209,
+        "parse/constraint/oscal-unique-responsibility-responsible-role": 2.2425,
+        "parse/constraint/oscal-by-component-export-provided-responsibility-cardinality": 1.449917,
+        "parse/constraint/oscal-by-component-export-provided-uuid-index-export": 2.147208,
+        "parse/constraint/oscal-unique-inherited-responsible-role": 1.454208,
+        "parse/constraint/oscal-unique-satisfied-responsible-role": 2.174542,
+        "parse/constraint/oscal-unique-ssp-by-component-set-parameter": 1.418416,
+        "valid/assessment-plan-at-frequency.json": 2.079292,
+        "valid/assessment-plan-equal-instant.json": 1.209458,
+        "valid/assessment-plan-mixed-offsets.json": 1.955625,
+        "valid/assessment-plan-on-date.json": 1.186042,
+        "valid/assessment-plan-timing-kinds.json": 1.903459,
+        "valid/assessment-plan.json": 1.725042,
+        "valid/assessment-results-seventh-fraction-digit.json": 1.899625,
+        "valid/assessment-results.json": 2.018041,
+        "valid/catalog-unused-structures.json": 2.337875,
+        "valid/catalog.json": 3.294459,
+        "valid/component-definition.json": 1.541,
+        "valid/datetime-forms.json": 1.889458,
+        "valid/email-forms.json": 1.173042,
+        "valid/group-without-distinguishing-property.json": 1.865583,
+        "valid/mapping-collection.json": 1.315042,
+        "valid/minimal-catalog.json": 1.737209,
+        "valid/open-enum-off-list.json": 1.191916,
+        "valid/plan-of-action-and-milestones.json": 3.077417,
+        "valid/profile-unused-structures.json": 1.200375,
+        "valid/profile.json": 2.004,
+        "valid/seven-fraction-digits.json": 1.112542,
+        "valid/surrogate-pair.json": 1.781125,
+        "valid/system-security-plan.json": 4.638417,
+        "valid/uri-forms.json": 1.492167
+      }
+    }
+  ],
+  "problems": []
+}
