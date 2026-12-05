@@ -1,7 +1,8 @@
 // JS harness: loads the manifest and the document-level corpus cases, runs the compiled Dafny checker, and
-// compares the allowed-values and has-cardinality failures with the expected ones. A failure is a pair of the `id`
-// of its entry and its location as an RFC 9535 Normalized Path (CNS-017, CNS-024). Pairs compare as multisets, over
-// the failures of both entry points (`Api.Check` and `Api.CheckCardinality`).
+// compares the allowed-values, has-cardinality and is-unique failures with the expected ones. A failure is a pair
+// of the `id` of its entry and its location as an RFC 9535 Normalized Path (CNS-017, CNS-024). Pairs compare as
+// multisets, over the failures of the three entry points (`Api.Check`, `Api.CheckCardinality` and
+// `Api.CheckIsUnique`).
 // Usage: node harness/run.js [--out build/results-js.json]
 //        node harness/run.js --doc FILE   run the checker on one JSON document, print its failures and its time
 "use strict";
@@ -36,8 +37,15 @@ const optId = (id) => (id === null ? Spec.Option.create_None() : Spec.Option.cre
 // A bound of a has-cardinality entry is an Option<nat>. The manifest omits a bound that does not apply (CNS-011).
 const optBound = (n) => (n === undefined ? Spec.Option.create_None() : Spec.Option.create_Some(_dafny.ZERO.plus(n)));
 
+// The prefix of a key field is an Option<string>. The manifest omits a prefix that does not apply (CNS-012).
+const optPrefix = (p) => (p === undefined ? Spec.Option.create_None() : Spec.Option.create_Some(S(p)));
+function buildKeyField(entryId, kf) {
+  const r = Parser.__default.BuildKeyField(seqOf(kf.target.map(S)), optPrefix(kf.prefix));
+  if (!r.is_Ok) throw new Error(`entry ${entryId}: ${fromStr(r.dtor_msg)}`);
+  return r.dtor_value;
+}
 function buildEntries(manifest) {
-  const entries = [], meta = [], cardEntries = [], cardMeta = [];
+  const entries = [], meta = [], cardEntries = [], cardMeta = [], uniqEntries = [], uniqMeta = [];
   for (const e of manifest.entries) {
     const context = seqOf(e.context.document.map(S)), target = seqOf(e.target.map(S));
     if (e.kind === "allowed-values") {
@@ -50,13 +58,23 @@ function buildEntries(manifest) {
       if (!r.is_Ok) throw new Error(`entry ${e.id}: ${fromStr(r.dtor_msg)}`);
       cardEntries.push(r.dtor_value);
       cardMeta.push(e);
+    } else if (e.kind === "is-unique") {
+      const kfs = seqOf(e["key-fields"].map((kf) => buildKeyField(e.id, kf)));
+      const r = Parser.__default.BuildUniqEntry(optId(e.id), context, target, kfs);
+      if (!r.is_Ok) throw new Error(`entry ${e.id}: ${fromStr(r.dtor_msg)}`);
+      uniqEntries.push(r.dtor_value);
+      uniqMeta.push(e);
     }
   }
-  return { entries: seqOf(entries), meta, cardEntries: seqOf(cardEntries), cardMeta };
+  return { entries: seqOf(entries), meta, cardEntries: seqOf(cardEntries), cardMeta, uniqEntries: seqOf(uniqEntries), uniqMeta };
 }
 
-// The failures of both entry points, in one Dafny-free list of `id TAB location` pairs.
-const checkBoth = (doc) => [...failurePairs(Api.__default.Check(entries, doc)), ...failurePairs(Api.__default.CheckCardinality(cardEntries, doc))];
+// The failures of the three entry points, in one Dafny-free list of `id TAB location` pairs.
+const checkAll = (doc) => [
+  ...failurePairs(Api.__default.Check(entries, doc)),
+  ...failurePairs(Api.__default.CheckCardinality(cardEntries, doc)),
+  ...failurePairs(Api.__default.CheckIsUnique(uniqEntries, doc)),
+];
 
 // The RFC 9535 Normalized Path of a Dafny Path (section 2.7): `$`, then ['name'] or [index] for each step. In a
 // name, `'` and `\\` get a backslash, and each control character below U+0020 is written as \\b \\f \\n \\r \\t or
@@ -87,8 +105,8 @@ const failurePairs = (fs_) => {
 // ---- main -------------------------------------------------------------------------------------------------
 const t0 = process.hrtime.bigint();
 const manifest = JSON.parse(fs.readFileSync(MANIFEST, "utf8"));
-const { entries, meta, cardEntries, cardMeta } = buildEntries(manifest);
-const kindIds = new Set([...meta, ...cardMeta].map((e) => e.id).filter((x) => x !== null));
+const { entries, meta, cardEntries, cardMeta, uniqEntries, uniqMeta } = buildEntries(manifest);
+const kindIds = new Set([...meta, ...cardMeta, ...uniqMeta].map((e) => e.id).filter((x) => x !== null));
 const t1 = process.hrtime.bigint();
 
 // One document from a path: print the failures (`id TAB location`) and the time of the check, and stop (task 1.3).
@@ -98,7 +116,7 @@ if (docIndex >= 0) {
   if (!file) throw new Error("--doc needs a path");
   const doc = toJson(JSON.parse(fs.readFileSync(file, "utf8")));
   const ts = process.hrtime.bigint();
-  const fails = checkBoth(doc);
+  const fails = checkAll(doc);
   const ms = Number(process.hrtime.bigint() - ts) / 1e6;
   console.log(JSON.stringify({ language: "js", file, ms, failures: fails.sort() }));
   process.exit(0);
@@ -128,7 +146,7 @@ const results = [];
 for (const w of work) {
   const doc = w.doc !== undefined ? w.doc : JSON.parse(fs.readFileSync(path.join(CORPUS, w.input), "utf8"));
   const ts = process.hrtime.bigint();
-  const fails = checkBoth(toJson(doc));
+  const fails = checkAll(toJson(doc));
   const ms = Number(process.hrtime.bigint() - ts) / 1e6;
   const got = fails.sort();
   const exp = [...w.expected].sort();
@@ -145,11 +163,12 @@ for (const r of results) {
 }
 // Reportable entries that no run exercises (CNS-020 coverage): reportable ids of the manifest seen in expected lists.
 const seenExpected = new Set(results.flatMap((r) => r.exp.map((p) => p.split("\t")[0])));
-const reportable = [...meta, ...cardMeta].filter((e) => e.reportable).map((e) => e.id);
+const reportable = [...meta, ...cardMeta, ...uniqMeta].filter((e) => e.reportable).map((e) => e.id);
 const uncovered = [...new Set(reportable)].filter((i) => !seenExpected.has(i));
 const cardExercised = cardMeta.filter((e) => seenExpected.has(e.id)).length;
+const uniqExercised = uniqMeta.filter((e) => seenExpected.has(e.id)).length;
 
-console.log(JSON.stringify({ language: "js", entries: meta.length, cardinalityEntries: cardMeta.length, cardinalityExercised: cardExercised, summary, uncoveredReportable: uncovered.length,
+console.log(JSON.stringify({ language: "js", entries: meta.length, cardinalityEntries: cardMeta.length, cardinalityExercised: cardExercised, uniqueEntries: uniqMeta.length, uniqueExercised: uniqExercised, summary, uncoveredReportable: uncovered.length,
   setupMs: Number(t1 - t0) / 1e6, runMs: Number(t2 - t1) / 1e6 }, null, 1));
 for (const r of results) if (!r.ok) console.log("DISAGREE", r.id, "expected", JSON.stringify(r.exp), "got", JSON.stringify(r.got));
 const outIdx = process.argv.indexOf("--out");

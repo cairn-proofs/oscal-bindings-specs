@@ -1,19 +1,21 @@
 /*
  * ===========================================================================================================
- * Formal specification of the `allowed-values` and `has-cardinality` constraint kinds of the OSCAL manifest
+ * Formal specification of the `allowed-values`, `has-cardinality` and `is-unique` constraint kinds of the OSCAL manifest
  * ===========================================================================================================
  *
  * WHAT THIS FILE IS
  *
- * This file states, in a precise language, which failures a document gives for the `allowed-values` and
- * `has-cardinality` entries of `manifest/<release>/constraints.json`. It is the same rule that the prose of
- * `openspec/specs/constraint-validation/spec.md` states (CNS-006, CNS-007, CNS-008, CNS-011, CNS-017, CNS-024,
- * CNS-025), with the query language of RFC 9535 (JSONPath).
+ * This file states, in a precise language, which failures a document gives for the `allowed-values`,
+ * `has-cardinality` and `is-unique` entries of `manifest/<release>/constraints.json`. It is the same rule that
+ * the prose of `openspec/specs/constraint-validation/spec.md` states (CNS-006, CNS-007, CNS-008, CNS-011,
+ * CNS-012, CNS-013, CNS-017, CNS-024, CNS-025, CNS-026), with the query language of RFC 9535 (JSONPath).
  *
- * The file computes nothing at run time, except `AsEntry` (section 9). It only defines things. `Impl.dfy`
- * holds a program that computes the failures, and Dafny proves that the program gives exactly the failures
- * that this file defines (see `Api.Check` and `Api.CheckCardinality` in `Api.dfy`). `SpecProps.dfy` proves a
- * property that the prose requires of this definition.
+ * The file computes nothing at run time, except `AsEntry` (section 9), and `UniqAsEntry` and `KeyFieldAsEntry`
+ * (section 10). It only defines things, and states the lemmas that `PathLess` is a strict total order (section
+ * 10). `Impl.dfy` holds a program that computes the failures, and Dafny proves
+ * that the program gives exactly the failures that this file defines (see `Api.Check`, `Api.CheckCardinality`
+ * and `Api.CheckIsUnique` in `Api.dfy`). `SpecProps.dfy` proves the properties that the prose requires of this
+ * definition.
  *
  * HOW TO READ DAFNY (the few constructs this file uses)
  *
@@ -57,10 +59,14 @@
  *   8. Failures (CNS-008, CNS-017).         When a node fails, and the final answer `Failures`.
  *   9. Cardinality (CNS-011, CNS-017).      When a context node fails a `has-cardinality` entry, and the
  *                                           final answer `CardFailures`.
+ *  10. Keys and is-unique (CNS-012, CNS-013, CNS-017, CNS-026).
+ *                                           The key of a target node, the order of locations, when a target
+ *                                           node fails an `is-unique` entry, and the final answer
+ *                                           `UniqFailures`.
  *
  * WHAT IS LEFT OUT
  *
- * Only the part of RFC 9535 that the manifest's `allowed-values` and `has-cardinality` entries use is defined: one
+ * Only the part of RFC 9535 that the manifest's `allowed-values`, `has-cardinality` and `is-unique` entries use is defined: one
  * selector per segment; selectors `['k']`, `[*]`, `[n]` and `[?filter]`; filters with `!`, `||`, `&&`, `@['k']`
  * and `==`. There are no functions (such as `match()`), no slices, no negative indexes and no `<`. REPORT.md
  * lists the rest of the limits.
@@ -520,4 +526,293 @@ module Spec {
   // the two kinds are two separate lists.
   // ---------------------------------------------------------------------------------------------------------
   ghost function CardFailures(es: seq<CardEntry>, doc: Json): seq<Failure> { CardFailuresUpTo(es, doc, |es|) }
+
+  // =========================================================================================================
+  // 10. KEYS AND IS-UNIQUE (CNS-012, CNS-013, CNS-017, CNS-026)
+  // =========================================================================================================
+  //
+  // An is-unique entry has the same context and target queries as an allowed-values entry, and it has key fields.
+  // A target node has keys, built from its key fields (CNS-012). Of the target nodes of one context node that have
+  // the same key, the first in the order of locations gives no failure, and each other gives one (CNS-013).
+  //
+  // Example: the entry `oscal-unique-metadata-property` has the context query `$..['metadata']` (each `metadata`),
+  // the target query `$[0]['props'][*]`, and the key fields `@name`, `@ns`, `@class` and `@group`. Two props with
+  // the same four values have the same key. The first prop gives no failure, and the second prop gives one.
+
+  // A key field of an entry: the queries that select its values from a target node, and the optional prefix that
+  // each value must have (CNS-012). The `index` and `index-has-key` kinds use the same type.
+  datatype KeyField = KeyField(target: seq<Query>, prefix: Option<string>)
+
+  // One `is-unique` entry of the manifest, with only the fields that decide failures: `id`, `docContext` and
+  // `target` are as in `Entry`, and `keyFields` are its key fields.
+  datatype UniqEntry = UniqEntry(id: Option<string>, docContext: seq<Query>, target: seq<Query>, keyFields: seq<KeyField>)
+
+  // A key: one value for each key field, in the order of the key fields. A value is `None` ("null") when the key
+  // field gives no value.
+  type Key = seq<Option<string>>
+
+  // The `Entry` that has the queries of a `UniqEntry`, as `AsEntry` does for a `CardEntry`. Like `AsEntry`, it is
+  // a function that a program runs.
+  function UniqAsEntry(e: UniqEntry): Entry {
+    Entry(e.id, e.docContext, e.target, [], true)
+  }
+
+  // The `Entry` that has the queries of a key field as its target queries. A key field runs on an array that holds
+  // only the target node, as the target queries of an entry run on one context node (CNS-012), so `TargetsOf` runs
+  // it. This is the other function of this file that a program runs.
+  function KeyFieldAsEntry(kf: KeyField): Entry {
+    Entry(None, [], kf.target, [], true)
+  }
+
+  // The nodes that a key field selects from a target node. The list has each node once (CNS-024).
+  ghost function KeyFieldNodes(kf: KeyField, t: Node): seq<Node> { TargetsOf(KeyFieldAsEntry(kf), t) }
+
+  // The value of one node of a key field. A node that is not a string gives `None`. With a prefix, the value is
+  // the rest of the string after the prefix, and `None` when the string does not start with it. `p <= s` means
+  // "p is a prefix of s".
+  ghost function KeyFieldValue(kf: KeyField, n: Node): Option<string> {
+    if !n.val.JStr? then None
+    else match kf.prefix
+      case None => Some(n.val.s)
+      case Some(p) => if p <= n.val.s then Some(n.val.s[|p|..]) else None
+  }
+
+  // The values of a list of nodes, in order.
+  ghost function ValuesOfNodes(kf: KeyField, ns: seq<Node>): seq<Option<string>> decreases |ns| {
+    if |ns| == 0 then []
+    else ValuesOfNodes(kf, ns[..|ns| - 1]) + [KeyFieldValue(kf, ns[|ns| - 1])]
+  }
+
+  // The values of a key field for a target node: the values of its nodes in order, or the one value `None` when it
+  // selects no node.
+  ghost function KeyFieldValues(kf: KeyField, t: Node): seq<Option<string>> {
+    var ns := KeyFieldNodes(kf, t);
+    if |ns| == 0 then [None] else ValuesOfNodes(kf, ns)
+  }
+
+  // The keys that end with each value of `vs`: `c` followed by one value of `vs`, in the order of `vs`.
+  ghost function AppendEach(c: Key, vs: seq<Option<string>>): seq<Key> decreases |vs| {
+    if |vs| == 0 then [] else AppendEach(c, vs[..|vs| - 1]) + [c + [vs[|vs| - 1]]]
+  }
+
+  // Each key of `cs`, followed by each value of `vs`: the first key of `cs` with each value, then the next key.
+  ghost function ExtendKeys(cs: seq<Key>, vs: seq<Option<string>>): seq<Key> decreases |cs| {
+    if |cs| == 0 then [] else ExtendKeys(cs[..|cs| - 1], vs) + AppendEach(cs[|cs| - 1], vs)
+  }
+
+  // Each combination of one value of each of the first k key fields, in the order of the key fields. No key field
+  // gives the one combination `[]`.
+  ghost function KeyCombos(kfs: seq<KeyField>, t: Node, k: nat): seq<Key> requires k <= |kfs| decreases k {
+    if k == 0 then [[]] else ExtendKeys(KeyCombos(kfs, t, k - 1), KeyFieldValues(kfs[k - 1], t))
+  }
+
+  // Whether each value of a key is null.
+  ghost predicate AllNull(key: Key) { forall i :: 0 <= i < |key| ==> key[i].None? }
+
+  // The keys of a list that are not all null, in order.
+  ghost function RealKeys(ks: seq<Key>): seq<Key> decreases |ks| {
+    if |ks| == 0 then []
+    else RealKeys(ks[..|ks| - 1]) + (if AllNull(ks[|ks| - 1]) then [] else [ks[|ks| - 1]])
+  }
+
+  // The keys of a target node (CNS-012): the combinations of the values of its key fields, and a key whose values
+  // are all null is no key. Two keys are equal when they are equal as lists of values, so strings compare
+  // character for character.
+  ghost function KeysOf(kfs: seq<KeyField>, t: Node): seq<Key> { RealKeys(KeyCombos(kfs, t, |kfs|)) }
+
+  // The order of locations (CNS-026). Two names compare by code point, and a name that is a prefix of another
+  // name comes first. (A `char` is a Unicode code point, so `<` on two characters compares code points.)
+  ghost predicate NameLess(a: string, b: string) decreases |a| {
+    if |a| == 0 then |b| > 0
+    else if |b| == 0 then false
+    else if a[0] != b[0] then a[0] < b[0]
+    else NameLess(a[1..], b[1..])
+  }
+
+  // Two steps. Two index steps compare as numbers, and two name steps compare as names. The steps of two
+  // locations of one document never differ in kind, because both are steps from the same value, so the order of
+  // an index step and a name step decides no failure. It is fixed here so that the order is total.
+  ghost predicate SegLess(a: Seg, b: Seg) {
+    match (a, b)
+    case (SIdx(i), SIdx(j)) => i < j
+    case (SKey(k), SKey(l)) => NameLess(k, l)
+    case (SIdx(_), SKey(_)) => true
+    case (SKey(_), SIdx(_)) => false
+  }
+
+  // Whether the location p comes before the location q (CNS-026): the first pair of steps that differ decides, and
+  // a location that is a prefix of the other comes first.
+  ghost predicate PathLess(p: Path, q: Path) decreases |p| {
+    if |p| == 0 then |q| > 0
+    else if |q| == 0 then false
+    else if p[0] != q[0] then SegLess(p[0], q[0])
+    else PathLess(p[1..], q[1..])
+  }
+
+  // PathLess is a strict total order (lemmas, not compiled). Impl.dfy uses these facts to find the first node of
+  // each key, and SpecProps.dfy states the scenarios of CNS-026 with them.
+
+  // CLAIM: `NameLess` is a strict total order. No name comes before itself, the order is transitive, and it orders
+  // each two different names. Proof: induction on the length of the first name.
+  lemma NameLessIrrefl(a: string)
+    ensures !NameLess(a, a)
+    decreases |a|
+  {
+    if |a| > 0 { NameLessIrrefl(a[1..]); }
+  }
+
+  lemma NameLessTrans(a: string, b: string, c: string)
+    requires NameLess(a, b) && NameLess(b, c)
+    ensures NameLess(a, c)
+    decreases |a|
+  {
+    if |a| > 0 && |b| > 0 && |c| > 0 {
+      if a[0] == b[0] && b[0] == c[0] { NameLessTrans(a[1..], b[1..], c[1..]); }
+    }
+  }
+
+  lemma NameLessTotal(a: string, b: string)
+    requires a != b
+    ensures NameLess(a, b) || NameLess(b, a)
+    decreases |a|
+  {
+    if |a| > 0 && |b| > 0 && a[0] == b[0] {
+      assert a[1..] != b[1..];
+      NameLessTotal(a[1..], b[1..]);
+    }
+  }
+
+  // The same three claims for one step.
+  lemma SegLessIrrefl(a: Seg)
+    ensures !SegLess(a, a)
+  {
+    if a.SKey? { NameLessIrrefl(a.k); }
+  }
+
+  lemma SegLessTrans(a: Seg, b: Seg, c: Seg)
+    requires SegLess(a, b) && SegLess(b, c)
+    ensures SegLess(a, c)
+  {
+    if a.SKey? && b.SKey? && c.SKey? { NameLessTrans(a.k, b.k, c.k); }
+  }
+
+  lemma SegLessTotal(a: Seg, b: Seg)
+    requires a != b
+    ensures SegLess(a, b) || SegLess(b, a)
+  {
+    if a.SKey? && b.SKey? { NameLessTotal(a.k, b.k); }
+  }
+
+  // CLAIM: `PathLess` is a strict total order on locations: irreflexive, transitive, and it orders each two
+  // different locations. The checker needs the last two claims to find the first node of each key.
+  lemma PathLessIrrefl(p: Path)
+    ensures !PathLess(p, p)
+    decreases |p|
+  {
+    if |p| > 0 { PathLessIrrefl(p[1..]); }
+  }
+
+  lemma PathLessTrans(p: Path, q: Path, r: Path)
+    requires PathLess(p, q) && PathLess(q, r)
+    ensures PathLess(p, r)
+    decreases |p|
+  {
+    if |p| > 0 {
+      assert |q| > 0 && |r| > 0;
+      if p[0] == q[0] && q[0] == r[0] {
+        PathLessTrans(p[1..], q[1..], r[1..]);
+      } else if p[0] == q[0] {
+        assert SegLess(q[0], r[0]);
+      } else if q[0] == r[0] {
+        assert SegLess(p[0], q[0]);
+      } else {
+        SegLessTrans(p[0], q[0], r[0]);
+        SegLessIrrefl(p[0]);
+      }
+    }
+  }
+
+  lemma PathLessTotal(p: Path, q: Path)
+    requires p != q
+    ensures PathLess(p, q) || PathLess(q, p)
+    decreases |p|
+  {
+    if |p| > 0 && |q| > 0 {
+      if p[0] == q[0] {
+        assert p[1..] != q[1..];
+        PathLessTotal(p[1..], q[1..]);
+      } else {
+        SegLessTotal(p[0], q[0]);
+      }
+    }
+  }
+
+  // Two locations are not in the order of each other.
+  lemma PathLessAsym(p: Path, q: Path)
+    requires PathLess(p, q)
+    ensures !PathLess(q, p)
+  {
+    if PathLess(q, p) { PathLessTrans(p, q, p); PathLessIrrefl(p); }
+  }
+
+  // Whether two target nodes have a key in common.
+  ghost predicate SharesKey(kfs: seq<KeyField>, u: Node, t: Node) {
+    exists k :: k in KeysOf(kfs, u) && k in KeysOf(kfs, t)
+  }
+
+  // Whether a target node fails: a node of the same context node, before it in the order of locations, has one of
+  // its keys (CNS-013). `ts` holds the target nodes of the context node. A node without a key shares no key, so it
+  // gives no failure.
+  ghost predicate UniqFails(kfs: seq<KeyField>, ts: seq<Node>, t: Node) {
+    exists u :: u in ts && PathLess(u.path, t.path) && SharesKey(kfs, u, t)
+  }
+
+  // The nodes of a list that fail, in order.
+  ghost function FailingNodes(kfs: seq<KeyField>, ts: seq<Node>, ns: seq<Node>): seq<Node> decreases |ns| {
+    if |ns| == 0 then []
+    else FailingNodes(kfs, ts, ns[..|ns| - 1]) + (if UniqFails(kfs, ts, ns[|ns| - 1]) then [ns[|ns| - 1]] else [])
+  }
+
+  // The target nodes of one context node that fail, in the order of the target nodes.
+  ghost function UniqContextFailing(e: UniqEntry, c: Node): seq<Node> {
+    var ts := TargetsOf(UniqAsEntry(e), c);
+    FailingNodes(e.keyFields, ts, ts)
+  }
+
+  // The failing nodes of each context node in a list; joined in order.
+  ghost function UniqFailingAll(e: UniqEntry, cs: seq<Node>): seq<Node> decreases |cs| {
+    if |cs| == 0 then []
+    else UniqFailingAll(e, cs[..|cs| - 1]) + UniqContextFailing(e, cs[|cs| - 1])
+  }
+
+  // The nodes at which an entry fails: the failing nodes of its context nodes, each location once. A target node
+  // of two context nodes gives at most one failure (CNS-017).
+  ghost function UniqEntryNodes(e: UniqEntry, doc: Json): seq<Node> {
+    Dedup(UniqFailingAll(e, ContextNodes(UniqAsEntry(e), doc)))
+  }
+
+  // One failure of the entry `id` for each node of a list; in order.
+  ghost function FailuresAt(id: Option<string>, ns: seq<Node>): seq<Failure> decreases |ns| {
+    if |ns| == 0 then []
+    else FailuresAt(id, ns[..|ns| - 1]) + [Failure(id, ns[|ns| - 1].path)]
+  }
+
+  // All failures of one entry.
+  ghost function UniqEntryFailures(e: UniqEntry, doc: Json): seq<Failure> {
+    FailuresAt(e.id, UniqEntryNodes(e, doc))
+  }
+
+  // The failures of the first k entries: entry 0's failures, then entry 1's, and so on.
+  ghost function UniqFailuresUpTo(es: seq<UniqEntry>, doc: Json, k: nat): seq<Failure>
+    requires k <= |es| decreases k {
+    if k == 0 then [] else UniqFailuresUpTo(es, doc, k - 1) + UniqEntryFailures(es[k - 1], doc)
+  }
+
+  // ---------------------------------------------------------------------------------------------------------
+  // THE ANSWER. All failures that the is-unique entries `es` give for the document `doc`, in entry order, then in
+  // the order of the context nodes, then in the order of the target nodes. This is the value that
+  // `Api.CheckIsUnique` is proved to return. The three kinds do not interact, so the failures of the three kinds
+  // are three separate lists.
+  // ---------------------------------------------------------------------------------------------------------
+  ghost function UniqFailures(es: seq<UniqEntry>, doc: Json): seq<Failure> { UniqFailuresUpTo(es, doc, |es|) }
 }

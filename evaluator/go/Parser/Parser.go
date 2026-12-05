@@ -645,6 +645,51 @@ func (_static *CompanionStruct_Default___) BuildCardEntry(id m_Spec.Option, docC
 		}
 	}
 }
+func (_static *CompanionStruct_Default___) BuildKeyField(target _dafny.Sequence, prefix m_Spec.Option) Result {
+	var _source0 Result = Companion_Default___.ParseAll(target)
+	_ = _source0
+	{
+		if _source0.Is_Err() {
+			var _0_m _dafny.Sequence = _source0.Get_().(Result_Err).Msg
+			_ = _0_m
+			return Companion_Result_.Create_Err_(_0_m)
+		}
+	}
+	{
+		var _1_tg _dafny.Sequence = _source0.Get_().(Result_Ok).Value.(_dafny.Sequence)
+		_ = _1_tg
+		return Companion_Result_.Create_Ok_(m_Spec.Companion_KeyField_.Create_KeyField_(_1_tg, prefix))
+	}
+}
+func (_static *CompanionStruct_Default___) BuildUniqEntry(id m_Spec.Option, docContext _dafny.Sequence, target _dafny.Sequence, keyFields _dafny.Sequence) Result {
+	var _source0 Result = Companion_Default___.ParseAll(docContext)
+	_ = _source0
+	{
+		if _source0.Is_Err() {
+			var _0_m _dafny.Sequence = _source0.Get_().(Result_Err).Msg
+			_ = _0_m
+			return Companion_Result_.Create_Err_(_0_m)
+		}
+	}
+	{
+		var _1_dc _dafny.Sequence = _source0.Get_().(Result_Ok).Value.(_dafny.Sequence)
+		_ = _1_dc
+		var _source1 Result = Companion_Default___.ParseAll(target)
+		_ = _source1
+		{
+			if _source1.Is_Err() {
+				var _2_m _dafny.Sequence = _source1.Get_().(Result_Err).Msg
+				_ = _2_m
+				return Companion_Result_.Create_Err_(_2_m)
+			}
+		}
+		{
+			var _3_tg _dafny.Sequence = _source1.Get_().(Result_Ok).Value.(_dafny.Sequence)
+			_ = _3_tg
+			return Companion_Result_.Create_Ok_(m_Spec.Companion_UniqEntry_.Create_UniqEntry_(id, _1_dc, _3_tg, keyFields))
+		}
+	}
+}
 
 // End of class Default__
 

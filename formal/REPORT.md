@@ -1,4 +1,4 @@
-# Feasibility pilot: verified Dafny evaluator for the `allowed-values` and `has-cardinality` kinds
+# Feasibility pilot: verified Dafny evaluator for the `allowed-values`, `has-cardinality` and `is-unique` kinds
 
 > **Update, after the linear-time rewrite (ship-verified-constraint-evaluator).** `Impl.dfy` was rewritten so that its time
 > grows with the size of the document. Section 9 gives the changes and the measured times. Sections 1 to 8 describe the
@@ -18,6 +18,12 @@
 > 10 gives the design, the size, the proof effort, the verification time and the checks. Sections 1
 > to 9 keep their numbers, which are those of the `allowed-values` checker alone.
 
+
+> **Update, after the `is-unique` kind (add-is-unique-to-verified-checker).** The checker has a
+> third entry point, `Api.CheckIsUnique`, for the `is-unique` kind. Section 11 gives the design, the
+> size, the proof effort, the verification time, the checks and the time of the shipped evaluators.
+> The key of [CNS-012] is defined once, so the `index` and `index-has-key` kinds can use it.
+> Sections 1 to 10 keep their numbers.
 Checks run on this report's claims:
 
 1. `build.sh` gives 89 verified and 6 verified, with 0 errors.
@@ -27,7 +33,8 @@ Checks run on this report's claims:
 
 Scope: CNS-006, CNS-007, CNS-008 and CNS-017 (restricted to `allowed-values`) were specified.
 CNS-021 was read only, to see which entries take part. Document mode only. Since the update above,
-CNS-011 and CNS-017 are also specified for `has-cardinality` (section 10).
+CNS-011 and CNS-017 are also specified for `has-cardinality` (section 10). CNS-012, CNS-013, CNS-017
+and CNS-026 are also specified for `is-unique` (section 11).
 
 ## Bottom line
 
@@ -43,13 +50,13 @@ All paths are relative to `formal/` (this directory was `pilot/` when the report
 | Path | What |
 |---|---|
 | `dafny/Spec.dfy` | Ghost spec, plus the datatypes (these are compiled) |
-| `dafny/SpecProps.dfy` | Lemma that the spec meets CNS-017 "at most one failure for one location" |
+| `dafny/SpecProps.dfy` | Lemmas that the spec meets CNS-017 "at most one failure for one location", and the scenarios of CNS-012, CNS-013 and CNS-026 |
 | `dafny/Impl.dfy` | Compiled implementation and its proofs |
 | `dafny/Data.dfy` | Growable array and hash table that Impl.dfy uses (section 9) |
 | `dafny/Parser.dfy` | Query parser and entry builder. **Outside the claim.** |
-| `dafny/Api.dfy` | Entry points: `Api.Check` and `Api.CheckCardinality`, plus an empty `Main` |
+| `dafny/Api.dfy` | Entry points: `Api.Check`, `Api.CheckCardinality` and `Api.CheckIsUnique`, plus an empty `Main` |
 | `harness/run.js`, `harness/run.py` | Harnesses |
-| `harness/extra-cases.json` | The 17 directed cases (13 of the pilot, 4 for `has-cardinality`) |
+| `harness/extra-cases.json` | The 23 directed cases (13 of the pilot, 4 for `has-cardinality`, 6 for `is-unique`) |
 | `harness/xcheck-ts.ts` | Cross-check against the store's TS manifest evaluator |
 | `build.sh` | Verify everything, then translate to JS and Python |
 | `mutants.sh` | Mutation experiments (5.2) |
@@ -229,6 +236,18 @@ be near zero and so would its value. The three differences were chosen on purpos
     3. Not found: `$` inside a filter, comma lists, escapes or non-ASCII in literals, double quotes, functions,
        `match()`. The 13 `match()` calls are in other kinds.
     4. All 194 entries parse.
+13. **CNS-012: a key field value that is not a string** (added with the `is-unique` kind, section 11).
+    1. Choice: the value counts as null. In the OSCAL 1.2.3 schema, each key field of each `is-unique`, `index` and
+       `index-has-key` entry is a JSON string, so no entry of the manifest reaches this.
+14. **CNS-013: a target node with several keys** (section 11).
+    1. Prose: a key field of an `is-unique` entry selects one value or none, so a node has at most one key.
+    2. Choice: a node fails when one of its keys is a key of an earlier node. For a node with one key this is the rule
+       of CNS-013.
+15. **CNS-012, CNS-015: several key fields that select several values** (section 11).
+    1. Prose: CNS-015 states the keys of one key field that selects several values.
+    2. Choice: the keys are the combinations of one value of each key field, in the order of the key fields. No manifest
+       entry has two key fields that select several values.
+
 
 Other notes:
 
@@ -344,7 +363,8 @@ Usability verdict: fine as a conformance oracle in a test suite, not for product
 
 1. **The gap between prose and spec.**
    1. The theorem is `Api.Check(entries, doc) == Failures(entries, doc)`. For `has-cardinality`, it
-      is `Api.CheckCardinality(entries, doc) == CardFailures(entries, doc)`.
+      is `Api.CheckCardinality(entries, doc) == CardFailures(entries, doc)`. For `is-unique`, it is
+      `Api.CheckIsUnique(entries, doc) == UniqFailures(entries, doc)`.
    2. That `Failures` means what CNS-006, 007, 008 and 017 say rests on one reading of the prose (section 4), the
       corpus (5.1), the TS cross-check (5.3) and one spec lemma.
    3. The TS code and the spec were written by readers of the same prose, and they agree on every ambiguity TS decides,
@@ -361,7 +381,8 @@ Usability verdict: fine as a conformance oracle in a test suite, not for product
 3. **The parser** (`Parser.dfy`, 228 lines at the pilot, 238 with `BuildCardEntry`).
    1. No postcondition relates a string to its AST. Dafny checked only termination and index safety.
    2. It is compiled to both languages from one source. It parses all 494 queries of the
-      `allowed-values` entries and the 18 queries of the 7 `has-cardinality` entries.
+      `allowed-values` entries, the 18 queries of the 7 `has-cardinality` entries, and the 151 queries of
+      the 47 `is-unique` entries and their key fields.
    3. A parser bug would make the theorem about the wrong query. Corpus agreement is evidence for it, not proof.
 4. **The adapters** (33 lines JS, 39 lines Python) and the host JSON parsers. Number lexemes are lost, JS reorders
    integer-like keys (order only), and duplicate keys keep the last member.
@@ -370,8 +391,7 @@ Usability verdict: fine as a conformance oracle in a test suite, not for product
    memory.
 6. **The verifier and harness.** Dafny 4.11.0 with Z3 4.12.1, and the harness logic itself (id restriction, multiset
    comparison).
-7. **Left out by choice:** the other five kinds (`is-unique`, `index`, `index-has-key`, `matches`
-   and `expect`), element mode, I-Regexp, YAML inputs, and `reportable` as an input.
+7. **Left out by choice:** the other four kinds (`index`, `index-has-key`, `matches` and `expect`), element mode, I-Regexp, YAML inputs, and `reportable` as an input.
 
 ## 8. Go/no-go for the other kinds
 
@@ -629,7 +649,202 @@ section 2.
    times for `Api.Check`, `Api.CheckCardinality` and both calls, phases, memory, a comparison with a
    git ref, and a baseline. They replace one-off figures such as the table above.
 
+## 11. The `is-unique` kind
+
+The change `add-is-unique-to-verified-checker` adds the kind. `Data.dfy` did not change, and no
+method that existed changed. A lemma that `PathLess` needs is in `Spec.dfy`, because `Impl.dfy`
+uses it and `SpecProps.dfy` must not reach the shipped evaluator (11.1, item 6).
+
+### 11.1 Design
+
+1. **Own entry type and own entry point,** as decision 1 of section 10 states.
+   1. `Spec.KeyField(target, prefix)` and `Spec.UniqEntry(id, docContext, target, keyFields)` are the
+      values. `KeyField` is a separate type because the `index` and `index-has-key` entries hold the
+      same key fields.
+   2. `Spec.UniqFailures(entries, doc)` defines the failures. `Api.CheckIsUnique` returns them, and
+      its `ensures` line says `out == Spec.UniqFailures(entries, doc)`. `Parser.BuildKeyField` and
+      `Parser.BuildUniqEntry` build the values.
+   3. `Spec.UniqAsEntry` and `Spec.KeyFieldAsEntry` are compiled functions that give the queries of
+      an entry, and of a key field, to the code that finds the context nodes and the target nodes.
+      The key field runs on an array that holds only the target node, as `TargetsOf` does for a
+      context node.
+2. **The key is a list of optional strings,** `Spec.Key = seq<Option<string>>`.
+   1. The values of a key field are the values of its nodes, or `[None]` when it selects none. A node
+      that is not a string, or a string without the prefix, gives `None`.
+   2. The keys of a node are the combinations of one value of each key field. A key whose values are
+      all `None` is no key.
+   3. Rejected: a key as one string, as `scripts/constraints-manifest.ts` builds it with
+      `JSON.stringify`. It needs an encoding and a proof that the encoding is one-to-one.
+3. **A node fails when one of its keys is a key of an earlier node** (`Spec.UniqFails`).
+   1. The failing nodes of the context nodes are joined in order, and `Dedup` removes the repeats
+      across context nodes, so a target node of two context nodes gives at most one failure.
+   2. `PathLess` is the order of [CNS-026]. A `char` is a code point (`--unicode-char=true`), so the
+      order of names is the order of code points. An index step comes before a name step. The
+      steps of two locations of one document never differ in kind, so no failure depends on this.
+4. **The checker keeps the least location of each key.** `Impl.CheckIsUnique` calls
+   `BuildQIndexI`, `ContextNodesI` and `TargetsOfI`, and for each context node it makes two passes.
+   1. The first pass keeps, in an `HTable`, the least location of each key (`LeastLocationsI`).
+   2. The second pass lets a node fail when, for one of its keys, the table holds another location
+      (`NodeFailsI`). The proof (`UniqFailsIff`) uses the fact that `PathLess` is a strict total
+      order. The time for one context node grows with its number of target nodes and keys.
+   3. Rejected: compare each pair of target nodes. It is the simplest proof, and its time grows with
+      the square of the number of target nodes. The metadata of a large document can hold many props.
+5. **`SpecProps.dfy` proves the scenarios that the corpus cannot test.** No `is-unique` entry of the
+   manifest has a prefix or a key field that selects several values.
+   1. `UniqAtMostOneFailurePerLocation` ([CNS-017]).
+   2. `KeyFieldThatSelectsNothing` ([CNS-012.01]) and `KeyFieldWithAPrefix` ([CNS-012.02]).
+   3. `ThreeNodesWithTheSameKey` ([CNS-013.01]).
+   4. `TwoIndexSegments`, `TwoNames`, `TwoNamesOutsideTheBasicMultilingualPlane` and
+      `ALocationThatIsAPrefix` ([CNS-026.01] to [CNS-026.04]).
+6. **The order lemmas are in `Spec.dfy`.** `NameLessTrans`, `PathLessTrans`, `PathLessTotal` and the
+   lemmas next to them prove that `PathLess` is a strict total order. `Impl.dfy` needs them. An
+   `include` of `SpecProps.dfy` in `Impl.dfy` made `evaluator:write` translate `SpecProps` into a
+   Go package and a Python module of the shipped evaluator, so the lemmas moved to `Spec.dfy`. A
+   lemma is not compiled, so `Spec.dfy` gains no code.
+
+### 11.2 Choices that the specification makes and the prose does not
+
+Items 13 to 15 of section 4 list them. In short:
+
+1. A key field value that is not a string counts as null.
+2. A node with several keys fails when one of its keys is a key of an earlier node.
+3. Several key fields that select several values give the combinations of one value of each, in the
+   order of the key fields.
+
+No entry of release 1.2.3 reaches them. A contract operation applies constraints only to a document
+that conforms to the schema, and each key field of each `is-unique`, `index` and `index-has-key`
+entry is a JSON string.
+
+### 11.3 Size
+
+The lines are those of `formal/count-lines.py` (`count_plain`): blank lines and comment-only lines
+are dropped. Each number is the count of the file now minus the count of the file at the commit
+before the change.
+
+| File | Lines added |
+|---|---|
+| `Spec.dfy` | 178 |
+| `SpecProps.dfy` | 134 |
+| `Impl.dfy` | 401 |
+| `Parser.dfy` | 16 |
+| `Api.dfy` | 5 |
+| `Data.dfy` | 0 |
+| Total | 734 |
+
+1. **Against the estimate of section 8:** the estimate was "the three key kinds about +300 to +400
+   Dafny lines", not measured. The `is-unique` kind alone takes 734 lines, which is 334 lines (84
+   percent) above the top of that range. The `index` and `index-has-key` kinds are still to come.
+2. **Where the lines are:** 312 lines are the specification and its properties (`Spec.dfy` and
+   `SpecProps.dfy`, of which 87 lines are the proof that `PathLess` is a strict total order),
+   and 422 lines are the checker, the parser and the entry point. Of the 401 lines of `Impl.dfy`,
+   165 are proof by the classes of `count-lines.py` (`LeastHeld` and its lemmas, the invariants and the asserts).
+3. **What `count-lines.py` prints,** before and after:
+
+| Class | Before | After |
+|---|---|---|
+| Spec, ghost functions and predicates | 122 | 185 |
+| Spec, datatypes | 27 | 30 |
+| `Impl.dfy`, code | 634 | 823 |
+| `Impl.dfy`, contracts | 79 | 101 |
+| `Impl.dfy`, proof | 364 | 529 |
+| `SpecProps.dfy` | 107 | 241 |
+| `Parser.dfy` | 238 | 254 |
+| `Api.dfy` | 18 | 23 |
+
+### 11.4 Proof effort and verification time
+
+1. **Proofs:** three groups of new items needed work.
+   1. `LeastHeld`, the invariant of the first pass, has three quantifiers over the keys of the nodes.
+      `LeastHeldStep` and `UniqFailsIff` timed out at 30 s. `KeysAt` and `LeastHeld` are
+      `{:opaque}`, and small lemmas (`LeastHeldBefore`, `LeastHeldHolder`, `LeastHeldNoKeys`) read
+      one part of the invariant each. The proofs then closed in a few seconds.
+   2. `UniqContextFailingI` with both passes in one method timed out. The passes are now the methods
+      `LeastLocationsI` and `NodeFailsI`, and the work of one node is `AddNodeKeysI`.
+   3. `ThreeNodesWithTheSameKey` and `FirstNodeDoesNotFail` (`SpecProps.dfy`) timed out until the
+      case of the first node was split into its own lemma with an explicit case analysis.
+   The new methods carry `{:isolate_assertions}`, as the existing methods do. The grep of section 3,
+   item 1 finds no `assume`, `{:axiom}`, `{:verify false}` or `{:extern`.
+2. **Verification time:** `dafny verify --verify-included-files Api.dfy`, Z3 4.14.1, one machine.
+   The per-item figures come from `--log-format csv`.
+
+| | Before | After |
+|---|---|---|
+| Items verified (`Api.dfy`) | 1997 | 2925 |
+| Items verified (`SpecProps.dfy`) | 10 | 28 |
+| Wall time of `build.sh` (both verify commands) | 46.2 s | 58.9 s |
+| Solver resource count of the 1997 existing items | 512,129,127 | 512,129,127 |
+| Summed time of the 1997 existing items | 202.9 s | 202.0 s |
+
+3. **Existing methods:** their solver resource count is the same before and after, and their summed
+   time is within the variation between runs. They did not grow.
+4. **New methods:** the 928 new items add 114 s of summed time and about 12.7 s of wall time.
+   `CheckIsUnique` takes 24 s of summed time, `AddNodeKeysI` 17 s and `UniqContextFailingI` 15 s,
+   in many small checks. The slowest single new item takes 0.4 s.
+
+### 11.5 Checks against the corpus
+
+1. **Harnesses:** `harness/run.js` and `harness/run.py` build the 47 `is-unique` entries of the
+   manifest with their key fields, call `CheckIsUnique` after `CheckCardinality`, and compare the
+   failures of the three kinds with `expected-constraints`. A prefix that the manifest omits is
+   `Option.None`.
+2. **Runs:** 288 runs (20 valid, 239 failing, 6 other valid documents and 23 directed cases). Both
+   harnesses report no disagreement. Both report `uniqueExercised` 46 of 47, which are the 46
+   reportable entries, and `uncoveredReportable` 0.
+3. **Directed cases:** the file has 6 new cases. Three responsible roles of one step with the same
+   `role-id` give two failures, at the second and the third role. Two steps that each hold one role
+   with the same `role-id` give no failure. Two `role-id` values that differ only in case give no
+   failure. Two metadata props with the same `name` and `value`, and no `ns`, `class` or `group`,
+   give one failure, and two props that differ only in `ns` give none. Two document identifiers
+   with the same `identifier`, one with a `scheme` and one without, give no failure. Each document
+   conforms to the schema, and the expected failures follow from [CNS-013] and the key fields of its
+   entry.
+4. **Location:** `formal:self-test` has a check of [STO-070.05]. A stub moves the failure of an
+   `is-unique` entry from the second node of a list to the first. The harness then exits with 1 and
+   names the case.
+5. **The shipped evaluator:** the test programs of `scripts/evaluator-corpus/` build the same entries
+   and call the three functions in JavaScript, Python and Go. `npm run evaluator:corpus:check` gives
+   the expected failures for 263 inputs in the three languages. `evaluator:corpus:self-test` has a
+   check of [STO-074.05].
+6. **The cross-check of section 5.3** (`harness/xcheck-ts.ts`) still runs the `allowed-values`
+   entries only.
+
+### 11.6 Time of the shipped evaluators on the large document
+
+1. **Document:** the catalog of `scripts/evaluator-large-document.ts` (STO-075). The metadata now
+   also holds 3 props for each group. The third prop repeats the `name` and the `value` of the
+   first, so each group plants one failure of the entry `oscal-unique-metadata-property`. The
+   metadata is one context node, and its number of target nodes grows with the size. The self-test
+   `evaluator:document:self-test` shows that the planted failures equal the failures of the
+   TypeScript manifest evaluator.
+2. **Time:** the test programs time `Api.Check`, `Api.CheckCardinality` and `Api.CheckIsUnique`
+   together. Each call walks the document once. The figures come from one run of
+   `npm run evaluator:large:check` on the machine of this change (Apple silicon). The limit of
+   STO-075 is 60 s. The ratio is the time at 10 MB divided by the time at 5 MB. Task 4.3 of the
+   change `add-is-unique-to-verified-checker` required a ratio of at most 2.5, once. STO-075 and
+   `evaluator:large:check` do not check the ratio.
+
+| Language | 5 MB | 10 MB | Ratio |
+|---|---|---|---|
+| JavaScript | 9.7 s | 19.5 s | 2.00 |
+| Python | 11.1 s | 22.4 s | 2.02 |
+| Go | 1.4 s | 2.8 s | 2.00 |
+
+3. **Result:** each language gives the planted failures, stays below 60 s, and stays below the ratio
+   of 2.5. Section 10.5 gives 8.0 s, 10.0 s and 1.2 s at 5 MB for `Api.Check` and
+   `Api.CheckCardinality` alone, on the document without the new props. The third call and the new
+   props add about 1.7 s in JavaScript, 1.1 s in Python and 0.2 s in Go at 5 MB.
+
 [CNS-008]: ../openspec/specs/constraint-validation/spec.md#requirement-cns-008-an-allowed-values-entry-checks-the-value-against-its-applicable-set
 [CNS-011]: ../openspec/specs/constraint-validation/spec.md#requirement-cns-011-a-has-cardinality-entry-counts-the-target-nodes-of-each-context-node
 [CNS-017]: ../openspec/specs/constraint-validation/spec.md#requirement-cns-017-a-document-meets-the-manifest-when-no-entry-fails-for-it
 [STO-070.04]: ../openspec/specs/contract-store/spec.md#requirement-sto-070-the-contract-store-checks-the-dafny-files-and-the-checker-on-the-corpus
+[CNS-012]: ../openspec/specs/constraint-validation/spec.md#requirement-cns-012-a-key-is-the-list-of-the-values-of-the-key-fields
+[CNS-012.01]: ../openspec/specs/constraint-validation/spec.md#scenario-cns-01201-a-key-field-that-selects-nothing
+[CNS-012.02]: ../openspec/specs/constraint-validation/spec.md#scenario-cns-01202-a-key-field-with-a-prefix
+[CNS-013]: ../openspec/specs/constraint-validation/spec.md#requirement-cns-013-an-is-unique-entry-fails-for-target-nodes-with-the-same-key
+[CNS-013.01]: ../openspec/specs/constraint-validation/spec.md#scenario-cns-01301-three-nodes-with-the-same-key
+[CNS-026]: ../openspec/specs/constraint-validation/spec.md#requirement-cns-026-locations-are-in-a-fixed-order
+[CNS-026.01]: ../openspec/specs/constraint-validation/spec.md#scenario-cns-02601-two-index-segments
+[CNS-026.04]: ../openspec/specs/constraint-validation/spec.md#scenario-cns-02604-a-location-that-is-a-prefix
+[STO-070.05]: ../openspec/specs/contract-store/spec.md#requirement-sto-070-the-contract-store-checks-the-dafny-files-and-the-checker-on-the-corpus
+[STO-074.05]: ../openspec/specs/contract-store/spec.md#requirement-sto-074-each-shipped-evaluator-gives-the-expected-failures-of-the-corpus

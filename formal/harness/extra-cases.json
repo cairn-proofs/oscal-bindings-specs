@@ -363,7 +363,7 @@
             "title": "t",
             "parts": [
               {
-                "name": "😀名前"
+                "name": "\ud83d\ude00\u540d\u524d"
               }
             ]
           }
@@ -699,5 +699,268 @@
         "location": "$['assessment-plan']['metadata']['locations'][5]"
       }
     ]
+  },
+  {
+    "id": "uniq-three-roles-one-step",
+    "note": "CNS-013.01: three responsible roles of one step with the same role-id give two failures, at the second and the third role",
+    "document": {
+      "assessment-plan": {
+        "uuid": "00000000-0000-4000-8000-000000000001",
+        "metadata": {
+          "title": "t",
+          "last-modified": "2020-01-01T00:00:00Z",
+          "version": "1",
+          "oscal-version": "1.2.3"
+        },
+        "import-ssp": {
+          "href": "https://example.com/x"
+        },
+        "reviewed-controls": {
+          "control-selections": [
+            {
+              "include-all": {}
+            }
+          ]
+        },
+        "local-definitions": {
+          "activities": [
+            {
+              "uuid": "00000000-0000-4000-8000-000000000006",
+              "description": "x",
+              "steps": [
+                {
+                  "uuid": "00000000-0000-4000-8000-000000000100",
+                  "description": "x",
+                  "responsible-roles": [
+                    {
+                      "role-id": "r"
+                    },
+                    {
+                      "role-id": "r"
+                    },
+                    {
+                      "role-id": "r"
+                    }
+                  ]
+                }
+              ],
+              "props": [
+                {
+                  "name": "method",
+                  "value": "INTERVIEW"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "expected": [
+      {
+        "id": "oscal-unique-step-responsible-role",
+        "location": "$['assessment-plan']['local-definitions']['activities'][0]['steps'][0]['responsible-roles'][1]"
+      },
+      {
+        "id": "oscal-unique-step-responsible-role",
+        "location": "$['assessment-plan']['local-definitions']['activities'][0]['steps'][0]['responsible-roles'][2]"
+      }
+    ]
+  },
+  {
+    "id": "uniq-roles-in-two-steps",
+    "note": "CNS-013: the target nodes of one context node are compared, so two steps that each hold one role with the same role-id give no failure",
+    "document": {
+      "assessment-plan": {
+        "uuid": "00000000-0000-4000-8000-000000000001",
+        "metadata": {
+          "title": "t",
+          "last-modified": "2020-01-01T00:00:00Z",
+          "version": "1",
+          "oscal-version": "1.2.3"
+        },
+        "import-ssp": {
+          "href": "https://example.com/x"
+        },
+        "reviewed-controls": {
+          "control-selections": [
+            {
+              "include-all": {}
+            }
+          ]
+        },
+        "local-definitions": {
+          "activities": [
+            {
+              "uuid": "00000000-0000-4000-8000-000000000006",
+              "description": "x",
+              "steps": [
+                {
+                  "uuid": "00000000-0000-4000-8000-000000000100",
+                  "description": "x",
+                  "responsible-roles": [
+                    {
+                      "role-id": "r"
+                    }
+                  ]
+                },
+                {
+                  "uuid": "00000000-0000-4000-8000-000000000101",
+                  "description": "x",
+                  "responsible-roles": [
+                    {
+                      "role-id": "r"
+                    }
+                  ]
+                }
+              ],
+              "props": [
+                {
+                  "name": "method",
+                  "value": "INTERVIEW"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "expected": []
+  },
+  {
+    "id": "uniq-roles-differ-in-case",
+    "note": "CNS-012: keys compare character for character, so role-id values that differ only in case give no failure",
+    "document": {
+      "assessment-plan": {
+        "uuid": "00000000-0000-4000-8000-000000000001",
+        "metadata": {
+          "title": "t",
+          "last-modified": "2020-01-01T00:00:00Z",
+          "version": "1",
+          "oscal-version": "1.2.3"
+        },
+        "import-ssp": {
+          "href": "https://example.com/x"
+        },
+        "reviewed-controls": {
+          "control-selections": [
+            {
+              "include-all": {}
+            }
+          ]
+        },
+        "local-definitions": {
+          "activities": [
+            {
+              "uuid": "00000000-0000-4000-8000-000000000006",
+              "description": "x",
+              "steps": [
+                {
+                  "uuid": "00000000-0000-4000-8000-000000000100",
+                  "description": "x",
+                  "responsible-roles": [
+                    {
+                      "role-id": "role"
+                    },
+                    {
+                      "role-id": "Role"
+                    }
+                  ]
+                }
+              ],
+              "props": [
+                {
+                  "name": "method",
+                  "value": "INTERVIEW"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "expected": []
+  },
+  {
+    "id": "uniq-props-same-name-and-value",
+    "note": "CNS-012, CNS-013: a key field that selects nothing is null, so two metadata props with the same name and value and no ns, class or group have the same key and give one failure",
+    "document": {
+      "catalog": {
+        "uuid": "11111111-1111-4111-8111-111111111111",
+        "metadata": {
+          "title": "t",
+          "last-modified": "2020-01-01T00:00:00Z",
+          "version": "1",
+          "oscal-version": "1.2.3",
+          "props": [
+            {
+              "name": "resolution-tool",
+              "value": "v"
+            },
+            {
+              "name": "resolution-tool",
+              "value": "v"
+            }
+          ]
+        }
+      }
+    },
+    "expected": [
+      {
+        "id": "oscal-unique-metadata-property",
+        "location": "$['catalog']['metadata']['props'][1]"
+      }
+    ]
+  },
+  {
+    "id": "uniq-props-differ-in-ns",
+    "note": "CNS-012: a null value differs from a string, so two props that differ only in ns give no failure",
+    "document": {
+      "catalog": {
+        "uuid": "11111111-1111-4111-8111-111111111111",
+        "metadata": {
+          "title": "t",
+          "last-modified": "2020-01-01T00:00:00Z",
+          "version": "1",
+          "oscal-version": "1.2.3",
+          "props": [
+            {
+              "name": "resolution-tool",
+              "value": "v"
+            },
+            {
+              "name": "resolution-tool",
+              "value": "v",
+              "ns": "http://example.com/ns"
+            }
+          ]
+        }
+      }
+    },
+    "expected": []
+  },
+  {
+    "id": "uniq-doc-ids-scheme-and-none",
+    "note": "CNS-012: two document identifiers with the same identifier, one with a scheme and one without, have different keys and give no failure",
+    "document": {
+      "catalog": {
+        "uuid": "11111111-1111-4111-8111-111111111111",
+        "metadata": {
+          "title": "t",
+          "last-modified": "2020-01-01T00:00:00Z",
+          "version": "1",
+          "oscal-version": "1.2.3",
+          "document-ids": [
+            {
+              "identifier": "x"
+            },
+            {
+              "scheme": "http://www.doi.org/",
+              "identifier": "x"
+            }
+          ]
+        }
+      }
+    },
+    "expected": []
   }
 ]

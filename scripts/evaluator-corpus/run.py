@@ -4,7 +4,8 @@ Usage: python3 -I run.py LIB MANIFEST WORK
   MANIFEST  manifest/<release>/constraints.json
   WORK      a JSON list of { id, input }, where input is the path of a JSON document
 For each work item it prints one JSON line, { id, failures: [{ id, location }], ms }. The failures are those of
-`Api.Check` and `Api.CheckCardinality`, in one list. ms is the time of both calls together, in milliseconds.
+`Api.Check`, `Api.CheckCardinality` and `Api.CheckIsUnique`, in one list. ms is the time of the three calls
+together, in milliseconds.
 The location is an RFC 9535 Normalized Path. A failure of an entry without an identifier has the identifier "<null-id>"."""
 import importlib, json, os, sys, time
 
@@ -72,28 +73,41 @@ def bound(n):
     return Spec.Option_None() if n is None else Spec.Option_Some(n)
 
 
+def prefix(p):
+    # The prefix of a key field is an Option<string>. The manifest omits a prefix that does not apply.
+    return Spec.Option_None() if p is None else Spec.Option_Some(S(p))
+def key_field(e, kf):
+    r = Parser.default__.BuildKeyField(seq_of(S(q) for q in kf["target"]), prefix(kf.get("prefix")))
+    if not r.is_Ok:
+        raise RuntimeError(f"entry {e['id']}: {from_str(r.msg)}")
+    return r.value
 entries = []
 card_entries = []
+uniq_entries = []
 for e in load(manifest_file)["entries"]:
-    if e["kind"] not in ("allowed-values", "has-cardinality"):
+    if e["kind"] not in ("allowed-values", "has-cardinality", "is-unique"):
         continue
     opt = Spec.Option_None() if e["id"] is None else Spec.Option_Some(S(e["id"]))
     context = seq_of(S(q) for q in e["context"]["document"])
     target = seq_of(S(q) for q in e["target"])
     if e["kind"] == "allowed-values":
         r = Parser.default__.BuildEntry(opt, context, target, seq_of(S(v) for v in e["values"]), e["allow-other"])
-    else:
+    elif e["kind"] == "has-cardinality":
         r = Parser.default__.BuildCardEntry(opt, context, target, bound(e.get("min-occurs")), bound(e.get("max-occurs")))
+    else:
+        r = Parser.default__.BuildUniqEntry(opt, context, target, seq_of(key_field(e, kf) for kf in e["key-fields"]))
     if not r.is_Ok:
         raise RuntimeError(f"entry {e['id']}: {from_str(r.msg)}")
-    (entries if e["kind"] == "allowed-values" else card_entries).append(r.value)
+    {"allowed-values": entries, "has-cardinality": card_entries, "is-unique": uniq_entries}[e["kind"]].append(r.value)
 entry_seq = seq_of(entries)
 card_seq = seq_of(card_entries)
+uniq_seq = seq_of(uniq_entries)
 
 for w in load(work_file):
     doc = to_json(load(w["input"]))
     start = time.perf_counter()
-    fails = list(Api.default__.Check(entry_seq, doc)) + list(Api.default__.CheckCardinality(card_seq, doc))
+    fails = (list(Api.default__.Check(entry_seq, doc)) + list(Api.default__.CheckCardinality(card_seq, doc))
+             + list(Api.default__.CheckIsUnique(uniq_seq, doc)))
     ms = (time.perf_counter() - start) * 1000
     failures = [{"id": from_str(f.id_.v) if f.id_.is_Some else "<null-id>", "location": normalized_path(f.location)} for f in fails]
     print(json.dumps({"id": w["id"], "failures": failures, "ms": ms}))

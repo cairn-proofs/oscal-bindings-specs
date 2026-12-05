@@ -1,20 +1,23 @@
 // Benchmark program of the JavaScript evaluator. It is store tooling and is not in the archive.
 // scripts/bench-evaluator.ts starts a few processes of this program for each document. A process loads its input once.
 // Usage: node --expose-gc run.cjs LIB MANIFEST DOC --mode MODE [--entry ENTRY] [--samples N] [--repeats N]
-//          [--phases require|optional|off] [--entries E,E] [--expected FILE] [--inputs FILE] [--out DIR] [--name NAME] [--top N]
+//          [--phases require|optional|off] [--unique on|off] [--entries E,E] [--expected FILE] [--inputs FILE] [--out DIR]
+//          [--name NAME] [--top N]
 //   LIB       the index.js of a copy of evaluator/javascript/
 //   MANIFEST  manifest/<release>/constraints.json
 //   DOC       the path of a JSON document ("-" in mode corpus)
 //   MODE      time | memory | corpus | profile-cpu | profile-alloc
-//   --entries   the entry points that mode time samples. Default: check,cardinality,both
-//   --expected  JSON { check: [...], cardinality: [...] }: the expected failures of DOC as "id TAB location", sorted
-//   --inputs    JSON [{ id, input, expected: { check, cardinality } }]: the documents of mode corpus
+//   --unique    `off` leaves out the is-unique entries and Api.CheckIsUnique, for an evaluator that lacks them. Default: on
+//   --entries   the entry points that mode time samples. Default: check,cardinality,unique,all (check,cardinality with --unique off)
+//   --expected  JSON { check: [...], cardinality: [...], unique: [...] }: the expected failures of DOC as "id TAB location", sorted
+//   --inputs    JSON [{ id, input, expected: { check, cardinality, unique } }]: the documents of mode corpus
 // The JSON parsing, the manifest parsing, the entry construction and the conversion of the documents to Dafny values
-// happen before any timed region. Each mode but `memory` first runs Api.Check and Api.CheckCardinality once on each
-// document and compares the failures with the expected ones. A wrong result prints { error: "wrong-result", details }
-// and exits with 4, and no time is printed. The timed region holds the calls of `Api.Check` and `Api.CheckCardinality`
-// (modes time and corpus), or each internal step (phases of mode time). Mode corpus times the loop that runs both calls on
-// each document, `--repeats` times, and gives the time of the loop and of each document for each repeat.
+// happen before any timed region. Each mode but `memory` first runs Api.Check, Api.CheckCardinality and Api.CheckIsUnique
+// once on each document and compares the failures with the expected ones. A wrong result prints { error: "wrong-result",
+// details } and exits with 4, and no time is printed. The timed region holds the calls of `Api.Check`,
+// `Api.CheckCardinality` and `Api.CheckIsUnique` (modes time and corpus), or each internal step (phases of mode time).
+// Mode corpus times the loop that runs all three calls on each document, `--repeats` times, and gives the time of the loop
+// and of each document for each repeat.
 // When an internal step that the phases need is missing, mode `time` with `--phases require` prints
 // { error: "missing-step", step } and exits with 3. With `--phases optional` it skips the phases and says which step.
 // It prints one JSON line.
@@ -30,11 +33,12 @@ const flag = (name, dflt) => {
   return i >= 0 ? argv[i + 1] : dflt;
 };
 const mode = flag("mode");
-const entry = flag("entry", "both");
+const entry = flag("entry", "all");
 const samplesN = Number(flag("samples", "3"));
 const repeatsN = Number(flag("repeats", "5"));
 const phasesMode = flag("phases", "require");
-const timedEntries = flag("entries", "check,cardinality,both").split(",");
+const useUnique = flag("unique", "on") !== "off";
+const timedEntries = flag("entries", useUnique ? "check,cardinality,unique,all" : "check,cardinality").split(",");
 const expectedFile = flag("expected");
 const inputsFile = flag("inputs");
 const outDir = flag("out");
@@ -42,7 +46,7 @@ const outName = flag("name", "profile");
 const top = Number(flag("top", "10"));
 const { _dafny, Spec, Impl, Parser, Api } = require(path.resolve(lib));
 
-const ENTRIES = ["check", "cardinality", "both"];
+const ENTRIES = ["check", "cardinality", "unique", "all"];
 const S = (str) => _dafny.Seq.UnicodeFromString(str);
 // Push one by one: spreading a large array into `Seq.of(...)` overflows the stack for a large document.
 const seqOf = (arr) => {
@@ -82,33 +86,48 @@ const pairsOf = (list) => {
 
 // A bound of a has-cardinality entry is an Option<nat>. The manifest omits a bound that does not apply.
 const bound = (n) => (n === undefined ? Spec.Option.create_None() : Spec.Option.create_Some(_dafny.ZERO.plus(n)));
+// The prefix of a key field is an Option<string>. The manifest omits a prefix that does not apply.
+const prefix = (p) => (p === undefined ? Spec.Option.create_None() : Spec.Option.create_Some(S(p)));
+const keyField = (e, kf) => {
+  const r = Parser.__default.BuildKeyField(seqOf(kf.target.map(S)), prefix(kf.prefix));
+  if (!r.is_Ok) throw new Error(`entry ${e.id}: ${fromStr(r.dtor_msg)}`);
+  return r.dtor_value;
+};
 
 const entries = [];
 const cardEntries = [];
+const uniqEntries = [];
 for (const e of JSON.parse(fs.readFileSync(manifestFile, "utf8")).entries) {
-  if (e.kind !== "allowed-values" && e.kind !== "has-cardinality") continue;
+  if (e.kind !== "allowed-values" && e.kind !== "has-cardinality" && !(useUnique && e.kind === "is-unique")) continue;
   const id = e.id === null ? Spec.Option.create_None() : Spec.Option.create_Some(S(e.id));
   const context = seqOf(e.context.document.map(S));
   const target = seqOf(e.target.map(S));
   const r = e.kind === "allowed-values"
     ? Parser.__default.BuildEntry(id, context, target, seqOf(e.values.map(S)), e["allow-other"])
-    : Parser.__default.BuildCardEntry(id, context, target, bound(e["min-occurs"]), bound(e["max-occurs"]));
+    : e.kind === "has-cardinality"
+      ? Parser.__default.BuildCardEntry(id, context, target, bound(e["min-occurs"]), bound(e["max-occurs"]))
+      : Parser.__default.BuildUniqEntry(id, context, target, seqOf(e["key-fields"].map((kf) => keyField(e, kf))));
   if (!r.is_Ok) throw new Error(`entry ${e.id}: ${fromStr(r.dtor_msg)}`);
-  (e.kind === "allowed-values" ? entries : cardEntries).push(r.dtor_value);
+  (e.kind === "allowed-values" ? entries : e.kind === "has-cardinality" ? cardEntries : uniqEntries).push(r.dtor_value);
 }
 const entrySeq = seqOf(entries);
 const cardSeq = seqOf(cardEntries);
+const uniqSeq = seqOf(uniqEntries);
 
 const now = () => process.hrtime.bigint();
 const msSince = (start) => Number(process.hrtime.bigint() - start) / 1e6;
 const print = (o) => console.log(JSON.stringify(o));
 const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
 
-/** The calls of one entry point, in the order of the existing check: Api.Check, then Api.CheckCardinality. */
+/**
+ * The calls of one entry point, in the order Api.Check, Api.CheckCardinality, Api.CheckIsUnique. The entry point `all`
+ * runs the three calls, or the first two with `--unique off`.
+ */
 const call = (d, which) => {
   const lists = [];
-  if (which !== "cardinality") lists.push(Api.__default.Check(entrySeq, d));
-  if (which !== "check") lists.push(Api.__default.CheckCardinality(cardSeq, d));
+  if (which === "check" || which === "all") lists.push(Api.__default.Check(entrySeq, d));
+  if (which === "cardinality" || which === "all") lists.push(Api.__default.CheckCardinality(cardSeq, d));
+  if (which === "unique" || (which === "all" && useUnique)) lists.push(Api.__default.CheckIsUnique(uniqSeq, d));
   return lists;
 };
 const count = (lists) => lists.reduce((n, l) => n + l.length, 0);
@@ -126,11 +145,13 @@ function differences(label, got, want) {
   return [`${label}: expected ${want.length} failures, got ${got.length}; missing ${show(missing)}; unexpected ${show(extra)}`];
 }
 
-/** Runs both calls on a converted document. It gives the failure counts, or the lines of the differences. */
+/** Runs all calls on a converted document. It gives the failure counts, or the lines of the differences. */
 function verify(label, d, want) {
-  const [check, cardinality] = call(d, "both");
+  const [check, cardinality, unique] = call(d, "all");
   const lines = [...differences(`${label}: allowed-values`, pairsOf(check), want.check), ...differences(`${label}: has-cardinality`, pairsOf(cardinality), want.cardinality)];
-  return { lines, counts: { check: check.length, cardinality: cardinality.length, both: check.length + cardinality.length } };
+  if (unique !== undefined) lines.push(...differences(`${label}: is-unique`, pairsOf(unique), want.unique));
+  const counts = { check: check.length, cardinality: cardinality.length, unique: unique === undefined ? 0 : unique.length };
+  return { lines, counts: { ...counts, all: counts.check + counts.cardinality + counts.unique } };
 }
 
 function wrongResult(details) {
@@ -157,10 +178,12 @@ const settle = () => {
 
 const STEPS = [["Impl", Impl, "BuildQIndexI"], ["Impl", Impl, "TargetsAllI"], ["Impl", Impl, "BuildTableI"], ["Impl", Impl, "EntryFailuresI"],
   ["Impl", Impl, "CardEntryFailuresI"], ["Spec", Spec, "AsEntry"]];
+// The steps of Api.CheckIsUnique. An evaluator without is-unique lacks them, so `--unique off` does not look for them.
+const UNIQUE_STEPS = [["Api", Api, "CheckIsUnique"], ["Impl", Impl, "UniqEntryFailuresI"], ["Spec", Spec, "UniqAsEntry"]];
 
 /** The first internal step that the evaluator does not define, as `Module.Name`, or null. */
 function missingStep() {
-  for (const [moduleName, module, name] of STEPS) {
+  for (const [moduleName, module, name] of useUnique ? [...STEPS, ...UNIQUE_STEPS] : STEPS) {
     if (typeof module.__default[name] !== "function") return `${moduleName}.${name}`;
   }
   return null;
@@ -184,8 +207,9 @@ class ListBuf {
 
 /**
  * `Api.Check`, step by step: the steps of Impl.CheckAllowedValues. `Api.CheckCardinality`, step by step: the steps of
- * Impl.CheckHasCardinality, which builds its index on the entries mapped by Spec.AsEntry. `lap(name)` is called after
- * each step. It gives the number of failures.
+ * Impl.CheckHasCardinality, which builds its index on the entries mapped by Spec.AsEntry. `Api.CheckIsUnique`, step by
+ * step: the same index build on the entries mapped by Spec.UniqAsEntry, then Impl.UniqEntryFailuresI. `lap(name)` is
+ * called after each step. It gives the number of failures.
  */
 function steps(d, which, lap) {
   if (which === "check") {
@@ -199,6 +223,17 @@ function steps(d, which, lap) {
     for (let i = 0; i < entrySeq.length; i++) Impl.__default.EntryFailuresI(entrySeq, d, tg, app, _dafny.ZERO.plus(i), ob);
     const n = ob.ToSeq().length;
     lap("failures");
+    return n;
+  }
+  if (which === "unique") {
+    const mappedUnique = [];
+    for (let i = 0; i < uniqSeq.length; i++) mappedUnique.push(Spec.__default.UniqAsEntry(uniqSeq[i]));
+    const idx = Impl.__default.BuildQIndexI(seqOf(mappedUnique), d);
+    lap("unique-index");
+    const ob = new ListBuf();
+    for (let i = 0; i < uniqSeq.length; i++) ob.AppendSeq(Impl.__default.UniqEntryFailuresI(uniqSeq[i], d, idx));
+    const n = ob.ToSeq().length;
+    lap("unique-failures");
     return n;
   }
   const asEntries = [];
@@ -239,7 +274,7 @@ function timeMode() {
     print({ error: "missing-step", step: missing });
     process.exit(3);
   }
-  // The first combined run is the verification. Its time is the cold time of a fresh process.
+  // The first run of all calls is the verification. Its time is the cold time of a fresh process.
   settle();
   const coldStart = now();
   const verified = verify("document", d, want);
@@ -257,7 +292,10 @@ function timeMode() {
   }
   const reply = { mode, counts: verified.counts, coldRunMs, samples };
   if (phasesMode !== "off") {
-    if (missing === null) reply.phases = { check: phasesOf(d, "check", verified.counts.check), cardinality: phasesOf(d, "cardinality", verified.counts.cardinality) };
+    if (missing === null) {
+      reply.phases = { check: phasesOf(d, "check", verified.counts.check), cardinality: phasesOf(d, "cardinality", verified.counts.cardinality) };
+      if (useUnique) reply.phases.unique = phasesOf(d, "unique", verified.counts.unique);
+    }
     else reply.phasesSkipped = missing;
   }
   print(reply);
@@ -275,7 +313,7 @@ function corpusMode() {
   const inputs = readJson(inputsFile);
   const docs = inputs.map((i) => toJson(readJson(i.input)));
   const lines = [];
-  const counts = { check: 0, cardinality: 0, both: 0 };
+  const counts = { check: 0, cardinality: 0, unique: 0, all: 0 };
   docs.forEach((d, i) => {
     const v = verify(inputs[i].id, d, inputs[i].expected);
     lines.push(...v.lines);
@@ -283,7 +321,7 @@ function corpusMode() {
   });
   if (lines.length > 0) wrongResult(lines);
   settle();
-  // The loop runs both calls on each document. totals holds one time for each repeat, perDocument[document] one per repeat.
+  // The loop runs all calls on each document. totals holds one time for each repeat, perDocument[document] one per repeat.
   const totals = [];
   const perDocument = docs.map(() => []);
   for (let r = 0; r < repeatsN; r++) {
@@ -291,11 +329,11 @@ function corpusMode() {
     const start = now();
     for (let i = 0; i < docs.length; i++) {
       const t = now();
-      found += count(call(docs[i], "both"));
+      found += count(call(docs[i], "all"));
       perDocument[i].push(msSince(t));
     }
     totals.push(msSince(start));
-    if (found !== counts.both) unstable("corpus", found, counts.both);
+    if (found !== counts.all) unstable("corpus", found, counts.all);
   }
   print({ mode, documents: docs.length, counts, totals, perDocument });
 }
@@ -367,23 +405,23 @@ function profileMode() {
     post("Profiler.setSamplingInterval", { interval: 200 });
     post("Profiler.start");
     const start = now();
-    const lists = call(d, "both");
+    const lists = call(d, "all");
     const ms = msSince(start);
     const { profile } = post("Profiler.stop");
     const file = path.join(outDir, `${outName}.cpuprofile`);
     fs.writeFileSync(file, JSON.stringify(profile));
-    print({ mode, entry: "both", ms, failureCount: count(lists), files: [file], top: cpuTop(profile) });
+    print({ mode, entry: "all", ms, failureCount: count(lists), files: [file], top: cpuTop(profile) });
   } else {
     const before = heapStats();
     post("HeapProfiler.startSampling", { samplingInterval: 8192, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true });
     const start = now();
-    const lists = call(d, "both");
+    const lists = call(d, "all");
     const ms = msSince(start);
     const { profile } = post("HeapProfiler.stopSampling");
     const after = heapStats();
     const file = path.join(outDir, `${outName}.heapprofile`);
     fs.writeFileSync(file, JSON.stringify(profile));
-    print({ mode, entry: "both", ms, failureCount: count(lists), files: [file], before, after, peakRssBytes: peakRss(), top: heapTop(profile) });
+    print({ mode, entry: "all", ms, failureCount: count(lists), files: [file], before, after, peakRssBytes: peakRss(), top: heapTop(profile) });
   }
 }
 

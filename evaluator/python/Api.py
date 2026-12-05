@@ -34,6 +34,14 @@ class default__:
         return out
 
     @staticmethod
+    def CheckIsUnique(entries, doc):
+        out: _dafny.Seq = _dafny.Seq({})
+        out0_: _dafny.Seq
+        out0_ = Impl.default__.CheckIsUnique(entries, doc)
+        out = out0_
+        return out
+
+    @staticmethod
     def Main(noArgsParameter__):
         pass
         pass

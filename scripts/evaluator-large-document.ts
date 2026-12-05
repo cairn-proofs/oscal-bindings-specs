@@ -9,16 +9,20 @@
  *
  * The document repeats one group of the shape of corpus/<release>/documents/valid/catalog.json: a group with props, and
  * controls with props, parts and nested controls, three levels deep. A repeated group changes only its identifiers, so
- * the output is the same for the same size. The planted failures are of two kinds:
+ * the output is the same for the same size. The planted failures are of three kinds:
  *
  * 1. Props and parts with a name that the manifest does not list. Each planted node fails the `allowed-values` entries
  *    that apply to it.
  * 2. Locations of the metadata that have none of `title`, `address`, `email-addresses` and `telephone-numbers`. Each
  *    planted location fails the `has-cardinality` entry LOCATION_ENTRY. The other locations have a title.
  *
+ * 3. Props of the metadata that repeat the `name` and the `value` of an earlier prop of the metadata. Each planted prop
+ *    fails the `is-unique` entry PROP_ENTRY. The names are listed by the manifest, so no planted prop fails an
+ *    `allowed-values` entry.
+ *
  * The list names the identifier of each entry and the RFC 9535 Normalized Path of the node. The metadata holds
- * LOCATIONS_PER_GROUP locations for each group, so that the number of context nodes of the `has-cardinality` entry
- * grows with the size of the document.
+ * LOCATIONS_PER_GROUP locations and PROPS_PER_GROUP props for each group, so that the number of context nodes of the
+ * `has-cardinality` entry and the number of target nodes of the `is-unique` entry grow with the size of the document.
  */
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -47,6 +51,10 @@ const PROSE =
 /** The `has-cardinality` entry that each planted location fails. */
 export const LOCATION_ENTRY = "oscal-metadata-location-title-address-email-address-telephone-cardinality";
 
+/** The `is-unique` entry that each planted prop of the metadata fails. */
+export const PROP_ENTRY = "oscal-unique-metadata-property";
+/** The number of props that the metadata gets for each group: two props with one key each, and a repeat of the first. */
+const PROPS_PER_GROUP = 3;
 /** The number of locations that the metadata gets for each group. Every fifth location is planted. */
 const LOCATIONS_PER_GROUP = 3;
 const PLANTED_LOCATION_REMAINDER = 3;
@@ -125,12 +133,23 @@ function location(n: number, failures: PlantedFailure[]): unknown {
 }
 
 /**
+ * The props of the metadata for the group `g`. The third prop repeats the name and the value of the first prop, and
+ * so fails PROP_ENTRY. The name `resolution-tool` is listed for the props of the metadata of a catalog.
+ */
+function metadataProps(g: number, failures: PlantedFailure[]): unknown[] {
+  const first = { name: "resolution-tool", value: `tool-${g}-a` };
+  const second = { name: "resolution-tool", value: `tool-${g}-b` };
+  failures.push({ id: PROP_ENTRY, location: `$['catalog']['metadata']['props'][${g * PROPS_PER_GROUP + 2}]` });
+  return [first, second, { ...first }];
+}
+/**
  * The document with `groups` groups, and its planted failures. The failures follow the order of the document: the
- * locations of the metadata, then the groups in their order.
+ * locations of the metadata, then its props, then the groups in their order.
  */
 export function build(groups: number): { document: unknown; failures: PlantedFailure[] } {
   const failures: PlantedFailure[] = [];
   const locations = Array.from({ length: groups * LOCATIONS_PER_GROUP }, (_, n) => location(n, failures));
+  const props = Array.from({ length: groups }, (_, g) => metadataProps(g, failures)).flat();
   const list = Array.from({ length: groups }, (_, g) => {
     // Failures of one group come in the order of the group, group prop first, then controls. Keep that order.
     const own: PlantedFailure[] = [];
@@ -148,6 +167,7 @@ export function build(groups: number): { document: unknown; failures: PlantedFai
           version: "1.0.0",
           "oscal-version": "1.2.3",
           locations,
+          props,
         },
         groups: list,
       },
@@ -213,6 +233,12 @@ function selfTest(): number {
     String(locationFailures),
   );
 
+  const propFailures = small.failures.filter((f) => f.id === PROP_ENTRY).length;
+  check(
+    "the document plants an is-unique failure, and the props grow with its size",
+    propFailures > 0 && largeDocument(1_000_000).failures.filter((f) => f.id === PROP_ENTRY).length > propFailures,
+    String(propFailures),
+  );
   // The manifest evaluator in TypeScript reports exactly the planted failures.
   for (const bytes of [60_000, 300_000]) {
     const doc = largeDocument(bytes);
