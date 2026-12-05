@@ -29,6 +29,8 @@
     "evaluator:corpus:self-test": "tsx scripts/check-evaluator-corpus.ts --self-test",
     "evaluator:large:check": "tsx scripts/check-evaluator-large.ts",
     "evaluator:large:self-test": "tsx scripts/check-evaluator-large.ts --self-test",
+    "evaluator:bench": "tsx scripts/bench-evaluator.ts",
+    "evaluator:bench:self-test": "tsx scripts/bench-evaluator.ts --self-test",
     "formal:check": "tsx scripts/formal-check.ts",
     "formal:self-test": "tsx scripts/formal-check.ts --self-test",
     "reference:self-test": "tsx scripts/constraint-reference.ts --self-test",

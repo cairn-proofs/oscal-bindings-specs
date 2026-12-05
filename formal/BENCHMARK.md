@@ -1,0 +1,312 @@
+# Benchmark of the generated evaluators
+
+This document belongs to issue #187. It describes `scripts/bench-evaluator.ts`, which measures the
+runtime of the generated JavaScript, Python and Go copies of `evaluator/` (`Api.Check` and
+`Api.CheckCardinality`). Dafny proof time and verification time are out of scope.
+
+The benchmark is store tooling. It is not part of `npm run check`, it does not run Dafny, it has no
+time limit and it gates nothing. A benchmark reports measurements. It never fails because a
+measurement is slow. It fails only when an evaluator gives a wrong result or a program does not run.
+The files are in `scripts/` and in `scripts/evaluator-bench/`, so they are not in the release
+archive. This document and the baseline are in `formal/`, so they are not in the archive either.
+
+## 1. Commands
+
+| Command | Use | Time on the baseline machine |
+|---|---|---|
+| `npm run evaluator:bench` | The quick tier. Run it with each change of the evaluator. | about 70 s |
+| `npm run evaluator:bench -- --against origin/main` | The quick tier on a git ref and on the working tree, with the ratios. | about 3.5 minutes |
+| `npm run evaluator:bench -- --tier full` | The full tier: documents of 5 MB and 10 MB. For a release, or on demand. | see section 8 |
+| `npm run evaluator:bench -- --profile` | CPU and allocation profiles. Never a baseline. | about 35 s |
+| `npm run evaluator:bench -- --interference` | The interference test of section 6. | about 1.5 minutes |
+| `npm run evaluator:bench:self-test` | The self-test of the benchmark. | about 6 s |
+
+The quick tier is the default. Each run writes its JSON to `tmp/evaluator-bench/` (`--output FILE`
+changes it). `tmp/` is ignored by git.
+
+Flags:
+
+| Flag | Meaning | Default |
+|---|---|---|
+| `--tier quick\|full` | The tier. | `quick` |
+| `--sizes N,N\|none` | The sizes of the generated documents, in MB. | `1` (quick), `5,10` (full) |
+| `--samples N` | Samples of each entry point for a generated document. | 3 (2 with `--against`) |
+| `--repeats N` | Repeats of the corpus loop. | 3 |
+| `--languages L,L` | `javascript`, `python`, `go`. | all three |
+| `--jobs N` | Languages that run at the same time. | 1 (section 6) |
+| `--corpus all\|none\|PART,PART` | The corpus documents. A part selects the case identifiers that contain it. | `all` |
+| `--no-phases` | Skip the phase timings. | phases on |
+| `--no-memory` | Skip the memory processes. | memory on (off with `--against`) |
+| `--against REF` | Compare the working tree with the evaluator of a git ref. | off |
+| `--rounds N` | Pairs of runs of `--against`. | 2 |
+| `--root DIR` | Read `DIR/javascript`, `DIR/python` and `DIR/go` instead of `evaluator/`. | `evaluator` |
+| `--output FILE` | The JSON file. | `tmp/evaluator-bench/results.json` |
+
+The tools are the ones of `mise.toml`: Node, Python and Go. `--against` needs `git` and `tar`, and a
+clone that holds REF.
+
+## 2. What is measured
+
+The input is deterministic. The generated document is the catalog of
+`scripts/evaluator-large-document.ts` (STO-075) at the requested size. The corpus documents are the
+inputs of `inputSet()` in `scripts/check-evaluator-corpus.ts`: 263 documents of
+`corpus/1.2.3/`, with the expected failures of the corpus.
+
+For each language and each generated document there is one process, which loads the document and the
+manifest once and converts them to Dafny values once. Then it:
+
+1. **Verifies.** It runs `Api.Check` and `Api.CheckCardinality` once and compares the failures with
+   the expected ones, as pairs of identifier and location. A difference stops the benchmark of that
+   language and document. The output names the language, the document and the difference, and
+   reports no time for it. The time of this first combined run is kept in the JSON as `coldRunMs`.
+   It is the time that a fresh process needs for its first call.
+2. **Times three entry points**, `--samples` times each, in turn: `Api.Check` (allowed-values),
+   `Api.CheckCardinality` (has-cardinality), and both calls together as a run of its own, not as the
+   sum of the two others. A timed call that gives another number of failures than the verified run
+   stops the benchmark.
+3. **Times the phases once**, after the samples. A phase is a generated internal step that the
+   program calls directly: for `Api.Check` the index build (`BuildQIndexI`), the target evaluation
+   (`TargetsAllI`), the table build (`BuildTableI`) and the failures of the entries
+   (`EntryFailuresI`); for `Api.CheckCardinality` the index build (`BuildQIndexI` on the entries that
+   `AsEntry` maps) and the failures (`CardEntryFailuresI`). The sum of the phases is close to the
+   median of the entry point and not equal to it. A missing or renamed step stops the language with
+   an error that names it, for example `python: the internal step Impl.BuildTableI is missing`.
+   (`--against` is the one exception: section 5.)
+
+One more fresh process for each language, document and entry point reports the memory (section 3.2).
+
+The corpus documents run in one process for each language. It verifies every document, then times a
+loop that runs both calls on each document, `--repeats` times. The row of the table is the time of
+the loop. The JSON holds the time of each document: the median over the repeats.
+
+### 2.1 The timed region
+
+The time holds the calls of `Api.Check` and/or `Api.CheckCardinality` on a document that is already
+converted to Dafny values, with the manifest entries already built. These are outside it: reading and
+parsing the JSON document, parsing the manifest, building the entries, converting the document to
+Dafny values, comparing the failures with the expected ones, and starting the process. The output and
+the JSON state this boundary (`timedRegion`).
+
+### 2.2 Memory
+
+The memory process loads the document, collects garbage, records the resident memory, calls the
+entry point once, and records the peak. The table gives the peak, the memory before the call and the
+growth (peak minus before).
+
+The peak RSS is the high-water mark of the whole process (`getrusage` `maxrss`; the program converts
+macOS bytes and Linux kilobytes). It includes the parsing and the conversion, which come before the
+timed call. When the call did not raise the mark, the peak is from before the call, and the table
+shows the growth with a leading `<=`: an upper bound.
+
+## 3. Reading the output
+
+The table has one row for each language, input and entry point. The columns are the median, the
+minimum and the maximum of the samples, then every sample in the order of the runs, then the memory.
+The summary statistic is the median.
+
+1. A `*` after the first sample marks a first sample that differs from the median of the other
+   samples by more than 20% (`FIRST_SAMPLE_GAP`). It needs at least 3 samples. The first combined run
+   is the verification, so the warm-up is already done, and a flag points at a noisy run or a real
+   slow start. The ratio is in the JSON (`firstSample`).
+2. The corpus row has the entry point "combined" and the input `corpus (263 documents, whole loop)`.
+   Its samples are the repeats of the loop.
+3. The phase table gives each phase in ms, the sum, and the median of the entry point.
+4. The header names the commit (and whether a tracked file differs from it), the versions of Node,
+   Python and Go, the host (operating system, CPU model, the number of cores, and the performance
+   and efficiency cores on macOS), the concurrency, and the load average at the start and at the end
+   of the run. A load average that is high or that changes during the run says that the run is noisy.
+
+The JSON (`schema` 2, `kind` `benchmark`) holds the same data: the tier, the options, the
+environment, the concurrency (`jobs`, `loadAverageStart`, `loadAverageEnd`, `seconds`), the inputs
+with their size in bytes, and for each result the language, the input, the entry point, all samples,
+the median, the minimum, the maximum, the first-sample ratio, the memory, the phases and, for the
+corpus, `perDocumentMedianMs`. It also holds the problems.
+
+## 4. Concurrency
+
+`--jobs N` runs at most N languages at the same time. The work of one language is always serial: a
+timed call never runs beside another timed call of the same language. `--jobs 1` is the fully serial
+mode. The default is decided by the interference test (section 6).
+
+## 5. Comparison with a git ref
+
+`npm run evaluator:bench -- --against REF` extracts `evaluator/` of REF with `git archive` into a
+scratch directory, and runs the quick tier on the evaluator of REF and on the evaluator of the
+working tree. The order, for each language, is reference, current, reference, current (`--rounds`
+pairs). It prints the ratio current / reference for each language, entry point and phase.
+
+1. The ratio is the median of all samples of the current tree over the median of all samples of the
+   reference, over all rounds. Below 1.0, the current tree is faster.
+2. The spread of a side is (max - min) / median of the medians of its rounds. A ratio is marked `!`
+   when a spread is above 10% (`SPREAD_THRESHOLD`) or unknown (one round). Then the noise of the run
+   is as large as a difference that the ratio could show. The footer of the output counts the marked
+   ratios. The threshold is a choice, not a law; the noise floor of section 7 is the measured basis.
+3. The comparison runs without the memory processes, with 2 samples of each entry point in each
+   round, so that the samples of 2 rounds make 4 samples of a side, and finishes in under 4 minutes.
+4. If the evaluator of REF lacks an internal step that the phases use, the phase comparison of that
+   language is skipped with a note, and the totals are still compared. The current tree must have
+   every step.
+5. It gates nothing. It exits with 0 unless a result is wrong or a program does not run. Absolute
+   times are not compared across machines. Compare only the ratio of one run.
+
+`.github/workflows/evaluator-bench.yml` runs `--against origin/main` when a person starts it
+(`workflow_dispatch`), and keeps the JSON as an artifact. It is not part of `build.yml`.
+
+## 6. Interference test and the default of `--jobs`
+
+The question is whether languages can run at the same time without a change of the result. The test
+(`npm run evaluator:bench -- --interference --samples 5 --rounds 3`) times the JavaScript combined
+call on the 1 MB document alone, and then while the Python and Go programs time the same document in
+a loop at the same time. It alternates alone and concurrent 3 times, with 5 samples each. The
+background programs start 8 seconds before JavaScript, so that their timed calls overlap. The rule
+was: when the concurrent median is within 3% of the solo median, `--jobs 3` is the default.
+Otherwise `--jobs 1` is.
+
+Result on the baseline machine (JavaScript combined call, ms; the machine ran other work with a load
+average of 4 to 6 during the test):
+
+| Round | Alone | With Python and Go |
+|---|---|---|
+| 1 | 1729 / 1734 / 1741 / 1745 / 1726 | 1769 / 1778 / 1772 / 1776 / 1841 |
+| 2 | 1737 / 1743 / 1743 / 1741 / 1744 | 1878 / 1879 / 1833 / 1878 / 1874 |
+| 3 | 1740 / 1744 / 1724 / 1750 / 1745 | 1820 / 1866 / 1865 / 1800 / 1826 |
+
+The median alone is 1741 ms. The median with the others is 1833 ms, 5.3% more. That is outside 3%,
+so the default is **`--jobs 1`**. Concurrent runs are still available with `--jobs 3`: the quick
+tier then takes about as long as the slowest language, and a number from such a run carries the
+extra 5% or more, so it is not comparable with a serial number. In `--against` the two sides run
+under the same concurrency, so a ratio is less affected, but a serial run is the reference.
+
+## 7. Measured values on the baseline machine
+
+Baseline machine: Apple M4 Max (12 performance and 4 efficiency cores), 64 GB, macOS (Darwin
+25.6.0), Node v26.13.0, Python 3.14.8, Go 1.27.4. Other sessions ran on it during every measurement;
+the load average was 4 to 6 (about 10 at one point), as the output of each run records.
+
+### 7.1 Quick tier
+
+Median of 3 samples (ms) of one `npm run evaluator:bench` on the generated document of 1.01 MB.
+The whole run took 67 s.
+
+| Language | allowed-values | has-cardinality | combined | Corpus loop (263 documents) |
+|---|---|---|---|---|
+| JavaScript | 1567 | 172 | 1755 | 2729 |
+| Python | 1989 | 113 | 2072 | 2640 |
+| Go | 236 | 16 | 252 | 469 |
+
+The samples of one entry point agree within a few percent in this run. Peak RSS: JavaScript 185 to
+198 MB, Python 193 to 199 MB, Go 52 to 75 MB (memory before the call: 171, 193 and 34 MB).
+
+The first estimates of the plan were 1.5 s, 2 s and 0.3 s for the combined call. The measured
+values fit them.
+
+Phases (median, ms):
+
+| Language | Index | Targets | Table | Failures | Cardinality index | Cardinality failures |
+|---|---|---|---|---|---|---|
+| JavaScript | 182 | 1018 | 190 | 178 | 167 | 5.1 |
+| Python | 111 | 1684 | 94 | 95 | 99 | 12.8 |
+| Go | 15.5 | 173 | 21 | 24 | 13.9 | 1.1 |
+
+The target evaluation (`TargetsAllI`) takes 65% (JavaScript), 85% (Python) and 73% (Go) of `Api.Check`.
+
+### 7.2 Noise floor
+
+`npm run evaluator:bench -- --against HEAD` compares an evaluator with itself, so every ratio
+should be 1.0 and the distance from 1.0 is the noise of the method on that machine. One run on the
+baseline machine, with `--root` on a copy of the evaluator of HEAD so that another session's
+generation of `evaluator/` could not change the current side (196 s, 2 rounds, 2 samples; load
+average 5.5 to 5.9, from other work):
+
+| What | Ratios (current / reference) |
+|---|---|
+| Totals of the 12 total rows (entry points and the corpus loop, 3 languages) | 0.964 to 1.020. JavaScript 0.964 to 0.990, Python 1.000 to 1.020, Go 1.008 to 1.011. |
+| Phases of 10 ms or more | 0.936 to 1.075 |
+| Phases of about 1 to 5 ms (`card-failures`) | 0.911 to 0.981 |
+
+Two of the 30 ratios were marked `!` (a spread above 10%): the Go `failures` phase (24 ms) and the Go
+`card-failures` phase (1 ms). JavaScript was 0.6% to 6% faster in the second position of each pair in
+every row, so a position effect of a few percent exists even when the programs are equal.
+
+Read this as: a difference of the total of an entry point below about 4%, or of a phase of 10 ms or
+more below about 8%, cannot be told from noise on this machine at this load. The threshold of 10%
+for the spread marks single measurements. A change that has to be shown below these bounds needs
+more rounds (`--rounds 4`), more samples (`--samples 5`) and a quiet machine.
+
+## 8. Baseline of the full tier
+
+`formal/benchmark-baseline.json` is the JSON of one full tier run. It is documentation of one machine.
+It is not a limit, and no check reads it. Do not compare its absolute times with a run on another
+machine; compare ratios of a `--against` run.
+
+Command:
+
+```sh
+npm run evaluator:bench -- --tier full --root <copy of the evaluator of HEAD> --output formal/benchmark-baseline.json
+```
+
+The run used a copy of the committed evaluator (`git archive HEAD evaluator`) through `--root`,
+because another session was regenerating `evaluator/` in the working tree at the time. The JSON
+therefore says `dirty: true` (tracked files other than the evaluator differed from the commit). A
+baseline for a release should come from a clean checkout, without `--root`.
+
+| Item | Value |
+|---|---|
+| Date | 2026-12-05 (16:47 to 16:58 UTC) |
+| Commit | `6512a1a4612c0fb19649bdcbc94ed04bbee40261`, dirty flag `true` (see above) |
+| Run time | 677 s (11.3 minutes), `--jobs 1`, 3 samples, 3 corpus repeats |
+| Load average (1, 5, 15 min) | at the start 2.82, 4.12, 4.86; at the end 3.98, 3.54, 4.20 (other sessions were running) |
+| Host | Darwin 25.6.0 arm64 (macOS), Apple M4 Max, 16 cores (12 performance, 4 efficiency), 64 GB memory |
+| Toolchain | node v26.13.0, Python 3.14.8, go1.27.4 darwin/arm64 |
+
+Medians of 3 samples at 10 MB (10.14 MB), in ms. Peak RSS is from a separate fresh process for each entry point.
+
+| Language | allowed-values (`Api.Check`) | has-cardinality (`Api.CheckCardinality`) | combined | Peak RSS of the combined call |
+|---|---|---|---|---|
+| JavaScript | 16170 | 1769 | 18025 | 790.5 MB |
+| Python | 20329 | 1121 | 21460 | 1664.7 MB |
+| Go | 2452 | 147.8 | 2570 | 580.6 MB |
+
+Medians at 5 MB (5.06 MB), in ms:
+
+| Language | allowed-values | has-cardinality | combined | Peak RSS of the combined call |
+|---|---|---|---|---|
+| JavaScript | 7555 | 831.8 | 8306 | 460.1 MB |
+| Python | 10166 | 568.0 | 10723 | 848.1 MB |
+| Go | 1204 | 73.1 | 1274 | 299.8 MB |
+
+Corpus loop (263 documents, both calls on each, median of 3 repeats): JavaScript 2710 ms, Python 2610 ms, Go 438.7 ms.
+
+Phases at 10 MB (ms, once): the target evaluation dominates the allowed-values call in JavaScript
+(10612 of 16375) and in Python (17189 of 20359). In Go it is 1748 of 2407. The cardinality index
+build is almost the whole has-cardinality call in all three languages.
+
+The Python `has-cardinality` row at 5 MB is marked `*`: its samples are 568.0, 1013 and 559.8 ms, so the second
+sample was slow and the median of the other two (786 ms) differs from the first by more than 20%. The median (568.0 ms) is
+unaffected; the JSON holds all samples.
+
+## 9. Profile mode
+
+`npm run evaluator:bench -- --profile` writes a CPU profile and an allocation profile of both calls
+for each language, on the largest generated document of the selected sizes (1 MB by default, 10 MB
+with `--tier full`). It prints the top rows by self time and by allocated bytes for each language
+(`--top N`, default 10), and writes the raw files under `tmp/evaluator-bench/profiles/` (`--profile-dir`).
+
+| Language | CPU | Allocations |
+|---|---|---|
+| JavaScript | V8 profiler of the inspector: `.cpuprofile`, for Chrome DevTools | sampling heap profile: `.heapprofile`, and V8 heap statistics |
+| Python | `cProfile`: `.prof`, for `pstats` | `tracemalloc` after each step and the live memory after the table build: `.tracemalloc.json` |
+| Go | `runtime/pprof`: `.cpu.pprof`, for `go tool pprof` | the allocs profile, with a base profile that the summary subtracts, and `runtime.MemStats` totals |
+
+A profile run is slower than a benchmark run, and it never feeds a comparison or a baseline. Each
+profile process verifies the result first, so a wrong result writes no profile.
+
+## 10. Rules for a change of the benchmark
+
+1. The programs in `scripts/evaluator-bench/` call the generated internal steps by name. A change of
+   the generated code that renames a step fails the benchmark with the name of the step. Change the
+   list `STEPS` in `scripts/bench-evaluator.ts` and the three programs together.
+2. A rule change needs a case in `npm run evaluator:bench:self-test`. The self-test is not part of
+   `npm run check`.
+3. The committed `formal/benchmark-baseline.json` is documentation of one machine. Do not compare
+   its absolute times with a run on another machine.

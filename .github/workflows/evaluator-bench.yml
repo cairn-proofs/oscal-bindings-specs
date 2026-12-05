@@ -1,0 +1,38 @@
+name: Evaluator benchmark
+# Manual only: it runs when a person starts it, and no push, pull request or schedule starts it. It is not a check and it
+# gates nothing. It compares the evaluator of the selected branch with the evaluator of origin/main: the quick tier of
+# scripts/bench-evaluator.ts runs on both in the order reference, current, reference, current for each language, and the
+# ratios and the JSON go to the log and to an artifact. A wrong result or a program that does not run fails the job. A slow
+# or noisy result never does. The ratios are valid for this runner only; read formal/BENCHMARK.md before you compare them.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    # One quick tier run takes about 1 minute on a fast machine. The comparison runs four timed rounds and takes about 3.5 minutes there. A runner may be 3 times slower.
+    timeout-minutes: 30
+    steps:
+      # Full history: `--against origin/main` extracts evaluator/ of that ref with `git archive`.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # Node, Python and Go from mise.toml, installed from mise.lock. The same pins as the evaluator checks of build.yml.
+      - name: Install toolchain (mise)
+        uses: jdx/mise-action@9b200bcecbfd6303e69a4a261b2e09e3757440a7  # v5.2.0
+        with:
+          version: 2026.9.15
+      - name: Install dependencies
+        run: npm ci
+      - name: Compare the quick tier with origin/main
+        run: npm run evaluator:bench -- --against origin/main --output tmp/evaluator-bench/against.json
+      # Also after a failed run: the JSON holds the problems.
+      - name: Keep the result
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: evaluator-bench
+          path: tmp/evaluator-bench/against.json
+          if-no-files-found: warn

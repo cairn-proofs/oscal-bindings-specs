@@ -625,6 +625,9 @@ section 2.
 3. **Result:** each language gives the planted failures, stays below 60 s, and in this run stays
    below the ratio of 2.5. The figures of section 9.3 time `Api.Check` alone on another document, so they do
    not compare with this table.
+4. **Benchmark suite (#187):** `BENCHMARK.md` describes the repeatable measurements: separate
+   times for `Api.Check`, `Api.CheckCardinality` and both calls, phases, memory, a comparison with a
+   git ref, and a baseline. They replace one-off figures such as the table above.
 
 [CNS-008]: ../openspec/specs/constraint-validation/spec.md#requirement-cns-008-an-allowed-values-entry-checks-the-value-against-its-applicable-set
 [CNS-011]: ../openspec/specs/constraint-validation/spec.md#requirement-cns-011-a-has-cardinality-entry-counts-the-target-nodes-of-each-context-node
