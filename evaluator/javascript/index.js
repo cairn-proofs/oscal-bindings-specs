@@ -2674,7 +2674,7 @@ let Impl = (function() {
       out = _out1;
       return out;
     }
-    static DescSelInto(s, p, j, out) {
+    static ApplySelInto(s, p, j, out) {
       if ((s).is_SelName) {
         if ((j).is_JObj) {
           let _0_v;
@@ -2692,29 +2692,33 @@ let Impl = (function() {
         _1_r = _out1;
         (out).AppendSeq(_1_r);
       }
+      return;
+    }
+    static DescSelInto(s, p, j, out) {
+      Impl.__default.ApplySelInto(s, p, j, out);
       if ((j).is_JArr) {
-        let _2_xs;
-        _2_xs = (j).dtor_items;
+        let _0_xs;
+        _0_xs = (j).dtor_items;
+        let _1_i;
+        _1_i = _dafny.ZERO;
+        while ((_1_i).isLessThan(new BigNumber((_0_xs).length))) {
+          if ((((_0_xs)[_1_i]).is_JArr) || (((_0_xs)[_1_i]).is_JObj)) {
+            Impl.__default.DescSelInto(s, _dafny.Seq.Concat(p, _dafny.Seq.of(Spec.Seg.create_SIdx(_1_i))), (_0_xs)[_1_i], out);
+          } else {
+          }
+          _1_i = (_1_i).plus(_dafny.ONE);
+        }
+      } else if ((j).is_JObj) {
+        let _2_ms;
+        _2_ms = (j).dtor_members;
         let _3_i;
         _3_i = _dafny.ZERO;
-        while ((_3_i).isLessThan(new BigNumber((_2_xs).length))) {
-          if ((((_2_xs)[_3_i]).is_JArr) || (((_2_xs)[_3_i]).is_JObj)) {
-            Impl.__default.DescSelInto(s, _dafny.Seq.Concat(p, _dafny.Seq.of(Spec.Seg.create_SIdx(_3_i))), (_2_xs)[_3_i], out);
+        while ((_3_i).isLessThan(new BigNumber((_2_ms).length))) {
+          if (((((_2_ms)[_3_i]).dtor_value).is_JArr) || ((((_2_ms)[_3_i]).dtor_value).is_JObj)) {
+            Impl.__default.DescSelInto(s, _dafny.Seq.Concat(p, _dafny.Seq.of(Spec.Seg.create_SKey(((_2_ms)[_3_i]).dtor_key))), ((_2_ms)[_3_i]).dtor_value, out);
           } else {
           }
           _3_i = (_3_i).plus(_dafny.ONE);
-        }
-      } else if ((j).is_JObj) {
-        let _4_ms;
-        _4_ms = (j).dtor_members;
-        let _5_i;
-        _5_i = _dafny.ZERO;
-        while ((_5_i).isLessThan(new BigNumber((_4_ms).length))) {
-          if (((((_4_ms)[_5_i]).dtor_value).is_JArr) || ((((_4_ms)[_5_i]).dtor_value).is_JObj)) {
-            Impl.__default.DescSelInto(s, _dafny.Seq.Concat(p, _dafny.Seq.of(Spec.Seg.create_SKey(((_4_ms)[_5_i]).dtor_key))), ((_4_ms)[_5_i]).dtor_value, out);
-          } else {
-          }
-          _5_i = (_5_i).plus(_dafny.ONE);
         }
       }
       return;
@@ -2818,7 +2822,9 @@ let Impl = (function() {
           }
           _2_sw = ((2) * ((_5_m).toNumber())) + (1);
         }
-        h = _dafny.EuclideanModuloNumber(((h) * (1000003)) + (_2_sw), 1000000007);
+        let _6_next;
+        _6_next = _dafny.EuclideanModuloNumber(((h) * (1000003)) + (_2_sw), 1000000007);
+        h = _6_next;
         _0_i = (_0_i).plus(_dafny.ONE);
       }
       return h;

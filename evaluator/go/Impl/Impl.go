@@ -383,7 +383,7 @@ func (_static *CompanionStruct_Default___) ApplySelAllI(s m_Spec.Selector, ns _d
 	out = _out1
 	return out
 }
-func (_static *CompanionStruct_Default___) DescSelInto(s m_Spec.Selector, p _dafny.Sequence, j m_Spec.Json, out *m_Data.Buf) {
+func (_static *CompanionStruct_Default___) ApplySelInto(s m_Spec.Selector, p _dafny.Sequence, j m_Spec.Json, out *m_Data.Buf) {
 	if (s).Is_SelName() {
 		if (j).Is_JObj() {
 			var _0_v m_Spec.Option
@@ -405,33 +405,36 @@ func (_static *CompanionStruct_Default___) DescSelInto(s m_Spec.Selector, p _daf
 		_1_r = _out1
 		(out).AppendSeq(_1_r)
 	}
+}
+func (_static *CompanionStruct_Default___) DescSelInto(s m_Spec.Selector, p _dafny.Sequence, j m_Spec.Json, out *m_Data.Buf) {
+	Companion_Default___.ApplySelInto(s, p, j, out)
 	if (j).Is_JArr() {
-		var _2_xs _dafny.Sequence
-		_ = _2_xs
-		_2_xs = (j).Dtor_items()
+		var _0_xs _dafny.Sequence
+		_ = _0_xs
+		_0_xs = (j).Dtor_items()
+		var _1_i _dafny.Int
+		_ = _1_i
+		_1_i = _dafny.Zero
+		for (_1_i).Cmp(_dafny.IntOfUint32((_0_xs).Cardinality())) < 0 {
+			if (((_0_xs).Select((_1_i).Uint32()).(m_Spec.Json)).Is_JArr()) || (((_0_xs).Select((_1_i).Uint32()).(m_Spec.Json)).Is_JObj()) {
+				Companion_Default___.DescSelInto(s, _dafny.Companion_Sequence_.Concatenate(p, _dafny.SeqOf(m_Spec.Companion_Seg_.Create_SIdx_(_1_i))), (_0_xs).Select((_1_i).Uint32()).(m_Spec.Json), out)
+			} else {
+			}
+			_1_i = (_1_i).Plus(_dafny.One)
+		}
+	} else if (j).Is_JObj() {
+		var _2_ms _dafny.Sequence
+		_ = _2_ms
+		_2_ms = (j).Dtor_members()
 		var _3_i _dafny.Int
 		_ = _3_i
 		_3_i = _dafny.Zero
-		for (_3_i).Cmp(_dafny.IntOfUint32((_2_xs).Cardinality())) < 0 {
-			if (((_2_xs).Select((_3_i).Uint32()).(m_Spec.Json)).Is_JArr()) || (((_2_xs).Select((_3_i).Uint32()).(m_Spec.Json)).Is_JObj()) {
-				Companion_Default___.DescSelInto(s, _dafny.Companion_Sequence_.Concatenate(p, _dafny.SeqOf(m_Spec.Companion_Seg_.Create_SIdx_(_3_i))), (_2_xs).Select((_3_i).Uint32()).(m_Spec.Json), out)
+		for (_3_i).Cmp(_dafny.IntOfUint32((_2_ms).Cardinality())) < 0 {
+			if ((((_2_ms).Select((_3_i).Uint32()).(m_Spec.Member)).Dtor_value()).Is_JArr()) || ((((_2_ms).Select((_3_i).Uint32()).(m_Spec.Member)).Dtor_value()).Is_JObj()) {
+				Companion_Default___.DescSelInto(s, _dafny.Companion_Sequence_.Concatenate(p, _dafny.SeqOf(m_Spec.Companion_Seg_.Create_SKey_(((_2_ms).Select((_3_i).Uint32()).(m_Spec.Member)).Dtor_key()))), ((_2_ms).Select((_3_i).Uint32()).(m_Spec.Member)).Dtor_value(), out)
 			} else {
 			}
 			_3_i = (_3_i).Plus(_dafny.One)
-		}
-	} else if (j).Is_JObj() {
-		var _4_ms _dafny.Sequence
-		_ = _4_ms
-		_4_ms = (j).Dtor_members()
-		var _5_i _dafny.Int
-		_ = _5_i
-		_5_i = _dafny.Zero
-		for (_5_i).Cmp(_dafny.IntOfUint32((_4_ms).Cardinality())) < 0 {
-			if ((((_4_ms).Select((_5_i).Uint32()).(m_Spec.Member)).Dtor_value()).Is_JArr()) || ((((_4_ms).Select((_5_i).Uint32()).(m_Spec.Member)).Dtor_value()).Is_JObj()) {
-				Companion_Default___.DescSelInto(s, _dafny.Companion_Sequence_.Concatenate(p, _dafny.SeqOf(m_Spec.Companion_Seg_.Create_SKey_(((_4_ms).Select((_5_i).Uint32()).(m_Spec.Member)).Dtor_key()))), ((_4_ms).Select((_5_i).Uint32()).(m_Spec.Member)).Dtor_value(), out)
-			} else {
-			}
-			_5_i = (_5_i).Plus(_dafny.One)
 		}
 	}
 }
@@ -554,7 +557,10 @@ func (_static *CompanionStruct_Default___) HashPathW(p _dafny.Sequence) uint64 {
 			}
 			_2_sw = ((uint64(2)) * ((_5_m).Uint64())) + (uint64(1))
 		}
-		h = (((h) * (uint64(1000003))) + (_2_sw)) % (uint64(1000000007))
+		var _6_next uint64
+		_ = _6_next
+		_6_next = (((h) * (uint64(1000003))) + (_2_sw)) % (uint64(1000000007))
+		h = _6_next
 		_0_i = (_0_i).Plus(_dafny.One)
 	}
 	return h

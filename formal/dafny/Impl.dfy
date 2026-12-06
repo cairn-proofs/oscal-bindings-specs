@@ -295,6 +295,24 @@ module Impl {
     ApplySelAllOne(s, Node(p, j));
     assert ApplySel(s, Node(p, j)) == [];
   }
+  // The nodes that a selector picks from one node, added to `out`. A name, the common case, is found without the
+  // general selector.
+  method {:isolate_assertions} ApplySelInto(s: Selector, p: Path, j: Json, out: D.Buf<Node>)
+    requires out.Valid()
+    modifies out.Repr
+    ensures out.Valid() && fresh(out.Repr - old(out.Repr)) && out.Seq() == old(out.Seq()) + ApplySel(s, Node(p, j))
+  {
+    if s.SelName? {
+      ApplySelIsPart(s.name, p, j);
+      if j.JObj? {
+        var v := FindKeyI(j.members, s.name);
+        if v.Some? { out.Push(Node(p + [SKey(s.name)], v.v)); }
+      }
+    } else {
+      var r := ApplySelI(s, Node(p, j));
+      out.AppendSeq(r);
+    }
+  }
   // The selector s applied to a node and to every node below it, added to `out`. The spec first builds the list
   // of all these nodes (Visit) and then applies s to each. This method applies s as it walks, and builds no list.
   // Dafny proves that the result is the same.
@@ -306,17 +324,7 @@ module Impl {
   {
     ghost var s0 := out.Seq();
     ghost var r0 := out.Repr;
-    if s.SelName? {
-      // The common case, a name: the node of the member, found without the general selector.
-      ApplySelIsPart(s.name, p, j);
-      if j.JObj? {
-        var v := FindKeyI(j.members, s.name);
-        if v.Some? { out.Push(Node(p + [SKey(s.name)], v.v)); }
-      }
-    } else {
-      var r := ApplySelI(s, Node(p, j));
-      out.AppendSeq(r);
-    }
+    ApplySelInto(s, p, j, out);
     ApplySelAllOne(s, Node(p, j));
     if j.JArr? {
         var xs := j.items;
@@ -441,7 +449,7 @@ module Impl {
     if |p| == 0 then 0 else (HashPath(p[..|p| - 1]) * 1_000_003 + SegHash(p[|p| - 1])) % MOD
   }
 
-  method HashPathW(p: Path) returns (h: Word)
+  method {:isolate_assertions} HashPathW(p: Path) returns (h: Word)
     ensures h as int == HashPath(p) && h < MODW
   {
     h := 0;
@@ -456,15 +464,20 @@ module Impl {
       if g.SIdx? {
         // A number below MOD is its own remainder; the test saves the call of the remainder.
         var m: nat := if g.i < 1_000_000_007 then g.i else g.i % 1_000_000_007;
+        assert m == g.i % MOD;
         sw := 2 * (m as Word);
       } else if |g.k| == 0 {
         sw := 1;
       } else {
         var t: nat := |g.k| + 31 * (g.k[0] as int);
         var m: nat := if t < 1_000_000_007 then t else t % 1_000_000_007;
+        assert m == t % MOD;
         sw := 2 * (m as Word) + 1;
       }
-      h := (h * 1_000_003 + sw) % 1_000_000_007;
+      assert sw as int == SegHash(g) && sw < 2 * MODW;
+      var next: Word := (h * 1_000_003 + sw) % 1_000_000_007;
+      assert next as int == (HashPath(p[..i]) * 1_000_003 + SegHash(p[i])) % MOD;
+      h := next;
       i := i + 1;
     }
     assert p[..i] == p;

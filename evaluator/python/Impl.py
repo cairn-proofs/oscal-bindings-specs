@@ -257,7 +257,7 @@ class default__:
         return out
 
     @staticmethod
-    def DescSelInto(s, p, j, out):
+    def ApplySelInto(s, p, j, out):
         if (s).is_SelName:
             if (j).is_JObj:
                 d_0_v_: Spec.Option
@@ -272,28 +272,32 @@ class default__:
             out1_ = default__.ApplySelI(s, Spec.Node_Node(p, j))
             d_1_r_ = out1_
             (out).AppendSeq(d_1_r_)
+
+    @staticmethod
+    def DescSelInto(s, p, j, out):
+        default__.ApplySelInto(s, p, j, out)
         if (j).is_JArr:
-            d_2_xs_: _dafny.Seq
-            d_2_xs_ = (j).items
+            d_0_xs_: _dafny.Seq
+            d_0_xs_ = (j).items
+            d_1_i_: int
+            d_1_i_ = 0
+            while (d_1_i_) < (len(d_0_xs_)):
+                if (((d_0_xs_)[d_1_i_]).is_JArr) or (((d_0_xs_)[d_1_i_]).is_JObj):
+                    default__.DescSelInto(s, (p) + (_dafny.SeqWithoutIsStrInference([Spec.Seg_SIdx(d_1_i_)])), (d_0_xs_)[d_1_i_], out)
+                elif True:
+                    pass
+                d_1_i_ = (d_1_i_) + (1)
+        elif (j).is_JObj:
+            d_2_ms_: _dafny.Seq
+            d_2_ms_ = (j).members
             d_3_i_: int
             d_3_i_ = 0
-            while (d_3_i_) < (len(d_2_xs_)):
-                if (((d_2_xs_)[d_3_i_]).is_JArr) or (((d_2_xs_)[d_3_i_]).is_JObj):
-                    default__.DescSelInto(s, (p) + (_dafny.SeqWithoutIsStrInference([Spec.Seg_SIdx(d_3_i_)])), (d_2_xs_)[d_3_i_], out)
+            while (d_3_i_) < (len(d_2_ms_)):
+                if ((((d_2_ms_)[d_3_i_]).value).is_JArr) or ((((d_2_ms_)[d_3_i_]).value).is_JObj):
+                    default__.DescSelInto(s, (p) + (_dafny.SeqWithoutIsStrInference([Spec.Seg_SKey(((d_2_ms_)[d_3_i_]).key)])), ((d_2_ms_)[d_3_i_]).value, out)
                 elif True:
                     pass
                 d_3_i_ = (d_3_i_) + (1)
-        elif (j).is_JObj:
-            d_4_ms_: _dafny.Seq
-            d_4_ms_ = (j).members
-            d_5_i_: int
-            d_5_i_ = 0
-            while (d_5_i_) < (len(d_4_ms_)):
-                if ((((d_4_ms_)[d_5_i_]).value).is_JArr) or ((((d_4_ms_)[d_5_i_]).value).is_JObj):
-                    default__.DescSelInto(s, (p) + (_dafny.SeqWithoutIsStrInference([Spec.Seg_SKey(((d_4_ms_)[d_5_i_]).key)])), ((d_4_ms_)[d_5_i_]).value, out)
-                elif True:
-                    pass
-                d_5_i_ = (d_5_i_) + (1)
 
     @staticmethod
     def ApplySegInto(g, n, out):
@@ -386,7 +390,9 @@ class default__:
                 elif True:
                     d_5_m_ = _dafny.euclidian_modulus(d_4_t_, 1000000007)
                 d_2_sw_ = ((2) * (d_5_m_)) + (1)
-            h = _dafny.euclidian_modulus(((h) * (1000003)) + (d_2_sw_), 1000000007)
+            d_6_next_: int
+            d_6_next_ = _dafny.euclidian_modulus(((h) * (1000003)) + (d_2_sw_), 1000000007)
+            h = d_6_next_
             d_0_i_ = (d_0_i_) + (1)
         return h
 
