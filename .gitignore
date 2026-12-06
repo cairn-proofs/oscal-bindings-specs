@@ -7,3 +7,4 @@ tmp/
 private/
 semantic-review/
 __pycache__/
+.mcp.json

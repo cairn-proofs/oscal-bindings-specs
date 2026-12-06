@@ -1,9 +1,9 @@
 # The verified constraint evaluator
 
-The spec artifact holds one evaluator for the `allowed-values`, `has-cardinality` and `is-unique`
-kinds. It is the translation of a Dafny checker. Dafny proves that the checker gives the failures
-that the Dafny specification defines. A binding copies one directory of the archive and calls one
-function for each kind. The binding needs no Dafny.
+The spec artifact holds one evaluator for the `allowed-values`, `has-cardinality`, `is-unique`,
+`index` and `index-has-key` kinds. It is the translation of a Dafny checker. Dafny proves that the
+checker gives the failures that the Dafny specification defines. A binding copies one directory of
+the archive and calls four functions. The binding needs no Dafny.
 
 ## What the evaluator does
 
@@ -13,17 +13,21 @@ checks the entries of these kinds:
 1. `allowed-values`, with the function `Api.Check`.
 2. `has-cardinality`, with the function `Api.CheckCardinality`.
 3. `is-unique`, with the function `Api.CheckIsUnique`.
+4. `index` and `index-has-key`, together, with the function `Api.CheckIndexes`.
 
 It gives the failures of the document for those entries, as the requirements of the
-`constraint-validation` capability define them. A binding calls the three functions on the same
-document and joins the three lists of failures. The kinds do not interact, so the order of the
-calls does not change the failures. The evaluator does not check the other kinds. It does not check
-an element. A binding checks those with its own code.
+`constraint-validation` capability define them. A binding calls the four functions on the same
+document and joins the four lists of failures. An `index-has-key` entry reads the index that the
+`index` entries of its name define, so one function takes the entries of both kinds. The other
+kinds do not interact, so the order of the calls does not change the failures. A binding calls
+`Api.CheckIndexes` for a document only, because the check of an element does not include these
+two kinds (CNS-018). The evaluator does not check the other kinds. It does not check an element. A
+binding checks those with its own code.
 
 ## The API
 
-The functions are `Api.Check`, `Api.CheckCardinality` and `Api.CheckIsUnique`. Their Dafny
-signatures are:
+The functions are `Api.Check`, `Api.CheckCardinality`, `Api.CheckIsUnique` and
+`Api.CheckIndexes`. Their Dafny signatures are:
 
 ```dafny
 method Check(entries: seq<Spec.Entry>, doc: Spec.Json) returns (out: seq<Spec.Failure>)
@@ -33,15 +37,26 @@ method CheckCardinality(entries: seq<Spec.CardEntry>, doc: Spec.Json) returns (o
   ensures out == Spec.CardFailures(entries, doc)
 method CheckIsUnique(entries: seq<Spec.UniqEntry>, doc: Spec.Json) returns (out: seq<Spec.Failure>)
   ensures out == Spec.UniqFailures(entries, doc)
+method CheckIndexes(ixs: seq<Spec.IndexEntry>, hks: seq<Spec.HasKeyEntry>, doc: Spec.Json)
+    returns (out: seq<Spec.Failure>)
+  ensures out == Spec.IndexFailures(ixs, hks, doc)
 ```
 
 Each `ensures` line is a theorem that Dafny proves. For each list of entries and each document,
 `Check` returns exactly the failures of `Spec.Failures`, `CheckCardinality` returns exactly the
-failures of `Spec.CardFailures`, and `CheckIsUnique` returns exactly the failures of
-`Spec.UniqFailures`. A `has-cardinality` entry fails at its context node when the number of its
-target nodes is below `min-occurs` or above `max-occurs`. An `is-unique` entry fails at a target
-node when an earlier target node of the same context node has the same key. The first of the nodes
-with the same key gives no failure, and a node without a key gives none.
+failures of `Spec.CardFailures`, `CheckIsUnique` returns exactly the failures of
+`Spec.UniqFailures`, and `CheckIndexes` returns exactly the failures of `Spec.IndexFailures`. A
+`has-cardinality` entry fails at its context node when the number of its target nodes is below
+`min-occurs` or above `max-occurs`. An `is-unique` entry fails at a target node when an earlier
+target node of the same context node has the same key. The first of the nodes with the same key
+gives no failure, and a node without a key gives none.
+
+An `index` entry adds its target nodes to the index of its name. The index holds each node once,
+and it holds no node without a key. An `index` entry fails at a node when an earlier node of the
+index has the same key, in the order of locations. An `index-has-key` entry fails at a target node
+for each key of the node that the index of its name does not hold. A key that one node gives twice
+gives one failure. An `index-has-key` entry gives no failure when an `index` entry of its name
+states that the index is partial.
 
 The values are Dafny datatypes:
 
@@ -67,13 +82,23 @@ The values are Dafny datatypes:
    query texts are as for `Parser.BuildEntry`. `keyFields` is the list of the values that
    `Parser.BuildKeyField` returned for the `key-fields` of the manifest entry, in order. The call
    returns `Ok(entry)` or `Err(message)`.
-6. `Spec.Failure` has an `id` (a `Spec.Option` of the identifier of the entry) and a `location`.
+6. `Spec.IndexEntry` is the value that
+   `Parser.BuildIndexEntry(id, name, docContext, target, keyFields, partial)` returns. `id`, the two
+   lists of query texts and `keyFields` are as for `Parser.BuildUniqEntry`. `name` is the member
+   `index-name` of the manifest entry. `partial` is the member `partial` of the manifest entry, as a
+   boolean. The call returns `Ok(entry)` or `Err(message)`.
+7. `Spec.HasKeyEntry` is the value that
+   `Parser.BuildHasKeyEntry(id, name, docContext, target, keyFields)` returns. The arguments are as
+   for `Parser.BuildIndexEntry`, without `partial`. The member `partial` of an `index-has-key`
+   entry is not an argument, because the flag of the `index` entries of the name decides. The call
+   returns `Ok(entry)` or `Err(message)`.
+8. `Spec.Failure` has an `id` (a `Spec.Option` of the identifier of the entry) and a `location`.
    The `location` is the list of steps from the root. A step is `SKey(k)` for a member name or
    `SIdx(i)` for an array index.
-7. A Dafny string is a list of Unicode scalar values. The generation uses `--unicode-char=true`.
+9. A Dafny string is a list of Unicode scalar values. The generation uses `--unicode-char=true`.
 
-The binding builds the entries of the three kinds once, from the manifest, and then calls `Check`,
-`CheckCardinality` and `CheckIsUnique` for each document.
+The binding builds the entries of the five kinds once, from the manifest, and then calls `Check`,
+`CheckCardinality`, `CheckIsUnique` and `CheckIndexes` for each document.
 
 ## Layout and path of each language
 
@@ -117,15 +142,15 @@ that this table gives. A copy changes no file.
 
 ## Examples
 
-Each example reads a manifest file and a document file. It builds the entries of the three kinds,
-and it calls `Check`, `CheckCardinality` and `CheckIsUnique`. It prints the identifier and the
-location of each failure.
+Each example reads a manifest file and a document file. It builds the entries of the five kinds,
+and it calls `Check`, `CheckCardinality`, `CheckIsUnique` and `CheckIndexes`. It prints the
+identifier and the location of each failure.
 The location is the list of steps joined with `/`. A binding that reports the RFC 9535 Normalized
 Path of a location writes that conversion itself.
 
 The commands run in the root of a scratch project. `$STORE` is a checkout of the contract store.
 The document `corpus/1.2.3/documents/invalid/nested-control-part-name.json` gives two failures.
-The end of this section gives the output for this document and for three other documents.
+The end of this section gives the output for this document and for four other documents.
 
 ### JavaScript
 
@@ -163,28 +188,34 @@ const keyField = (kf) => {
   if (!r.is_Ok) throw new Error(text(r.dtor_msg));
   return r.dtor_value;
 };
-const entries = [];
-const cardEntries = [];
-const uniqEntries = [];
+const lists = { "allowed-values": [], "has-cardinality": [], "is-unique": [], index: [], "index-has-key": [] };
 for (const e of JSON.parse(fs.readFileSync(manifestFile, "utf8")).entries) {
-  if (!["allowed-values", "has-cardinality", "is-unique"].includes(e.kind)) continue;
+  if (!(e.kind in lists)) continue;
   const id = e.id === null ? Spec.Option.create_None() : Spec.Option.create_Some(str(e.id));
   const context = seq(e.context.document.map(str));
   const target = seq(e.target.map(str));
+  // The name of an `index` entry or an `index-has-key` entry is its `index-name`. Only an `index`
+  // entry gets the member `partial`, because the flag of the index decides.
   const r = e.kind === "allowed-values"
     ? Parser.__default.BuildEntry(id, context, target, seq(e.values.map(str)), e["allow-other"])
     : e.kind === "has-cardinality"
       ? Parser.__default.BuildCardEntry(id, context, target, bound(e["min-occurs"]), bound(e["max-occurs"]))
-      : Parser.__default.BuildUniqEntry(id, context, target, seq(e["key-fields"].map(keyField)));
+      : e.kind === "is-unique"
+        ? Parser.__default.BuildUniqEntry(id, context, target, seq(e["key-fields"].map(keyField)))
+        : e.kind === "index"
+          ? Parser.__default.BuildIndexEntry(id, str(e["index-name"]), context, target,
+              seq(e["key-fields"].map(keyField)), e.partial === true)
+          : Parser.__default.BuildHasKeyEntry(id, str(e["index-name"]), context, target,
+              seq(e["key-fields"].map(keyField)));
   if (!r.is_Ok) throw new Error(text(r.dtor_msg));
-  (e.kind === "allowed-values" ? entries : e.kind === "has-cardinality" ? cardEntries : uniqEntries)
-    .push(r.dtor_value);
+  lists[e.kind].push(r.dtor_value);
 }
 const document = toJson(JSON.parse(fs.readFileSync(documentFile, "utf8")));
 const failures = [
-  ...Api.__default.Check(seq(entries), document),
-  ...Api.__default.CheckCardinality(seq(cardEntries), document),
-  ...Api.__default.CheckIsUnique(seq(uniqEntries), document),
+  ...Api.__default.Check(seq(lists["allowed-values"]), document),
+  ...Api.__default.CheckCardinality(seq(lists["has-cardinality"]), document),
+  ...Api.__default.CheckIsUnique(seq(lists["is-unique"]), document),
+  ...Api.__default.CheckIndexes(seq(lists.index), seq(lists["index-has-key"]), document),
 ];
 for (const f of failures) {
   const id = f.dtor_id.is_Some ? text(f.dtor_id.dtor_v) : "<no id>";
@@ -250,33 +281,41 @@ def key_field(kf):
         raise RuntimeError("".join(r.msg))
     return r.value
 manifest_file, document_file = sys.argv[1:3]
-entries = []
-card_entries = []
-uniq_entries = []
+lists = {"allowed-values": [], "has-cardinality": [], "is-unique": [], "index": [], "index-has-key": []}
 with open(manifest_file, encoding="utf-8") as f:
     manifest = json.load(f)
 for e in manifest["entries"]:
-    if e["kind"] not in ("allowed-values", "has-cardinality", "is-unique"):
+    if e["kind"] not in lists:
         continue
     id_ = Spec.Option_None() if e["id"] is None else Spec.Option_Some(string(e["id"]))
     context = seq(map(string, e["context"]["document"]))
     target = seq(map(string, e["target"]))
+    # The name of an `index` entry or an `index-has-key` entry is its `index-name`. Only an `index`
+    # entry gets the member `partial`, because the flag of the index decides.
     if e["kind"] == "allowed-values":
         r = Parser.default__.BuildEntry(id_, context, target, seq(map(string, e["values"])), e["allow-other"])
     elif e["kind"] == "has-cardinality":
         r = Parser.default__.BuildCardEntry(
             id_, context, target, bound(e.get("min-occurs")), bound(e.get("max-occurs")))
-    else:
+    elif e["kind"] == "is-unique":
         r = Parser.default__.BuildUniqEntry(
             id_, context, target, seq(key_field(kf) for kf in e["key-fields"]))
+    elif e["kind"] == "index":
+        r = Parser.default__.BuildIndexEntry(
+            id_, string(e["index-name"]), context, target,
+            seq(key_field(kf) for kf in e["key-fields"]), e.get("partial") is True)
+    else:
+        r = Parser.default__.BuildHasKeyEntry(
+            id_, string(e["index-name"]), context, target, seq(key_field(kf) for kf in e["key-fields"]))
     if not r.is_Ok:
         raise RuntimeError("".join(r.msg))
-    {"allowed-values": entries, "has-cardinality": card_entries, "is-unique": uniq_entries}[e["kind"]].append(r.value)
+    lists[e["kind"]].append(r.value)
 with open(document_file, encoding="utf-8") as f:
     document = to_json(json.load(f))
-failures = [*Api.default__.Check(seq(entries), document),
-            *Api.default__.CheckCardinality(seq(card_entries), document),
-            *Api.default__.CheckIsUnique(seq(uniq_entries), document)]
+failures = [*Api.default__.Check(seq(lists["allowed-values"]), document),
+            *Api.default__.CheckCardinality(seq(lists["has-cardinality"]), document),
+            *Api.default__.CheckIsUnique(seq(lists["is-unique"]), document),
+            *Api.default__.CheckIndexes(seq(lists["index"]), seq(lists["index-has-key"]), document)]
 for failure in failures:
     steps = ["".join(s.k) if s.is_SKey else str(s.i) for s in failure.location]
     print("".join(failure.id_.v) if failure.id_.is_Some else "<no id>", "/".join(steps))
@@ -399,6 +438,8 @@ func main() {
 			AllowOther bool     `json:"allow-other"`
 			MinOccurs  *int64   `json:"min-occurs"`
 			MaxOccurs  *int64   `json:"max-occurs"`
+			IndexName  string   `json:"index-name"`
+			Partial    bool     `json:"partial"`
 			KeyFields  []struct {
 				Target []string `json:"target"`
 				Prefix *string  `json:"prefix"`
@@ -406,9 +447,11 @@ func main() {
 		} `json:"entries"`
 	}
 	read(os.Args[1], &manifest)
-	var entries, cardEntries, uniqEntries []interface{}
+	var entries, cardEntries, uniqEntries, indexEntries, hasKeyEntries []interface{}
 	for _, e := range manifest.Entries {
-		if e.Kind != "allowed-values" && e.Kind != "has-cardinality" && e.Kind != "is-unique" {
+		switch e.Kind {
+		case "allowed-values", "has-cardinality", "is-unique", "index", "index-has-key":
+		default:
 			continue
 		}
 		id := Spec.Companion_Option_.Create_None_()
@@ -431,8 +474,21 @@ func main() {
 				}
 				keyFields = append(keyFields, k.Dtor_value())
 			}
-			r = Parser.Companion_Default___.BuildUniqEntry(
-				id, strs(e.Context.Document), strs(e.Target), _dafny.SeqOf(keyFields...))
+			// The name of an `index` entry or an `index-has-key` entry is its `index-name`. Only an
+			// `index` entry gets the member `partial`, because the flag of the index decides.
+			switch e.Kind {
+			case "is-unique":
+				r = Parser.Companion_Default___.BuildUniqEntry(
+					id, strs(e.Context.Document), strs(e.Target), _dafny.SeqOf(keyFields...))
+			case "index":
+				r = Parser.Companion_Default___.BuildIndexEntry(
+					id, str(e.IndexName), strs(e.Context.Document), strs(e.Target),
+					_dafny.SeqOf(keyFields...), e.Partial)
+			default:
+				r = Parser.Companion_Default___.BuildHasKeyEntry(
+					id, str(e.IndexName), strs(e.Context.Document), strs(e.Target),
+					_dafny.SeqOf(keyFields...))
+			}
 		}
 		if r.Is_Err() {
 			panic(r.Dtor_msg().VerbatimString(false))
@@ -442,6 +498,10 @@ func main() {
 			entries = append(entries, r.Dtor_value())
 		case "has-cardinality":
 			cardEntries = append(cardEntries, r.Dtor_value())
+		case "index":
+			indexEntries = append(indexEntries, r.Dtor_value())
+		case "index-has-key":
+			hasKeyEntries = append(hasKeyEntries, r.Dtor_value())
 		default:
 			uniqEntries = append(uniqEntries, r.Dtor_value())
 		}
@@ -453,6 +513,7 @@ func main() {
 		Api.Companion_Default___.Check(_dafny.SeqOf(entries...), doc),
 		Api.Companion_Default___.CheckCardinality(_dafny.SeqOf(cardEntries...), doc),
 		Api.Companion_Default___.CheckIsUnique(_dafny.SeqOf(uniqEntries...), doc),
+		Api.Companion_Default___.CheckIndexes(_dafny.SeqOf(indexEntries...), _dafny.SeqOf(hasKeyEntries...), doc),
 	} {
 		for i := uint32(0); i < failures.Cardinality(); i++ {
 			f := failures.Select(i).(Spec.Failure)
@@ -515,12 +576,21 @@ oscal-assessment-objects-cardinality assessment-plan/local-definitions/objective
 ```text
 oscal-unique-metadata-property assessment-plan/metadata/props/1
 ```
+5. `index-parts-in-two-members.json` gives the failures of two `index` entries. A part in the
+   first group and a part in the first control have the same `id`. The member `groups` comes first
+   in the document, and by code point `controls` comes first, so both failures are at the part in
+   the group:
+```text
+oscal-catalog-parts catalog/groups/0/parts/0
+oscal-catalog-groups-controls-parts catalog/groups/0/parts/0
+```
 
 ## What the proof does not cover
 
 Dafny proves that `Api.Check` gives the failures of `Spec.Failures`, that `Api.CheckCardinality`
-gives the failures of `Spec.CardFailures`, and that `Api.CheckIsUnique` gives the failures of
-`Spec.UniqFailures`. The proof does not cover these parts:
+gives the failures of `Spec.CardFailures`, that `Api.CheckIsUnique` gives the failures of
+`Spec.UniqFailures`, and that `Api.CheckIndexes` gives the failures of `Spec.IndexFailures`. The
+proof does not cover these parts:
 
 1. The adapters of the binding. The adapter converts the JSON type of the binding to `Spec.Json`
    and reads the failures back. A host JSON parser can lose a number lexeme, reorder members or
@@ -528,7 +598,11 @@ gives the failures of `Spec.CardFailures`, and that `Api.CheckIsUnique` gives th
    declarations of the JavaScript output, because Dafny has no TypeScript target.
 2. The parser (`Parser.dfy`). The directory holds it because a binding needs it to build entries
    from the manifest. Dafny checks that it ends and that its indexes are safe. No proof relates a
-   query text to the entry that it gives.
+   query text to the entry that it gives. In particular, the parser reads
+   `match(@['name'], 'lit(.|\n|\r)*')` as the test "the member is a string that starts with `lit`",
+   and it rejects each other use of `match()`. It reads `@['name'][*]` as the test "the member is an
+   array with one item or more, or an object with one member or more". The checks of the contract
+   store compare the parsed form of the queries of release 1.2.3 with these two tests.
 3. The edits to the translation. The generation changes the import paths, cuts the code that runs
    `Main`, copies `bignumber.js`, replaces each spread of a sequence in the JavaScript output with a
    loop, and removes the code that `go vet` reports.

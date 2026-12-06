@@ -294,7 +294,7 @@ export function generate(o: Options): Files {
   try {
     if (o.verify) {
       const solver = o.solver ?? pinnedSolver();
-      must(o.run, "dafny verify of the source", "dafny", ["verify", "--unicode-char=true", ...(solver === undefined ? [] : ["--solver-path", solver]), "--verify-included-files", path.resolve(o.source, "Api.dfy")]);
+      must(o.run, "dafny verify of the source", "dafny", ["verify", "--unicode-char=true", "--cores", "100%", ...(solver === undefined ? [] : ["--solver-path", solver]), "--verify-included-files", path.resolve(o.source, "Api.dfy")]);
     }
     const bignumber = readBignumber(o.run, scratch);
     const first = translateOnce(o, scratch, bignumber);

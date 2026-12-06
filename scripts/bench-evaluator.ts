@@ -8,17 +8,17 @@
  * full tier is for a release or on demand: the generated documents of 5 MB and 10 MB and the corpus documents.
  *
  * The measurement is in process. For a language and a generated document, one process loads the document and the
- * manifest and converts them to Dafny values once. It runs all three calls once and compares the failures with the
+ * manifest and converts them to Dafny values once. It runs all four calls once and compares the failures with the
  * expected ones, and a wrong result stops the benchmark of that language and document with no time reported. Then it
- * times `Api.Check` (allowed-values), `Api.CheckCardinality` (has-cardinality), `Api.CheckIsUnique` (is-unique) and the
- * three calls together as a run of its own, `--samples` times each, and then it times the generated internal steps once
- * (the phases: index build, target evaluation, table build, and the index build and failures of cardinality and
- * is-unique). One more fresh process for each entry point reports the peak resident memory and the memory in use just
+ * times `Api.Check` (allowed-values), `Api.CheckCardinality` (has-cardinality), `Api.CheckIsUnique` (is-unique),
+ * `Api.CheckIndexes` (index and index-has-key) and the four calls together as a run of its own, `--samples` times each,
+ * and then it times the generated internal steps once (the phases: index build, target evaluation, table build, the
+ * index build and failures of cardinality and is-unique, and the index build and the names of the index entry point). One more fresh process for each entry point reports the peak resident memory and the memory in use just
  * before the timed call. The corpus documents run in one process for each language: it verifies every document, then
- * times the loop over all documents `--repeats` times. The loop runs all three calls on each document, which is the
+ * times the loop over all documents `--repeats` times. The loop runs all four calls on each document, which is the
  * cost of a document that a binding checks.
  *
- * Timed region. The time holds the calls of `Api.Check`, `Api.CheckCardinality` and/or `Api.CheckIsUnique` on a document that is already
+ * Timed region. The time holds the calls of `Api.Check`, `Api.CheckCardinality`, `Api.CheckIsUnique` and/or `Api.CheckIndexes` on a document that is already
  * converted to Dafny values, with the manifest entries already built. The reading and parsing of the JSON document, the
  * parsing of the manifest, the construction of the entries, the conversion to Dafny values, the comparison of the
  * failures and the start of the process are outside it.
@@ -33,8 +33,9 @@
  * Comparison. `--against REF` extracts evaluator/ of the git ref REF, runs the quick tier on it and on the working tree
  * in the order A, B, A, B for each language (`--rounds` times), and prints the ratio current / REF for each language,
  * entry point and phase. It warns when the round medians of a side spread by more than SPREAD_THRESHOLD, because then a
- * ratio cannot be trusted. When the evaluator of REF has no `Api.CheckIsUnique`, neither side runs is-unique: the
- * comparison covers allowed-values and has-cardinality only, and a note says so. It gates nothing.
+ * ratio cannot be trusted. When the evaluator of REF has no `Api.CheckIsUnique` or no `Api.CheckIndexes`, neither side runs
+ * that entry point, and neither side runs the combined call or the corpus loop, because they would hold a call that the
+ * other side lacks. A note says so. It gates nothing.
  *
  *   npm run evaluator:bench                                   quick tier
  *   npm run evaluator:bench -- --tier full                    full tier (release, on demand)
@@ -97,23 +98,28 @@ export const INTERFERENCE_TOLERANCE = 0.03;
 const PROCESS_TIMEOUT_MS = 30 * 60_000;
 
 export const TIMED_REGION =
-  "Timed: the calls of Api.Check, Api.CheckCardinality and/or Api.CheckIsUnique on a document that is already converted to Dafny values, with the manifest entries already built. " +
+  "Timed: the calls of Api.Check, Api.CheckCardinality, Api.CheckIsUnique and/or Api.CheckIndexes on a document that is already converted to Dafny values, with the manifest entries already built. " +
   "Not timed: reading and parsing the JSON document, parsing the manifest, building the entries, converting the document to Dafny values, " +
   "comparing the failures with the expected ones, and starting the process.";
 
-export type Entry = "check" | "cardinality" | "unique" | "all";
-export const ENTRIES: readonly Entry[] = ["check", "cardinality", "unique", "all"];
+export type Entry = "check" | "cardinality" | "unique" | "indexes" | "all";
+export const ENTRIES: readonly Entry[] = ["check", "cardinality", "unique", "indexes", "all"];
 /** The entry points that have phases: each call alone. */
-export type PhasedEntry = "check" | "cardinality" | "unique";
-/** The entry points of a run. Without is-unique (`--against` a ref that lacks Api.CheckIsUnique) there are two calls and no combined run. */
-export const entriesOf = (unique: boolean): readonly Entry[] => (unique ? ENTRIES : ["check", "cardinality"]);
+export type PhasedEntry = "check" | "cardinality" | "unique" | "indexes";
+/**
+ * The entry points of a run. Without is-unique or without index (`--against` a ref that lacks Api.CheckIsUnique or Api.CheckIndexes) the run
+ * has the calls that the evaluator has, and no combined run: a combined run of fewer calls is not the combined run of the other side.
+ */
+export const entriesOf = (unique: boolean, indexes = true): readonly Entry[] =>
+  ENTRIES.filter((e) => (e === "unique" ? unique : e === "indexes" ? indexes : e === "all" ? unique && indexes : true));
 /** The name of an entry point in the output. */
-export const ENTRY_NAMES: Record<Entry, string> = { check: "allowed-values", cardinality: "has-cardinality", unique: "is-unique", all: "combined" };
+export const ENTRY_NAMES: Record<Entry, string> = { check: "allowed-values", cardinality: "has-cardinality", unique: "is-unique", indexes: "index and index-has-key", all: "combined" };
 const ENTRY_CALLS: Record<Entry, string> = {
   check: "Api.Check",
   cardinality: "Api.CheckCardinality",
   unique: "Api.CheckIsUnique",
-  all: "Api.Check + Api.CheckCardinality + Api.CheckIsUnique",
+  indexes: "Api.CheckIndexes",
+  all: "Api.Check + Api.CheckCardinality + Api.CheckIsUnique + Api.CheckIndexes",
 };
 
 export type Mode = "time" | "memory" | "corpus" | "profile-cpu" | "profile-alloc";
@@ -146,7 +152,7 @@ export interface Reply {
   /** Mode time: the time of the verified run, the first combined run of a fresh process. */
   coldRunMs?: number;
   samples?: Partial<Record<Entry, number[]>>;
-  phases?: { check: Phase[]; cardinality: Phase[]; unique?: Phase[] };
+  phases?: { check: Phase[]; cardinality: Phase[]; unique?: Phase[]; indexes?: Phase[] };
   phasesSkipped?: string;
   /** Modes memory and the profile modes. */
   failureCount?: number;
@@ -170,6 +176,8 @@ export interface Request {
   phases?: PhasesMode;
   /** false runs the program without the is-unique entries and Api.CheckIsUnique (`--unique off`). */
   unique?: boolean;
+  /** false runs the program without the index and index-has-key entries and Api.CheckIndexes (`--indexes off`). */
+  indexes?: boolean;
   expectedFile?: string;
   inputsFile?: string;
   outDir?: string;
@@ -240,39 +248,41 @@ export function spread(xs: number[]): number | null {
 
 /**
  * The identifiers of the entries that the benchmark runs: the allowed-values entries (`Api.Check`), the has-cardinality
- * entries (`Api.CheckCardinality`) and the is-unique entries (`Api.CheckIsUnique`).
+ * entries (`Api.CheckCardinality`), the is-unique entries (`Api.CheckIsUnique`) and the index and index-has-key entries
+ * (`Api.CheckIndexes`).
  */
 export interface KindIds {
   check: Set<string>;
   cardinality: Set<string>;
   unique: Set<string>;
+  indexes: Set<string>;
 }
 
 export function kindIds(manifestFile = MANIFEST): KindIds {
   const manifest = JSON.parse(fs.readFileSync(manifestFile, "utf8")) as { entries: Array<{ id: string | null; kind: string }> };
   const of = (kind: string) => new Set(manifest.entries.filter((e) => e.kind === kind && e.id !== null).map((e) => e.id as string));
-  return { check: of("allowed-values"), cardinality: of("has-cardinality"), unique: of("is-unique") };
+  return { check: of("allowed-values"), cardinality: of("has-cardinality"), unique: of("is-unique"), indexes: new Set([...of("index"), ...of("index-has-key")]) };
 }
 
 /**
  * The expected failures of an input, as `id TAB location`, split by the kind of the entry. A failure of an entry of
  * another kind (the corpus may list one) is not for an entry point that the benchmark runs, so it is left out.
  */
-export function expectedByKind(input: Input, ids: KindIds): { check: string[]; cardinality: string[]; unique: string[] } {
+export function expectedByKind(input: Input, ids: KindIds): { check: string[]; cardinality: string[]; unique: string[]; indexes: string[] } {
   const pick = (set: Set<string>) => input.expected.filter((p) => set.has(p.split("\t")[0])).sort();
-  return { check: pick(ids.check), cardinality: pick(ids.cardinality), unique: pick(ids.unique) };
+  return { check: pick(ids.check), cardinality: pick(ids.cardinality), unique: pick(ids.unique), indexes: pick(ids.indexes) };
 }
 
 /** The inputs of a run, with the files that the programs read. */
 export interface InputSpec {
   input: Input;
   bytes: number;
-  /** JSON { check, cardinality, unique }: the expected failures. */
+  /** JSON { check, cardinality, unique, indexes }: the expected failures. */
   expectedFile: string;
 }
 
 export interface CorpusSpec {
-  /** JSON [{ id, input, expected: { check, cardinality, unique } }] */
+  /** JSON [{ id, input, expected: { check, cardinality, unique, indexes } }] */
   inputsFile: string;
   ids: string[];
   bytes: number;
@@ -301,8 +311,10 @@ export interface Options {
   repeats: number;
   phases: PhasesMode;
   memory: boolean;
-  /** false: the evaluator has no Api.CheckIsUnique. The run has the entry points check and cardinality only. Default: true. */
+  /** false: the evaluator has no Api.CheckIsUnique. The run has no is-unique and no combined entry point. Default: true. */
   unique?: boolean;
+  /** false: the evaluator has no Api.CheckIndexes. The run has no index entry point and no combined entry point. Default: true. */
+  indexes?: boolean;
 }
 
 export interface PhaseRow {
@@ -337,7 +349,7 @@ export interface Row {
   /** The time of the verified run (the first combined run of the process), on the combined row of a generated document. */
   coldRunMs?: number;
   memory?: MemoryRow;
-  /** The phases of the entry point: `check`, `cardinality` and `unique` only. */
+  /** The phases of the entry point: `check`, `cardinality`, `unique` and `indexes` only. */
   phases?: PhaseRow[];
   phasesSumMedian?: number;
   /** The internal step that the evaluator lacks. The phases of this row are skipped. */
@@ -385,7 +397,7 @@ export async function benchInput(language: string, spec: InputSpec, run: Process
   const { input } = spec;
   let time: Reply;
   try {
-    time = await run(input.input, { mode: "time", samples: o.samples, phases: o.phases, unique: o.unique === false ? false : undefined, expectedFile: spec.expectedFile });
+    time = await run(input.input, { mode: "time", samples: o.samples, phases: o.phases, unique: o.unique === false ? false : undefined, indexes: o.indexes === false ? false : undefined, expectedFile: spec.expectedFile });
   } catch (error) {
     if (error instanceof WrongResultError) {
       return { rows: [], problems: error.details.map((d) => ({ language, input: input.id, message: `wrong result, no time reported: ${d}` })) };
@@ -393,7 +405,7 @@ export async function benchInput(language: string, spec: InputSpec, run: Process
     throw error;
   }
   const counts = time.counts;
-  const entries = entriesOf(o.unique !== false);
+  const entries = entriesOf(o.unique !== false, o.indexes !== false);
   if (counts === undefined || !entries.every((e) => Number.isInteger(counts[e]))) throw new Error("the time process gave no failure counts");
   if (time.coldRunMs !== undefined && !Number.isFinite(time.coldRunMs)) throw new Error("the time process gave a bad time for the verified run");
 
@@ -411,7 +423,7 @@ export async function benchInput(language: string, spec: InputSpec, run: Process
   });
   if (o.memory) {
     for (const row of rows) {
-      const reply = await run(input.input, { mode: "memory", entry: row.entry, unique: o.unique === false ? false : undefined });
+      const reply = await run(input.input, { mode: "memory", entry: row.entry, unique: o.unique === false ? false : undefined, indexes: o.indexes === false ? false : undefined });
       row.memory = memoryRow(reply, counts[row.entry], row.entry);
     }
   }
@@ -420,13 +432,13 @@ export async function benchInput(language: string, spec: InputSpec, run: Process
 
 /**
  * Times the loop over the corpus documents in one process: the process verifies every document and then times the loop,
- * which runs all three calls on each document. The row is the aggregate time of the loop, with the repeats as samples. The time
+ * which runs all the calls on each document. The row is the aggregate time of the loop, with the repeats as samples. The time
  * of each document, the median over the repeats, is in `perDocumentMedianMs`.
  */
 export async function benchCorpus(language: string, corpus: CorpusSpec, run: ProcessRunner, o: Options): Promise<Outcome> {
   let reply: Reply;
   try {
-    reply = await run("-", { mode: "corpus", repeats: o.repeats, unique: o.unique === false ? false : undefined, inputsFile: corpus.inputsFile });
+    reply = await run("-", { mode: "corpus", repeats: o.repeats, unique: o.unique === false ? false : undefined, indexes: o.indexes === false ? false : undefined, inputsFile: corpus.inputsFile });
   } catch (error) {
     if (error instanceof WrongResultError) {
       return { rows: [], problems: error.details.map((d) => ({ language, input: "corpus", message: `wrong result, no time reported: ${d}` })) };
@@ -508,6 +520,14 @@ export const UNIQUE_STEPS: ReadonlyArray<{ module: StepModule; name: string }> =
   { module: "Spec", name: "UniqAsEntry" },
 ];
 
+/** The entry point of index and index-has-key and the internal steps of its phases. An evaluator that lacks them has no index entry point. */
+export const INDEXES_STEPS: ReadonlyArray<{ module: StepModule; name: string }> = [
+  { module: "Api", name: "CheckIndexes" },
+  { module: "Impl", name: "ProcessAllNamesI" },
+  { module: "Spec", name: "IndexAsEntry" },
+  { module: "Spec", name: "HasKeyAsEntry" },
+];
+
 export const STEP_FILES: Record<Language, { file: (module: StepModule) => string; definition: (name: string) => RegExp }> = {
   javascript: { file: () => "index.js", definition: (n) => new RegExp(`static ${n}\\(`) },
   python: { file: (m) => `${m}.py`, definition: (n) => new RegExp(`def ${n}\\(`) },
@@ -516,10 +536,10 @@ export const STEP_FILES: Record<Language, { file: (module: StepModule) => string
 
 /**
  * Throws a MissingStepError that names the first internal step that the sources of the language do not define. With
- * `unique` false, the steps of is-unique are not required.
+ * `unique` false, the steps of is-unique are not required. With `indexes` false, the steps of index are not required.
  */
-export function checkSteps(language: Language, root: string, unique = true): void {
-  checkList(language, root, unique ? [...STEPS, ...UNIQUE_STEPS] : STEPS);
+export function checkSteps(language: Language, root: string, unique = true, indexes = true): void {
+  checkList(language, root, [...STEPS, ...(unique ? UNIQUE_STEPS : []), ...(indexes ? INDEXES_STEPS : [])]);
 }
 
 function checkList(language: Language, root: string, list: ReadonlyArray<{ module: StepModule; name: string }>): void {
@@ -547,6 +567,17 @@ export function uniqueAvailable(language: Language, root: string): boolean {
   }
 }
 
+/** Whether the evaluator in `root` has `Api.CheckIndexes` and its internal steps for the language. */
+export function indexesAvailable(language: Language, root: string): boolean {
+  try {
+    checkList(language, root, INDEXES_STEPS);
+    return true;
+  } catch (error) {
+    if (error instanceof MissingStepError) return false;
+    throw error;
+  }
+}
+
 // ---- the processes ----------------------------------------------------------------------------------------
 
 export function copyTree(from: string, to: string): void {
@@ -562,6 +593,7 @@ export const flagsOf = (r: Request): string[] => [
   ...(r.repeats !== undefined ? ["--repeats", String(r.repeats)] : []),
   ...(r.phases !== undefined ? ["--phases", r.phases] : []),
   ...(r.unique === false ? ["--unique", "off"] : []),
+  ...(r.indexes === false ? ["--indexes", "off"] : []),
   ...(r.expectedFile !== undefined ? ["--expected", r.expectedFile] : []),
   ...(r.inputsFile !== undefined ? ["--inputs", r.inputsFile] : []),
   ...(r.outDir !== undefined ? ["--out", r.outDir] : []),
@@ -609,7 +641,7 @@ export const spawnAsync: AsyncRunner = (command, args, cwd, env, signal) =>
  * the JavaScript directory, or the Go module that is built here. With phases `require`, a missing internal step throws a
  * MissingStepError that names it. With `optional`, the program skips the phases and the step is `skippedStep`. With
  * `unique` false, the evaluator needs no is-unique step, and the Go program is built without the calls of Api.CheckIsUnique.
- * The caller then passes `unique: false` in each request.
+ * With `indexes` false, the same holds for Api.CheckIndexes. The caller then passes `unique: false` or `indexes: false` in each request.
  */
 export function prepareProgram(
   language: Language,
@@ -619,6 +651,7 @@ export function prepareProgram(
   build: Runner = realRunner,
   run: AsyncRunner = spawnAsync,
   unique = true,
+  indexes = true,
 ): Program {
   const manifest = path.resolve(MANIFEST);
   const programs = path.resolve(PROGRAMS);
@@ -626,7 +659,7 @@ export function prepareProgram(
   let skippedStep: string | undefined;
   if (phases !== "off") {
     try {
-      checkSteps(language, root, unique);
+      checkSteps(language, root, unique, indexes);
     } catch (error) {
       if (!(error instanceof MissingStepError) || phases === "require") throw error;
       skippedStep = error.step;
@@ -662,7 +695,10 @@ export function prepareProgram(
       if (withPhases) fs.copyFileSync(path.join(programs, unique ? "run-phases-unique.go" : "run-phases-nounique.go"), path.join(module, "cmd", "bench", "uniquephases.go"));
       const env = { GOTOOLCHAIN: "local", GOWORK: "off", GOFLAGS: "-mod=mod" };
       const binary = path.join(module, "bench");
-      const tags = [...(withPhases ? ["phases"] : []), ...(unique ? ["unique"] : [])];
+      // The build tags `phases`, `unique` and `indexes` choose between each of these files and its stub.
+      fs.copyFileSync(path.join(programs, indexes ? "run-indexes.go" : "run-noindexes.go"), path.join(module, "cmd", "bench", "indexescalls.go"));
+      if (withPhases) fs.copyFileSync(path.join(programs, indexes ? "run-phases-indexes.go" : "run-phases-noindexes.go"), path.join(module, "cmd", "bench", "indexesphases.go"));
+      const tags = [...(withPhases ? ["phases"] : []), ...(unique ? ["unique"] : []), ...(indexes ? ["indexes"] : [])];
       const built = build("go", ["build", ...(tags.length > 0 ? ["-tags", tags.join(",")] : []), "-o", binary, "./cmd/bench"], module, env);
       if (built.status !== 0) throw new Error(`go build failed:\n${built.out.slice(-1500).trimEnd()}`);
       return { language, skippedStep, run: launcher((doc, request) => [binary, [...flagsOf(request), manifest, doc], module, env]) };
@@ -753,7 +789,7 @@ export interface Config {
 const corpusText = (c: Config["corpus"]) => (Array.isArray(c) ? c.join(",") : c);
 
 export interface Report {
-  schema: 3;
+  schema: 4;
   kind: "benchmark";
   tier: Tier;
   createdAt: string;
@@ -778,7 +814,7 @@ export function buildReport(
   createdAt = new Date().toISOString(),
 ): Report {
   return {
-    schema: 3,
+    schema: 4,
     kind: "benchmark",
     tier: config.tier,
     createdAt,
@@ -846,7 +882,7 @@ export function renderReport(report: Report): string {
   lines.push(...environmentLines(report.environment, report.concurrency));
   lines.push("Peak RSS is the high-water mark of the whole process (it includes parsing and conversion), taken in one fresh process for each entry point. Before is the resident memory just before the timed call.");
   lines.push("Growth is peak minus before; a leading <= means that the timed call did not raise the high-water mark, so the growth is an upper bound.");
-  lines.push("The corpus row times the loop over all documents with all three calls on each; its samples are the repeats. The time of each document is in the JSON. A * after the first sample marks a first sample that differs from the median of the others by more than 20%.");
+  lines.push("The corpus row times the loop over all documents with all four calls on each; its samples are the repeats. The time of each document is in the JSON. A * after the first sample marks a first sample that differs from the median of the others by more than 20%.");
   lines.push("");
   const rows = [...report.results.filter((r) => r.inputKind === "large"), ...report.results.filter((r) => r.inputKind === "corpus")];
   if (rows.length > 0) lines.push(renderTable(HEADER, rows.map(rowCells), [0, 1, 2, 3, 7]));
@@ -955,7 +991,7 @@ export function compareRuns(ref: Row[][], current: Row[][], threshold = SPREAD_T
 }
 
 export interface ComparisonReport {
-  schema: 3;
+  schema: 4;
   kind: "comparison";
   tier: Tier;
   createdAt: string;
@@ -1021,7 +1057,7 @@ export interface ProfileResult {
 }
 
 export interface ProfileReport {
-  schema: 3;
+  schema: 4;
   kind: "profile";
   createdAt: string;
   note: string;
@@ -1064,7 +1100,7 @@ function goTop(kind: "cpu" | "alloc", files: string[], top: number, run: Runner)
   return parsePprofTop(r.out, kind, top);
 }
 
-/** Writes a CPU profile and an allocation profile of all three calls. Each process verifies the result first: a wrong result writes no profile. */
+/** Writes a CPU profile and an allocation profile of all four calls. Each process verifies the result first: a wrong result writes no profile. */
 export async function profileInput(
   language: Language,
   spec: InputSpec,
@@ -1109,7 +1145,7 @@ export async function profileInput(
 
 export function renderProfile(report: ProfileReport): string {
   const lines = [
-    `Evaluator profile (not a baseline): top ${report.options.top} by self time and by allocated bytes, calls of Api.Check, Api.CheckCardinality and Api.CheckIsUnique together.`,
+    `Evaluator profile (not a baseline): top ${report.options.top} by self time and by allocated bytes, calls of Api.Check, Api.CheckCardinality, Api.CheckIsUnique and Api.CheckIndexes together.`,
     PROFILE_NOTE,
     ...environmentLines(report.environment, report.concurrency),
   ];
@@ -1302,19 +1338,23 @@ async function runComparison(config: Config, scratch: string, work: Work): Promi
   const phases = { reference: (config.phases ? "optional" : "off") as PhasesMode, current: (config.phases ? "require" : "off") as PhasesMode };
   const problems: Problem[] = [];
   const sides = new Map<Language, { reference: Program; current: Program }>();
-  // A reference without Api.CheckIsUnique cannot run the is-unique entry point. Then neither side runs it, and the
-  // comparison covers allowed-values and has-cardinality only: no unique row, no combined row and no corpus loop.
+  // A reference without Api.CheckIsUnique or without Api.CheckIndexes cannot run that entry point. Then neither side runs it, and
+  // the comparison covers the other entry points only: no row of the missing entry point, no combined row and no corpus loop.
   const withUnique = new Map<Language, boolean>();
+  const withIndexes = new Map<Language, boolean>();
   const uniqueNotes: string[] = [];
   for (const language of config.languages) {
     try {
       const dir = path.join(scratch, language);
       const unique = uniqueAvailable(language, refRoot);
+      const indexes = indexesAvailable(language, refRoot);
       withUnique.set(language, unique);
-      if (!unique) uniqueNotes.push(`${language}: ${ref} has no Api.CheckIsUnique, so the is-unique entry point, the combined call and the corpus loop are not compared; allowed-values and has-cardinality only`);
+      withIndexes.set(language, indexes);
+      if (!unique) uniqueNotes.push(`${language}: ${ref} has no Api.CheckIsUnique, so the is-unique entry point, the combined call and the corpus loop are not compared`);
+      if (!indexes) uniqueNotes.push(`${language}: ${ref} has no Api.CheckIndexes, so the index entry point, the combined call and the corpus loop are not compared`);
       sides.set(language, {
-        reference: prepareProgram(language, refRoot, sub(dir, "reference"), phases.reference, realRunner, spawnAsync, unique),
-        current: prepareProgram(language, config.root, sub(dir, "current"), phases.current, realRunner, spawnAsync, unique),
+        reference: prepareProgram(language, refRoot, sub(dir, "reference"), phases.reference, realRunner, spawnAsync, unique, indexes),
+        current: prepareProgram(language, config.root, sub(dir, "current"), phases.current, realRunner, spawnAsync, unique, indexes),
       });
     } catch (error) {
       problems.push({ language, message: (error as Error).message });
@@ -1331,8 +1371,9 @@ async function runComparison(config: Config, scratch: string, work: Work): Promi
       for (let round = 0; round < config.rounds; round++) {
         for (const which of ["reference", "current"] as const) {
           const unique = withUnique.get(language) === true;
-          const o: Options = { samples: config.samples, repeats: config.repeats, phases: phases[which], memory: false, unique };
-          const r = await benchLanguage(language, work.specs, unique ? work.corpus : undefined, side[which].run, o, (line) => log(`${which} round ${round + 1}: ${line}`));
+          const indexes = withIndexes.get(language) === true;
+          const o: Options = { samples: config.samples, repeats: config.repeats, phases: phases[which], memory: false, unique, indexes };
+          const r = await benchLanguage(language, work.specs, unique && indexes ? work.corpus : undefined, side[which].run, o, (line) => log(`${which} round ${round + 1}: ${line}`));
           (which === "reference" ? refRuns : curRuns)[round].push(...r.rows);
           own.push(...r.problems.map((p) => ({ ...p, message: `${which}: ${p.message}` })));
         }
@@ -1348,7 +1389,7 @@ async function runComparison(config: Config, scratch: string, work: Work): Promi
   const notes = [...uniqueNotes, ...compared.notes];
   const base = buildReport(config, environment(), concurrency, work.specs, work.corpus, [], []);
   const report: ComparisonReport = {
-    schema: 3,
+    schema: 4,
     kind: "comparison",
     tier: config.tier,
     createdAt: base.createdAt,
@@ -1394,7 +1435,7 @@ async function runProfile(config: Config, scratch: string, work: Work): Promise<
   const results = await pool(tasks, config.jobs);
   problems.push(...results.flatMap((r) => r.problems));
   const report: ProfileReport = {
-    schema: 3,
+    schema: 4,
     kind: "profile",
     createdAt: new Date().toISOString(),
     note: PROFILE_NOTE,
@@ -1412,7 +1453,7 @@ async function runProfile(config: Config, scratch: string, work: Work): Promise<
 }
 
 export interface InterferenceReport {
-  schema: 3;
+  schema: 4;
   kind: "interference";
   createdAt: string;
   document: string;
@@ -1472,13 +1513,13 @@ async function runInterference(config: Config, scratch: string, work: Work): Pro
   }
   const verdict = interferenceVerdict(solo.flat(), concurrent.flat());
   const report: InterferenceReport = {
-    schema: 3,
+    schema: 4,
     kind: "interference",
     createdAt: new Date().toISOString(),
     document: spec.input.id,
     rounds,
     samples: config.samples,
-    note: `JavaScript combined call (Api.Check + Api.CheckCardinality + Api.CheckIsUnique) alone and with the Python and Go programs timing the same document at the same time. Within ${INTERFERENCE_TOLERANCE * 100}%: ${verdict.within}.`,
+    note: `JavaScript combined call (Api.Check + Api.CheckCardinality + Api.CheckIsUnique + Api.CheckIndexes) alone and with the Python and Go programs timing the same document at the same time. Within ${INTERFERENCE_TOLERANCE * 100}%: ${verdict.within}.`,
     soloSamplesMs: solo,
     concurrentSamplesMs: concurrent,
     verdict,
@@ -1560,17 +1601,17 @@ function fixtureRunner(
   documents = 3,
 ): ProcessRunner {
   let n = 0;
-  const counts: Record<Entry, number> = { check: 4, cardinality: 2, unique: 3, all: 9 };
+  const counts: Record<Entry, number> = { check: 4, cardinality: 2, unique: 3, indexes: 5, all: 14 };
   return async (doc, request) => {
     calls.push({ doc, request });
     n++;
-    const entries = request.entries ?? entriesOf(request.unique !== false);
+    const entries = request.entries ?? entriesOf(request.unique !== false, request.indexes !== false);
     const repeats = request.repeats ?? DEFAULT_REPEATS;
     let reply: Reply;
     switch (request.mode) {
       case "time": {
-        // check: 10 + n, cardinality: 20 + n, unique: 30 + n, all: 90 + n, so that the combined time is not the sum of the others.
-        const base: Record<Entry, number> = { check: 10, cardinality: 20, unique: 30, all: 90 };
+        // check: 10 + n, cardinality: 20 + n, unique: 30 + n, indexes: 40 + n, all: 90 + n, so that the combined time is not the sum of the others.
+        const base: Record<Entry, number> = { check: 10, cardinality: 20, unique: 30, indexes: 40, all: 90 };
         const samples = Object.fromEntries(entries.map((e) => [e, Array.from({ length: request.samples ?? 1 }, (_, i) => base[e] + n + i)])) as Reply["samples"];
         reply = { mode: "time", counts, coldRunMs: 99, samples };
         if (request.phases === "require" || request.phases === "optional") {
@@ -1578,6 +1619,7 @@ function fixtureRunner(
             check: [{ name: "index", ms: 4 }, { name: "targets", ms: 5 }, { name: "table", ms: 1 }, { name: "failures", ms: 1 }],
             cardinality: [{ name: "card-index", ms: 2 }, { name: "card-failures", ms: 1 }],
             ...(request.unique === false ? {} : { unique: [{ name: "unique-index", ms: 3 }, { name: "unique-failures", ms: 1 }] }),
+            ...(request.indexes === false ? {} : { indexes: [{ name: "indexes-index", ms: 2 }, { name: "indexes-names", ms: 6 }] }),
           };
         }
         break;
@@ -1617,8 +1659,10 @@ function renamedStepRoot(tmp: string, language: Language, ...steps: string[]): s
   return root;
 }
 
-/** The names that an evaluator without the is-unique entry point lacks, as the evaluator of origin/main does. */
+/** The names that an evaluator without the is-unique entry point lacks, as the evaluator of a ref before the is-unique kind does. */
 const NO_UNIQUE = ["CheckIsUnique", "BuildKeyField", "BuildUniqEntry", "UniqEntryFailuresI", "UniqAsEntry"];
+/** The names that an evaluator without the index entry point lacks, as the evaluator of origin/main does. */
+const NO_INDEXES = ["CheckIndexes", "BuildIndexEntry", "BuildHasKeyEntry", "ProcessAllNamesI", "IndexAsEntry", "HasKeyAsEntry"];
 
 const wrong = (): ProcessRunner => async (_doc, request) => {
   if (request.mode === "time" || request.mode === "corpus" || request.mode.startsWith("profile")) throw new WrongResultError("python", ["document: allowed-values: expected 4 failures, got 5; missing []; unexpected [\"x\"]"]);
@@ -1646,8 +1690,8 @@ async function selfTest(): Promise<number> {
   const smallSpec = writeInputSpec(path.join(tmp, "inputs"), small.input, ids);
   const corpusDocs = inputs.slice(0, 3);
   const realCorpus = writeCorpusSpec(path.join(tmp, "inputs"), corpusDocs, ids);
-  const jsProgram = (name: string, phases: PhasesMode = "require", root = EVALUATOR_DIR, unique = true) =>
-    prepareProgram("javascript", root, sub(tmp, name), phases, realRunner, spawnAsync, unique);
+  const jsProgram = (name: string, phases: PhasesMode = "require", root = EVALUATOR_DIR, unique = true, indexes = true) =>
+    prepareProgram("javascript", root, sub(tmp, name), phases, realRunner, spawnAsync, unique, indexes);
 
   const cases: Array<[string, () => Promise<boolean | string> | boolean | string]> = [
     ["the median of an odd and of an even number of samples", () => median([3, 1, 2]) === 2 && median([4, 1, 3, 2]) === 2.5 && median([7]) === 7],
@@ -1668,15 +1712,15 @@ async function selfTest(): Promise<number> {
       const calls: Array<{ doc: string; request: Request }> = [];
       const r = await benchInput("python", spec, fixtureRunner(calls), o);
       if (r.problems.length > 0) return problemsText(r);
-      const [check, card, unique, all] = r.rows;
-      return (r.rows.map((x) => x.entryName).join() === "allowed-values,has-cardinality,is-unique,combined" && check.samples.length === 3 && check.median === check.samples[1] && check.min === Math.min(...check.samples) && check.max === Math.max(...check.samples) &&
-        all.median > 90 && all.median !== check.median + card.median + unique.median && all.coldRunMs === 99 && check.coldRunMs === undefined && all.bytes === spec.bytes && check.inputKind === "large") || JSON.stringify(r.rows.map((x) => x.samples));
+      const [check, card, unique, , all] = r.rows;
+      return (r.rows.map((x) => x.entryName).join() === "allowed-values,has-cardinality,is-unique,index and index-has-key,combined" && check.samples.length === 3 && check.median === check.samples[1] && check.min === Math.min(...check.samples) && check.max === Math.max(...check.samples) &&
+        all.median > 90 && all.median !== check.median + card.median + unique.median + r.rows[3].median && all.coldRunMs === 99 && check.coldRunMs === undefined && all.bytes === spec.bytes && check.inputKind === "large") || JSON.stringify(r.rows.map((x) => x.samples));
     }],
     ["the process of an input verifies before it times: one time process, then the memory processes", async () => {
       const calls: Array<{ doc: string; request: Request }> = [];
       await benchInput("go", spec, fixtureRunner(calls), o);
       const modes = calls.map((c) => c.request.mode).join();
-      return (modes === "time,memory,memory,memory,memory" && calls[0].request.samples === 3 && calls[0].request.expectedFile === "unused.json") || modes;
+      return (modes === "time,memory,memory,memory,memory,memory" && calls[0].request.samples === 3 && calls[0].request.expectedFile === "unused.json") || modes;
     }],
     ["a wrong result is a problem that names the language and the input, and no process times or measures it", async () => {
       const r = await benchLanguage("python", [spec], undefined, wrong(), o);
@@ -1687,7 +1731,7 @@ async function selfTest(): Promise<number> {
       const inner = fixtureRunner(calls);
       const run: ProcessRunner = (doc, request) => (doc === failing.input && request.mode === "time" ? wrong()(doc, request) : inner(doc, request));
       const r = await benchLanguage("python", [spec, { input: other, bytes: 1, expectedFile: "x" }], undefined, run, o);
-      return (r.problems.length === 1 && r.problems[0].input === failing.id && r.rows.length === 4 && r.rows.every((x) => x.input === other.id)) || `${r.rows.length} rows; ${problemsText(r)}`;
+      return (r.problems.length === 1 && r.problems[0].input === failing.id && r.rows.length === 5 && r.rows.every((x) => x.input === other.id)) || `${r.rows.length} rows; ${problemsText(r)}`;
     }],
     ["a time process that gives too few samples is a problem of the input", async () => {
       const r = await benchLanguage("go", [spec], undefined, fixtureRunner([], (reply) => ({ ...reply, samples: { ...reply.samples, check: [1] } })), o);
@@ -1695,25 +1739,39 @@ async function selfTest(): Promise<number> {
     }],
     ["the phases of each entry point have a value and a sum, and the combined row has none", async () => {
       const r = await benchInput("python", spec, fixtureRunner([]), o);
-      const [check, card, unique, all] = r.rows;
+      const [check, card, unique, indexes, all] = r.rows;
       return (check.phases!.map((p) => p.name).join() === "index,targets,table,failures" && check.phasesSumMedian === 11 && card.phases!.map((p) => p.name).join() === "card-index,card-failures" && card.phasesSumMedian === 3 &&
-        unique.phases!.map((p) => p.name).join() === "unique-index,unique-failures" && unique.phasesSumMedian === 4 && all.phases === undefined) || JSON.stringify([check.phases, card.phases, unique.phases]);
+        unique.phases!.map((p) => p.name).join() === "unique-index,unique-failures" && unique.phasesSumMedian === 4 &&
+        indexes.phases!.map((p) => p.name).join() === "indexes-index,indexes-names" && indexes.phasesSumMedian === 8 && all.phases === undefined) || JSON.stringify([check.phases, card.phases, unique.phases, indexes.phases]);
     }],
     ["a time process that gives no phases of is-unique when it gives phases is a problem of the input", async () => {
-      const r = await benchLanguage("go", [spec], undefined, fixtureRunner([], (reply) => (reply.phases ? { ...reply, phases: { check: reply.phases.check, cardinality: reply.phases.cardinality } } : reply)), o);
+      const r = await benchLanguage("go", [spec], undefined, fixtureRunner([], (reply) => (reply.phases ? { ...reply, phases: { check: reply.phases.check, cardinality: reply.phases.cardinality, indexes: reply.phases.indexes } } : reply)), o);
       return (r.rows.length === 0 && r.problems.length === 1 && r.problems[0].message.includes("is-unique: the time process gave bad phases")) || problemsText(r);
     }],
-    ["without is-unique (a reference that lacks Api.CheckIsUnique) the run has the two entry points, asks the program for --unique off and has no is-unique phases", async () => {
+    ["without is-unique and index (a reference that lacks Api.CheckIsUnique) the run has the two entry points, asks the program for --unique off and --indexes off and has no phases of them", async () => {
       const calls: Array<{ doc: string; request: Request }> = [];
-      const r = await benchInput("go", spec, fixtureRunner(calls), { ...o, unique: false });
-      const asked = calls.every((c) => c.request.unique === false) && calls.map((c) => c.request.mode).join() === "time,memory,memory";
+      const r = await benchInput("go", spec, fixtureRunner(calls), { ...o, unique: false, indexes: false });
+      const asked = calls.every((c) => c.request.unique === false && c.request.indexes === false) && calls.map((c) => c.request.mode).join() === "time,memory,memory";
       return (r.problems.length === 0 && r.rows.map((x) => x.entry).join() === "check,cardinality" && r.rows.every((x) => x.phases !== undefined) && asked) || `${r.rows.map((x) => x.entry)}; ${problemsText(r)}; ${calls.map((c) => c.request.unique)}`;
     }],
-    ["the flags of a process: --unique off only when the request says so", () => {
-      const off = flagsOf({ mode: "time", unique: false }).join(" ");
-      const on = flagsOf({ mode: "time", unique: true }).join(" ");
+    ["without index only (a reference that lacks Api.CheckIndexes, as origin/main) the run has no index and no combined entry point, and asks the program for --indexes off", async () => {
+      const calls: Array<{ doc: string; request: Request }> = [];
+      const r = await benchInput("go", spec, fixtureRunner(calls), { ...o, indexes: false });
+      const asked = calls.every((c) => c.request.indexes === false && c.request.unique === undefined) && calls.map((c) => c.request.mode).join() === "time,memory,memory,memory";
+      return (r.problems.length === 0 && r.rows.map((x) => x.entry).join() === "check,cardinality,unique" && r.rows.every((x) => x.phases !== undefined) && asked) || `${r.rows.map((x) => x.entry)}; ${problemsText(r)}`;
+    }],
+    ["the entry points of a run: all five with both kinds, and no combined run without one of them", () => {
+      const all = entriesOf(true, true).join();
+      const noUnique = entriesOf(false, true).join();
+      const noIndexes = entriesOf(true, false).join();
+      const neither = entriesOf(false, false).join();
+      return (all === "check,cardinality,unique,indexes,all" && noUnique === "check,cardinality,indexes" && noIndexes === "check,cardinality,unique" && neither === "check,cardinality") || [all, noUnique, noIndexes, neither].join(" | ");
+    }],
+    ["the flags of a process: --unique off and --indexes off only when the request says so", () => {
+      const off = flagsOf({ mode: "time", unique: false, indexes: false }).join(" ");
+      const on = flagsOf({ mode: "time", unique: true, indexes: true }).join(" ");
       const unset = flagsOf({ mode: "time" }).join(" ");
-      return (off === "--mode time --unique off" && on === "--mode time" && unset === "--mode time") || `${off} | ${on} | ${unset}`;
+      return (off === "--mode time --unique off --indexes off" && on === "--mode time" && unset === "--mode time") || `${off} | ${on} | ${unset}`;
     }],
     ["--no-phases asks for no phase", async () => {
       const calls: Array<{ doc: string; request: Request }> = [];
@@ -1722,7 +1780,7 @@ async function selfTest(): Promise<number> {
     }],
     ["skipped phases keep the step name on the rows and no phase values", async () => {
       const r = await benchInput("python", spec, fixtureRunner([], (reply) => ({ ...reply, phases: undefined, phasesSkipped: "Impl.TargetsAllI" })), { ...o, phases: "optional" });
-      return (r.rows.slice(0, 3).every((x) => x.phasesSkipped === "Impl.TargetsAllI" && x.phases === undefined) && r.rows[3].phasesSkipped === undefined) || JSON.stringify(r.rows[0]);
+      return (r.rows.slice(0, 4).every((x) => x.phasesSkipped === "Impl.TargetsAllI" && x.phases === undefined) && r.rows[4].phasesSkipped === undefined) || JSON.stringify(r.rows[0]);
     }],
     ["the memory of an entry point has the peak, the memory before and the growth, one fresh process each", async () => {
       const r = await benchInput("javascript", spec, fixtureRunner([]), o);
@@ -1832,13 +1890,13 @@ async function selfTest(): Promise<number> {
       const e = report.environment;
       const first = report.results[0];
       const ok =
-        report.schema === 3 && report.kind === "benchmark" && report.tier === "quick" && report.statistic === "median" && report.timedRegion.includes("Not timed") && report.options.samples === 3 && report.options.repeats === 4 &&
+        report.schema === 4 && report.kind === "benchmark" && report.tier === "quick" && report.statistic === "median" && report.timedRegion.includes("Not timed") && report.options.samples === 3 && report.options.repeats === 4 &&
         typeof e.commit === "string" && e.commit.length >= 7 && typeof e.dirty === "boolean" && e.toolchain.node === process.version && typeof e.toolchain.python === "string" && typeof e.toolchain.go === "string" &&
         typeof e.host.os === "string" && typeof e.host.cpuModel === "string" && e.host.cores > 0 && e.host.memoryBytes > 0 &&
         report.concurrency.jobs === 1 && report.concurrency.loadAverageStart.join() === "1,2,3" && report.concurrency.loadAverageEnd.join() === "2,3,4" && report.concurrency.seconds >= 5 &&
         report.inputs.length === 2 && report.inputs[0].id === failing.id && report.inputs[0].bytes > 0 && report.inputs[1].documents === 3 &&
-        report.results.length === 5 && first.language === "python" && first.input === failing.id && first.bytes > 0 && first.entry === "check" && first.samples.length === 3 && typeof first.median === "number" && typeof first.min === "number" && typeof first.max === "number" &&
-        first.memory!.peakRssBytes > 0 && report.results[4].perDocumentMedianMs !== undefined && report.results[3].entry === "all" && report.results[2].entry === "unique" && Array.isArray(report.problems);
+        report.results.length === 6 && first.language === "python" && first.input === failing.id && first.bytes > 0 && first.entry === "check" && first.samples.length === 3 && typeof first.median === "number" && typeof first.min === "number" && typeof first.max === "number" &&
+        first.memory!.peakRssBytes > 0 && report.results[5].perDocumentMedianMs !== undefined && report.results[4].entry === "all" && report.results[3].entry === "indexes" && report.results[2].entry === "unique" && Array.isArray(report.problems);
       return ok || JSON.stringify(report).slice(0, 700);
     }],
     ["the table names the timed region, the entry points, the concurrency, the load averages and the memory columns, and flags a first sample", async () => {
@@ -1847,7 +1905,7 @@ async function selfTest(): Promise<number> {
       const c = await benchCorpus("python", corpus, fixtureRunner([]), o);
       const out = renderReport(buildReport(quick, environment(), loads, [spec], corpus, [...r.rows, ...c.rows], []));
       const ok = out.includes("Not timed: reading and parsing the JSON document") && out.includes("allowed-values (Api.Check)") && out.includes("has-cardinality (Api.CheckCardinality)") && out.includes("is-unique (Api.CheckIsUnique)") &&
-        out.includes("combined (Api.Check + Api.CheckCardinality + Api.CheckIsUnique)") && out.includes("unique-index 3.000") && out.includes("with all three calls on each") &&
+        out.includes("index and index-has-key (Api.CheckIndexes)") && out.includes("combined (Api.Check + Api.CheckCardinality + Api.CheckIsUnique + Api.CheckIndexes)") && out.includes("unique-index 3.000") && out.includes("indexes-names 6.000") && out.includes("with all four calls on each") &&
         out.includes("peak RSS MB") && out.includes("growth MB") && out.includes("index 4.000") && out.includes("median ms") && out.includes("--jobs 1 (serial)") && out.includes("at the start 1.00 2.00 3.00, at the end 2.00 3.00 4.00") &&
         out.includes("corpus (3 documents, whole loop)") && /300\.0\* \/ 10\.0 \/ 10\.0/.test(out);
       return ok || out;
@@ -1857,7 +1915,7 @@ async function selfTest(): Promise<number> {
       const cur = [[row("go", "all", [90, 90, 90])], [row("go", "all", [90, 90, 90])]];
       const { ratios, notes } = compareRuns(ref, cur);
       const report: ComparisonReport = {
-        schema: 3, kind: "comparison", tier: "quick", createdAt: "2000-01-01T00:00:00.000Z", timedRegion: TIMED_REGION, ref: { name: "origin/main", commit: "abcdef0123456789" }, rounds: 2, spreadThreshold: SPREAD_THRESHOLD,
+        schema: 4, kind: "comparison", tier: "quick", createdAt: "2000-01-01T00:00:00.000Z", timedRegion: TIMED_REGION, ref: { name: "origin/main", commit: "abcdef0123456789" }, rounds: 2, spreadThreshold: SPREAD_THRESHOLD,
         options: buildReport(quick, environment(), loads, [], undefined, [], []).options, environment: environment(), concurrency: loads, ratios, notes, runs: { reference: ref, current: cur }, problems: [],
       };
       const out = renderComparison(JSON.parse(JSON.stringify(report)));
@@ -1883,11 +1941,15 @@ async function selfTest(): Promise<number> {
       return out.length === 0 || JSON.stringify(out);
     }],
     ["the expected failures split by the kind of the entry, and a failure of another kind is left out", () => {
-      const kinds: KindIds = { check: new Set(["a"]), cardinality: new Set(["c"]), unique: new Set(["u"]) };
-      const split = expectedByKind({ id: "x", input: "x", expected: ["c\t$['2']", "a\t$['1']", "u\t$['3']", "a\t$['0']", "z\t$['4']"] }, kinds);
-      return (split.check.join("|") === "a\t$['0']|a\t$['1']" && split.cardinality.join("|") === "c\t$['2']" && split.unique.join("|") === "u\t$['3']") || JSON.stringify(split);
+      const kinds: KindIds = { check: new Set(["a"]), cardinality: new Set(["c"]), unique: new Set(["u"]), indexes: new Set(["i"]) };
+      const split = expectedByKind({ id: "x", input: "x", expected: ["c\t$['2']", "a\t$['1']", "u\t$['3']", "a\t$['0']", "z\t$['4']", "i\t$['5']"] }, kinds);
+      return (split.check.join("|") === "a\t$['0']|a\t$['1']" && split.cardinality.join("|") === "c\t$['2']" && split.unique.join("|") === "u\t$['3']" && split.indexes.join("|") === "i\t$['5']") || JSON.stringify(split);
     }],
-    ["the manifest has entries of each of the three kinds", () => (ids.check.size > 0 && ids.cardinality.size > 0 && ids.unique.size > 0) || JSON.stringify([ids.check.size, ids.cardinality.size, ids.unique.size])],
+    ["the manifest has entries of each of the kinds that the benchmark runs, and no identifier is of two of them", () => {
+      const sets = [ids.check, ids.cardinality, ids.unique, ids.indexes];
+      const overlap = sets.flatMap((a, i) => sets.slice(i + 1).flatMap((b) => [...a].filter((x) => b.has(x))));
+      return (sets.every((x) => x.size > 0) && overlap.length === 0) || JSON.stringify([sets.map((x) => x.size), overlap]);
+    }],
     ["the corpus selection by a part of an identifier", () => {
       const part = failing.id.slice(0, 12);
       const picked = selectCorpus(inputs, [part]);
@@ -1921,6 +1983,38 @@ async function selfTest(): Promise<number> {
       }
       return out.length === 0 || text(out);
     }],
+    ["the index entry point is available in evaluator/ and not in an evaluator that lacks Api.CheckIndexes, for each language", () => {
+      const out: string[] = [];
+      for (const language of LANGUAGES) {
+        if (!indexesAvailable(language, EVALUATOR_DIR)) out.push(`${language}: evaluator/ lacks index`);
+        if (indexesAvailable(language, renamedStepRoot(tmp, language, "CheckIndexes"))) out.push(`${language}: a renamed CheckIndexes is found`);
+        if (indexesAvailable(language, renamedStepRoot(tmp, language, "ProcessAllNamesI"))) out.push(`${language}: a renamed ProcessAllNamesI is found`);
+        // The is-unique entry point is not the index entry point.
+        if (!uniqueAvailable(language, renamedStepRoot(tmp, language, "CheckIndexes"))) out.push(`${language}: a renamed CheckIndexes hides is-unique`);
+      }
+      return out.length === 0 || text(out);
+    }],
+    ["a renamed index step stops the language with an error that names it, unless the run is without index, and that program builds, for each language", () => {
+      const out: string[] = [];
+      for (const language of LANGUAGES) {
+        const root = renamedStepRoot(tmp, language, "ProcessAllNamesI");
+        try {
+          prepareProgram(language, root, sub(tmp, `renamed-indexes-${language}`), "require");
+          out.push(`${language}: no error`);
+        } catch (error) {
+          if (!(error instanceof MissingStepError) || error.step !== "Impl.ProcessAllNamesI") out.push(`${language}: ${(error as Error).message}`);
+        }
+        // The reference of --against that has is-unique and no index name, as origin/main. The Go program must build without the calls.
+        const old = renamedStepRoot(tmp, language, ...NO_INDEXES);
+        try {
+          const program = prepareProgram(language, old, sub(tmp, `no-indexes-${language}`), "require", realRunner, spawnAsync, true, false);
+          if (program.skippedStep !== undefined) out.push(`${language}: skipped ${program.skippedStep}`);
+        } catch (error) {
+          out.push(`${language}: without index: ${(error as Error).message}`);
+        }
+      }
+      return out.length === 0 || text(out);
+    }],
     ["a renamed is-unique step stops the language with an error that names it, unless the run is without is-unique, and that program builds, for each language", () => {
       const out: string[] = [];
       for (const language of LANGUAGES) {
@@ -1932,9 +2026,10 @@ async function selfTest(): Promise<number> {
           if (!(error instanceof MissingStepError) || error.step !== "Impl.UniqEntryFailuresI") out.push(`${language}: ${(error as Error).message}`);
         }
         // The reference of --against: an evaluator without any is-unique name. The Go program must build without the calls.
-        const old = renamedStepRoot(tmp, language, ...NO_UNIQUE);
+        // An evaluator of a ref before the is-unique kind has no index kinds either: both use the key fields of is-unique.
+        const old = renamedStepRoot(tmp, language, ...NO_UNIQUE, ...NO_INDEXES);
         try {
-          const program = prepareProgram(language, old, sub(tmp, `no-unique-${language}`), "require", realRunner, spawnAsync, false);
+          const program = prepareProgram(language, old, sub(tmp, `no-unique-${language}`), "require", realRunner, spawnAsync, false, false);
           if (program.skippedStep !== undefined) out.push(`${language}: skipped ${program.skippedStep}`);
         } catch (error) {
           out.push(`${language}: without is-unique: ${(error as Error).message}`);
@@ -1974,22 +2069,22 @@ async function selfTest(): Promise<number> {
     ["a real run of the JavaScript program on a small generated document gives verified times, phases and memory", async () => {
       const r = await benchInput("javascript", smallSpec, jsProgram("js").run, { samples: 2, repeats: 1, phases: "require", memory: true });
       if (r.problems.length > 0) return problemsText(r);
-      const [check, card, unique, all] = r.rows;
-      const ok = r.rows.length === 4 && check.samples.length === 2 && check.samples.every((x) => x > 0) && unique.samples.every((x) => x > 0) && all.samples[0] > 0 && all.coldRunMs! > 0 && check.phases!.map((p) => p.name).join() === "index,targets,table,failures" &&
+      const [check, card, unique, indexes, all] = r.rows;
+      const ok = r.rows.length === 5 && indexes.phases!.map((p) => p.name).join() === "indexes-index,indexes-names" && indexes.samples.every((x) => x > 0) && check.samples.length === 2 && check.samples.every((x) => x > 0) && unique.samples.every((x) => x > 0) && all.samples[0] > 0 && all.coldRunMs! > 0 && check.phases!.map((p) => p.name).join() === "index,targets,table,failures" &&
         card.phases!.map((p) => p.name).join() === "card-index,card-failures" && unique.phases!.map((p) => p.name).join() === "unique-index,unique-failures" && check.phasesSumMedian! > 0 && r.rows.every((x) => x.memory!.peakRssBytes > 0 && x.memory!.rssBeforeBytes > 0) && all.bytes === smallSpec.bytes;
       return ok || JSON.stringify(r.rows[0]);
     }],
     ["a real run of the JavaScript program on a wrong expected result gives a problem and no time", async () => {
       const wrongFile = path.join(tmp, "inputs", "wrong.expected.json");
-      const expected = JSON.parse(fs.readFileSync(smallSpec.expectedFile, "utf8")) as { check: string[]; cardinality: string[]; unique: string[] };
-      fs.writeFileSync(wrongFile, JSON.stringify({ check: [...expected.check, "extra-id\t$['x']"].sort(), cardinality: expected.cardinality.slice(1), unique: expected.unique }));
+      const expected = JSON.parse(fs.readFileSync(smallSpec.expectedFile, "utf8")) as { check: string[]; cardinality: string[]; unique: string[]; indexes: string[] };
+      fs.writeFileSync(wrongFile, JSON.stringify({ check: [...expected.check, "extra-id\t$['x']"].sort(), cardinality: expected.cardinality.slice(1), unique: expected.unique, indexes: expected.indexes }));
       const r = await benchLanguage("javascript", [{ ...smallSpec, expectedFile: wrongFile }], undefined, jsProgram("js-wrong").run, { samples: 1, repeats: 1, phases: "require", memory: true });
       const message = r.problems.map((p) => p.message).join("\n");
       return (r.rows.length === 0 && r.problems.length >= 1 && r.problems.every((p) => p.language === "javascript" && p.input === smallSpec.input.id) && message.includes("wrong result, no time reported") && message.includes("allowed-values: expected") && message.includes("unexpected")) || message;
     }],
     ["a real run of the JavaScript program on an is-unique failure at the wrong location gives a problem that names the difference and no time", async () => {
       const wrongFile = path.join(tmp, "inputs", "wrong-unique.expected.json");
-      const expected = JSON.parse(fs.readFileSync(smallSpec.expectedFile, "utf8")) as { check: string[]; cardinality: string[]; unique: string[] };
+      const expected = JSON.parse(fs.readFileSync(smallSpec.expectedFile, "utf8")) as { check: string[]; cardinality: string[]; unique: string[]; indexes: string[] };
       const id = [...ids.unique][0];
       fs.writeFileSync(wrongFile, JSON.stringify({ ...expected, unique: [...expected.unique, `${id}\t$['wrong-location']`].sort() }));
       const r = await benchLanguage("javascript", [{ ...smallSpec, expectedFile: wrongFile }], undefined, jsProgram("js-wrong-unique").run, { samples: 1, repeats: 1, phases: "require", memory: true });
@@ -1997,10 +2092,17 @@ async function selfTest(): Promise<number> {
       return (r.rows.length === 0 && r.problems.length === 1 && r.problems[0].language === "javascript" && r.problems[0].input === smallSpec.input.id && message.includes("wrong result, no time reported") &&
         message.includes(`is-unique: expected ${expected.unique.length + 1} failures, got ${expected.unique.length}`) && message.includes(`missing ["${id}\\t$['wrong-location']"]`) && !message.includes("allowed-values") && !message.includes("has-cardinality")) || message;
     }],
-    ["a real run of the JavaScript program on an evaluator without is-unique and with --unique off gives the two entry points", async () => {
-      const root = renamedStepRoot(tmp, "javascript", ...NO_UNIQUE);
-      const program = jsProgram("js-no-unique", "require", root, false);
-      const r = await benchInput("javascript", smallSpec, program.run, { samples: 1, repeats: 1, phases: "require", memory: true, unique: false });
+    ["a real run of the JavaScript program on an evaluator without index, as origin/main, and with --indexes off gives the three other entry points", async () => {
+      const root = renamedStepRoot(tmp, "javascript", ...NO_INDEXES);
+      const program = jsProgram("js-no-indexes", "require", root, true, false);
+      const r = await benchInput("javascript", smallSpec, program.run, { samples: 1, repeats: 1, phases: "require", memory: true, indexes: false });
+      const ok = r.problems.length === 0 && r.rows.map((x) => x.entry).join() === "check,cardinality,unique" && r.rows.every((x) => x.phases !== undefined && x.memory!.peakRssBytes > 0);
+      return ok || `${problemsText(r)}; ${r.rows.map((x) => x.entry)}`;
+    }],
+    ["a real run of the JavaScript program on an evaluator without is-unique and index and with --unique off and --indexes off gives the two entry points", async () => {
+      const root = renamedStepRoot(tmp, "javascript", ...NO_UNIQUE, ...NO_INDEXES);
+      const program = jsProgram("js-no-unique", "require", root, false, false);
+      const r = await benchInput("javascript", smallSpec, program.run, { samples: 1, repeats: 1, phases: "require", memory: true, unique: false, indexes: false });
       const ok = r.problems.length === 0 && r.rows.map((x) => x.entry).join() === "check,cardinality" && r.rows.every((x) => x.phases !== undefined && x.memory!.peakRssBytes > 0);
       return ok || `${problemsText(r)}; ${r.rows.map((x) => x.entry)}`;
     }],
@@ -2020,7 +2122,7 @@ async function selfTest(): Promise<number> {
         required = error instanceof MissingStepError && error.step === "Impl.TargetsAllI" ? "ok" : (error as Error).message;
       }
       const optional = await benchInput("javascript", smallSpec, program.run, { samples: 1, repeats: 1, phases: "optional", memory: false });
-      const ok = required === "ok" && optional.problems.length === 0 && optional.rows.length === 4 && optional.rows[0].phasesSkipped === "Impl.TargetsAllI" && optional.rows[0].phases === undefined;
+      const ok = required === "ok" && optional.problems.length === 0 && optional.rows.length === 5 && optional.rows[0].phasesSkipped === "Impl.TargetsAllI" && optional.rows[0].phases === undefined;
       return ok || `${required}; ${JSON.stringify(optional.problems)}; ${JSON.stringify(optional.rows[0])}`;
     }],
     ["a real profile run of the JavaScript program on a small input writes the profiles and gives the rows", async () => {

@@ -962,5 +962,198 @@
       }
     },
     "expected": []
+  },
+  {
+    "id": "index-party-uuid-given-twice",
+    "note": "CNS-015.01/CNS-017: a responsible party lists one uuid twice and no party has it. The index-has-key entry of the action gives one failure at the responsible party, not two. The index-has-key entry of each party-uuids item gives one failure at each of the two items",
+    "document": {
+      "catalog": {
+        "uuid": "11111111-1111-4111-8111-111111111111",
+        "metadata": {
+          "title": "t",
+          "last-modified": "2020-01-01T00:00:00Z",
+          "version": "1",
+          "oscal-version": "1.2.3",
+          "roles": [{ "id": "r1", "title": "Role" }],
+          "actions": [
+            {
+              "uuid": "22222222-2222-4222-8222-222222222222",
+              "type": "revision",
+              "system": "https://example.com/system",
+              "responsible-parties": [
+                {
+                  "role-id": "r1",
+                  "party-uuids": ["eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee", "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "expected": [
+      { "id": "oscal-metadata-action-name-index-metadata-party-uuid", "location": "$['catalog']['metadata']['actions'][0]['responsible-parties'][0]" },
+      { "id": "oscal-index-metadata-party-uuid", "location": "$['catalog']['metadata']['actions'][0]['responsible-parties'][0]['party-uuids'][0]" },
+      { "id": "oscal-index-metadata-party-uuid", "location": "$['catalog']['metadata']['actions'][0]['responsible-parties'][0]['party-uuids'][1]" }
+    ]
+  },
+  {
+    "id": "index-link-href-prefix",
+    "note": "CNS-015: three reference links. The first names a back matter resource, the second names none, and the href of the third does not start with #, so the entry reads no key from it. Only the second link gives a failure",
+    "document": {
+      "catalog": {
+        "uuid": "11111111-1111-4111-8111-111111111111",
+        "metadata": {
+          "title": "t",
+          "last-modified": "2020-01-01T00:00:00Z",
+          "version": "1",
+          "oscal-version": "1.2.3",
+          "links": [
+            { "href": "#aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "rel": "reference" },
+            { "href": "#bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "rel": "reference" },
+            { "href": "https://example.com/doc#cccccccc-cccc-4ccc-8ccc-cccccccccccc", "rel": "reference" }
+          ]
+        },
+        "back-matter": { "resources": [{ "uuid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "title": "r" }] }
+      }
+    },
+    "expected": [{ "id": "oscal-metadata-link-reference-index-back-matter-resource", "location": "$['catalog']['metadata']['links'][1]" }]
+  },
+  {
+    "id": "index-responsible-role-party-uuids",
+    "note": "CNS-015.01: two responsible roles of an implemented requirement. The first lists a party uuid that no party has, and the second lists the uuid of a party. Only the first role gives a failure of the entry of the implemented requirement, and its party-uuids item gives one failure of the entry of the party-uuids items",
+    "document": {
+      "system-security-plan": {
+        "uuid": "11111111-1111-4111-8111-111111111111",
+        "metadata": {
+          "title": "t",
+          "last-modified": "2020-01-01T00:00:00Z",
+          "version": "1",
+          "oscal-version": "1.2.3",
+          "roles": [{ "id": "r1", "title": "Role one" }, { "id": "r2", "title": "Role two" }],
+          "parties": [{ "uuid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "type": "organization", "name": "Org" }]
+        },
+        "import-profile": { "href": "https://example.com/profile.json" },
+        "system-characteristics": {
+          "system-ids": [{ "id": "s1" }],
+          "system-name": "n",
+          "description": "d",
+          "system-information": {
+            "information-types": [
+              {
+                "title": "i",
+                "description": "d",
+                "confidentiality-impact": { "base": "low" },
+                "integrity-impact": { "base": "low" },
+                "availability-impact": { "base": "low" }
+              }
+            ]
+          },
+          "security-impact-level": {
+            "security-objective-confidentiality": "low",
+            "security-objective-integrity": "low",
+            "security-objective-availability": "low"
+          },
+          "status": { "state": "operational" },
+          "authorization-boundary": { "description": "d" }
+        },
+        "system-implementation": {
+          "users": [{ "uuid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" }],
+          "components": [
+            {
+              "uuid": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+              "type": "this-system",
+              "title": "c",
+              "description": "d",
+              "status": { "state": "operational" }
+            }
+          ]
+        },
+        "control-implementation": {
+          "description": "d",
+          "implemented-requirements": [
+            {
+              "uuid": "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+              "control-id": "x-1",
+              "responsible-roles": [
+                { "role-id": "r1", "party-uuids": ["eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"] },
+                { "role-id": "r2", "party-uuids": ["aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"] }
+              ],
+              "by-components": [
+                { "component-uuid": "cccccccc-cccc-4ccc-8ccc-cccccccccccc", "uuid": "ffffffff-ffff-4fff-8fff-ffffffffffff", "description": "d" }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "expected": [
+      { "id": "oscal-implemented-requirement-index-metadata-party-uuid", "location": "$['system-security-plan']['control-implementation']['implemented-requirements'][0]['responsible-roles'][0]" },
+      { "id": "oscal-index-metadata-party-uuid", "location": "$['system-security-plan']['control-implementation']['implemented-requirements'][0]['responsible-roles'][0]['party-uuids'][0]" }
+    ]
+  },
+  {
+    "id": "index-partial-by-component",
+    "note": "CNS-015.02: a provided-by link of a by-component names a uuid that no by-component of the plan holds. The index by-component-uuid is partial, so the entry gives no failure. A harness that passes the partial flag of the index-has-key entry, or no flag, gives a failure here",
+    "document": {
+      "system-security-plan": {
+        "uuid": "11111111-1111-4111-8111-111111111111",
+        "metadata": { "title": "t", "last-modified": "2020-01-01T00:00:00Z", "version": "1", "oscal-version": "1.2.3" },
+        "import-profile": { "href": "https://example.com/profile.json" },
+        "system-characteristics": {
+          "system-ids": [{ "id": "s1" }],
+          "system-name": "n",
+          "description": "d",
+          "system-information": {
+            "information-types": [
+              {
+                "title": "i",
+                "description": "d",
+                "confidentiality-impact": { "base": "low" },
+                "integrity-impact": { "base": "low" },
+                "availability-impact": { "base": "low" }
+              }
+            ]
+          },
+          "security-impact-level": {
+            "security-objective-confidentiality": "low",
+            "security-objective-integrity": "low",
+            "security-objective-availability": "low"
+          },
+          "status": { "state": "operational" },
+          "authorization-boundary": { "description": "d" }
+        },
+        "system-implementation": {
+          "users": [{ "uuid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" }],
+          "components": [
+            {
+              "uuid": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+              "type": "this-system",
+              "title": "c",
+              "description": "d",
+              "status": { "state": "operational" }
+            }
+          ]
+        },
+        "control-implementation": {
+          "description": "d",
+          "implemented-requirements": [
+            {
+              "uuid": "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+              "control-id": "x-1",
+              "by-components": [
+                {
+                  "component-uuid": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+                  "uuid": "ffffffff-ffff-4fff-8fff-ffffffffffff",
+                  "description": "d",
+                  "links": [{ "href": "#99999999-9999-4999-8999-999999999999", "rel": "provided-by" }]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "expected": []
   }
 ]

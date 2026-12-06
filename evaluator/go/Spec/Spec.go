@@ -59,6 +59,12 @@ func (_static *CompanionStruct_Default___) UniqAsEntry(e UniqEntry) Entry {
 func (_static *CompanionStruct_Default___) KeyFieldAsEntry(kf KeyField) Entry {
 	return Companion_Entry_.Create_Entry_(Companion_Option_.Create_None_(), _dafny.SeqOf(), (kf).Dtor_target(), _dafny.SeqOf(), true)
 }
+func (_static *CompanionStruct_Default___) IndexAsEntry(e IndexEntry) Entry {
+	return Companion_Entry_.Create_Entry_((e).Dtor_id(), (e).Dtor_docContext(), (e).Dtor_target(), _dafny.SeqOf(), true)
+}
+func (_static *CompanionStruct_Default___) HasKeyAsEntry(e HasKeyEntry) Entry {
+	return Companion_Entry_.Create_Entry_((e).Dtor_id(), (e).Dtor_docContext(), (e).Dtor_target(), _dafny.SeqOf(), true)
+}
 
 // End of class Default__
 
@@ -868,6 +874,149 @@ var _ _dafny.TraitOffspring = Operand{}
 
 // End of datatype Operand
 
+// Definition of datatype Form
+type Form struct {
+	Data_Form_
+}
+
+func (_this Form) Get_() Data_Form_ {
+	return _this.Data_Form_
+}
+
+type Data_Form_ interface {
+	isForm()
+}
+
+type CompanionStruct_Form_ struct {
+}
+
+var Companion_Form_ = CompanionStruct_Form_{}
+
+type Form_Present struct {
+}
+
+func (Form_Present) isForm() {}
+
+func (CompanionStruct_Form_) Create_Present_() Form {
+	return Form{Form_Present{}}
+}
+
+func (_this Form) Is_Present() bool {
+	_, ok := _this.Get_().(Form_Present)
+	return ok
+}
+
+type Form_StartsWith struct {
+	Lit _dafny.Sequence
+}
+
+func (Form_StartsWith) isForm() {}
+
+func (CompanionStruct_Form_) Create_StartsWith_(Lit _dafny.Sequence) Form {
+	return Form{Form_StartsWith{Lit}}
+}
+
+func (_this Form) Is_StartsWith() bool {
+	_, ok := _this.Get_().(Form_StartsWith)
+	return ok
+}
+
+type Form_HasItem struct {
+}
+
+func (Form_HasItem) isForm() {}
+
+func (CompanionStruct_Form_) Create_HasItem_() Form {
+	return Form{Form_HasItem{}}
+}
+
+func (_this Form) Is_HasItem() bool {
+	_, ok := _this.Get_().(Form_HasItem)
+	return ok
+}
+
+func (CompanionStruct_Form_) Default() Form {
+	return Companion_Form_.Create_Present_()
+}
+
+func (_this Form) Dtor_lit() _dafny.Sequence {
+	return _this.Get_().(Form_StartsWith).Lit
+}
+
+func (_this Form) String() string {
+	switch data := _this.Get_().(type) {
+	case nil:
+		return "null"
+	case Form_Present:
+		{
+			return "Spec.Form.Present"
+		}
+	case Form_StartsWith:
+		{
+			return "Spec.Form.StartsWith" + "(" + data.Lit.VerbatimString(true) + ")"
+		}
+	case Form_HasItem:
+		{
+			return "Spec.Form.HasItem"
+		}
+	default:
+		{
+			return "<unexpected>"
+		}
+	}
+}
+
+func (_this Form) Equals(other Form) bool {
+	switch data1 := _this.Get_().(type) {
+	case Form_Present:
+		{
+			_, ok := other.Get_().(Form_Present)
+			return ok
+		}
+	case Form_StartsWith:
+		{
+			data2, ok := other.Get_().(Form_StartsWith)
+			return ok && data1.Lit.Equals(data2.Lit)
+		}
+	case Form_HasItem:
+		{
+			_, ok := other.Get_().(Form_HasItem)
+			return ok
+		}
+	default:
+		{
+			return false // unexpected
+		}
+	}
+}
+
+func (_this Form) EqualsGeneric(other interface{}) bool {
+	typed, ok := other.(Form)
+	return ok && _this.Equals(typed)
+}
+
+func Type_Form_() _dafny.TypeDescriptor {
+	return type_Form_{}
+}
+
+type type_Form_ struct {
+}
+
+func (_this type_Form_) Default() interface{} {
+	return Companion_Form_.Default()
+}
+
+func (_this type_Form_) String() string {
+	return "Spec.Form"
+}
+func (_this Form) ParentTraits_() []*_dafny.TraitID {
+	return [](*_dafny.TraitID){}
+}
+
+var _ _dafny.TraitOffspring = Form{}
+
+// End of datatype Form
+
 // Definition of datatype LogExpr
 type LogExpr struct {
 	Data_LogExpr_
@@ -935,12 +1084,13 @@ func (_this LogExpr) Is_LNot() bool {
 
 type LogExpr_LExists struct {
 	Name _dafny.Sequence
+	Form Form
 }
 
 func (LogExpr_LExists) isLogExpr() {}
 
-func (CompanionStruct_LogExpr_) Create_LExists_(Name _dafny.Sequence) LogExpr {
-	return LogExpr{LogExpr_LExists{Name}}
+func (CompanionStruct_LogExpr_) Create_LExists_(Name _dafny.Sequence, Form Form) LogExpr {
+	return LogExpr{LogExpr_LExists{Name, Form}}
 }
 
 func (_this LogExpr) Is_LExists() bool {
@@ -965,7 +1115,7 @@ func (_this LogExpr) Is_LEq() bool {
 }
 
 func (CompanionStruct_LogExpr_) Default() LogExpr {
-	return Companion_LogExpr_.Create_LExists_(_dafny.EmptySeq)
+	return Companion_LogExpr_.Create_LExists_(_dafny.EmptySeq, Companion_Form_.Default())
 }
 
 func (_this LogExpr) Dtor_l() LogExpr {
@@ -994,6 +1144,10 @@ func (_this LogExpr) Dtor_name() _dafny.Sequence {
 	return _this.Get_().(LogExpr_LExists).Name
 }
 
+func (_this LogExpr) Dtor_form() Form {
+	return _this.Get_().(LogExpr_LExists).Form
+}
+
 func (_this LogExpr) Dtor_a() Operand {
 	return _this.Get_().(LogExpr_LEq).A
 }
@@ -1020,7 +1174,7 @@ func (_this LogExpr) String() string {
 		}
 	case LogExpr_LExists:
 		{
-			return "Spec.LogExpr.LExists" + "(" + data.Name.VerbatimString(true) + ")"
+			return "Spec.LogExpr.LExists" + "(" + data.Name.VerbatimString(true) + ", " + _dafny.String(data.Form) + ")"
 		}
 	case LogExpr_LEq:
 		{
@@ -1053,7 +1207,7 @@ func (_this LogExpr) Equals(other LogExpr) bool {
 	case LogExpr_LExists:
 		{
 			data2, ok := other.Get_().(LogExpr_LExists)
-			return ok && data1.Name.Equals(data2.Name)
+			return ok && data1.Name.Equals(data2.Name) && data1.Form.Equals(data2.Form)
 		}
 	case LogExpr_LEq:
 		{
@@ -1945,3 +2099,451 @@ func (_this UniqEntry) ParentTraits_() []*_dafny.TraitID {
 var _ _dafny.TraitOffspring = UniqEntry{}
 
 // End of datatype UniqEntry
+
+// Definition of datatype IndexEntry
+type IndexEntry struct {
+	Data_IndexEntry_
+}
+
+func (_this IndexEntry) Get_() Data_IndexEntry_ {
+	return _this.Data_IndexEntry_
+}
+
+type Data_IndexEntry_ interface {
+	isIndexEntry()
+}
+
+type CompanionStruct_IndexEntry_ struct {
+}
+
+var Companion_IndexEntry_ = CompanionStruct_IndexEntry_{}
+
+type IndexEntry_IndexEntry struct {
+	Id         Option
+	Name       _dafny.Sequence
+	DocContext _dafny.Sequence
+	Target     _dafny.Sequence
+	KeyFields  _dafny.Sequence
+	Partial    bool
+}
+
+func (IndexEntry_IndexEntry) isIndexEntry() {}
+
+func (CompanionStruct_IndexEntry_) Create_IndexEntry_(Id Option, Name _dafny.Sequence, DocContext _dafny.Sequence, Target _dafny.Sequence, KeyFields _dafny.Sequence, Partial bool) IndexEntry {
+	return IndexEntry{IndexEntry_IndexEntry{Id, Name, DocContext, Target, KeyFields, Partial}}
+}
+
+func (_this IndexEntry) Is_IndexEntry() bool {
+	_, ok := _this.Get_().(IndexEntry_IndexEntry)
+	return ok
+}
+
+func (CompanionStruct_IndexEntry_) Default() IndexEntry {
+	return Companion_IndexEntry_.Create_IndexEntry_(Companion_Option_.Default(), _dafny.EmptySeq, _dafny.EmptySeq, _dafny.EmptySeq, _dafny.EmptySeq, false)
+}
+
+func (_this IndexEntry) Dtor_id() Option {
+	return _this.Get_().(IndexEntry_IndexEntry).Id
+}
+
+func (_this IndexEntry) Dtor_name() _dafny.Sequence {
+	return _this.Get_().(IndexEntry_IndexEntry).Name
+}
+
+func (_this IndexEntry) Dtor_docContext() _dafny.Sequence {
+	return _this.Get_().(IndexEntry_IndexEntry).DocContext
+}
+
+func (_this IndexEntry) Dtor_target() _dafny.Sequence {
+	return _this.Get_().(IndexEntry_IndexEntry).Target
+}
+
+func (_this IndexEntry) Dtor_keyFields() _dafny.Sequence {
+	return _this.Get_().(IndexEntry_IndexEntry).KeyFields
+}
+
+func (_this IndexEntry) Dtor_partial() bool {
+	return _this.Get_().(IndexEntry_IndexEntry).Partial
+}
+
+func (_this IndexEntry) String() string {
+	switch data := _this.Get_().(type) {
+	case nil:
+		return "null"
+	case IndexEntry_IndexEntry:
+		{
+			return "Spec.IndexEntry.IndexEntry" + "(" + _dafny.String(data.Id) + ", " + data.Name.VerbatimString(true) + ", " + _dafny.String(data.DocContext) + ", " + _dafny.String(data.Target) + ", " + _dafny.String(data.KeyFields) + ", " + _dafny.String(data.Partial) + ")"
+		}
+	default:
+		{
+			return "<unexpected>"
+		}
+	}
+}
+
+func (_this IndexEntry) Equals(other IndexEntry) bool {
+	switch data1 := _this.Get_().(type) {
+	case IndexEntry_IndexEntry:
+		{
+			data2, ok := other.Get_().(IndexEntry_IndexEntry)
+			return ok && data1.Id.Equals(data2.Id) && data1.Name.Equals(data2.Name) && data1.DocContext.Equals(data2.DocContext) && data1.Target.Equals(data2.Target) && data1.KeyFields.Equals(data2.KeyFields) && data1.Partial == data2.Partial
+		}
+	default:
+		{
+			return false // unexpected
+		}
+	}
+}
+
+func (_this IndexEntry) EqualsGeneric(other interface{}) bool {
+	typed, ok := other.(IndexEntry)
+	return ok && _this.Equals(typed)
+}
+
+func Type_IndexEntry_() _dafny.TypeDescriptor {
+	return type_IndexEntry_{}
+}
+
+type type_IndexEntry_ struct {
+}
+
+func (_this type_IndexEntry_) Default() interface{} {
+	return Companion_IndexEntry_.Default()
+}
+
+func (_this type_IndexEntry_) String() string {
+	return "Spec.IndexEntry"
+}
+func (_this IndexEntry) ParentTraits_() []*_dafny.TraitID {
+	return [](*_dafny.TraitID){}
+}
+
+var _ _dafny.TraitOffspring = IndexEntry{}
+
+// End of datatype IndexEntry
+
+// Definition of datatype HasKeyEntry
+type HasKeyEntry struct {
+	Data_HasKeyEntry_
+}
+
+func (_this HasKeyEntry) Get_() Data_HasKeyEntry_ {
+	return _this.Data_HasKeyEntry_
+}
+
+type Data_HasKeyEntry_ interface {
+	isHasKeyEntry()
+}
+
+type CompanionStruct_HasKeyEntry_ struct {
+}
+
+var Companion_HasKeyEntry_ = CompanionStruct_HasKeyEntry_{}
+
+type HasKeyEntry_HasKeyEntry struct {
+	Id         Option
+	Name       _dafny.Sequence
+	DocContext _dafny.Sequence
+	Target     _dafny.Sequence
+	KeyFields  _dafny.Sequence
+}
+
+func (HasKeyEntry_HasKeyEntry) isHasKeyEntry() {}
+
+func (CompanionStruct_HasKeyEntry_) Create_HasKeyEntry_(Id Option, Name _dafny.Sequence, DocContext _dafny.Sequence, Target _dafny.Sequence, KeyFields _dafny.Sequence) HasKeyEntry {
+	return HasKeyEntry{HasKeyEntry_HasKeyEntry{Id, Name, DocContext, Target, KeyFields}}
+}
+
+func (_this HasKeyEntry) Is_HasKeyEntry() bool {
+	_, ok := _this.Get_().(HasKeyEntry_HasKeyEntry)
+	return ok
+}
+
+func (CompanionStruct_HasKeyEntry_) Default() HasKeyEntry {
+	return Companion_HasKeyEntry_.Create_HasKeyEntry_(Companion_Option_.Default(), _dafny.EmptySeq, _dafny.EmptySeq, _dafny.EmptySeq, _dafny.EmptySeq)
+}
+
+func (_this HasKeyEntry) Dtor_id() Option {
+	return _this.Get_().(HasKeyEntry_HasKeyEntry).Id
+}
+
+func (_this HasKeyEntry) Dtor_name() _dafny.Sequence {
+	return _this.Get_().(HasKeyEntry_HasKeyEntry).Name
+}
+
+func (_this HasKeyEntry) Dtor_docContext() _dafny.Sequence {
+	return _this.Get_().(HasKeyEntry_HasKeyEntry).DocContext
+}
+
+func (_this HasKeyEntry) Dtor_target() _dafny.Sequence {
+	return _this.Get_().(HasKeyEntry_HasKeyEntry).Target
+}
+
+func (_this HasKeyEntry) Dtor_keyFields() _dafny.Sequence {
+	return _this.Get_().(HasKeyEntry_HasKeyEntry).KeyFields
+}
+
+func (_this HasKeyEntry) String() string {
+	switch data := _this.Get_().(type) {
+	case nil:
+		return "null"
+	case HasKeyEntry_HasKeyEntry:
+		{
+			return "Spec.HasKeyEntry.HasKeyEntry" + "(" + _dafny.String(data.Id) + ", " + data.Name.VerbatimString(true) + ", " + _dafny.String(data.DocContext) + ", " + _dafny.String(data.Target) + ", " + _dafny.String(data.KeyFields) + ")"
+		}
+	default:
+		{
+			return "<unexpected>"
+		}
+	}
+}
+
+func (_this HasKeyEntry) Equals(other HasKeyEntry) bool {
+	switch data1 := _this.Get_().(type) {
+	case HasKeyEntry_HasKeyEntry:
+		{
+			data2, ok := other.Get_().(HasKeyEntry_HasKeyEntry)
+			return ok && data1.Id.Equals(data2.Id) && data1.Name.Equals(data2.Name) && data1.DocContext.Equals(data2.DocContext) && data1.Target.Equals(data2.Target) && data1.KeyFields.Equals(data2.KeyFields)
+		}
+	default:
+		{
+			return false // unexpected
+		}
+	}
+}
+
+func (_this HasKeyEntry) EqualsGeneric(other interface{}) bool {
+	typed, ok := other.(HasKeyEntry)
+	return ok && _this.Equals(typed)
+}
+
+func Type_HasKeyEntry_() _dafny.TypeDescriptor {
+	return type_HasKeyEntry_{}
+}
+
+type type_HasKeyEntry_ struct {
+}
+
+func (_this type_HasKeyEntry_) Default() interface{} {
+	return Companion_HasKeyEntry_.Default()
+}
+
+func (_this type_HasKeyEntry_) String() string {
+	return "Spec.HasKeyEntry"
+}
+func (_this HasKeyEntry) ParentTraits_() []*_dafny.TraitID {
+	return [](*_dafny.TraitID){}
+}
+
+var _ _dafny.TraitOffspring = HasKeyEntry{}
+
+// End of datatype HasKeyEntry
+
+// Definition of datatype IndexMember
+type IndexMember struct {
+	Data_IndexMember_
+}
+
+func (_this IndexMember) Get_() Data_IndexMember_ {
+	return _this.Data_IndexMember_
+}
+
+type Data_IndexMember_ interface {
+	isIndexMember()
+}
+
+type CompanionStruct_IndexMember_ struct {
+}
+
+var Companion_IndexMember_ = CompanionStruct_IndexMember_{}
+
+type IndexMember_IndexMember struct {
+	Entry _dafny.Int
+	Node  Node
+	Keys  _dafny.Sequence
+}
+
+func (IndexMember_IndexMember) isIndexMember() {}
+
+func (CompanionStruct_IndexMember_) Create_IndexMember_(Entry _dafny.Int, Node Node, Keys _dafny.Sequence) IndexMember {
+	return IndexMember{IndexMember_IndexMember{Entry, Node, Keys}}
+}
+
+func (_this IndexMember) Is_IndexMember() bool {
+	_, ok := _this.Get_().(IndexMember_IndexMember)
+	return ok
+}
+
+func (CompanionStruct_IndexMember_) Default() IndexMember {
+	return Companion_IndexMember_.Create_IndexMember_(_dafny.Zero, Companion_Node_.Default(), _dafny.EmptySeq)
+}
+
+func (_this IndexMember) Dtor_entry() _dafny.Int {
+	return _this.Get_().(IndexMember_IndexMember).Entry
+}
+
+func (_this IndexMember) Dtor_node() Node {
+	return _this.Get_().(IndexMember_IndexMember).Node
+}
+
+func (_this IndexMember) Dtor_keys() _dafny.Sequence {
+	return _this.Get_().(IndexMember_IndexMember).Keys
+}
+
+func (_this IndexMember) String() string {
+	switch data := _this.Get_().(type) {
+	case nil:
+		return "null"
+	case IndexMember_IndexMember:
+		{
+			return "Spec.IndexMember.IndexMember" + "(" + _dafny.String(data.Entry) + ", " + _dafny.String(data.Node) + ", " + _dafny.String(data.Keys) + ")"
+		}
+	default:
+		{
+			return "<unexpected>"
+		}
+	}
+}
+
+func (_this IndexMember) Equals(other IndexMember) bool {
+	switch data1 := _this.Get_().(type) {
+	case IndexMember_IndexMember:
+		{
+			data2, ok := other.Get_().(IndexMember_IndexMember)
+			return ok && data1.Entry.Cmp(data2.Entry) == 0 && data1.Node.Equals(data2.Node) && data1.Keys.Equals(data2.Keys)
+		}
+	default:
+		{
+			return false // unexpected
+		}
+	}
+}
+
+func (_this IndexMember) EqualsGeneric(other interface{}) bool {
+	typed, ok := other.(IndexMember)
+	return ok && _this.Equals(typed)
+}
+
+func Type_IndexMember_() _dafny.TypeDescriptor {
+	return type_IndexMember_{}
+}
+
+type type_IndexMember_ struct {
+}
+
+func (_this type_IndexMember_) Default() interface{} {
+	return Companion_IndexMember_.Default()
+}
+
+func (_this type_IndexMember_) String() string {
+	return "Spec.IndexMember"
+}
+func (_this IndexMember) ParentTraits_() []*_dafny.TraitID {
+	return [](*_dafny.TraitID){}
+}
+
+var _ _dafny.TraitOffspring = IndexMember{}
+
+// End of datatype IndexMember
+
+// Definition of datatype KeyAt
+type KeyAt struct {
+	Data_KeyAt_
+}
+
+func (_this KeyAt) Get_() Data_KeyAt_ {
+	return _this.Data_KeyAt_
+}
+
+type Data_KeyAt_ interface {
+	isKeyAt()
+}
+
+type CompanionStruct_KeyAt_ struct {
+}
+
+var Companion_KeyAt_ = CompanionStruct_KeyAt_{}
+
+type KeyAt_KeyAt struct {
+	Node Node
+	Key  _dafny.Sequence
+}
+
+func (KeyAt_KeyAt) isKeyAt() {}
+
+func (CompanionStruct_KeyAt_) Create_KeyAt_(Node Node, Key _dafny.Sequence) KeyAt {
+	return KeyAt{KeyAt_KeyAt{Node, Key}}
+}
+
+func (_this KeyAt) Is_KeyAt() bool {
+	_, ok := _this.Get_().(KeyAt_KeyAt)
+	return ok
+}
+
+func (CompanionStruct_KeyAt_) Default() KeyAt {
+	return Companion_KeyAt_.Create_KeyAt_(Companion_Node_.Default(), _dafny.EmptySeq)
+}
+
+func (_this KeyAt) Dtor_node() Node {
+	return _this.Get_().(KeyAt_KeyAt).Node
+}
+
+func (_this KeyAt) Dtor_key() _dafny.Sequence {
+	return _this.Get_().(KeyAt_KeyAt).Key
+}
+
+func (_this KeyAt) String() string {
+	switch data := _this.Get_().(type) {
+	case nil:
+		return "null"
+	case KeyAt_KeyAt:
+		{
+			return "Spec.KeyAt.KeyAt" + "(" + _dafny.String(data.Node) + ", " + _dafny.String(data.Key) + ")"
+		}
+	default:
+		{
+			return "<unexpected>"
+		}
+	}
+}
+
+func (_this KeyAt) Equals(other KeyAt) bool {
+	switch data1 := _this.Get_().(type) {
+	case KeyAt_KeyAt:
+		{
+			data2, ok := other.Get_().(KeyAt_KeyAt)
+			return ok && data1.Node.Equals(data2.Node) && data1.Key.Equals(data2.Key)
+		}
+	default:
+		{
+			return false // unexpected
+		}
+	}
+}
+
+func (_this KeyAt) EqualsGeneric(other interface{}) bool {
+	typed, ok := other.(KeyAt)
+	return ok && _this.Equals(typed)
+}
+
+func Type_KeyAt_() _dafny.TypeDescriptor {
+	return type_KeyAt_{}
+}
+
+type type_KeyAt_ struct {
+}
+
+func (_this type_KeyAt_) Default() interface{} {
+	return Companion_KeyAt_.Default()
+}
+
+func (_this type_KeyAt_) String() string {
+	return "Spec.KeyAt"
+}
+func (_this KeyAt) ParentTraits_() []*_dafny.TraitID {
+	return [](*_dafny.TraitID){}
+}
+
+var _ _dafny.TraitOffspring = KeyAt{}
+
+// End of datatype KeyAt

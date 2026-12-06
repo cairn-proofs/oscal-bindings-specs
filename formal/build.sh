@@ -8,9 +8,11 @@ SOLVER=()
 [ -n "${Z3:-}" ] && SOLVER=(--solver-path "$Z3")
 # The character type is Unicode scalar values (#142). Do not depend on the Dafny default.
 UNICODE=(--unicode-char=true)
+# Verify on every logical core of the machine. The Dafny default is 8.
+CORES=(--cores 100%)
 
 # 1. Full verification of every file (included files are not verified by default).
-( time { dafny verify "${UNICODE[@]}" ${SOLVER[@]+"${SOLVER[@]}"} --verify-included-files dafny/Api.dfy; dafny verify "${UNICODE[@]}" ${SOLVER[@]+"${SOLVER[@]}"} dafny/SpecProps.dfy; } ) 2>&1 | tee build/verify.log
+( time { dafny verify "${UNICODE[@]}" "${CORES[@]}" ${SOLVER[@]+"${SOLVER[@]}"} --verify-included-files dafny/Api.dfy; dafny verify "${UNICODE[@]}" "${CORES[@]}" ${SOLVER[@]+"${SOLVER[@]}"} dafny/SpecProps.dfy; } ) 2>&1 | tee build/verify.log
 
 # 2. Translate. The runtime is included so that each output stands alone.
 rm -rf build/js build/py

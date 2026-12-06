@@ -40,9 +40,9 @@ bindings:
 7. One runtime implementation: the verified evaluator in `evaluator/`, generated from
    `formal/dafny/`.
 
-The evaluator checks the `allowed-values`, `has-cardinality` and `is-unique` kinds. It is
-available in JavaScript, Python and Go. Do not edit `evaluator/` by hand. Run `npm run evaluator:write` after a
-change to `formal/dafny/`.
+The evaluator checks the `allowed-values`, `has-cardinality`, `is-unique`, `index` and
+`index-has-key` kinds. It is available in JavaScript, Python and Go. Do not edit `evaluator/` by
+hand. Run `npm run evaluator:write` after a change to `formal/dafny/`.
 
 The TypeScript in `scripts/` is contract store tooling. It is not part of the release archive.
 Reference oracles such as `metapath.ts`, `yaml-reader.ts`, `reference-resolver.ts` and
