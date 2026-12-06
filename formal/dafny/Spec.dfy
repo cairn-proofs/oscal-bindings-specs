@@ -1,23 +1,26 @@
 /*
  * ===========================================================================================================
- * Formal specification of the `allowed-values`, `has-cardinality`, `is-unique`, `index` and `index-has-key`
- * constraint kinds of the OSCAL manifest
+ * Formal specification of the `allowed-values`, `has-cardinality`, `is-unique`, `index`,
+ * `index-has-key` and `expect` constraint kinds of the OSCAL manifest
  * ===========================================================================================================
  *
  * WHAT THIS FILE IS
  *
  * This file states, in a precise language, which failures a document gives for the `allowed-values`,
- * `has-cardinality`, `is-unique`, `index` and `index-has-key` entries of
+ * `has-cardinality`, `is-unique`, `index`, `index-has-key` and `expect` entries of
  * `manifest/<release>/constraints.json`. It is the same rule that
  * the prose of `openspec/specs/constraint-validation/spec.md` states (CNS-006, CNS-007, CNS-008, CNS-011,
- * CNS-012, CNS-013, CNS-014, CNS-015, CNS-017, CNS-024, CNS-025, CNS-026), with the query language of RFC 9535 (JSONPath).
+ * CNS-012, CNS-013, CNS-014, CNS-015, CNS-016, CNS-017, CNS-024, CNS-025, CNS-026), with the query
+ * language of RFC 9535 (JSONPath).
  *
  * The file computes nothing at run time, except `AsEntry` (section 9), `UniqAsEntry` and `KeyFieldAsEntry`
- * (section 10), and `IndexAsEntry` and `HasKeyAsEntry` (section 11). It only defines things, and states the
+ * (section 10), `IndexAsEntry` and `HasKeyAsEntry` (section 11), and `ExpectAsEntry` (section 12). It only
+ * defines things, and states the
  * lemmas that `PathLess` is a strict total order (section 10). `Impl.dfy` holds a program that computes the
  * failures, and Dafny proves
  * that the program gives exactly the failures that this file defines (see `Api.Check`, `Api.CheckCardinality`,
- * `Api.CheckIsUnique` and `Api.CheckIndexes` in `Api.dfy`). `SpecProps.dfy` proves the properties that the
+ * `Api.CheckIsUnique`, `Api.CheckIndexes` and `Api.CheckExpect` in `Api.dfy`). `SpecProps.dfy` proves the
+ * properties that the
  * prose requires of this definition.
  *
  * HOW TO READ DAFNY (the few constructs this file uses)
@@ -70,13 +73,16 @@
  *                                           The index of a name, when a member fails an `index` entry, when a
  *                                           target node fails an `index-has-key` entry, and the final answer
  *                                           `IndexFailures`.
+ *  12. Expect (CNS-016, CNS-017).            When a target node fails an `expect` entry, and the final
+ *                                           answer `ExpectFailures`.
  *
  * WHAT IS LEFT OUT
  *
- * Only the part of RFC 9535 that the manifest's `allowed-values`, `has-cardinality`, `is-unique`, `index` and
- * `index-has-key` entries use is defined: one
+ * Only the part of RFC 9535 that the manifest's `allowed-values`, `has-cardinality`, `is-unique`, `index`,
+ * `index-has-key` and `expect` entries use is defined: one
  * selector per segment; selectors `['k']`, `[*]`, `[n]` and `[?filter]`; filters with `!`, `||`, `&&`, `@['k']`,
- * `==`, the existence test `@['k'][*]`, and `match(@['k'], 'lit(.|\n|\r)*')`, which means "the member `k` is a
+ * `==`, the existence test `@['k'][*]`, the member-child test `@['k'][?filter]`, and
+ * `match(@['k'], 'lit(.|\n|\r)*')`, which means "the member `k` is a
  * string that starts with `lit`". There is no other form of `match()`, and there are no functions, no slices,
  * no negative indexes and no `<`. REPORT.md
  * lists the rest of the limits.
@@ -139,10 +145,12 @@ module Spec {
   //                                                   or an object with one member or more (RFC 9535: `[*]`
   //                                                   selects the items of an array and the member values of
   //                                                   an object)
+  //   HasChild(f)  @['name'][?f]                      true when the member exists and at least one child of
+  //                                                   that member satisfies the filter f
   //
   // The tests are values of `Form`, not constructors of `LogExpr`, so that `LogExpr` keeps its five constructors.
   // A sixth or seventh constructor made unrelated proofs in Impl.dfy time out (formal/REPORT.md, section 12).
-  datatype Form = Present | StartsWith(lit: string) | HasItem
+  datatype Form = Present | StartsWith(lit: string) | HasItem | HasChild(f: LogExpr)
 
   // A filter expression, the part inside `[? ... ]`.
   datatype LogExpr =
@@ -281,12 +289,17 @@ module Spec {
   }
 
   // Whether the value of a member (None when the node has no such member) passes the test `form`. Opaque, so that
-  // the solver does not unfold it in proofs about queries.
-  ghost predicate {:opaque} MemberTest(v: Option<Json>, form: Form) {
+  // the solver does not unfold it in proofs about queries. `EvalLog` and `MemberTest` are structurally recursive:
+  // a `HasChild` filter is smaller than the test that holds it.
+  ghost predicate {:opaque} MemberTest(v: Option<Json>, form: Form)
+    decreases form
+  {
     match form
     case Present => v.Some?
     case StartsWith(lit) => v.Some? && v.v.JStr? && lit <= v.v.s
     case HasItem => v.Some? && ((v.v.JArr? && |v.v.items| > 0) || (v.v.JObj? && |v.v.members| > 0))
+    case HasChild(f) =>
+      v.Some? && exists n :: n in Children(Node([], v.v)) && EvalLog(f, n)
   }
 
   // Whether a filter expression is true for the node `cur`.
@@ -1074,5 +1087,65 @@ module Spec {
   // ---------------------------------------------------------------------------------------------------------
   ghost function IndexFailures(ixs: seq<IndexEntry>, hks: seq<HasKeyEntry>, doc: Json): seq<Failure> {
     IndexFailuresUpTo(ixs, doc, |ixs|) + HasKeyFailuresUpTo(ixs, hks, doc, |hks|)
+  }
+
+  // =========================================================================================================
+  // 12. EXPECT (CNS-016, CNS-017)
+  // =========================================================================================================
+  //
+  // An `expect` entry has the same context and target queries as an allowed-values entry, and it has a test
+  // query. The test runs on an array that holds only one target node (CNS-016). The target passes when the
+  // test selects at least one node of that array. It fails otherwise. Each target location occurs once in
+  // `Targets`, so a target that two context nodes select gives at most one failure (CNS-017).
+
+  // One `expect` entry of the manifest, with only the fields that decide failures: `id`, `docContext` and
+  // `target` are as in `Entry`, and `test` is the test query.
+  datatype ExpectEntry = ExpectEntry(id: Option<string>, docContext: seq<Query>, target: seq<Query>,
+                                     test: Query)
+
+  // The `Entry` that has the queries of an `ExpectEntry`, as `AsEntry` does for a `CardEntry`. Like `AsEntry`,
+  // it is a function that a program runs.
+  function ExpectAsEntry(e: ExpectEntry): Entry {
+    Entry(e.id, e.docContext, e.target, [], true)
+  }
+
+  // Whether the test of an `expect` entry selects at least one node of the array that holds only the target
+  // node `t` (CNS-016). `RunQuery` keeps the selected nodes, and the path of the target node does not affect
+  // the result.
+  ghost predicate TestPasses(test: Query, t: Node) {
+    |RunQuery(test, [Node([], JArr([t.val]))])| > 0
+  }
+
+  // One failure for the target node when its test selects no node; otherwise none (CNS-016).
+  ghost function ExpectTargetFailure(e: ExpectEntry, t: Node): seq<Failure> {
+    if TestPasses(e.test, t) then [] else [Failure(e.id, t.path)]
+  }
+
+  // The failures of the target nodes of a list, in order.
+  ghost function ExpectTargetFailures(e: ExpectEntry, ts: seq<Node>): seq<Failure> decreases |ts| {
+    if |ts| == 0 then []
+    else ExpectTargetFailures(e, ts[..|ts| - 1]) + ExpectTargetFailure(e, ts[|ts| - 1])
+  }
+
+  // All failures of one entry. `Targets` gives each target location once, so a target that two context nodes
+  // select gives at most one failure (CNS-017).
+  ghost function ExpectEntryFailures(e: ExpectEntry, doc: Json): seq<Failure> {
+    ExpectTargetFailures(e, Targets(ExpectAsEntry(e), doc))
+  }
+
+  // The failures of the first k entries: entry 0's failures, then entry 1's, and so on.
+  ghost function ExpectFailuresUpTo(es: seq<ExpectEntry>, doc: Json, k: nat): seq<Failure>
+    requires k <= |es| decreases k
+  {
+    if k == 0 then [] else ExpectFailuresUpTo(es, doc, k - 1) + ExpectEntryFailures(es[k - 1], doc)
+  }
+
+  // ---------------------------------------------------------------------------------------------------------
+  // THE ANSWER. All failures that the `expect` entries `es` give for the document `doc`, in entry order and
+  // then in target order. This is the value that `Api.CheckExpect` is proved to return. The other kinds do
+  // not interact with `expect`, so their failures are separate lists.
+  // ---------------------------------------------------------------------------------------------------------
+  ghost function ExpectFailures(es: seq<ExpectEntry>, doc: Json): seq<Failure> {
+    ExpectFailuresUpTo(es, doc, |es|)
   }
 }

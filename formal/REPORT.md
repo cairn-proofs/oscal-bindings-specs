@@ -1,4 +1,4 @@
-# Feasibility pilot: verified Dafny evaluator for the `allowed-values`, `has-cardinality`, `is-unique`, `index` and `index-has-key` kinds
+# Feasibility pilot: verified Dafny evaluator for the `allowed-values`, `has-cardinality`, `is-unique`, `index`, `index-has-key` and `expect` kinds
 
 > **Update, after the linear-time rewrite (ship-verified-constraint-evaluator).** `Impl.dfy` was rewritten so that its time
 > grows with the size of the document. Section 9 gives the changes and the measured times. Sections 1 to 8 describe the
@@ -30,6 +30,12 @@
 > the design, the choices of the specification, the meaning of two filter tests that the parser
 > gives, the size, the proof effort, the verification time and the checks. Sections 1 to 11 keep
 > their numbers.
+
+> **Update, after the `expect` kind (add-expect-to-verified-checker).** The checker has a fifth
+> entry point, `Api.CheckExpect`, for the `expect` kind. The filter language gets the member-child
+> test `@['name'][?filter]`. Section 13 gives the design, the choices of the specification, the
+> trusted base, the size, the proof effort, the verification time and the checks. Sections 1 to 12
+> keep their numbers.
 Checks run on this report's claims:
 
 1. `build.sh` gives 89 verified and 6 verified, with 0 errors.
@@ -41,7 +47,8 @@ Scope: CNS-006, CNS-007, CNS-008 and CNS-017 (restricted to `allowed-values`) we
 CNS-021 was read only, to see which entries take part. Document mode only. Since the update above,
 CNS-011 and CNS-017 are also specified for `has-cardinality` (section 10). CNS-012, CNS-013, CNS-017
 and CNS-026 are also specified for `is-unique` (section 11). CNS-014, CNS-015, CNS-017, CNS-024 and
-CNS-026 are also specified for `index` and `index-has-key` (section 12).
+CNS-026 are also specified for `index` and `index-has-key` (section 12). CNS-016 and CNS-017 are also specified for
+`expect` (section 13).
 
 ## Bottom line
 
@@ -61,9 +68,9 @@ All paths are relative to `formal/` (this directory was `pilot/` when the report
 | `dafny/Impl.dfy` | Compiled implementation and its proofs |
 | `dafny/Data.dfy` | Growable array and hash table that Impl.dfy uses (section 9) |
 | `dafny/Parser.dfy` | Query parser and entry builder. **Outside the claim.** |
-| `dafny/Api.dfy` | Entry points: `Api.Check`, `Api.CheckCardinality`, `Api.CheckIsUnique` and `Api.CheckIndexes`, plus an empty `Main` |
+| `dafny/Api.dfy` | Entry points: `Api.Check`, `Api.CheckCardinality`, `Api.CheckIsUnique`, `Api.CheckIndexes` and `Api.CheckExpect`, plus an empty `Main` |
 | `harness/run.js`, `harness/run.py` | Harnesses |
-| `harness/extra-cases.json` | The 27 directed cases (13 of the pilot, 4 for `has-cardinality`, 6 for `is-unique`, 4 for `index` and `index-has-key`) |
+| `harness/extra-cases.json` | The 31 directed cases (13 of the pilot, 4 for `has-cardinality`, 6 for `is-unique`, 4 for `index` and `index-has-key`, 4 for `expect`) |
 | `harness/xcheck-ts.ts` | Cross-check against the store's TS manifest evaluator |
 | `build.sh` | Verify everything, then translate to JS and Python |
 | `mutants.sh` | Mutation experiments (5.2) |
@@ -379,19 +386,19 @@ Usability verdict: fine as a conformance oracle in a test suite, not for product
       so they could share a misreading.
 2. **Scope cuts, so the spec is defined and claimed only for this subset.**
    1. One selector per segment.
-   2. Filter queries only `@['k']` (no nested queries, `$`, or functions).
+   2. Filter queries only `@['k']`, `@['k'][*]` and `@['k'][?filter]` (no other nested queries, `$`, or functions, except the one `match()` form of section 12.3).
    3. Comparison only `==`.
    4. No slices, negative indexes, `<` or `!=`.
    5. String literals single-quoted, with `\'` and `\\` escapes only.
    6. Numbers are kept as their lexeme, so `1` and `1.0` are not equated.
    7. Deep equality of arrays and objects is not modeled and gives false.
    8. Items 6 and 7 are unreachable by `@['k'] == 'literal'`, but a later kind would need them.
-3. **The parser** (`Parser.dfy`, 228 lines at the pilot, 238 with `BuildCardEntry`, 316 with the `index` and `index-has-key` builders and the two filter tests of section 12.3).
+3. **The parser** (`Parser.dfy`, 228 lines at the pilot, 238 with `BuildCardEntry`, 316 with the `index` and `index-has-key` builders and the two filter tests of section 12.3, 337 with `BuildExpectEntry` and the member-child filter of section 13.3).
    1. No postcondition relates a string to its AST. Dafny checked only termination and index safety.
    2. It is compiled to both languages from one source. It parses all 494 queries of the
       `allowed-values` entries, the 18 queries of the 7 `has-cardinality` entries, and the 151 queries of
       the 47 `is-unique` entries and their key fields, and the 62 queries of the 20 `index` entries and the
-      73 queries of the 22 `index-has-key` entries, with their key fields.
+      73 queries of the 22 `index-has-key` entries, with their key fields, and the queries of the 5 `expect` entries.
    3. A parser bug would make the theorem about the wrong query. Corpus agreement is evidence for it, not proof.
 4. **The adapters** (33 lines JS, 39 lines Python) and the host JSON parsers. Number lexemes are lost, JS reorders
    integer-like keys (order only), and duplicate keys keep the last member.
@@ -400,7 +407,7 @@ Usability verdict: fine as a conformance oracle in a test suite, not for product
    memory.
 6. **The verifier and harness.** Dafny 4.11.0 with the Z3 4.14.1 build that `scripts/formal-check.ts`
    pins, and the harness logic itself (id restriction, multiset comparison).
-7. **Left out by choice:** the other two kinds (`matches` and `expect`), element mode, I-Regexp, YAML inputs, and `reportable` as an input.
+7. **Left out by choice:** the other kind (`matches`), element mode, I-Regexp, YAML inputs, and `reportable` as an input.
 
 ## 8. Go/no-go for the other kinds
 
@@ -1075,6 +1082,167 @@ before the change.
 4. **Margin:** Python takes 44.2 s of the 60 s of the limit at 10 MB. A slower or loaded machine can
    take more than 60 s. The check of the limit is a check of time, and it needs an idle machine.
 
+## 13. The `expect` kind
+The change `add-expect-to-verified-checker` adds the kind. It also adds one filter form, the
+member-child test `@['name'][?filter]`, because the test of one of the five `expect` entries of
+release 1.2.3 needs it ([CNS-016], [CNS-017]).
+### 13.1 Design
+1. **One entry point.** `Spec.ExpectEntry(id, docContext, target, test)` is the entry.
+   `Spec.ExpectFailures(es, doc)` defines the failures. `Api.CheckExpect` returns them, and its
+   `ensures` line says `out == Spec.ExpectFailures(es, doc)`. `Parser.BuildExpectEntry` parses the
+   two lists of queries and the test query, and an error names the test query.
+2. **The failure rule.** The context nodes and the target nodes are those of
+   `ExpectAsEntry(e)`, so the kind reuses `ContextNodesI` and `TargetsFromI`. The test query runs on
+   an array that holds only the target node (`RunQueryI`). The target gives one failure, at its own
+   location, when the result is empty ([CNS-016]). `Targets` gives each location once, so a target
+   that two context nodes select gives at most one failure ([CNS-017]).
+3. **Rejected: the test as a target query of `TargetsOf`.** `TargetsOf` rebases its results, and it
+   drops a result at the root of the input array. A test that selects the input array itself would
+   then fail. `RunQuery` on the singleton array has no such case.
+4. **The member-child test is a value of `Form`.** `Spec.Form` has the new value `HasChild(f)`, where
+   `f` is a `LogExpr`. `MemberTest(v, HasChild(f))` holds when the member exists and at least one
+   child of its value satisfies `EvalLog(f)`. `EvalLog` and `MemberTest` call each other and descend
+   into `f`, so Dafny accepts their termination with no extra measure. `LogExpr` keeps its five
+   constructors (section 12.1, item 4).
+5. **`MemberTestI` is a method.** The `HasChild` case calls `EvalLogI` for each child, and stops at
+   the first child that passes. No proof of an existing method changed.
+### 13.2 Choices that the specification makes and the prose does not
+[CNS-016] defines the result of a test directly, so this kind needed no new choice. The path of a
+target node has no effect on its test, because the test runs on an array with only the node value.
+### 13.3 Trusted base: the member-child filter
+The parser is not proved. It reads `@['name'][?filter]`, with no blank space between `]` and `[?`, as
+"the member `name` has a child that passes the filter", and it reads the filter with the grammar of
+a whole filter. It gives an error for each other form that follows `@['name']`.
+1. **One test of release 1.2.3 uses the form:** the test of
+   `oscal-catalog-control-require-statement-when-appropriate`. It holds two member-child filters, on
+   `props` and on `parts`. The first filter has an `&&` and three `||`.
+2. **The harnesses check the complete parsed filter.** A list of leaves cannot show the grouping,
+   because it stops at `HasChild`. `run.js` and `run.py` print the parsed filter as text, with each
+   constructor, and compare it with the expected text (`EXPECTED_STATEMENT_TEST`). The `&&` groups
+   the first two comparisons, and the `||` group to the left. A harness that finds another tree exits
+   with 1 and names the entry. The self-test "a parser that gives the member-child filters a wrong
+   grouping" in `scripts/formal-check.ts` shows it.
+3. **The check of `match()` includes the `expect` target.** The target query of
+   `oscal-metadata-link-uri-reference-no-media-type` uses `match(@['href'], '#(.|\n|\r)*')`. The
+   harnesses now report 5 queries with `StartsWith("#")` (4 for `index-has-key`, 1 for `expect`) and 3
+   with `HasItem`.
+4. **Four directed documents check the meaning in both directions** (13.6).
+### 13.4 The entry that no harness input can fail
+`oscal-profile-req-merge-combine` is not reportable. Its test is `$[?!((@['method'] == 'merge'))]`
+on each `combine` node. The profile JSON Schema gives `combine` no member: its definition is an
+object with `additionalProperties: false` and no `properties`. A `combine` of a schema-conforming
+document has no `method`, so the comparison is false, the negation is true, and the test selects the
+node. The harness inputs have no `combine` node. The entry builds and parses in each harness, and it
+gives no failure. No corpus case expects it.
+### 13.5 Size and proof effort
+The lines are those of `formal/count-lines.py`: blank lines and comment-only lines are dropped. Each
+number is the count of the file now minus the count at the commit before the change.
+| File | Lines added |
+|---|---|
+| `Spec.dfy` | 12 |
+| `SpecProps.dfy` | 55 |
+| `Impl.dfy` | 57 |
+| `Parser.dfy` | 21 |
+| `Api.dfy` | 5 |
+| `Data.dfy` | 0 |
+| Total | 150 |
+1. **Against section 12:** the two index kinds took 1491 lines. This kind takes 150, because it reuses
+   the context, target and query machinery, and has no index or key.
+2. **`count-lines.py`, before and after:**
+| Class | Before | After |
+|---|---|---|
+| Spec, ghost functions and predicates | 262 | 272 |
+| Spec, datatypes | 37 | 39 |
+| `Impl.dfy`, code | 1223 | 1264 |
+| `Impl.dfy`, contracts | 170 | 173 |
+| `Impl.dfy`, proof | 874 | 885 |
+| `SpecProps.dfy` | 770 | 825 |
+| `Parser.dfy` | 316 | 337 |
+| `Api.dfy` | 29 | 34 |
+3. **Lemmas of `SpecProps.dfy`:** `ExpectNodeFailuresDistinct` and `ExpectAtMostOneFailurePerLocation`
+   prove that an entry gives at most one failure for one location ([CNS-017]).
+   `ExpectTargetThatPasses` and `ExpectTargetThatFails` prove the two results of [CNS-016].
+4. **Existing code that changed:** `Spec.Form` has a fourth value, `Spec.MemberTest` has a
+   `decreases` clause and a `HasChild` case, and `Impl.MemberTestI` is a method with the same
+   contract. No theorem and no contract of another method changed. The grep of section 3, item 1
+   finds no `assume`, `{:axiom}`, `{:verify false}` or `{:extern`.
+5. **Verification time.** `dafny verify --verify-included-files Api.dfy` with Z3 4.14.1, on one
+   machine that was also in use. The per-item figures come from `--log-format csv`, with the state
+   before the change and the state after it run at the same time.
+| | Before | After |
+|---|---|---|
+| Items verified (`Api.dfy`) | 5021 | 5258 |
+| Items verified (`SpecProps.dfy`) | 68 | 74 |
+| Solver resource count of the existing methods | 864,517,894 | 912,317,276 |
+| Slowest single batch | 6.3 s (`DedupI`) | 6.1 s (`DedupI`) |
+| Wall time of `dafny verify --verify-included-files Api.dfy`, after the change to `MemberTestI` only | 3 min 12 s | 3 min 18 s |
+6. **Existing methods:** their summed solver resource count grows by 5.5 percent. No existing method
+   has a resource count that grew by half and has more than 5 million. The largest growths are
+   `IndexMembersI` (35.4 to 47.7 million) and `BuildQIndexI` (31.7 to 39.3 million), which call
+   `EvalLogI`. The wall times come from a machine that was also in use, and only the order of
+   magnitude is reliable. The first idle run of `npm run formal:check` before the change took 1 min
+   35 s for the two verify commands, and the last run, on a machine in use, took 3 min 35 s. These two
+   figures are not comparable, and the resource counts are the fair comparison.
+7. **New methods:** `CheckExpectI` takes 33 s of summed time and `ExpectEntryFailuresI` 16 s, each in
+   many small batches. The slowest single batch of the new code is 0.5 s. `MemberTestI` takes 1.1 s.
+### 13.6 Checks against the corpus
+1. **Harnesses:** `harness/run.js` and `harness/run.py` build the 5 `expect` entries of the manifest,
+   call `CheckExpect` after `CheckIndexes`, and compare the failures of the five entry points with
+   `expected-constraints`. The `expect` identifiers are in `kindIds`, so each corpus expectation of
+   these entries takes part.
+2. **Runs:** 296 runs (20 valid, 239 failing, 6 other valid documents and 31 directed cases). Both
+   harnesses report no disagreement. Both report `expectEntries` 5, `expectExercised` 4 and
+   `expectReportable` 4, so the 4 reportable entries are exercised, and `uncoveredReportable` 0.
+3. **Directed cases:** the file has 4 new cases, and the TypeScript manifest evaluator gives the same
+   failures for each.
+   1. `expect-withdrawn-status`: a control with a `props` item with `name` `status` and `value`
+      `withdrawn`. The first member-child filter selects it, and the entry gives no failure.
+   2. `expect-statement-part`: a control with a `parts` item with `name` `statement`. The second
+      member-child filter selects it. A parser that makes each child filter false gives a failure.
+   3. `expect-no-statement`: a control with no `props` and a `parts` item with `name` `overview`.
+      Neither filter selects a node, and the entry gives one failure at the control. A parser that
+      reads the `parts` filter as `HasItem` gives no failure.
+   4. `expect-non-status-reserved`: a control with a `props` item with `name` `label` and `value`
+      `reserved`. The comparison with `reserved` selects the item. A parser that groups it with the
+      `status` comparison gives a failure.
+4. **Ten existing directed cases gain `expect` failures** when `CheckExpect` joins the comparison.
+   Their documents did not change. The failures are those of the TypeScript manifest evaluator:
+   `nested-controls-union` (2), `triple-nested-controls-union` (3), and one each in `flat-bad-part`,
+   `foreign-namespace`, `oscal-namespace`, `ns-null`, `ns-empty-string`, `parts-as-object`,
+   `non-string-name` and `unicode-name`. The case `parts-as-object` also gives the `HasChild` test an
+   object value.
+5. **Self-tests:** `scripts/formal-check.ts` has the self-test `STO-070.08`, which drops the
+   `expect` failure of `parse/constraint/oscal-catalog-control-require-statement-when-appropriate`.
+   The harness exits with 1 and names the case. A second self-test gives the complex test a tree
+   with no `&&` group, and the harness exits with 1 and names the entry.
+### 13.7 Time of the shipped evaluators on the large document
+1. **Document:** the catalog of `scripts/evaluator-large-document.ts` (STO-075). It also plants
+   `expect` failures. The first reference link of each group has a `media-type` member of
+   `application/json`. Its `href` starts with `#`, so it is a target node of
+   `oscal-metadata-link-uri-reference-no-media-type`, and the test of that entry selects no node of
+   it. The 10 MB document holds 450 such links. The other links have no `media-type`. The self-test
+   `evaluator:document:self-test` shows that the planted failures equal the failures of the
+   TypeScript manifest evaluator.
+2. **Time:** the test programs time `Api.Check`, `Api.CheckCardinality`, `Api.CheckIsUnique`,
+   `Api.CheckIndexes` and `Api.CheckExpect` together. The figures come from one run of
+   `npm run evaluator:large:check` on a machine that was also in use (Apple silicon). The limit of
+   STO-075 is 60 s. The ratio is the time at 10 MB divided by the time at 5 MB. Task 4.3 of the
+   change `add-expect-to-verified-checker` required a limit of 60 s and a ratio of at most 2.5, once.
+   STO-075 and `evaluator:large:check` do not check the ratio.
+| Language | 5 MB | 10 MB | Ratio |
+|---|---|---|---|
+| JavaScript | 6.9 s | 13.9 s | 2.03 |
+| Python | 13.0 s | 27.2 s | 2.09 |
+| Go | 1.8 s | 3.7 s | 2.03 |
+3. **Result:** each language gives the planted failures, stays below 60 s, and stays below the ratio
+   of 2.5. A run of the Python program alone on the 10 MB document before the full run took 26.8 s.
+4. **Comparison with section 12.7:** the figures of that section were 16.8 s, 21.3 s and 2.5 s at
+   5 MB. These are lower in all three languages (Python 21.3 s to 13.0 s), and they are not a measure of the cost of the fifth
+   call, because the two runs were on machines in different states. The cost of the fifth call is
+   the single walk of one query on each of the 450 target nodes, plus the context and target
+   queries of five entries. It is small against the four other calls.
+5. **Margin:** Python takes 27.2 s of the 60 s of the limit at 10 MB.
+[CNS-016]: ../openspec/specs/constraint-validation/spec.md#requirement-cns-016-an-expect-entry-fails-for-a-target-node-that-its-test-does-not-select
 [CNS-014]: ../openspec/specs/constraint-validation/spec.md#requirement-cns-014-an-index-holds-the-keys-of-each-index-entry-with-the-same-name
 [CNS-015]: ../openspec/specs/constraint-validation/spec.md#requirement-cns-015-an-index-has-key-entry-fails-for-a-key-that-is-not-in-the-index
 [CNS-015.02]: ../openspec/specs/constraint-validation/spec.md#scenario-cns-01502-a-reference-into-a-leveraged-system

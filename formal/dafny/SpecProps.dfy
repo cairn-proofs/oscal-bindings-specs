@@ -944,4 +944,80 @@ module SpecProps {
     assert HasKeyPairs(h, doc) == [KeyAt(t, k1), KeyAt(t, k2)];
     OneOfTwoKeysMissing(KeysOfIndex(ixs, h.name, doc), HasKeyPairs(h, doc), t, k1, k2, h.id);
   }
+
+  // ===========================================================================================================
+  // expect (CNS-016, CNS-017)
+  // ===========================================================================================================
+
+  // CLAIM, for one expect entry and a list of target nodes with distinct locations:
+  //   1. the failures have pairwise different locations, and
+  //   2. every failure is at the location of one of the nodes.
+  //
+  // Proof idea: the same induction as NodeFailuresDistinct. A target node gives at most one failure, at its own
+  // location.
+  lemma ExpectNodeFailuresDistinct(e: ExpectEntry, ts: seq<Node>)
+    requires DistinctPaths(ts)
+    ensures forall a, b :: 0 <= a < b < |ExpectTargetFailures(e, ts)| ==>
+              ExpectTargetFailures(e, ts)[a].location != ExpectTargetFailures(e, ts)[b].location
+    ensures forall f :: f in ExpectTargetFailures(e, ts) ==> exists n :: n in ts && n.path == f.location
+    decreases |ts|
+  {
+    if |ts| > 0 {
+      var pre := ts[..|ts| - 1];
+      var last := ts[|ts| - 1];
+      assert DistinctPaths(pre);
+      ExpectNodeFailuresDistinct(e, pre);
+      var fs := ExpectTargetFailures(e, pre);
+      var nf := ExpectTargetFailure(e, last);
+      assert ExpectTargetFailures(e, ts) == fs + nf;
+      if |nf| == 1 {
+        forall a | 0 <= a < |fs| ensures fs[a].location != last.path {
+          assert fs[a] in fs;
+          var n :| n in pre && n.path == fs[a].location;
+          var k :| 0 <= k < |pre| && pre[k] == n;
+          assert pre[k] == ts[k];
+        }
+        forall f | f in fs + nf ensures exists n :: n in ts && n.path == f.location {
+          if f in nf { assert last in ts; } else {
+            var n :| n in pre && n.path == f.location; assert n in ts;
+          }
+        }
+      } else {
+        forall f | f in fs ensures exists n :: n in ts && n.path == f.location {
+          var n :| n in pre && n.path == f.location; assert n in ts;
+        }
+      }
+    }
+  }
+
+  // CLAIM (CNS-017): for any manifest, any document and any expect entry, the failures of that entry have
+  // pairwise different locations. A target that two context nodes select gives at most one failure.
+  //
+  // Proof: the target nodes of an entry come out of Dedup, so they have distinct locations (DedupDistinct);
+  // and failures over nodes with distinct locations have distinct locations (ExpectNodeFailuresDistinct).
+  lemma ExpectAtMostOneFailurePerLocation(es: seq<ExpectEntry>, doc: Json, i: nat)
+    requires i < |es|
+    ensures forall a, b :: 0 <= a < b < |ExpectEntryFailures(es[i], doc)| ==>
+              ExpectEntryFailures(es[i], doc)[a].location != ExpectEntryFailures(es[i], doc)[b].location
+  {
+    var e := ExpectAsEntry(es[i]);
+    DedupDistinct(TargetsOfAll(e, ContextNodes(e, doc)));
+    ExpectNodeFailuresDistinct(es[i], Targets(e, doc));
+  }
+
+  // CLAIM (CNS-016): a target node whose test selects a node gives no failure.
+  lemma ExpectTargetThatPasses(e: ExpectEntry, t: Node)
+    requires |RunQuery(e.test, [Node([], JArr([t.val]))])| > 0
+    ensures ExpectTargetFailure(e, t) == []
+  {
+    assert TestPasses(e.test, t);
+  }
+
+  // CLAIM (CNS-016): a target node whose test selects no node gives one failure, at the target node.
+  lemma ExpectTargetThatFails(e: ExpectEntry, t: Node)
+    requires |RunQuery(e.test, [Node([], JArr([t.val]))])| == 0
+    ensures ExpectTargetFailure(e, t) == [Failure(e.id, t.path)]
+  {
+    assert !TestPasses(e.test, t);
+  }
 }

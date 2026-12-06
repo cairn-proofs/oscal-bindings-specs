@@ -33,6 +33,10 @@ class default__:
     def HasKeyAsEntry(e):
         return Entry_Entry((e).id_, (e).docContext, (e).target, _dafny.SeqWithoutIsStrInference([]), True)
 
+    @staticmethod
+    def ExpectAsEntry(e):
+        return Entry_Entry((e).id_, (e).docContext, (e).target, _dafny.SeqWithoutIsStrInference([]), True)
+
 
 class Option:
     @classmethod
@@ -251,6 +255,9 @@ class Form:
     @property
     def is_HasItem(self) -> bool:
         return isinstance(self, Form_HasItem)
+    @property
+    def is_HasChild(self) -> bool:
+        return isinstance(self, Form_HasChild)
 
 class Form_Present(Form, NamedTuple('Present', [])):
     def __dafnystr__(self) -> str:
@@ -276,11 +283,19 @@ class Form_HasItem(Form, NamedTuple('HasItem', [])):
     def __hash__(self) -> int:
         return super().__hash__()
 
+class Form_HasChild(Form, NamedTuple('HasChild', [('f', Any)])):
+    def __dafnystr__(self) -> str:
+        return f'Spec.Form.HasChild({_dafny.string_of(self.f)})'
+    def __eq__(self, __o: object) -> bool:
+        return isinstance(__o, Form_HasChild) and self.f == __o.f
+    def __hash__(self) -> int:
+        return super().__hash__()
+
 
 class LogExpr:
     @classmethod
     def default(cls, ):
-        return lambda: LogExpr_LExists(_dafny.SeqWithoutIsStrInference(map(_dafny.CodePoint, "")), Form.default()())
+        return lambda: LogExpr_LEq(Operand.default()(), Operand.default()())
     def __ne__(self, __o: object) -> bool:
         return not self.__eq__(__o)
     @property
@@ -589,6 +604,25 @@ class KeyAt_KeyAt(KeyAt, NamedTuple('KeyAt', [('node', Any), ('key', Any)])):
         return f'Spec.KeyAt.KeyAt({_dafny.string_of(self.node)}, {_dafny.string_of(self.key)})'
     def __eq__(self, __o: object) -> bool:
         return isinstance(__o, KeyAt_KeyAt) and self.node == __o.node and self.key == __o.key
+    def __hash__(self) -> int:
+        return super().__hash__()
+
+
+class ExpectEntry:
+    @classmethod
+    def default(cls, ):
+        return lambda: ExpectEntry_ExpectEntry(Option.default()(), _dafny.Seq({}), _dafny.Seq({}), _dafny.Seq({}))
+    def __ne__(self, __o: object) -> bool:
+        return not self.__eq__(__o)
+    @property
+    def is_ExpectEntry(self) -> bool:
+        return isinstance(self, ExpectEntry_ExpectEntry)
+
+class ExpectEntry_ExpectEntry(ExpectEntry, NamedTuple('ExpectEntry', [('id_', Any), ('docContext', Any), ('target', Any), ('test', Any)])):
+    def __dafnystr__(self) -> str:
+        return f'Spec.ExpectEntry.ExpectEntry({_dafny.string_of(self.id_)}, {_dafny.string_of(self.docContext)}, {_dafny.string_of(self.target)}, {_dafny.string_of(self.test)})'
+    def __eq__(self, __o: object) -> bool:
+        return isinstance(__o, ExpectEntry_ExpectEntry) and self.id_ == __o.id_ and self.docContext == __o.docContext and self.target == __o.target and self.test == __o.test
     def __hash__(self) -> int:
         return super().__hash__()
 

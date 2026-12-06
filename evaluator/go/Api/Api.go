@@ -94,6 +94,15 @@ func (_static *CompanionStruct_Default___) CheckIndexes(ixs _dafny.Sequence, hks
 	out = _out0
 	return out
 }
+func (_static *CompanionStruct_Default___) CheckExpect(entries _dafny.Sequence, doc m_Spec.Json) _dafny.Sequence {
+	var out _dafny.Sequence = _dafny.EmptySeq
+	_ = out
+	var _out0 _dafny.Sequence
+	_ = _out0
+	_out0 = m_Impl.Companion_Default___.CheckExpectI(entries, doc)
+	out = _out0
+	return out
+}
 func (_static *CompanionStruct_Default___) Main(__noArgsParameter _dafny.Sequence) {
 }
 

@@ -2,8 +2,8 @@
  * Checks that each shipped evaluator gives the planted failures of a large document within a time limit (STO-075). The
  * document is the one of scripts/evaluator-large-document.ts. The check builds it at 5 MB and at 10 MB, runs the test
  * program of each language on each size, and reports the two times. The time is the time of `Api.Check`,
- * `Api.CheckCardinality`, `Api.CheckIsUnique` and `Api.CheckIndexes` together. The test programs are in
- * scripts/evaluator-corpus/. They are store tooling and are not in the archive.
+ * `Api.CheckCardinality`, `Api.CheckIsUnique`, `Api.CheckIndexes` and `Api.CheckExpect` together (five calls). The
+ * test programs are in scripts/evaluator-corpus/. They are store tooling and are not in the archive.
  *
  * The check fails when the time of a run is more than 60 seconds, when the failures differ from the planted ones, or
  * when a program does not run. The failure names the language and the size. The ratio of the two times is for the

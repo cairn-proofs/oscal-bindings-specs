@@ -6669,6 +6669,16 @@
     },
     {
       "capability": "contract-store",
+      "id": "STO-070.08",
+      "self-test": [
+        {
+          "script": "scripts/formal-check.ts",
+          "test": "STO-070.08: an expect failure that the checker does not give fails the harness and names the case"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
       "id": "STO-072.01",
       "self-test": [
         {
@@ -6832,6 +6842,16 @@
         {
           "script": "scripts/check-evaluator-corpus.ts",
           "test": "STO-074.07: an evaluator that omits an index-has-key failure fails and names the case"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-074.08",
+      "self-test": [
+        {
+          "script": "scripts/check-evaluator-corpus.ts",
+          "test": "STO-074.08: an evaluator that omits an expect failure fails and names the case"
         }
       ]
     },

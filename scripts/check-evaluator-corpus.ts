@@ -2,9 +2,9 @@
  * Checks that each shipped evaluator gives the expected failures of the corpus (STO-074). The set of inputs is:
  *
  * 1. Each `parse` case of the corpus that has a JSON document and `expected-constraints`. The expected failures are the
- *    ones of the `allowed-values`, `has-cardinality`, `is-unique`, `index` and `index-has-key` entries of the manifest,
- *    as identifier and location. The programs call `Api.Check`, `Api.CheckCardinality`, `Api.CheckIsUnique` and
- *    `Api.CheckIndexes` and print the failures of the four in one list.
+ *    ones of the `allowed-values`, `has-cardinality`, `is-unique`, `index`, `index-has-key` and `expect` entries of the
+ *    manifest, as identifier and location. The programs call `Api.Check`, `Api.CheckCardinality`, `Api.CheckIsUnique`,
+ *    `Api.CheckIndexes` and `Api.CheckExpect` and print the failures of the five in one list.
  * 2. Each JSON document of `documents/valid/` that no case of item 1 uses. It must give no failure.
  *
  * A test program of each language runs the evaluator on the set and prints the failures of each input as identifier and
@@ -41,7 +41,7 @@ export interface Input {
 export interface Answer {
   id: string;
   failures: Array<{ id: string; location: string }>;
-  /** The time of `Api.Check`, `Api.CheckCardinality`, `Api.CheckIsUnique` and `Api.CheckIndexes` together, in milliseconds. The programs print it. */
+  /** The time of `Api.Check`, `Api.CheckCardinality`, `Api.CheckIsUnique`, `Api.CheckIndexes` and `Api.CheckExpect` together, in milliseconds. The programs print it. */
   ms?: number;
 }
 
@@ -60,7 +60,7 @@ interface Case {
 /** The set of inputs of STO-074. */
 export function inputSet(corpus = CORPUS, manifestFile = MANIFEST): Input[] {
   const manifest = JSON.parse(fs.readFileSync(manifestFile, "utf8")) as { entries: Array<{ id: string | null; kind: string }> };
-  const kinds = ["allowed-values", "has-cardinality", "is-unique", "index", "index-has-key"];
+  const kinds = ["allowed-values", "has-cardinality", "is-unique", "index", "index-has-key", "expect"];
   const ids = new Set(manifest.entries.filter((e) => kinds.includes(e.kind) && e.id !== null).map((e) => e.id));
   const cases = (JSON.parse(fs.readFileSync(path.join(corpus, "cases.json"), "utf8")) as { cases: Case[] }).cases;
   const inputs: Input[] = [];
@@ -273,6 +273,16 @@ function selfTest(): number {
         exact(all).map((a) => (a.id === target.id ? { ...a, failures: a.failures.filter((f) => !hasKeyIds.has(f.id)) } : a));
       const out = checkLanguage("javascript", inputs, dropped);
       return (out.length === 1 && out[0].startsWith(`javascript: ${target.id}: `)) || text(out);
+    }],
+    ["STO-074.08: an evaluator that omits an expect failure fails and names the case", () => {
+      const manifest = JSON.parse(fs.readFileSync(MANIFEST, "utf8")) as { entries: Array<{ id: string | null; kind: string }> };
+      const expectIds = new Set(manifest.entries.filter((e) => e.kind === "expect" && e.id !== null).map((e) => e.id));
+      const target = inputs.find((i) => i.expected.some((p) => expectIds.has(p.split("\t")[0])));
+      if (target === undefined) return "no case expects the failure of an expect entry";
+      const dropped: LanguageRunner = (all) =>
+        exact(all).map((a) => (a.id === target.id ? { ...a, failures: a.failures.filter((f) => !expectIds.has(f.id)) } : a));
+      const out = checkLanguage("go", inputs, dropped);
+      return (out.length === 1 && out[0].startsWith(`go: ${target.id}: `)) || text(out);
     }],
     ["STO-074.02: an evaluator that gives the expected failures reports no failure", () => {
       const out = checkLanguage("python", inputs, exact);

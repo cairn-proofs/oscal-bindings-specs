@@ -7,8 +7,8 @@
 //	WORK      a JSON list of { id, input }, where input is the path of a JSON document
 //
 // For each work item it prints one JSON line, { id, failures: [{ id, location }], ms }. The failures are those of
-// `Api.Check`, `Api.CheckCardinality`, `Api.CheckIsUnique` and `Api.CheckIndexes`, in one list. ms is the time of the
-// four calls together, in milliseconds.
+// `Api.Check`, `Api.CheckCardinality`, `Api.CheckIsUnique`, `Api.CheckIndexes` and `Api.CheckExpect`, in one list. ms is
+// the time of the five calls together, in milliseconds.
 // The location is an RFC 9535 Normalized Path. A failure of an entry without an identifier has the identifier "<null-id>".
 package main
 
@@ -154,6 +154,7 @@ type entryJSON struct {
 	MinOccurs  *int64                      `json:"min-occurs"`
 	MaxOccurs  *int64                      `json:"max-occurs"`
 	IndexName  string                      `json:"index-name"`
+	Test       string                      `json:"test"`
 	Partial    bool                        `json:"partial"`
 	KeyFields  []struct {
 		Target []string `json:"target"`
@@ -182,9 +183,9 @@ func main() {
 	var work []struct{ ID, Input string }
 	read(os.Args[2], &work)
 
-	var entries, cardEntries, uniqEntries, indexEntries, hasKeyEntries []interface{}
+	var entries, cardEntries, uniqEntries, indexEntries, hasKeyEntries, expectEntries []interface{}
 	for _, e := range manifest.Entries {
-		if e.Kind != "allowed-values" && e.Kind != "has-cardinality" && e.Kind != "is-unique" && e.Kind != "index" && e.Kind != "index-has-key" {
+		if e.Kind != "allowed-values" && e.Kind != "has-cardinality" && e.Kind != "is-unique" && e.Kind != "index" && e.Kind != "index-has-key" && e.Kind != "expect" {
 			continue
 		}
 		id := spec.Companion_Option_.Create_None_()
@@ -196,6 +197,8 @@ func main() {
 			r = parser.Companion_Default___.BuildEntry(id, strs(e.Context.Document), strs(e.Target), strs(e.Values), e.AllowOther)
 		} else if e.Kind == "has-cardinality" {
 			r = parser.Companion_Default___.BuildCardEntry(id, strs(e.Context.Document), strs(e.Target), bound(e.MinOccurs), bound(e.MaxOccurs))
+		} else if e.Kind == "expect" {
+			r = parser.Companion_Default___.BuildExpectEntry(id, strs(e.Context.Document), strs(e.Target), str(e.Test))
 		} else {
 			var keyFields []interface{}
 			for _, kf := range e.KeyFields {
@@ -231,6 +234,8 @@ func main() {
 			indexEntries = append(indexEntries, ok.Value)
 		case "index-has-key":
 			hasKeyEntries = append(hasKeyEntries, ok.Value)
+		case "expect":
+			expectEntries = append(expectEntries, ok.Value)
 		default:
 			uniqEntries = append(uniqEntries, ok.Value)
 		}
@@ -240,6 +245,7 @@ func main() {
 	uniqSeq := _dafny.SeqOf(uniqEntries...)
 	indexSeq := _dafny.SeqOf(indexEntries...)
 	hasKeySeq := _dafny.SeqOf(hasKeyEntries...)
+	expectSeq := _dafny.SeqOf(expectEntries...)
 
 	out := json.NewEncoder(os.Stdout)
 	for _, w := range work {
@@ -262,7 +268,7 @@ func main() {
 		}
 		res := result{ID: w.ID, Failures: []failure{}}
 		start := time.Now()
-		fails := []_dafny.Sequence{api.Companion_Default___.Check(entrySeq, doc), api.Companion_Default___.CheckCardinality(cardSeq, doc), api.Companion_Default___.CheckIsUnique(uniqSeq, doc), api.Companion_Default___.CheckIndexes(indexSeq, hasKeySeq, doc)}
+		fails := []_dafny.Sequence{api.Companion_Default___.Check(entrySeq, doc), api.Companion_Default___.CheckCardinality(cardSeq, doc), api.Companion_Default___.CheckIsUnique(uniqSeq, doc), api.Companion_Default___.CheckIndexes(indexSeq, hasKeySeq, doc), api.Companion_Default___.CheckExpect(expectSeq, doc)}
 		res.Ms = float64(time.Since(start)) / float64(time.Millisecond)
 		for _, list := range fails {
 			for it := _dafny.Iterate(list); ; {

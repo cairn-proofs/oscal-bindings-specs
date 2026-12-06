@@ -125,16 +125,28 @@ class default__:
 
     @staticmethod
     def MemberTestI(v, form):
-        source0_ = form
-        if True:
-            if source0_.is_Present:
-                return (v).is_Some
-        if True:
-            if source0_.is_StartsWith:
-                d_0_lit_ = source0_.lit
-                return (((v).is_Some) and (((v).v).is_JStr)) and ((d_0_lit_) <= (((v).v).s))
-        if True:
-            return ((v).is_Some) and (((((v).v).is_JArr) and ((len(((v).v).items)) > (0))) or ((((v).v).is_JObj) and ((len(((v).v).members)) > (0))))
+        r: bool = False
+        if (form).is_Present:
+            r = (v).is_Some
+        elif (form).is_StartsWith:
+            r = (((v).is_Some) and (((v).v).is_JStr)) and (((form).lit) <= (((v).v).s))
+        elif (form).is_HasItem:
+            r = ((v).is_Some) and (((((v).v).is_JArr) and ((len(((v).v).items)) > (0))) or ((((v).v).is_JObj) and ((len(((v).v).members)) > (0))))
+        elif True:
+            r = False
+            if (v).is_Some:
+                d_0_cs_: _dafny.Seq
+                out0_: _dafny.Seq
+                out0_ = default__.ChildrenI(Spec.Node_Node(_dafny.SeqWithoutIsStrInference([]), (v).v))
+                d_0_cs_ = out0_
+                d_1_i_: int
+                d_1_i_ = 0
+                while ((d_1_i_) < (len(d_0_cs_))) and (not(r)):
+                    out1_: bool
+                    out1_ = default__.EvalLogI((form).f, (d_0_cs_)[d_1_i_])
+                    r = out1_
+                    d_1_i_ = (d_1_i_) + (1)
+        return r
 
     @staticmethod
     def EvalLogI(e, cur):
@@ -154,27 +166,29 @@ class default__:
             out2_: Spec.Option
             out2_ = default__.LookupI((cur).val, (e).name)
             d_2_v_ = out2_
-            r = default__.MemberTestI(d_2_v_, (e).form)
-        elif (e).is_LAnd:
             out3_: bool
-            out3_ = default__.EvalLogI((e).l, cur)
+            out3_ = default__.MemberTestI(d_2_v_, (e).form)
             r = out3_
+        elif (e).is_LAnd:
+            out4_: bool
+            out4_ = default__.EvalLogI((e).l, cur)
+            r = out4_
             if r:
-                out4_: bool
-                out4_ = default__.EvalLogI((e).r, cur)
-                r = out4_
+                out5_: bool
+                out5_ = default__.EvalLogI((e).r, cur)
+                r = out5_
         elif (e).is_LOr:
-            out5_: bool
-            out5_ = default__.EvalLogI((e).l, cur)
-            r = out5_
+            out6_: bool
+            out6_ = default__.EvalLogI((e).l, cur)
+            r = out6_
             if not(r):
-                out6_: bool
-                out6_ = default__.EvalLogI((e).r, cur)
-                r = out6_
+                out7_: bool
+                out7_ = default__.EvalLogI((e).r, cur)
+                r = out7_
         elif True:
-            out7_: bool
-            out7_ = default__.EvalLogI((e).e, cur)
-            r = out7_
+            out8_: bool
+            out8_ = default__.EvalLogI((e).e, cur)
+            r = out8_
             r = not(r)
         return r
 
@@ -1893,6 +1907,63 @@ class default__:
         out3_: _dafny.Seq
         out3_ = (d_6_b_).ToSeq()
         out = out3_
+        return out
+
+    @staticmethod
+    def ExpectEntryFailuresI(e, doc, idx):
+        out: _dafny.Seq = _dafny.Seq({})
+        d_0_cs_: _dafny.Seq
+        out0_: _dafny.Seq
+        out0_ = default__.ContextNodesI(Spec.default__.ExpectAsEntry(e), doc, idx)
+        d_0_cs_ = out0_
+        d_1_ts_: _dafny.Seq
+        out1_: _dafny.Seq
+        out1_ = default__.TargetsFromI(Spec.default__.ExpectAsEntry(e), doc, d_0_cs_)
+        d_1_ts_ = out1_
+        d_2_b_: Data.Buf
+        nw0_ = Data.Buf()
+        nw0_.ctor__(Spec.Failure_Failure(Spec.Option_None(), _dafny.SeqWithoutIsStrInference([])))
+        d_2_b_ = nw0_
+        d_3_i_: int
+        d_3_i_ = 0
+        while (d_3_i_) < (len(d_1_ts_)):
+            d_4_r_: _dafny.Seq
+            out2_: _dafny.Seq
+            out2_ = default__.RunQueryI((e).test, _dafny.SeqWithoutIsStrInference([Spec.Node_Node(_dafny.SeqWithoutIsStrInference([]), Spec.Json_JArr(_dafny.SeqWithoutIsStrInference([((d_1_ts_)[d_3_i_]).val])))]))
+            d_4_r_ = out2_
+            if (len(d_4_r_)) == (0):
+                (d_2_b_).Push(Spec.Failure_Failure((e).id_, ((d_1_ts_)[d_3_i_]).path))
+            d_3_i_ = (d_3_i_) + (1)
+        out3_: _dafny.Seq
+        out3_ = (d_2_b_).ToSeq()
+        out = out3_
+        return out
+
+    @staticmethod
+    def CheckExpectI(es, doc):
+        out: _dafny.Seq = _dafny.Seq({})
+        d_0_mapped_: _dafny.Seq
+        d_0_mapped_ = _dafny.SeqWithoutIsStrInference([Spec.default__.ExpectAsEntry((es)[d_1_i_]) for d_1_i_ in range(len(es))])
+        d_2_idx_: QIndex
+        out0_: QIndex
+        out0_ = default__.BuildQIndexI(d_0_mapped_, doc)
+        d_2_idx_ = out0_
+        d_3_ob_: Data.Buf
+        nw0_ = Data.Buf()
+        nw0_.ctor__(Spec.Failure_Failure(Spec.Option_None(), _dafny.SeqWithoutIsStrInference([])))
+        d_3_ob_ = nw0_
+        d_4_i_: int
+        d_4_i_ = 0
+        while (d_4_i_) < (len(es)):
+            d_5_f_: _dafny.Seq
+            out1_: _dafny.Seq
+            out1_ = default__.ExpectEntryFailuresI((es)[d_4_i_], doc, d_2_idx_)
+            d_5_f_ = out1_
+            (d_3_ob_).AppendSeq(d_5_f_)
+            d_4_i_ = (d_4_i_) + (1)
+        out2_: _dafny.Seq
+        out2_ = (d_3_ob_).ToSeq()
+        out = out2_
         return out
 
     @_dafny.classproperty

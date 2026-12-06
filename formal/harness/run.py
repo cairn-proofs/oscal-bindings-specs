@@ -1,14 +1,17 @@
 """Python harness: loads the manifest and the document-level corpus cases, runs the compiled Dafny checker, and
-compares the allowed-values, has-cardinality, is-unique, index and index-has-key failures with the expected ones. A
-failure is a pair of the `id` of its entry and its location as an RFC 9535 Normalized Path (CNS-017, CNS-024). Pairs
-compare as multisets, over the failures of the four entry points (`Api.Check`, `Api.CheckCardinality`,
-`Api.CheckIsUnique` and `Api.CheckIndexes`).
+compares the allowed-values, has-cardinality, is-unique, index, index-has-key and expect failures with the expected
+ones. A failure is a pair of the `id` of its entry and its location as an RFC 9535 Normalized Path (CNS-017, CNS-024).
+Pairs compare as multisets, over the failures of the five entry points (`Api.Check`, `Api.CheckCardinality`,
+`Api.CheckIsUnique`, `Api.CheckIndexes` and `Api.CheckExpect`).
 
 The parser is not proved, and no failure of release 1.2.3 can show a wrong meaning of the two filter tests that the
 `index-has-key` entries use (see formal/REPORT.md). So the harness also checks the parsed form of those queries: each
 query with `match(@['href'], '#(.|\\n|\\r)*')` must hold the test `StartsWith("#")` on `href`, and each query with
 `@['party-uuids'][*]` as a test must hold the test `HasItem` on `party-uuids`. The harness exits with 1 and names the
 entry and the query when a query holds another value.
+The test of the expect entry `oscal-catalog-control-require-statement-when-appropriate` holds two member-child filters.
+A leaf list cannot show their grouping, so the harness compares the complete parsed filter with the expected tree
+(`EXPECTED_STATEMENT_TEST`).
 Usage: python3 -I harness/run.py [--out build/results-py.json]
        FORMAL_PY_LIB=DIR python3 -I harness/run.py ...   use the package in DIR (a copy of evaluator/python/)
        python3 -I harness/run.py --doc FILE   run the checker on one JSON document, print its failures and its time"""
@@ -71,6 +74,7 @@ def build_key_field(entry_id, kf):
 def build_entries(manifest):
     entries, meta, card_entries, card_meta, uniq_entries, uniq_meta = [], [], [], [], [], []
     index_entries, index_meta, has_key_entries, has_key_meta = [], [], [], []
+    expect_entries, expect_meta = [], []
     for e in manifest["entries"]:
         if e["kind"] == "allowed-values":
             r = Parser.default__.BuildEntry(opt_id(e["id"]), seq_of(S(q) for q in e["context"]["document"]),
@@ -114,8 +118,16 @@ def build_entries(manifest):
                 raise RuntimeError(f"entry {e['id']}: {from_str(r.msg)}")
             has_key_entries.append(r.value)
             has_key_meta.append(e)
+        elif e["kind"] == "expect":
+            # The test is one query. An entry whose query is outside the supported subset does not build (CNS-016).
+            r = Parser.default__.BuildExpectEntry(opt_id(e["id"]), seq_of(S(q) for q in e["context"]["document"]),
+                                                  seq_of(S(q) for q in e["target"]), S(e["test"]))
+            if not r.is_Ok:
+                raise RuntimeError(f"entry {e['id']}: {from_str(r.msg)}")
+            expect_entries.append(r.value)
+            expect_meta.append(e)
     return (seq_of(entries), meta, seq_of(card_entries), card_meta, seq_of(uniq_entries), uniq_meta,
-            seq_of(index_entries), index_meta, seq_of(has_key_entries), has_key_meta)
+            seq_of(index_entries), index_meta, seq_of(has_key_entries), has_key_meta, seq_of(expect_entries), expect_meta)
 
 # The filters of a parsed query, one for each `[?...]` selector.
 def filters_of(query):
@@ -131,12 +143,38 @@ def leaves_of(f, negated=False):
         return leaves_of(f.l, negated) + leaves_of(f.r, negated)
     return []
 
+# A filter as text, with every constructor and the grouping. Two filters are the same when their texts are the same.
+def operand_shape(o):
+    return "@" + json.dumps(from_str(o.name)) if o.is_ORel else json.dumps(from_str(o.s))
+def form_shape(f):
+    if f.is_Present:
+        return "Present"
+    if f.is_HasItem:
+        return "HasItem"
+    if f.is_StartsWith:
+        return "StartsWith(%s)" % json.dumps(from_str(f.lit))
+    return "HasChild(%s)" % shape_of(f.f)
+def shape_of(e):
+    if e.is_LOr:
+        return "LOr(%s, %s)" % (shape_of(e.l), shape_of(e.r))
+    if e.is_LAnd:
+        return "LAnd(%s, %s)" % (shape_of(e.l), shape_of(e.r))
+    if e.is_LNot:
+        return "LNot(%s)" % shape_of(e.e)
+    if e.is_LExists:
+        return "LExists(%s, %s)" % (json.dumps(from_str(e.name)), form_shape(e.form))
+    return "LEq(%s, %s)" % (operand_shape(e.a), operand_shape(e.b))
 # A member test in a short text, for the message of a failed check.
 def describe_leaf(leaf):
     f, negated = leaf
-    form = f.form
-    t = "Present" if form.is_Present else "HasItem" if form.is_HasItem else "StartsWith(%s)" % json.dumps(from_str(form.lit))
-    return "%sLExists(%s, %s)" % ("!" if negated else "", json.dumps(from_str(f.name)), t)
+    return "%s%s" % ("!" if negated else "", shape_of(f))
+# The filter that the test of `oscal-catalog-control-require-statement-when-appropriate` must parse to. The `&&` of
+# the first comparison binds closer than each `||`, and each `||` groups to the left. Each member-child filter holds
+# its own comparisons.
+STATEMENT_TEST_ID = "oscal-catalog-control-require-statement-when-appropriate"
+EXPECTED_STATEMENT_TEST = (
+    'LOr(LExists("props", HasChild(LOr(LOr(LOr(LAnd(LEq(@"name", "status"), LEq(@"value", "withdrawn")), LEq(@"value", "Withdrawn")), '
+    'LEq(@"value", "reserved")), LEq(@"value", "superseded")))), LExists("parts", HasChild(LEq(@"name", "statement"))))')
 
 # The check of the parsed filter tests. Returns the messages of the failed checks, and the number of queries checked.
 def check_parsed_filters(manifest):
@@ -154,20 +192,34 @@ def check_parsed_filters(manifest):
         if not ok:
             held = " and ".join(describe_leaf(x) for x in tests) or "no such test"
             failures.append(f"entry {e['id']}: query {text} holds {held}, expected {label}")
-    # Only the entries of the five kinds that the checker runs. The other kinds use `match()` in other forms, and the
-    # checker does not parse them.
-    handled = {"allowed-values", "has-cardinality", "is-unique", "index", "index-has-key"}
+    # Only the entries of the six kinds that the checker runs. The other kind uses `match()` in other forms, and the
+    # checker does not parse it.
+    handled = {"allowed-values", "has-cardinality", "is-unique", "index", "index-has-key", "expect"}
     for e in (x for x in manifest["entries"] if x["kind"] in handled):
-        texts = list(e["context"]["document"]) + list(e["target"]) + [q for kf in e.get("key-fields", []) for q in kf["target"]]
+        texts = (list(e["context"]["document"]) + list(e["target"]) + [q for kf in e.get("key-fields", []) for q in kf["target"]]
+                 + ([e["test"]] if e["kind"] == "expect" else []))
         for text in texts:
             if re.search(r"\bmatch\(", text):
                 expect(e, text, "href", lambda f: f.is_StartsWith and from_str(f.lit) == "#", 'LExists("href", StartsWith("#"))', "startsWith")
             if re.search(r"@\['party-uuids'\]\[\*\]\]", text):
                 expect(e, text, "party-uuids", lambda f: f.is_HasItem, 'LExists("party-uuids", HasItem)', "hasItem")
     if count["startsWith"] == 0:
-        failures.append("no query of the five kinds has a match() test")
+        failures.append("no query of the six kinds has a match() test")
     if count["hasItem"] == 0:
-        failures.append("no query of the five kinds has a party-uuids test")
+        failures.append("no query of the six kinds has a party-uuids test")
+    # The complete parsed filter of the test with two member-child filters.
+    statement = next((x for x in manifest["entries"] if x["kind"] == "expect" and x["id"] == STATEMENT_TEST_ID), None)
+    if statement is None:
+        failures.append(f"no expect entry {STATEMENT_TEST_ID}")
+    else:
+        r = Parser.default__.ParseQuery(S(statement["test"]))
+        if not r.is_Ok:
+            failures.append(f"entry {statement['id']}: test {statement['test']} does not parse: {from_str(r.msg)}")
+        else:
+            filters = filters_of(r.value)
+            shape = shape_of(filters[0]) if len(r.value) == 1 and len(filters) == 1 else "a query that is not one filter"
+            if shape != EXPECTED_STATEMENT_TEST:
+                failures.append(f"entry {statement['id']}: test {statement['test']} parses to {shape}, expected {EXPECTED_STATEMENT_TEST}")
     return failures, count
 
 # The RFC 9535 Normalized Path of a Dafny Path (section 2.7): `$`, then ['name'] or [index] for each step. In a
@@ -203,11 +255,12 @@ def failure_pairs(fails):
         out.append(pair_of(from_str(i.v) if i.is_Some else "<null-id>", normalized_path(f.location)))
     return out
 
-# The failures of the four entry points, as one list of `id TAB location` pairs.
+# The failures of the five entry points, as one list of `id TAB location` pairs.
 def check_all(doc):
     return (failure_pairs(Api.default__.Check(entries, doc)) + failure_pairs(Api.default__.CheckCardinality(card_entries, doc))
             + failure_pairs(Api.default__.CheckIsUnique(uniq_entries, doc))
-            + failure_pairs(Api.default__.CheckIndexes(index_entries, has_key_entries, doc)))
+            + failure_pairs(Api.default__.CheckIndexes(index_entries, has_key_entries, doc))
+            + failure_pairs(Api.default__.CheckExpect(expect_entries, doc)))
 
 # ---- main --------------------------------------------------------------------------------------------------
 def load(p):
@@ -216,8 +269,8 @@ def load(p):
 
 t0 = time.perf_counter()
 manifest = load(MANIFEST)
-entries, meta, card_entries, card_meta, uniq_entries, uniq_meta, index_entries, index_meta, has_key_entries, has_key_meta = build_entries(manifest)
-kind_ids = {e["id"] for e in meta + card_meta + uniq_meta + index_meta + has_key_meta if e["id"] is not None}
+entries, meta, card_entries, card_meta, uniq_entries, uniq_meta, index_entries, index_meta, has_key_entries, has_key_meta, expect_entries, expect_meta = build_entries(manifest)
+kind_ids = {e["id"] for e in meta + card_meta + uniq_meta + index_meta + has_key_meta + expect_meta if e["id"] is not None}
 parsed_failures, parsed_count = check_parsed_filters(manifest)
 t1 = time.perf_counter()
 
@@ -265,19 +318,22 @@ for r in results:
     s["total"] += 1
     s["agree"] += r["ok"]
 seen = {p.split("\t")[0] for r in results for p in r["exp"]}
-uncovered = [i for i in {e["id"] for e in meta + card_meta + uniq_meta + index_meta + has_key_meta if e["reportable"]} if i not in seen]
+uncovered = [i for i in {e["id"] for e in meta + card_meta + uniq_meta + index_meta + has_key_meta + expect_meta if e["reportable"]} if i not in seen]
 # Entries share an `id` (for example, one `index` entry and two `index-has-key` entries), so each count is over the
 # positions of the manifest, not over the ids. An entry that is not reportable has no expected failure.
 card_exercised = sum(1 for e in card_meta if e["id"] in seen)
 uniq_exercised = sum(1 for e in uniq_meta if e["id"] in seen)
 index_exercised = sum(1 for e in index_meta if e["id"] in seen)
 has_key_exercised = sum(1 for e in has_key_meta if e["id"] in seen)
+expect_exercised = sum(1 for e in expect_meta if e["id"] in seen)
 print(json.dumps(dict(language="python", entries=len(meta), cardinalityEntries=len(card_meta),
                       cardinalityExercised=card_exercised, uniqueEntries=len(uniq_meta), uniqueExercised=uniq_exercised,
                       indexEntries=len(index_meta), indexExercised=index_exercised,
                       indexReportable=sum(1 for e in index_meta if e["reportable"]),
                       hasKeyEntries=len(has_key_meta), hasKeyExercised=has_key_exercised,
                       hasKeyReportable=sum(1 for e in has_key_meta if e["reportable"]),
+                      expectEntries=len(expect_meta), expectExercised=expect_exercised,
+                      expectReportable=sum(1 for e in expect_meta if e["reportable"]),
                       parsedFilters=dict(startsWith=parsed_count["startsWith"], hasItem=parsed_count["hasItem"], failures=len(parsed_failures)),
                       summary=summary, uncoveredReportable=len(uncovered),
                       setupMs=(t1 - t0) * 1000, runMs=(t2 - t1) * 1000), indent=1))

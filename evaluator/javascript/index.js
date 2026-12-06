@@ -1216,6 +1216,9 @@ let Spec = (function() {
     static HasKeyAsEntry(e) {
       return Spec.Entry.create_Entry((e).dtor_id, (e).dtor_docContext, (e).dtor_target, _dafny.Seq.of(), true);
     };
+    static ExpectAsEntry(e) {
+      return Spec.Entry.create_Entry((e).dtor_id, (e).dtor_docContext, (e).dtor_target, _dafny.Seq.of(), true);
+    };
   };
 
   $module.Option = class Option {
@@ -1557,10 +1560,17 @@ let Spec = (function() {
       let $dt = new Form(2);
       return $dt;
     }
+    static create_HasChild(f) {
+      let $dt = new Form(3);
+      $dt.f = f;
+      return $dt;
+    }
     get is_Present() { return this.$tag === 0; }
     get is_StartsWith() { return this.$tag === 1; }
     get is_HasItem() { return this.$tag === 2; }
+    get is_HasChild() { return this.$tag === 3; }
     get dtor_lit() { return this.lit; }
+    get dtor_f() { return this.f; }
     toString() {
       if (this.$tag === 0) {
         return "Spec.Form.Present";
@@ -1568,6 +1578,8 @@ let Spec = (function() {
         return "Spec.Form.StartsWith" + "(" + this.lit.toVerbatimString(true) + ")";
       } else if (this.$tag === 2) {
         return "Spec.Form.HasItem";
+      } else if (this.$tag === 3) {
+        return "Spec.Form.HasChild" + "(" + _dafny.toString(this.f) + ")";
       } else  {
         return "<unexpected>";
       }
@@ -1581,6 +1593,8 @@ let Spec = (function() {
         return other.$tag === 1 && _dafny.areEqual(this.lit, other.lit);
       } else if (this.$tag === 2) {
         return other.$tag === 2;
+      } else if (this.$tag === 3) {
+        return other.$tag === 3 && _dafny.areEqual(this.f, other.f);
       } else  {
         return false; // unexpected
       }
@@ -1675,7 +1689,7 @@ let Spec = (function() {
       }
     }
     static Default() {
-      return Spec.LogExpr.create_LExists(_dafny.Seq.UnicodeFromString(""), Spec.Form.Default());
+      return Spec.LogExpr.create_LEq(Spec.Operand.Default(), Spec.Operand.Default());
     }
     static Rtd() {
       return class {
@@ -2205,6 +2219,51 @@ let Spec = (function() {
       };
     }
   }
+
+  $module.ExpectEntry = class ExpectEntry {
+    constructor(tag) {
+      this.$tag = tag;
+    }
+    static create_ExpectEntry(id, docContext, target, test) {
+      let $dt = new ExpectEntry(0);
+      $dt.id = id;
+      $dt.docContext = docContext;
+      $dt.target = target;
+      $dt.test = test;
+      return $dt;
+    }
+    get is_ExpectEntry() { return this.$tag === 0; }
+    get dtor_id() { return this.id; }
+    get dtor_docContext() { return this.docContext; }
+    get dtor_target() { return this.target; }
+    get dtor_test() { return this.test; }
+    toString() {
+      if (this.$tag === 0) {
+        return "Spec.ExpectEntry.ExpectEntry" + "(" + _dafny.toString(this.id) + ", " + _dafny.toString(this.docContext) + ", " + _dafny.toString(this.target) + ", " + _dafny.toString(this.test) + ")";
+      } else  {
+        return "<unexpected>";
+      }
+    }
+    equals(other) {
+      if (this === other) {
+        return true;
+      } else if (this.$tag === 0) {
+        return other.$tag === 0 && _dafny.areEqual(this.id, other.id) && _dafny.areEqual(this.docContext, other.docContext) && _dafny.areEqual(this.target, other.target) && _dafny.areEqual(this.test, other.test);
+      } else  {
+        return false; // unexpected
+      }
+    }
+    static Default() {
+      return Spec.ExpectEntry.create_ExpectEntry(Spec.Option.Default(), _dafny.Seq.of(), _dafny.Seq.of(), _dafny.Seq.of());
+    }
+    static Rtd() {
+      return class {
+        static get Default() {
+          return ExpectEntry.Default();
+        }
+      };
+    }
+  }
   return $module;
 })(); // end of module Spec
 let Data = (function() {
@@ -2533,22 +2592,32 @@ let Impl = (function() {
       }
     };
     static MemberTestI(v, form) {
-      let _source0 = form;
-      {
-        if (_source0.is_Present) {
-          return (v).is_Some;
+      let r = false;
+      if ((form).is_Present) {
+        r = (v).is_Some;
+      } else if ((form).is_StartsWith) {
+        r = (((v).is_Some) && (((v).dtor_v).is_JStr)) && (_dafny.Seq.IsPrefixOf((form).dtor_lit, ((v).dtor_v).dtor_s));
+      } else if ((form).is_HasItem) {
+        r = ((v).is_Some) && (((((v).dtor_v).is_JArr) && ((_dafny.ZERO).isLessThan(new BigNumber((((v).dtor_v).dtor_items).length)))) || ((((v).dtor_v).is_JObj) && ((_dafny.ZERO).isLessThan(new BigNumber((((v).dtor_v).dtor_members).length)))));
+      } else {
+        r = false;
+        if ((v).is_Some) {
+          let _0_cs;
+          let _out0;
+          _out0 = Impl.__default.ChildrenI(Spec.Node.create_Node(_dafny.Seq.of(), (v).dtor_v));
+          _0_cs = _out0;
+          let _1_i;
+          _1_i = _dafny.ZERO;
+          while (((_1_i).isLessThan(new BigNumber((_0_cs).length))) && (!(r))) {
+            let _out1;
+            _out1 = Impl.__default.EvalLogI((form).dtor_f, (_0_cs)[_1_i]);
+            r = _out1;
+            _1_i = (_1_i).plus(_dafny.ONE);
+          }
         }
       }
-      {
-        if (_source0.is_StartsWith) {
-          let _0_lit = (_source0).lit;
-          return (((v).is_Some) && (((v).dtor_v).is_JStr)) && (_dafny.Seq.IsPrefixOf(_0_lit, ((v).dtor_v).dtor_s));
-        }
-      }
-      {
-        return ((v).is_Some) && (((((v).dtor_v).is_JArr) && ((_dafny.ZERO).isLessThan(new BigNumber((((v).dtor_v).dtor_items).length)))) || ((((v).dtor_v).is_JObj) && ((_dafny.ZERO).isLessThan(new BigNumber((((v).dtor_v).dtor_members).length)))));
-      }
-    };
+      return r;
+    }
     static EvalLogI(e, cur) {
       let r = false;
       if ((e).is_LEq) {
@@ -2566,29 +2635,31 @@ let Impl = (function() {
         let _out2;
         _out2 = Impl.__default.LookupI((cur).dtor_val, (e).dtor_name);
         _2_v = _out2;
-        r = Impl.__default.MemberTestI(_2_v, (e).dtor_form);
-      } else if ((e).is_LAnd) {
         let _out3;
-        _out3 = Impl.__default.EvalLogI((e).dtor_l, cur);
+        _out3 = Impl.__default.MemberTestI(_2_v, (e).dtor_form);
         r = _out3;
+      } else if ((e).is_LAnd) {
+        let _out4;
+        _out4 = Impl.__default.EvalLogI((e).dtor_l, cur);
+        r = _out4;
         if (r) {
-          let _out4;
-          _out4 = Impl.__default.EvalLogI((e).dtor_r, cur);
-          r = _out4;
+          let _out5;
+          _out5 = Impl.__default.EvalLogI((e).dtor_r, cur);
+          r = _out5;
         }
       } else if ((e).is_LOr) {
-        let _out5;
-        _out5 = Impl.__default.EvalLogI((e).dtor_l, cur);
-        r = _out5;
+        let _out6;
+        _out6 = Impl.__default.EvalLogI((e).dtor_l, cur);
+        r = _out6;
         if (!(r)) {
-          let _out6;
-          _out6 = Impl.__default.EvalLogI((e).dtor_r, cur);
-          r = _out6;
+          let _out7;
+          _out7 = Impl.__default.EvalLogI((e).dtor_r, cur);
+          r = _out7;
         }
       } else {
-        let _out7;
-        _out7 = Impl.__default.EvalLogI((e).dtor_e, cur);
-        r = _out7;
+        let _out8;
+        _out8 = Impl.__default.EvalLogI((e).dtor_e, cur);
+        r = _out8;
         r = !(r);
       }
       return r;
@@ -4401,6 +4472,66 @@ let Impl = (function() {
       out = _out3;
       return out;
     }
+    static ExpectEntryFailuresI(e, doc, idx) {
+      let out = _dafny.Seq.of();
+      let _0_cs;
+      let _out0;
+      _out0 = Impl.__default.ContextNodesI(Spec.__default.ExpectAsEntry(e), doc, idx);
+      _0_cs = _out0;
+      let _1_ts;
+      let _out1;
+      _out1 = Impl.__default.TargetsFromI(Spec.__default.ExpectAsEntry(e), doc, _0_cs);
+      _1_ts = _out1;
+      let _2_b;
+      let _nw0 = new Data.Buf();
+      _nw0.__ctor(Spec.Failure.create_Failure(Spec.Option.create_None(), _dafny.Seq.of()));
+      _2_b = _nw0;
+      let _3_i;
+      _3_i = _dafny.ZERO;
+      while ((_3_i).isLessThan(new BigNumber((_1_ts).length))) {
+        let _4_r;
+        let _out2;
+        _out2 = Impl.__default.RunQueryI((e).dtor_test, _dafny.Seq.of(Spec.Node.create_Node(_dafny.Seq.of(), Spec.Json.create_JArr(_dafny.Seq.of(((_1_ts)[_3_i]).dtor_val)))));
+        _4_r = _out2;
+        if ((new BigNumber((_4_r).length)).isEqualTo(_dafny.ZERO)) {
+          (_2_b).Push(Spec.Failure.create_Failure((e).dtor_id, ((_1_ts)[_3_i]).dtor_path));
+        }
+        _3_i = (_3_i).plus(_dafny.ONE);
+      }
+      let _out3;
+      _out3 = (_2_b).ToSeq();
+      out = _out3;
+      return out;
+    }
+    static CheckExpectI(es, doc) {
+      let out = _dafny.Seq.of();
+      let _0_mapped;
+      _0_mapped = _dafny.Seq.Create(new BigNumber((es).length), ((_1_es) => function (_2_i) {
+        return Spec.__default.ExpectAsEntry((_1_es)[_2_i]);
+      })(es));
+      let _3_idx;
+      let _out0;
+      _out0 = Impl.__default.BuildQIndexI(_0_mapped, doc);
+      _3_idx = _out0;
+      let _4_ob;
+      let _nw0 = new Data.Buf();
+      _nw0.__ctor(Spec.Failure.create_Failure(Spec.Option.create_None(), _dafny.Seq.of()));
+      _4_ob = _nw0;
+      let _5_i;
+      _5_i = _dafny.ZERO;
+      while ((_5_i).isLessThan(new BigNumber((es).length))) {
+        let _6_f;
+        let _out1;
+        _out1 = Impl.__default.ExpectEntryFailuresI((es)[_5_i], doc, _3_idx);
+        _6_f = _out1;
+        (_4_ob).AppendSeq(_6_f);
+        _5_i = (_5_i).plus(_dafny.ONE);
+      }
+      let _out2;
+      _out2 = (_4_ob).ToSeq();
+      out = _out2;
+      return out;
+    }
     static get dummy() {
       return Spec.Node.create_Node(_dafny.Seq.of(), Spec.Json.create_JNull());
     };
@@ -4780,26 +4911,45 @@ let Parser = (function() {
           let _10_k = Parser.__default.Ws(s, _9_j);
           if (((_8_a).is_ORel) && (Parser.__default.At(s, _9_j, _dafny.Seq.UnicodeFromString("[*]")))) {
             return Parser.PR.create_POk(Spec.LogExpr.create_LExists((_8_a).dtor_name, Spec.Form.create_HasItem()), (_9_j).plus(new BigNumber(3)));
-          } else if (Parser.__default.At(s, _10_k, _dafny.Seq.UnicodeFromString("=="))) {
-            let _11_l = Parser.__default.Ws(s, (_10_k).plus(new BigNumber(2)));
-            let _source3 = Parser.__default.ParseOperand(s, _11_l);
+          } else if (((_8_a).is_ORel) && (Parser.__default.At(s, _9_j, _dafny.Seq.UnicodeFromString("[?")))) {
+            let _11_m = Parser.__default.Ws(s, (_9_j).plus(new BigNumber(2)));
+            let _source3 = Parser.__default.ParseOr(s, _11_m);
             {
               if (_source3.is_PErr) {
-                let _12_m = (_source3).msg;
-                return Parser.PR.create_PErr(_12_m);
+                let _12_msg = (_source3).msg;
+                return Parser.PR.create_PErr(_12_msg);
               }
             }
             {
-              let _13_b = (_source3).v;
+              let _13_f = (_source3).v;
               let _14_e = (_source3).next;
-              return Parser.PR.create_POk(Spec.LogExpr.create_LEq(_8_a, _13_b), _14_e);
+              let _15_c = Parser.__default.Ws(s, _14_e);
+              if (((_15_c).isLessThan(new BigNumber((s).length))) && (_dafny.areEqual((s)[_15_c], new _dafny.CodePoint(']'.codePointAt(0))))) {
+                return Parser.PR.create_POk(Spec.LogExpr.create_LExists((_8_a).dtor_name, Spec.Form.create_HasChild(_13_f)), (_15_c).plus(_dafny.ONE));
+              } else {
+                return Parser.PR.create_PErr(_dafny.Seq.UnicodeFromString("expected ] after the filter of a member test"));
+              }
+            }
+          } else if (Parser.__default.At(s, _10_k, _dafny.Seq.UnicodeFromString("=="))) {
+            let _16_l = Parser.__default.Ws(s, (_10_k).plus(new BigNumber(2)));
+            let _source4 = Parser.__default.ParseOperand(s, _16_l);
+            {
+              if (_source4.is_PErr) {
+                let _17_m = (_source4).msg;
+                return Parser.PR.create_PErr(_17_m);
+              }
+            }
+            {
+              let _18_b = (_source4).v;
+              let _19_e = (_source4).next;
+              return Parser.PR.create_POk(Spec.LogExpr.create_LEq(_8_a, _18_b), _19_e);
             }
           } else {
-            let _source4 = _8_a;
+            let _source5 = _8_a;
             {
-              if (_source4.is_ORel) {
-                let _15_n = (_source4).name;
-                return Parser.PR.create_POk(Spec.LogExpr.create_LExists(_15_n, Spec.Form.create_Present()), _9_j);
+              if (_source5.is_ORel) {
+                let _20_n = (_source5).name;
+                return Parser.PR.create_POk(Spec.LogExpr.create_LExists(_20_n, Spec.Form.create_Present()), _9_j);
               }
             }
             {
@@ -5143,6 +5293,39 @@ let Parser = (function() {
         }
       }
     };
+    static BuildExpectEntry(id, docContext, target, test) {
+      let _source0 = Parser.__default.ParseAll(docContext);
+      {
+        if (_source0.is_Err) {
+          let _0_m = (_source0).msg;
+          return Parser.Result.create_Err(_0_m);
+        }
+      }
+      {
+        let _1_dc = (_source0).value;
+        let _source1 = Parser.__default.ParseAll(target);
+        {
+          if (_source1.is_Err) {
+            let _2_m = (_source1).msg;
+            return Parser.Result.create_Err(_2_m);
+          }
+        }
+        {
+          let _3_tg = (_source1).value;
+          let _source2 = Parser.__default.ParseQuery(test);
+          {
+            if (_source2.is_Err) {
+              let _4_m = (_source2).msg;
+              return Parser.Result.create_Err(_dafny.Seq.Concat(_dafny.Seq.Concat(_dafny.Seq.Concat(_dafny.Seq.UnicodeFromString("in query "), test), _dafny.Seq.UnicodeFromString(": ")), _4_m));
+            }
+          }
+          {
+            let _5_tq = (_source2).value;
+            return Parser.Result.create_Ok(Spec.ExpectEntry.create_ExpectEntry(id, _1_dc, _3_tg, _5_tq));
+          }
+        }
+      }
+    };
     static BuildUniqEntry(id, docContext, target, keyFields) {
       let _source0 = Parser.__default.ParseAll(docContext);
       {
@@ -5309,6 +5492,13 @@ let Api = (function() {
       let out = _dafny.Seq.of();
       let _out0;
       _out0 = Impl.__default.CheckIndexes(ixs, hks, doc);
+      out = _out0;
+      return out;
+    }
+    static CheckExpect(entries, doc) {
+      let out = _dafny.Seq.of();
+      let _out0;
+      _out0 = Impl.__default.CheckExpectI(entries, doc);
       out = _out0;
       return out;
     }

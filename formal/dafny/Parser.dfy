@@ -7,15 +7,19 @@
  * Accepted (a subset of RFC 9535): `$` then segments `[sel]` and `..[sel]`, where sel is a single-quoted name
  * (escapes \' and \\ only), `*`, a non-negative integer without leading zeros, or `?` and a filter. A filter has
  * `||`, `&&`, `!` before an existence test or a parenthesis, parentheses, existence tests `@['k']` and `==`
- * between operands that are single-quoted literals or `@['k']`. Blank space is allowed between tokens.
+ * between operands that are single-quoted literals or `@['k']`, the member-child test `@['k'][?filter]`, and the
+ * member-item test `@['k'][*]`. In the member-child test, the filter has the same grammar as a whole filter.
+ * Blank space is allowed between tokens, but not inside `[*]` or between `@['k']` and `[?`.
  *
  * WHY IT IS NOT PROVED
  *
  * Proving a parser correct needs a formal grammar of the query text to prove it against, and RFC 9535's
  * grammar is large. Instead, the parser is checked by use: it parses all 494 queries of the allowed-values
- * entries, the 18 queries of the 7 has-cardinality entries, and the 151 queries of the 47 is-unique entries and
- * their key fields, and the results agree with the corpus in JavaScript and Python. A wrong parse would make the theorem in Api.dfy talk about the wrong query, so
- * this file is part of what must be trusted.
+ * entries, the 18 queries of the 7 has-cardinality entries, the 151 queries of the 47 is-unique entries and
+ * their key fields, and the queries of the 5 expect entries, and the results agree with the corpus in JavaScript
+ * and Python. A wrong parse would make the theorem in Api.dfy talk about the wrong query, so
+ * this file is part of what must be trusted. The member-child test is in that trusted base: the harnesses check
+ * the complete parsed filter of the one expect test that uses it, and directed documents (formal/REPORT.md).
  *
  * HOW IT WORKS
  *
@@ -29,7 +33,7 @@
  *
  *     ParseOr     a || b || ...      (OrTail repeats for each further `||`)
  *     ParseAnd    a && b && ...      (AndTail repeats for each further `&&`)
- *     ParseBasic  !x, (x), a == b, or @['k']
+ *     ParseBasic  !x, (x), a == b, @['k'], @['k'][*], or @['k'][?filter]
  *
  * So `!@['ns'] || @['ns'] == 'x' && @['a']` reads as `(!@['ns']) || ((@['ns'] == 'x') && @['a'])`.
  *
@@ -179,7 +183,11 @@ module Parser {
       case PErr(m) => PErr(m)
   }
 
-  // basic := '!' (paren | existence) | paren | comparison-or-existence
+  // basic := '!' (paren | existence) | paren | comparison-or-existence | member-item | member-child
+  //
+  // The member-child form `@['k'][?filter]` reads the filter with `ParseOr`, so it has the grammar of a whole
+  // filter. It becomes `HasChild(filter)` in a test of the member `k`. The text must follow `@['k']` with no
+  // blank space, as for `[*]`.
   function ParseBasic(s: string, i: nat): (r: PR<LogExpr>)
     requires i <= |s|
     ensures r.POk? ==> i < r.next <= |s|
@@ -204,6 +212,14 @@ module Parser {
       case POk(a, j) =>
         var k := Ws(s, j);
         if a.ORel? && At(s, j, "[*]") then POk(LExists(a.name, HasItem), j + 3)
+        else if a.ORel? && At(s, j, "[?") then
+          var m := Ws(s, j + 2);
+          match ParseOr(s, m)
+          case PErr(msg) => PErr(msg)
+          case POk(f, e) =>
+            var c := Ws(s, e);
+            if c < |s| && s[c] == ']' then POk(LExists(a.name, HasChild(f)), c + 1)
+            else PErr("expected ] after the filter of a member test")
         else if At(s, k, "==") then
           var l := Ws(s, k + 2);
           match ParseOperand(s, l)
@@ -417,6 +433,22 @@ module Parser {
       match ParseAll(target)
       case Err(m) => Err(m)
       case Ok(tg) => Ok(HasKeyEntry(id, name, dc, tg, keyFields))
+  }
+  // Builds a Spec.ExpectEntry from the fields of one expect entry of the manifest: the id, the two lists of query
+  // strings, and the test query. A query outside the supported subset gives an error, and the error names the
+  // query.
+  function BuildExpectEntry(id: Option<string>, docContext: seq<string>, target: seq<string>,
+                            test: string): Result<ExpectEntry>
+  {
+    match ParseAll(docContext)
+    case Err(m) => Err(m)
+    case Ok(dc) =>
+      match ParseAll(target)
+      case Err(m) => Err(m)
+      case Ok(tg) =>
+        match ParseQuery(test)
+        case Err(m) => Err("in query " + test + ": " + m)
+        case Ok(tq) => Ok(ExpectEntry(id, dc, tg, tq))
   }
   // Builds a Spec.UniqEntry from the fields of one is-unique entry of the manifest: the id, the two lists of query
   // strings, and its key fields, which BuildKeyField built.

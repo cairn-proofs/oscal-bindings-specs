@@ -30,8 +30,8 @@ This repo fixes this by holding the rules once, in a form that does not depend o
 4. **A copy of the official NIST schema**, unchanged, so everyone works from the same source.
 
 The repo holds no library that reads or writes OSCAL. It ships one piece of software: the verified
-evaluator of the `allowed-values`, `has-cardinality`, `is-unique`, `index` and `index-has-key`
-constraint kinds, in `evaluator/`. The libraries that read and write OSCAL (see [Known
+evaluator of the `allowed-values`, `has-cardinality`, `is-unique`, `index`, `index-has-key` and
+`expect` constraint kinds, in `evaluator/`. The libraries that read and write OSCAL (see [Known
 implementations](#known-implementations)) follow this contract and prove it by passing the test
 documents. Releases are numbered and signed, so a library can name the exact version of the rules it follows and anyone can check it (see [Verify a
 release](#verify-a-release)).
@@ -67,12 +67,12 @@ release](#verify-a-release)).
    implements, and the share of corpus cases that it passes.
 7. `scripts/`: the contract store tooling.
 8. `evaluator/`: the verified evaluator of the `allowed-values`, `has-cardinality`, `is-unique`,
-   `index` and `index-has-key` constraint kinds, as translated output in `javascript/`, `python/`
-   and `go/`. It is generated from `formal/dafny/` by `npm run evaluator:write`, and it is in the
+   `index`, `index-has-key` and `expect` constraint kinds, as translated output in `javascript/`,
+   `python/` and `go/`. It is generated from `formal/dafny/` by `npm run evaluator:write`, and it is in the
    archive. A binding copies one directory without change. [docs/evaluator.md](docs/evaluator.md)
    states the API and the layout.
 9. `formal/`: a pilot of a verified checker, written in Dafny, for the `allowed-values`,
-   `has-cardinality`, `is-unique`, `index` and `index-has-key` constraint kinds. It is not part of
+   `has-cardinality`, `is-unique`, `index`, `index-has-key` and `expect` constraint kinds. It is not part of
    the contract or the archive, and it is the source of `evaluator/`. `npm run formal:check`
    verifies the proofs and runs the checker on the corpus, and `npm run check` and CI run it.
    [formal/REPORT.md](formal/REPORT.md) gives the results and the steps to reproduce them.

@@ -38,6 +38,14 @@
       {
         "id": "oscal-control-statement-part-name",
         "location": "$['catalog']['controls'][0]['controls'][0]['parts'][0]['name']"
+      },
+      {
+        "id": "oscal-catalog-control-require-statement-when-appropriate",
+        "location": "$['catalog']['controls'][0]"
+      },
+      {
+        "id": "oscal-catalog-control-require-statement-when-appropriate",
+        "location": "$['catalog']['controls'][0]['controls'][0]"
       }
     ]
   },
@@ -86,6 +94,18 @@
       {
         "id": "oscal-control-statement-part-name",
         "location": "$['catalog']['controls'][0]['controls'][0]['controls'][0]['parts'][0]['name']"
+      },
+      {
+        "id": "oscal-catalog-control-require-statement-when-appropriate",
+        "location": "$['catalog']['controls'][0]"
+      },
+      {
+        "id": "oscal-catalog-control-require-statement-when-appropriate",
+        "location": "$['catalog']['controls'][0]['controls'][0]"
+      },
+      {
+        "id": "oscal-catalog-control-require-statement-when-appropriate",
+        "location": "$['catalog']['controls'][0]['controls'][0]['controls'][0]"
       }
     ]
   },
@@ -122,6 +142,10 @@
       {
         "id": "oscal-control-statement-part-name",
         "location": "$['catalog']['controls'][0]['parts'][0]['name']"
+      },
+      {
+        "id": "oscal-catalog-control-require-statement-when-appropriate",
+        "location": "$['catalog']['controls'][0]"
       }
     ]
   },
@@ -178,7 +202,12 @@
         ]
       }
     },
-    "expected": []
+    "expected": [
+      {
+        "id": "oscal-catalog-control-require-statement-when-appropriate",
+        "location": "$['catalog']['controls'][0]"
+      }
+    ]
   },
   {
     "id": "oscal-namespace",
@@ -214,6 +243,10 @@
       {
         "id": "oscal-control-statement-part-name",
         "location": "$['catalog']['controls'][0]['parts'][0]['name']"
+      },
+      {
+        "id": "oscal-catalog-control-require-statement-when-appropriate",
+        "location": "$['catalog']['controls'][0]"
       }
     ]
   },
@@ -243,7 +276,12 @@
         ]
       }
     },
-    "expected": []
+    "expected": [
+      {
+        "id": "oscal-catalog-control-require-statement-when-appropriate",
+        "location": "$['catalog']['controls'][0]"
+      }
+    ]
   },
   {
     "id": "ns-empty-string",
@@ -271,7 +309,12 @@
         ]
       }
     },
-    "expected": []
+    "expected": [
+      {
+        "id": "oscal-catalog-control-require-statement-when-appropriate",
+        "location": "$['catalog']['controls'][0]"
+      }
+    ]
   },
   {
     "id": "parts-as-object",
@@ -306,6 +349,10 @@
       {
         "id": "oscal-control-statement-part-name",
         "location": "$['catalog']['controls'][0]['parts']['k']['name']"
+      },
+      {
+        "id": "oscal-catalog-control-require-statement-when-appropriate",
+        "location": "$['catalog']['controls'][0]"
       }
     ]
   },
@@ -342,6 +389,10 @@
       {
         "id": "oscal-control-statement-part-name",
         "location": "$['catalog']['controls'][0]['parts'][0]['name']"
+      },
+      {
+        "id": "oscal-catalog-control-require-statement-when-appropriate",
+        "location": "$['catalog']['controls'][0]"
       }
     ]
   },
@@ -378,6 +429,10 @@
       {
         "id": "oscal-control-statement-part-name",
         "location": "$['catalog']['controls'][0]['parts'][0]['name']"
+      },
+      {
+        "id": "oscal-catalog-control-require-statement-when-appropriate",
+        "location": "$['catalog']['controls'][0]"
       }
     ]
   },
@@ -1152,6 +1207,121 @@
             }
           ]
         }
+      }
+    },
+    "expected": []
+  },
+  {
+    "id": "expect-withdrawn-status",
+    "note": "CNS-016: the first member-child filter selects the props item with name status and value withdrawn, so the control needs no statement part",
+    "document": {
+      "catalog": {
+        "uuid": "11111111-1111-4111-8111-111111111111",
+        "metadata": {
+          "title": "t",
+          "last-modified": "2020-01-01T00:00:00Z",
+          "version": "1",
+          "oscal-version": "1.2.3"
+        },
+        "controls": [
+          {
+            "id": "c1",
+            "title": "t",
+            "props": [
+              {
+                "name": "status",
+                "value": "withdrawn"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "expected": []
+  },
+  {
+    "id": "expect-statement-part",
+    "note": "CNS-016: the second member-child filter selects the parts item with name statement, so the control passes. A parser that makes each child filter false gives a failure",
+    "document": {
+      "catalog": {
+        "uuid": "11111111-1111-4111-8111-111111111111",
+        "metadata": {
+          "title": "t",
+          "last-modified": "2020-01-01T00:00:00Z",
+          "version": "1",
+          "oscal-version": "1.2.3"
+        },
+        "controls": [
+          {
+            "id": "c1",
+            "title": "t",
+            "parts": [
+              {
+                "name": "statement"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "expected": []
+  },
+  {
+    "id": "expect-no-statement",
+    "note": "CNS-016: neither member-child filter selects a node, so the test selects no node and the entry fails at the control. A parser that reads the parts filter as a HasItem test gives no failure",
+    "document": {
+      "catalog": {
+        "uuid": "11111111-1111-4111-8111-111111111111",
+        "metadata": {
+          "title": "t",
+          "last-modified": "2020-01-01T00:00:00Z",
+          "version": "1",
+          "oscal-version": "1.2.3"
+        },
+        "controls": [
+          {
+            "id": "c1",
+            "title": "t",
+            "parts": [
+              {
+                "name": "overview"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "expected": [
+      {
+        "id": "oscal-catalog-control-require-statement-when-appropriate",
+        "location": "$['catalog']['controls'][0]"
+      }
+    ]
+  },
+  {
+    "id": "expect-non-status-reserved",
+    "note": "CNS-016: the comparison with reserved selects the props item with name label, because the grouping of && and || makes it a separate alternative. A parser that groups it with the status comparison gives a failure",
+    "document": {
+      "catalog": {
+        "uuid": "11111111-1111-4111-8111-111111111111",
+        "metadata": {
+          "title": "t",
+          "last-modified": "2020-01-01T00:00:00Z",
+          "version": "1",
+          "oscal-version": "1.2.3"
+        },
+        "controls": [
+          {
+            "id": "c1",
+            "title": "t",
+            "props": [
+              {
+                "name": "label",
+                "value": "reserved"
+              }
+            ]
+          }
+        ]
       }
     },
     "expected": []

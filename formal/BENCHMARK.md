@@ -56,17 +56,19 @@ inputs of `inputSet()` in `scripts/check-evaluator-corpus.ts`: 263 documents of
 For each language and each generated document there is one process, which loads the document and the
 manifest once and converts them to Dafny values once. Then it:
 
-1. **Verifies.** It runs `Api.Check`, `Api.CheckCardinality` and `Api.CheckIsUnique` once and
-   compares the failures with the expected ones, as pairs of identifier and location. The expected
-   failures are split by the kind of the manifest entry: allowed-values, has-cardinality and
-   is-unique. A difference in any of the three stops the benchmark of that language and document.
+1. **Verifies.** It runs `Api.Check`, `Api.CheckCardinality`, `Api.CheckIsUnique`,
+   `Api.CheckIndexes` and `Api.CheckExpect` once and compares the failures with the expected ones,
+   as pairs of identifier and location. The expected failures are split by the kind of the manifest
+   entry: allowed-values, has-cardinality, is-unique, index and index-has-key (together), and
+   expect. A difference in any of the five stops the benchmark of that language and document.
    The output names the language, the document, the kind and the difference, and reports no time for
-   it. The time of this first run of all three calls is kept in the JSON as `coldRunMs`. It is the
+   it. The time of this first run of all five calls is kept in the JSON as `coldRunMs`. It is the
    time that a fresh process needs for its first call.
-2. **Times four entry points**, `--samples` times each, in turn: `Api.Check` (allowed-values,
+2. **Times six entry points**, `--samples` times each, in turn: `Api.Check` (allowed-values,
    key `check`), `Api.CheckCardinality` (has-cardinality, key `cardinality`), `Api.CheckIsUnique`
-   (is-unique, key `unique`), and the three calls together as a run of its own (`combined`, key
-   `all`), not as the sum of the three others. A timed call that gives another number of failures
+   (is-unique, key `unique`), `Api.CheckIndexes` (index and index-has-key, key `indexes`),
+   `Api.CheckExpect` (expect, key `expect`), and the five calls together as a run of its own
+   (`combined`, key `all`), not as the sum of the five others. A timed call that gives another number of failures
    than the verified run stops the benchmark.
 3. **Times the phases once**, after the samples. A phase is a generated internal step that the
    program calls directly: for `Api.Check` the index build (`BuildQIndexI`), the target evaluation
@@ -74,7 +76,10 @@ manifest once and converts them to Dafny values once. Then it:
    (`EntryFailuresI`); for `Api.CheckCardinality` the index build (`BuildQIndexI` on the entries that
    `AsEntry` maps, phase `card-index`) and the failures (`CardEntryFailuresI`, `card-failures`); for
    `Api.CheckIsUnique` the index build (`BuildQIndexI` on the entries that `UniqAsEntry` maps,
-   `unique-index`) and the failures (`UniqEntryFailuresI`, `unique-failures`). The sum of the phases
+   `unique-index`) and the failures (`UniqEntryFailuresI`, `unique-failures`); for `Api.CheckIndexes`
+   the index build (`indexes-index`) and `ProcessAllNamesI` (`indexes-names`); for `Api.CheckExpect`
+   the index build (`BuildQIndexI` on the entries that `ExpectAsEntry` maps, `expect-index`) and the
+   failures (`ExpectEntryFailuresI`, `expect-failures`). The sum of the phases
    is close to the median of the entry point and not equal to it. A missing or renamed step stops
    the language with an error that names it, for example
    `python: the internal step Impl.BuildTableI is missing`.
@@ -83,12 +88,12 @@ manifest once and converts them to Dafny values once. Then it:
 One more fresh process for each language, document and entry point reports the memory (section 3.2).
 
 The corpus documents run in one process for each language. It verifies every document, then times a
-loop that runs all three calls on each document, `--repeats` times. The row of the table is the
+loop that runs all five calls on each document, `--repeats` times. The row of the table is the
 time of the loop. The JSON holds the time of each document: the median over the repeats.
 
 ### 2.1 The timed region
 
-The time holds the calls of `Api.Check`, `Api.CheckCardinality` and/or `Api.CheckIsUnique` on a
+The time holds the calls of `Api.Check`, `Api.CheckCardinality`, `Api.CheckIsUnique`, `Api.CheckIndexes` and/or `Api.CheckExpect` on a
 document that is already converted to Dafny values, with the manifest entries already built. These
 are outside it: reading and parsing the JSON document, parsing the manifest, building the entries,
 converting the document to Dafny values, comparing the failures with the expected ones, and starting
@@ -113,7 +118,7 @@ The summary statistic is the median.
 
 1. A `*` after the first sample marks a first sample that differs from the median of the other
    samples by more than 20% (`FIRST_SAMPLE_GAP`). It needs at least 3 samples. The first run of all
-   three calls is the verification, so the warm-up is already done, and a flag points at a noisy run or a real
+   five calls is the verification, so the warm-up is already done, and a flag points at a noisy run or a real
    slow start. The ratio is in the JSON (`firstSample`).
 2. The corpus row has the entry point "combined" and the input `corpus (263 documents, whole loop)`.
    Its samples are the repeats of the loop.
@@ -123,10 +128,10 @@ The summary statistic is the median.
    and efficiency cores on macOS), the concurrency, and the load average at the start and at the end
    of the run. A load average that is high or that changes during the run says that the run is noisy.
 
-The JSON (`schema` 3, `kind` `benchmark`) holds the same data: the tier, the options, the
+The JSON (`schema` 5, `kind` `benchmark`) holds the same data: the tier, the options, the
 environment, the concurrency (`jobs`, `loadAverageStart`, `loadAverageEnd`, `seconds`), the inputs
 with their size in bytes, and for each result the language, the input, the entry point (`check`,
-`cardinality`, `unique` or `all`), all samples,
+`cardinality`, `unique`, `indexes`, `expect` or `all`), all samples,
 the median, the minimum, the maximum, the first-sample ratio, the memory, the phases and, for the
 corpus, `perDocumentMedianMs`. It also holds the problems.
 
@@ -313,7 +318,7 @@ the figures as one sample of one machine.
 
 ## 9. Profile mode
 
-`npm run evaluator:bench -- --profile` writes a CPU profile and an allocation profile of all three calls
+`npm run evaluator:bench -- --profile` writes a CPU profile and an allocation profile of all five calls
 for each language, on the largest generated document of the selected sizes (1 MB by default, 10 MB
 with `--tier full`). It prints the top rows by self time and by allocated bytes for each language
 (`--top N`, default 10), and writes the raw files under `tmp/evaluator-bench/profiles/` (`--profile-dir`).
@@ -331,10 +336,13 @@ profile process verifies the result first, so a wrong result writes no profile.
 
 1. The programs in `scripts/evaluator-bench/` call the generated internal steps by name. A change of
    the generated code that renames a step fails the benchmark with the name of the step. Change the
-   lists `STEPS` and `UNIQUE_STEPS` in `scripts/bench-evaluator.ts` and the three programs together.
+   lists `STEPS`, `UNIQUE_STEPS`, `INDEXES_STEPS` and `EXPECT_STEPS` in `scripts/bench-evaluator.ts`
+   and the three programs together.
    The Go program keeps its is-unique calls in `run-unique.go` and `run-phases-unique.go`, with
    stubs in `run-nounique.go` and `run-phases-nounique.go`, so that it still builds against an
-   evaluator without `Api.CheckIsUnique` (`--against`).
+   evaluator without `Api.CheckIsUnique` (`--against`). The calls and phases of index and expect
+   follow the same pattern: `run-indexes.go`, `run-phases-indexes.go` and their `-noindexes` stubs,
+   and `run-expect.go`, `run-phases-expect.go` and their `-noexpect` stubs.
 2. A rule change needs a case in `npm run evaluator:bench:self-test`. The self-test is not part of
    `npm run check`.
 3. The committed `formal/benchmark-baseline.json` is documentation of one machine. Do not compare

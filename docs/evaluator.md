@@ -1,9 +1,9 @@
 # The verified constraint evaluator
 
 The spec artifact holds one evaluator for the `allowed-values`, `has-cardinality`, `is-unique`,
-`index` and `index-has-key` kinds. It is the translation of a Dafny checker. Dafny proves that the
-checker gives the failures that the Dafny specification defines. A binding copies one directory of
-the archive and calls four functions. The binding needs no Dafny.
+`index`, `index-has-key` and `expect` kinds. It is the translation of a Dafny checker. Dafny proves
+that the checker gives the failures that the Dafny specification defines. A binding copies one
+directory of the archive and calls five functions. The binding needs no Dafny.
 
 ## What the evaluator does
 
@@ -14,10 +14,11 @@ checks the entries of these kinds:
 2. `has-cardinality`, with the function `Api.CheckCardinality`.
 3. `is-unique`, with the function `Api.CheckIsUnique`.
 4. `index` and `index-has-key`, together, with the function `Api.CheckIndexes`.
+5. `expect`, with the function `Api.CheckExpect`.
 
 It gives the failures of the document for those entries, as the requirements of the
-`constraint-validation` capability define them. A binding calls the four functions on the same
-document and joins the four lists of failures. An `index-has-key` entry reads the index that the
+`constraint-validation` capability define them. A binding calls the five functions on the same
+document and joins the five lists of failures. An `index-has-key` entry reads the index that the
 `index` entries of its name define, so one function takes the entries of both kinds. The other
 kinds do not interact, so the order of the calls does not change the failures. A binding calls
 `Api.CheckIndexes` for a document only, because the check of an element does not include these
@@ -26,8 +27,8 @@ binding checks those with its own code.
 
 ## The API
 
-The functions are `Api.Check`, `Api.CheckCardinality`, `Api.CheckIsUnique` and
-`Api.CheckIndexes`. Their Dafny signatures are:
+The functions are `Api.Check`, `Api.CheckCardinality`, `Api.CheckIsUnique`, `Api.CheckIndexes` and
+`Api.CheckExpect`. Their Dafny signatures are:
 
 ```dafny
 method Check(entries: seq<Spec.Entry>, doc: Spec.Json) returns (out: seq<Spec.Failure>)
@@ -40,12 +41,15 @@ method CheckIsUnique(entries: seq<Spec.UniqEntry>, doc: Spec.Json) returns (out:
 method CheckIndexes(ixs: seq<Spec.IndexEntry>, hks: seq<Spec.HasKeyEntry>, doc: Spec.Json)
     returns (out: seq<Spec.Failure>)
   ensures out == Spec.IndexFailures(ixs, hks, doc)
+method CheckExpect(entries: seq<Spec.ExpectEntry>, doc: Spec.Json) returns (out: seq<Spec.Failure>)
+  ensures out == Spec.ExpectFailures(entries, doc)
 ```
 
 Each `ensures` line is a theorem that Dafny proves. For each list of entries and each document,
 `Check` returns exactly the failures of `Spec.Failures`, `CheckCardinality` returns exactly the
 failures of `Spec.CardFailures`, `CheckIsUnique` returns exactly the failures of
-`Spec.UniqFailures`, and `CheckIndexes` returns exactly the failures of `Spec.IndexFailures`. A
+`Spec.UniqFailures`, `CheckIndexes` returns exactly the failures of `Spec.IndexFailures`, and
+`CheckExpect` returns exactly the failures of `Spec.ExpectFailures`. A
 `has-cardinality` entry fails at its context node when the number of its target nodes is below
 `min-occurs` or above `max-occurs`. An `is-unique` entry fails at a target node when an earlier
 target node of the same context node has the same key. The first of the nodes with the same key
@@ -57,6 +61,11 @@ index has the same key, in the order of locations. An `index-has-key` entry fail
 for each key of the node that the index of its name does not hold. A key that one node gives twice
 gives one failure. An `index-has-key` entry gives no failure when an `index` entry of its name
 states that the index is partial.
+
+An `expect` entry runs its test query on an array that holds only one target node. It fails at
+that target node when the test selects no node of the array. A target node that two context nodes
+select gives one failure. The test query uses the filter forms that the parser accepts. For each
+other form, `Parser.BuildExpectEntry` returns `Err(message)`.
 
 The values are Dafny datatypes:
 
@@ -92,13 +101,17 @@ The values are Dafny datatypes:
    for `Parser.BuildIndexEntry`, without `partial`. The member `partial` of an `index-has-key`
    entry is not an argument, because the flag of the `index` entries of the name decides. The call
    returns `Ok(entry)` or `Err(message)`.
-8. `Spec.Failure` has an `id` (a `Spec.Option` of the identifier of the entry) and a `location`.
+8. `Spec.ExpectEntry` is the value that
+   `Parser.BuildExpectEntry(id, docContext, target, test)` returns. `id`, `docContext` and `target`
+   are as for `Parser.BuildEntry`. `test` is the member `test` of the manifest entry, one query
+   text. The call returns `Ok(entry)` or `Err(message)`, and the message names the test query.
+9. `Spec.Failure` has an `id` (a `Spec.Option` of the identifier of the entry) and a `location`.
    The `location` is the list of steps from the root. A step is `SKey(k)` for a member name or
    `SIdx(i)` for an array index.
-9. A Dafny string is a list of Unicode scalar values. The generation uses `--unicode-char=true`.
+10. A Dafny string is a list of Unicode scalar values. The generation uses `--unicode-char=true`.
 
-The binding builds the entries of the five kinds once, from the manifest, and then calls `Check`,
-`CheckCardinality`, `CheckIsUnique` and `CheckIndexes` for each document.
+The binding builds the entries of the six kinds once, from the manifest, and then calls `Check`,
+`CheckCardinality`, `CheckIsUnique`, `CheckIndexes` and `CheckExpect` for each document.
 
 ## Layout and path of each language
 
@@ -142,15 +155,15 @@ that this table gives. A copy changes no file.
 
 ## Examples
 
-Each example reads a manifest file and a document file. It builds the entries of the five kinds,
-and it calls `Check`, `CheckCardinality`, `CheckIsUnique` and `CheckIndexes`. It prints the
-identifier and the location of each failure.
+Each example reads a manifest file and a document file. It builds the entries of the six kinds,
+and it calls `Check`, `CheckCardinality`, `CheckIsUnique`, `CheckIndexes` and `CheckExpect`. It
+prints the identifier and the location of each failure.
 The location is the list of steps joined with `/`. A binding that reports the RFC 9535 Normalized
 Path of a location writes that conversion itself.
 
 The commands run in the root of a scratch project. `$STORE` is a checkout of the contract store.
 The document `corpus/1.2.3/documents/invalid/nested-control-part-name.json` gives two failures.
-The end of this section gives the output for this document and for four other documents.
+The end of this section gives the output for this document and for five other documents.
 
 ### JavaScript
 
@@ -188,7 +201,7 @@ const keyField = (kf) => {
   if (!r.is_Ok) throw new Error(text(r.dtor_msg));
   return r.dtor_value;
 };
-const lists = { "allowed-values": [], "has-cardinality": [], "is-unique": [], index: [], "index-has-key": [] };
+const lists = { "allowed-values": [], "has-cardinality": [], "is-unique": [], index: [], "index-has-key": [], expect: [] };
 for (const e of JSON.parse(fs.readFileSync(manifestFile, "utf8")).entries) {
   if (!Object.hasOwn(lists, e.kind)) continue;
   const id = e.id === null ? Spec.Option.create_None() : Spec.Option.create_Some(str(e.id));
@@ -205,8 +218,10 @@ for (const e of JSON.parse(fs.readFileSync(manifestFile, "utf8")).entries) {
         : e.kind === "index"
           ? Parser.__default.BuildIndexEntry(id, str(e["index-name"]), context, target,
               seq(e["key-fields"].map(keyField)), e.partial === true)
-          : Parser.__default.BuildHasKeyEntry(id, str(e["index-name"]), context, target,
-              seq(e["key-fields"].map(keyField)));
+          : e.kind === "expect"
+            ? Parser.__default.BuildExpectEntry(id, context, target, str(e.test))
+            : Parser.__default.BuildHasKeyEntry(id, str(e["index-name"]), context, target,
+                seq(e["key-fields"].map(keyField)));
   if (!r.is_Ok) throw new Error(text(r.dtor_msg));
   lists[e.kind].push(r.dtor_value);
 }
@@ -216,6 +231,7 @@ const failures = [
   ...Api.__default.CheckCardinality(seq(lists["has-cardinality"]), document),
   ...Api.__default.CheckIsUnique(seq(lists["is-unique"]), document),
   ...Api.__default.CheckIndexes(seq(lists.index), seq(lists["index-has-key"]), document),
+  ...Api.__default.CheckExpect(seq(lists.expect), document),
 ];
 for (const f of failures) {
   const id = f.dtor_id.is_Some ? text(f.dtor_id.dtor_v) : "<no id>";
@@ -281,7 +297,7 @@ def key_field(kf):
         raise RuntimeError("".join(r.msg))
     return r.value
 manifest_file, document_file = sys.argv[1:3]
-lists = {"allowed-values": [], "has-cardinality": [], "is-unique": [], "index": [], "index-has-key": []}
+lists = {"allowed-values": [], "has-cardinality": [], "is-unique": [], "index": [], "index-has-key": [], "expect": []}
 with open(manifest_file, encoding="utf-8") as f:
     manifest = json.load(f)
 for e in manifest["entries"]:
@@ -304,6 +320,8 @@ for e in manifest["entries"]:
         r = Parser.default__.BuildIndexEntry(
             id_, string(e["index-name"]), context, target,
             seq(key_field(kf) for kf in e["key-fields"]), e.get("partial") is True)
+    elif e["kind"] == "expect":
+        r = Parser.default__.BuildExpectEntry(id_, context, target, string(e["test"]))
     else:
         r = Parser.default__.BuildHasKeyEntry(
             id_, string(e["index-name"]), context, target, seq(key_field(kf) for kf in e["key-fields"]))
@@ -315,7 +333,8 @@ with open(document_file, encoding="utf-8") as f:
 failures = [*Api.default__.Check(seq(lists["allowed-values"]), document),
             *Api.default__.CheckCardinality(seq(lists["has-cardinality"]), document),
             *Api.default__.CheckIsUnique(seq(lists["is-unique"]), document),
-            *Api.default__.CheckIndexes(seq(lists["index"]), seq(lists["index-has-key"]), document)]
+            *Api.default__.CheckIndexes(seq(lists["index"]), seq(lists["index-has-key"]), document),
+            *Api.default__.CheckExpect(seq(lists["expect"]), document)]
 for failure in failures:
     steps = ["".join(s.k) if s.is_SKey else str(s.i) for s in failure.location]
     print("".join(failure.id_.v) if failure.id_.is_Some else "<no id>", "/".join(steps))
@@ -440,6 +459,7 @@ func main() {
 			MaxOccurs  *int64   `json:"max-occurs"`
 			IndexName  string   `json:"index-name"`
 			Partial    bool     `json:"partial"`
+			Test       string   `json:"test"`
 			KeyFields  []struct {
 				Target []string `json:"target"`
 				Prefix *string  `json:"prefix"`
@@ -447,10 +467,10 @@ func main() {
 		} `json:"entries"`
 	}
 	read(os.Args[1], &manifest)
-	var entries, cardEntries, uniqEntries, indexEntries, hasKeyEntries []interface{}
+	var entries, cardEntries, uniqEntries, indexEntries, hasKeyEntries, expectEntries []interface{}
 	for _, e := range manifest.Entries {
 		switch e.Kind {
-		case "allowed-values", "has-cardinality", "is-unique", "index", "index-has-key":
+		case "allowed-values", "has-cardinality", "is-unique", "index", "index-has-key", "expect":
 		default:
 			continue
 		}
@@ -465,6 +485,9 @@ func main() {
 		} else if e.Kind == "has-cardinality" {
 			r = Parser.Companion_Default___.BuildCardEntry(
 				id, strs(e.Context.Document), strs(e.Target), bound(e.MinOccurs), bound(e.MaxOccurs))
+		} else if e.Kind == "expect" {
+			r = Parser.Companion_Default___.BuildExpectEntry(
+				id, strs(e.Context.Document), strs(e.Target), str(e.Test))
 		} else {
 			var keyFields []interface{}
 			for _, kf := range e.KeyFields {
@@ -502,6 +525,8 @@ func main() {
 			indexEntries = append(indexEntries, r.Dtor_value())
 		case "index-has-key":
 			hasKeyEntries = append(hasKeyEntries, r.Dtor_value())
+		case "expect":
+			expectEntries = append(expectEntries, r.Dtor_value())
 		default:
 			uniqEntries = append(uniqEntries, r.Dtor_value())
 		}
@@ -514,6 +539,7 @@ func main() {
 		Api.Companion_Default___.CheckCardinality(_dafny.SeqOf(cardEntries...), doc),
 		Api.Companion_Default___.CheckIsUnique(_dafny.SeqOf(uniqEntries...), doc),
 		Api.Companion_Default___.CheckIndexes(_dafny.SeqOf(indexEntries...), _dafny.SeqOf(hasKeyEntries...), doc),
+		Api.Companion_Default___.CheckExpect(_dafny.SeqOf(expectEntries...), doc),
 	} {
 		for i := uint32(0); i < failures.Cardinality(); i++ {
 			f := failures.Select(i).(Spec.Failure)
@@ -584,13 +610,20 @@ oscal-unique-metadata-property assessment-plan/metadata/props/1
 oscal-catalog-parts catalog/groups/0/parts/0
 oscal-catalog-groups-controls-parts catalog/groups/0/parts/0
 ```
+6. `constraints/oscal-catalog-control-require-statement-when-appropriate.json` gives the failure of
+   an `expect` entry. The first control of the catalog has no `statement` part and no `status` prop
+   that marks it as withdrawn, so the test of the entry selects no node:
+```text
+oscal-catalog-control-require-statement-when-appropriate catalog/controls/0
+```
 
 ## What the proof does not cover
 
 Dafny proves that `Api.Check` gives the failures of `Spec.Failures`, that `Api.CheckCardinality`
 gives the failures of `Spec.CardFailures`, that `Api.CheckIsUnique` gives the failures of
-`Spec.UniqFailures`, and that `Api.CheckIndexes` gives the failures of `Spec.IndexFailures`. The
-proof does not cover these parts:
+`Spec.UniqFailures`, that `Api.CheckIndexes` gives the failures of `Spec.IndexFailures`, and that
+`Api.CheckExpect` gives the failures of `Spec.ExpectFailures`. The proof does not cover these
+parts:
 
 1. The adapters of the binding. The adapter converts the JSON type of the binding to `Spec.Json`
    and reads the failures back. A host JSON parser can lose a number lexeme, reorder members or
@@ -601,8 +634,10 @@ proof does not cover these parts:
    query text to the entry that it gives. In particular, the parser reads
    `match(@['name'], 'lit(.|\n|\r)*')` as the test "the member is a string that starts with `lit`",
    and it rejects each other use of `match()`. It reads `@['name'][*]` as the test "the member is an
-   array with one item or more, or an object with one member or more". The checks of the contract
-   store compare the parsed form of the queries of release 1.2.3 with these two tests.
+   array with one item or more, or an object with one member or more". It reads
+   `@['name'][?filter]` as the test "the member has a child that passes the filter". The checks of
+   the contract store compare the parsed form of the queries of release 1.2.3 with these three
+   tests.
 3. The edits to the translation. The generation changes the import paths, cuts the code that runs
    `Main`, copies `bignumber.js`, replaces each spread of a sequence in the JavaScript output with a
    loop, and removes the code that `go vet` reports.
