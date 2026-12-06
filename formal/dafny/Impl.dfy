@@ -115,19 +115,20 @@ module Impl {
   method {:isolate_assertions} ChildrenI(n: Node) returns (out: seq<Node>)
     ensures out == Children(n)
   {
+    if !n.val.JArr? && !n.val.JObj? { return []; }
     var b := new D.Buf<Node>(dummy);
-    match n.val {
-      case JArr(xs) =>
+    if n.val.JArr? {
+        var xs := n.val.items;
         var i := 0;
         while i < |xs|
           invariant 0 <= i <= |xs| && b.Valid() && fresh(b.Repr) && b.Seq() == ArrNodes(n.path, xs, i)
         { b.Push(Node(n.path + [SIdx(i)], xs[i])); i := i + 1; }
-      case JObj(ms) =>
+    } else if n.val.JObj? {
+        var ms := n.val.members;
         var i := 0;
         while i < |ms|
           invariant 0 <= i <= |ms| && b.Valid() && fresh(b.Repr) && b.Seq() == ObjNodes(n.path, ms, i)
         { b.Push(Node(n.path + [SKey(ms[i].key)], ms[i].value)); i := i + 1; }
-      case _ =>
     }
     out := b.ToSeq();
   }
@@ -226,26 +227,26 @@ module Impl {
   //
   // Each `...Into` method adds its results to a growable array. The spec joins lists with `+`.
   // ---------------------------------------------------------------------------------------------------------
+  // (The bodies of the hot methods use `if` and not `match`: the Python output of a `match` statement jumps with an
+  // exception, which is slow.)
   method ApplySelI(s: Selector, n: Node) returns (out: seq<Node>)
     ensures out == ApplySel(s, n)
   {
     reveal ApplySel();
-    match s {
-      case SelName(k) =>
-        var v := LookupI(n.val, k);
-        match v {
-          case Some(x) => out := [Node(n.path + [SKey(k)], x)];
-          case None => out := [];
-        }
-      case SelWild => out := ChildrenI(n);
-      case SelIndex(i) =>
-        if n.val.JArr? && i < |n.val.items| { out := [Node(n.path + [SIdx(i)], n.val.items[i])]; } else { out := []; }
-      case SelFilter(f) =>
-        var cs := ChildrenI(n);
-        out := FilterNodesI(f, cs);
+    if s.SelName? {
+      var k := s.name;
+      var v := LookupI(n.val, k);
+      if v.Some? { out := [Node(n.path + [SKey(k)], v.v)]; } else { out := []; }
+    } else if s.SelWild? {
+      out := ChildrenI(n);
+    } else if s.SelIndex? {
+      var i := s.idx;
+      if n.val.JArr? && i < |n.val.items| { out := [Node(n.path + [SIdx(i)], n.val.items[i])]; } else { out := []; }
+    } else {
+      var cs := ChildrenI(n);
+      out := FilterNodesI(s.f, cs);
     }
   }
-
   // A selector applied to a list of nodes joins the results for each node. These two facts let a loop add the
   // results one node at a time.
   lemma ApplySelAllOne(s: Selector, x: Node)
@@ -287,6 +288,18 @@ module Impl {
     out := b.ToSeq();
   }
 
+  // A selector picks nothing from a node that is neither an array nor an object, and such a node has no node
+  // below it. A walk can skip these nodes: this is where it saves the most time, because most nodes of a document
+  // are of this kind.
+  lemma LeafVisitSel(s: Selector, p: Path, j: Json)
+    requires !j.JArr? && !j.JObj?
+    ensures ApplySelAll(s, VisitJ(p, j)) == []
+  {
+    reveal ApplySel();
+    assert VisitJ(p, j) == [Node(p, j)];
+    ApplySelAllOne(s, Node(p, j));
+    assert ApplySel(s, Node(p, j)) == [];
+  }
   // The selector s applied to a node and to every node below it, added to `out`. The spec first builds the list
   // of all these nodes (Visit) and then applies s to each. This method applies s as it walks, and builds no list.
   // Dafny proves that the result is the same.
@@ -301,30 +314,38 @@ module Impl {
     var r := ApplySelI(s, Node(p, j));
     out.AppendSeq(r);
     ApplySelAllOne(s, Node(p, j));
-    match j {
-      case JArr(xs) =>
+    if j.JArr? {
+        var xs := j.items;
         var i := 0;
         while i < |xs|
           invariant 0 <= i <= |xs| && out.Valid() && fresh(out.Repr - r0)
           invariant out.Seq() == s0 + ApplySel(s, Node(p, j)) + ApplySelAll(s, VisitArr(p, xs, i))
         {
-          DescSelInto(s, p + [SIdx(i)], xs[i], out);
+          if xs[i].JArr? || xs[i].JObj? {
+            DescSelInto(s, p + [SIdx(i)], xs[i], out);
+          } else {
+            LeafVisitSel(s, p + [SIdx(i)], xs[i]);
+          }
           ApplySelAllConcat(s, VisitArr(p, xs, i), VisitJ(p + [SIdx(i)], xs[i]));
           i := i + 1;
         }
         ApplySelAllConcat(s, [Node(p, j)], VisitArr(p, xs, |xs|));
-      case JObj(ms) =>
+    } else if j.JObj? {
+        var ms := j.members;
         var i := 0;
         while i < |ms|
           invariant 0 <= i <= |ms| && out.Valid() && fresh(out.Repr - r0)
           invariant out.Seq() == s0 + ApplySel(s, Node(p, j)) + ApplySelAll(s, VisitObj(p, ms, i))
         {
-          DescSelInto(s, p + [SKey(ms[i].key)], ms[i].value, out);
+          if ms[i].value.JArr? || ms[i].value.JObj? {
+            DescSelInto(s, p + [SKey(ms[i].key)], ms[i].value, out);
+          } else {
+            LeafVisitSel(s, p + [SKey(ms[i].key)], ms[i].value);
+          }
           ApplySelAllConcat(s, VisitObj(p, ms, i), VisitJ(p + [SKey(ms[i].key)], ms[i].value));
           i := i + 1;
         }
         ApplySelAllConcat(s, [Node(p, j)], VisitObj(p, ms, |ms|));
-      case _ =>
     }
   }
 
@@ -334,20 +355,24 @@ module Impl {
     modifies out.Repr
     ensures out.Valid() && fresh(out.Repr - old(out.Repr)) && out.Seq() == old(out.Seq()) + ApplySeg(g, n)
   {
-    match g {
-      case Child(s) =>
-        var r := ApplySelI(s, n);
-        out.AppendSeq(r);
-      case Desc(s) =>
-        DescSelInto(s, n.path, n.val, out);
-        assert Visit(n) == VisitJ(n.path, n.val);
+    if g.Child? {
+      var r := ApplySelI(g.sel, n);
+      out.AppendSeq(r);
+    } else {
+      DescSelInto(g.sel, n.path, n.val, out);
+      assert Visit(n) == VisitJ(n.path, n.val);
     }
   }
-
   method {:isolate_assertions} ApplySegAllI(g: Segment, ns: seq<Node>) returns (out: seq<Node>)
     ensures out == ApplySegAll(g, ns)
   {
     if |ns| == 0 { return []; }
+    // One node and a child segment: no list is needed.
+    if |ns| == 1 && g.Child? {
+      ApplySegAllOne(g, ns[0]);
+      out := ApplySelI(g.sel, ns[0]);
+      return;
+    }
     var b := new D.Buf<Node>(dummy);
     var i := 0;
     while i < |ns|
@@ -390,6 +415,11 @@ module Impl {
   // ---------------------------------------------------------------------------------------------------------
 
   const MOD: nat := 1_000_000_007
+  // A whole number that fits in 53 bits. The compilers turn it into a native number (a JavaScript `number`, a Go
+  // `uint64`), so the hash arithmetic below does not use the slow arbitrary-size integers of the Dafny runtime.
+  // The bound keeps the product of a hash value and 1_000_003 in range, and Dafny proves that.
+  newtype Word = x: int | 0 <= x < 0x20_0000_0000_0000
+  const MODW: Word := 1_000_000_007
 
   // A number for one step of a location. A name gives its length and its first character. An index gives itself.
   function SegHash(g: Seg): nat {
@@ -405,22 +435,38 @@ module Impl {
     if |p| == 0 then 0 else (HashPath(p[..|p| - 1]) * 1_000_003 + SegHash(p[|p| - 1])) % MOD
   }
 
-  method HashPathI(p: Path) returns (h: nat)
-    ensures h == HashPath(p)
+  method HashPathW(p: Path) returns (h: Word)
+    ensures h as int == HashPath(p) && h < MODW
   {
     h := 0;
     var i := 0;
     while i < |p|
-      invariant 0 <= i <= |p| && h == HashPath(p[..i])
+      invariant 0 <= i <= |p| && h < MODW && h as int == HashPath(p[..i])
     {
       assert p[..i + 1][..i] == p[..i];
       assert p[..i + 1][i] == p[i];
-      h := (h * 1_000_003 + SegHash(p[i])) % MOD;
+      var g := p[i];
+      var sw: Word;
+      if g.SIdx? {
+        var m: nat := g.i % MOD;
+        sw := 2 * (m as Word);
+      } else if |g.k| == 0 {
+        sw := 1;
+      } else {
+        var m: nat := (|g.k| + 31 * (g.k[0] as int)) % MOD;
+        sw := 2 * (m as Word) + 1;
+      }
+      h := (h * 1_000_003 + sw) % MODW;
       i := i + 1;
     }
     assert p[..i] == p;
   }
-
+  method HashPathI(p: Path) returns (h: nat)
+    ensures h == HashPath(p)
+  {
+    var w := HashPathW(p);
+    h := w as nat;
+  }
   // A fact about sets that the solver does not find by itself: adding a node to the end of a list adds
   // exactly its location to the set of locations.
   lemma PathsOfSnoc(ns: seq<Node>, x: Node)
@@ -533,22 +579,29 @@ module Impl {
     if |s| == 0 then 0 else (HashStr(s[..|s| - 1]) * 1_000_003 + ((s[|s| - 1] as int) % MOD)) % MOD
   }
 
-  method HashStrI(s: string) returns (h: nat)
-    ensures h == HashStr(s)
+  method HashStrW(s: string) returns (h: Word)
+    ensures h as int == HashStr(s) && h < MODW
   {
     h := 0;
     var i := 0;
     while i < |s|
-      invariant 0 <= i <= |s| && h == HashStr(s[..i])
+      invariant 0 <= i <= |s| && h < MODW && h as int == HashStr(s[..i])
     {
       assert s[..i + 1][..i] == s[..i];
       assert s[..i + 1][i] == s[i];
-      h := (h * 1_000_003 + ((s[i] as int) % MOD)) % MOD;
+      var c: Word := s[i] as Word;
+      assert (s[i] as int) % MOD == s[i] as int;
+      h := (h * 1_000_003 + c) % MODW;
       i := i + 1;
     }
     assert s[..i] == s;
   }
-
+  method HashStrI(s: string) returns (h: nat)
+    ensures h == HashStr(s)
+  {
+    var w := HashStrW(s);
+    h := w as nat;
+  }
   // The nodes of one member name, as a linked list with the last node first. Adding a node takes constant time.
   // A `seq` would be copied on each addition (in JavaScript and Python), and one name can have very many nodes.
   datatype Chain = Empty | Link(last: Node, front: Chain)
@@ -771,6 +824,11 @@ module Impl {
     ensures Delta(k, []) == []
   { reveal Delta(); }
 
+  // A node that is neither an array nor an object adds no node to the nodes of a name.
+  lemma LeafDelta(k: string, p: Path, j: Json)
+    requires !j.JArr? && !j.JObj?
+    ensures Delta(k, VisitJ(p, j)) == []
+  { reveal Delta(); LeafVisitSel(SelName(k), p, j); }
   // The nodes of a node and of the nodes below it, split into the node and the nodes below its children.
   lemma VisitArrSnoc(p: Path, xs: seq<Json>, i: nat)
     requires i < |xs|
@@ -786,6 +844,25 @@ module Impl {
     ensures (a + b) + c == a + (b + c)
   {}
 
+  // The walk of one child. A child that is neither an array nor an object holds no member and adds no node, so
+  // the walk skips it.
+  method {:isolate_assertions} WalkChildI(p: Path, j: Json, need: D.HTable<string, bool>, ix: D.HTable<string, Chain>)
+    requires need.Valid() && need.hf == HashStr && ix.Valid() && ix.hf == HashStr && need.Repr !! ix.Repr
+    modifies ix.Repr
+    ensures ix.Valid() && ix.Repr == old(ix.Repr)
+    ensures forall k :: k in need.m ==> Held(ix, k) == old(Held(ix, k)) + Delta(k, VisitJ(p, j))
+    decreases j, 2
+  {
+    if j.JArr? || j.JObj? {
+      IndexWalk(p, j, need, ix);
+    } else {
+      forall k | k in need.m
+        ensures Held(ix, k) == old(Held(ix, k)) + Delta(k, VisitJ(p, j))
+      {
+        LeafDelta(k, p, j);
+      }
+    }
+  }
   // The nodes of the members below the elements of an array, for each name that `need` lists.
   method {:isolate_assertions} IndexArrKids(p: Path, j: Json, need: D.HTable<string, bool>, ix: D.HTable<string, Chain>)
     requires j.JArr?
@@ -803,7 +880,7 @@ module Impl {
       invariant 0 <= i <= |xs| && ix.Valid() && ix.Repr == old(ix.Repr)
       invariant forall k :: k in need.m ==> Held(ix, k) == old(Held(ix, k)) + Delta(k, VisitArr(p, xs, i))
     {
-      IndexWalk(p + [SIdx(i)], xs[i], need, ix);
+      WalkChildI(p + [SIdx(i)], xs[i], need, ix);
       VisitArrSnoc(p, xs, i);
       forall k | k in need.m
         ensures Held(ix, k) == old(Held(ix, k)) + Delta(k, VisitArr(p, xs, i + 1))
@@ -832,7 +909,7 @@ module Impl {
       invariant 0 <= i <= |ms| && ix.Valid() && ix.Repr == old(ix.Repr)
       invariant forall k :: k in need.m ==> Held(ix, k) == old(Held(ix, k)) + Delta(k, VisitObj(p, ms, i))
     {
-      IndexWalk(p + [SKey(ms[i].key)], ms[i].value, need, ix);
+      WalkChildI(p + [SKey(ms[i].key)], ms[i].value, need, ix);
       VisitObjSnoc(p, ms, i);
       forall k | k in need.m
         ensures Held(ix, k) == old(Held(ix, k)) + Delta(k, VisitObj(p, ms, i + 1))
@@ -1611,21 +1688,22 @@ module Impl {
   method HashKeyI(k: Key) returns (h: nat)
     ensures h == HashKey(k)
   {
-    h := 0;
+    var w: Word := 0;
     var i := 0;
     while i < |k|
-      invariant 0 <= i <= |k| && h == HashKey(k[..i])
+      invariant 0 <= i <= |k| && w < MODW && w as int == HashKey(k[..i])
     {
       assert k[..i + 1][..i] == k[..i];
       assert k[..i + 1][i] == k[i];
-      var o := 0;
-      if k[i].Some? { var hs := HashStrI(k[i].v); o := (hs + 1) % MOD; }
-      h := (h * 1_000_003 + o) % MOD;
+      var o: Word := 0;
+      if k[i].Some? { var hs := HashStrW(k[i].v); o := (hs + 1) % MODW; }
+      assert o as int == HashOpt(k[i]);
+      w := (w * 1_000_003 + o) % MODW;
       i := i + 1;
     }
     assert k[..i] == k;
+    h := w as nat;
   }
-
   // The keys of the target node j of a list. Opaque, so that the solver does not unfold the keys in the proofs
   // about the table. `KeysAtDef` says what it is.
   ghost function {:opaque} KeysAt(kfs: seq<KeyField>, ts: seq<Node>, j: nat): seq<Key> requires j < |ts| {

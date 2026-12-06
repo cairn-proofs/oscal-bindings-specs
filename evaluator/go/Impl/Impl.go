@@ -86,48 +86,39 @@ func (_static *CompanionStruct_Default___) LookupI(j m_Spec.Json, k _dafny.Seque
 func (_static *CompanionStruct_Default___) ChildrenI(n m_Spec.Node) _dafny.Sequence {
 	var out _dafny.Sequence = _dafny.EmptySeq
 	_ = out
+	if (!(((n).Dtor_val()).Is_JArr())) && (!(((n).Dtor_val()).Is_JObj())) {
+		out = _dafny.SeqOf()
+		return out
+	}
 	var _0_b *m_Data.Buf
 	_ = _0_b
 	var _nw0 *m_Data.Buf = m_Data.New_Buf_()
 	_ = _nw0
 	_nw0.Ctor__(Companion_Default___.Dummy())
 	_0_b = _nw0
-	var _source0 m_Spec.Json = (n).Dtor_val()
-	_ = _source0
-	{
-		{
-			if _source0.Is_JArr() {
-				var _1_xs _dafny.Sequence = _source0.Get_().(m_Spec.Json_JArr).Items
-				_ = _1_xs
-				var _2_i _dafny.Int
-				_ = _2_i
-				_2_i = _dafny.Zero
-				for (_2_i).Cmp(_dafny.IntOfUint32((_1_xs).Cardinality())) < 0 {
-					(_0_b).Push(m_Spec.Companion_Node_.Create_Node_(_dafny.Companion_Sequence_.Concatenate((n).Dtor_path(), _dafny.SeqOf(m_Spec.Companion_Seg_.Create_SIdx_(_2_i))), (_1_xs).Select((_2_i).Uint32()).(m_Spec.Json)))
-					_2_i = (_2_i).Plus(_dafny.One)
-				}
-				goto Lmatch0
-			}
+	if ((n).Dtor_val()).Is_JArr() {
+		var _1_xs _dafny.Sequence
+		_ = _1_xs
+		_1_xs = ((n).Dtor_val()).Dtor_items()
+		var _2_i _dafny.Int
+		_ = _2_i
+		_2_i = _dafny.Zero
+		for (_2_i).Cmp(_dafny.IntOfUint32((_1_xs).Cardinality())) < 0 {
+			(_0_b).Push(m_Spec.Companion_Node_.Create_Node_(_dafny.Companion_Sequence_.Concatenate((n).Dtor_path(), _dafny.SeqOf(m_Spec.Companion_Seg_.Create_SIdx_(_2_i))), (_1_xs).Select((_2_i).Uint32()).(m_Spec.Json)))
+			_2_i = (_2_i).Plus(_dafny.One)
 		}
-		{
-			if _source0.Is_JObj() {
-				var _3_ms _dafny.Sequence = _source0.Get_().(m_Spec.Json_JObj).Members
-				_ = _3_ms
-				var _4_i _dafny.Int
-				_ = _4_i
-				_4_i = _dafny.Zero
-				for (_4_i).Cmp(_dafny.IntOfUint32((_3_ms).Cardinality())) < 0 {
-					(_0_b).Push(m_Spec.Companion_Node_.Create_Node_(_dafny.Companion_Sequence_.Concatenate((n).Dtor_path(), _dafny.SeqOf(m_Spec.Companion_Seg_.Create_SKey_(((_3_ms).Select((_4_i).Uint32()).(m_Spec.Member)).Dtor_key()))), ((_3_ms).Select((_4_i).Uint32()).(m_Spec.Member)).Dtor_value()))
-					_4_i = (_4_i).Plus(_dafny.One)
-				}
-				goto Lmatch0
-			}
+	} else if ((n).Dtor_val()).Is_JObj() {
+		var _3_ms _dafny.Sequence
+		_ = _3_ms
+		_3_ms = ((n).Dtor_val()).Dtor_members()
+		var _4_i _dafny.Int
+		_ = _4_i
+		_4_i = _dafny.Zero
+		for (_4_i).Cmp(_dafny.IntOfUint32((_3_ms).Cardinality())) < 0 {
+			(_0_b).Push(m_Spec.Companion_Node_.Create_Node_(_dafny.Companion_Sequence_.Concatenate((n).Dtor_path(), _dafny.SeqOf(m_Spec.Companion_Seg_.Create_SKey_(((_3_ms).Select((_4_i).Uint32()).(m_Spec.Member)).Dtor_key()))), ((_3_ms).Select((_4_i).Uint32()).(m_Spec.Member)).Dtor_value()))
+			_4_i = (_4_i).Plus(_dafny.One)
 		}
-		{
-		}
-		goto Lmatch0
 	}
-Lmatch0:
 	var _out0 _dafny.Sequence
 	_ = _out0
 	_out0 = (_0_b).ToSeq()
@@ -375,77 +366,47 @@ func (_static *CompanionStruct_Default___) FilterNodesI(f m_Spec.LogExpr, ns _da
 func (_static *CompanionStruct_Default___) ApplySelI(s m_Spec.Selector, n m_Spec.Node) _dafny.Sequence {
 	var out _dafny.Sequence = _dafny.EmptySeq
 	_ = out
-	var _source0 m_Spec.Selector = s
-	_ = _source0
-	{
-		{
-			if _source0.Is_SelName() {
-				var _0_k _dafny.Sequence = _source0.Get_().(m_Spec.Selector_SelName).Name
-				_ = _0_k
-				var _1_v m_Spec.Option
-				_ = _1_v
-				var _out0 m_Spec.Option
-				_ = _out0
-				_out0 = Companion_Default___.LookupI((n).Dtor_val(), _0_k)
-				_1_v = _out0
-				var _source1 m_Spec.Option = _1_v
-				_ = _source1
-				{
-					{
-						if _source1.Is_Some() {
-							var _2_x m_Spec.Json = _source1.Get_().(m_Spec.Option_Some).V.(m_Spec.Json)
-							_ = _2_x
-							out = _dafny.SeqOf(m_Spec.Companion_Node_.Create_Node_(_dafny.Companion_Sequence_.Concatenate((n).Dtor_path(), _dafny.SeqOf(m_Spec.Companion_Seg_.Create_SKey_(_0_k))), _2_x))
-							goto Lmatch1
-						}
-					}
-					{
-						out = _dafny.SeqOf()
-					}
-					goto Lmatch1
-				}
-			Lmatch1:
-				goto Lmatch0
-			}
+	if (s).Is_SelName() {
+		var _0_k _dafny.Sequence
+		_ = _0_k
+		_0_k = (s).Dtor_name()
+		var _1_v m_Spec.Option
+		_ = _1_v
+		var _out0 m_Spec.Option
+		_ = _out0
+		_out0 = Companion_Default___.LookupI((n).Dtor_val(), _0_k)
+		_1_v = _out0
+		if (_1_v).Is_Some() {
+			out = _dafny.SeqOf(m_Spec.Companion_Node_.Create_Node_(_dafny.Companion_Sequence_.Concatenate((n).Dtor_path(), _dafny.SeqOf(m_Spec.Companion_Seg_.Create_SKey_(_0_k))), (_1_v).Dtor_v().(m_Spec.Json)))
+		} else {
+			out = _dafny.SeqOf()
 		}
-		{
-			if _source0.Is_SelWild() {
-				var _out1 _dafny.Sequence
-				_ = _out1
-				_out1 = Companion_Default___.ChildrenI(n)
-				out = _out1
-				goto Lmatch0
-			}
+	} else if (s).Is_SelWild() {
+		var _out1 _dafny.Sequence
+		_ = _out1
+		_out1 = Companion_Default___.ChildrenI(n)
+		out = _out1
+	} else if (s).Is_SelIndex() {
+		var _2_i _dafny.Int
+		_ = _2_i
+		_2_i = (s).Dtor_idx()
+		if (((n).Dtor_val()).Is_JArr()) && ((_2_i).Cmp(_dafny.IntOfUint32((((n).Dtor_val()).Dtor_items()).Cardinality())) < 0) {
+			out = _dafny.SeqOf(m_Spec.Companion_Node_.Create_Node_(_dafny.Companion_Sequence_.Concatenate((n).Dtor_path(), _dafny.SeqOf(m_Spec.Companion_Seg_.Create_SIdx_(_2_i))), (((n).Dtor_val()).Dtor_items()).Select((_2_i).Uint32()).(m_Spec.Json)))
+		} else {
+			out = _dafny.SeqOf()
 		}
-		{
-			if _source0.Is_SelIndex() {
-				var _3_i _dafny.Int = _source0.Get_().(m_Spec.Selector_SelIndex).Idx
-				_ = _3_i
-				if (((n).Dtor_val()).Is_JArr()) && ((_3_i).Cmp(_dafny.IntOfUint32((((n).Dtor_val()).Dtor_items()).Cardinality())) < 0) {
-					out = _dafny.SeqOf(m_Spec.Companion_Node_.Create_Node_(_dafny.Companion_Sequence_.Concatenate((n).Dtor_path(), _dafny.SeqOf(m_Spec.Companion_Seg_.Create_SIdx_(_3_i))), (((n).Dtor_val()).Dtor_items()).Select((_3_i).Uint32()).(m_Spec.Json)))
-				} else {
-					out = _dafny.SeqOf()
-				}
-				goto Lmatch0
-			}
-		}
-		{
-			var _4_f m_Spec.LogExpr = _source0.Get_().(m_Spec.Selector_SelFilter).F
-			_ = _4_f
-			var _5_cs _dafny.Sequence
-			_ = _5_cs
-			var _out2 _dafny.Sequence
-			_ = _out2
-			_out2 = Companion_Default___.ChildrenI(n)
-			_5_cs = _out2
-			var _out3 _dafny.Sequence
-			_ = _out3
-			_out3 = Companion_Default___.FilterNodesI(_4_f, _5_cs)
-			out = _out3
-		}
-		goto Lmatch0
+	} else {
+		var _3_cs _dafny.Sequence
+		_ = _3_cs
+		var _out2 _dafny.Sequence
+		_ = _out2
+		_out2 = Companion_Default___.ChildrenI(n)
+		_3_cs = _out2
+		var _out3 _dafny.Sequence
+		_ = _out3
+		_out3 = Companion_Default___.FilterNodesI((s).Dtor_f(), _3_cs)
+		out = _out3
 	}
-Lmatch0:
 	return out
 }
 func (_static *CompanionStruct_Default___) ApplySelAllI(s m_Spec.Selector, ns _dafny.Sequence) _dafny.Sequence {
@@ -484,75 +445,61 @@ func (_static *CompanionStruct_Default___) DescSelInto(s m_Spec.Selector, p _daf
 	_out0 = Companion_Default___.ApplySelI(s, m_Spec.Companion_Node_.Create_Node_(p, j))
 	_0_r = _out0
 	(out).AppendSeq(_0_r)
-	var _source0 m_Spec.Json = j
-	_ = _source0
-	{
-		{
-			if _source0.Is_JArr() {
-				var _1_xs _dafny.Sequence = _source0.Get_().(m_Spec.Json_JArr).Items
-				_ = _1_xs
-				var _2_i _dafny.Int
-				_ = _2_i
-				_2_i = _dafny.Zero
-				for (_2_i).Cmp(_dafny.IntOfUint32((_1_xs).Cardinality())) < 0 {
-					Companion_Default___.DescSelInto(s, _dafny.Companion_Sequence_.Concatenate(p, _dafny.SeqOf(m_Spec.Companion_Seg_.Create_SIdx_(_2_i))), (_1_xs).Select((_2_i).Uint32()).(m_Spec.Json), out)
-					_2_i = (_2_i).Plus(_dafny.One)
-				}
-				goto Lmatch0
+	if (j).Is_JArr() {
+		var _1_xs _dafny.Sequence
+		_ = _1_xs
+		_1_xs = (j).Dtor_items()
+		var _2_i _dafny.Int
+		_ = _2_i
+		_2_i = _dafny.Zero
+		for (_2_i).Cmp(_dafny.IntOfUint32((_1_xs).Cardinality())) < 0 {
+			if (((_1_xs).Select((_2_i).Uint32()).(m_Spec.Json)).Is_JArr()) || (((_1_xs).Select((_2_i).Uint32()).(m_Spec.Json)).Is_JObj()) {
+				Companion_Default___.DescSelInto(s, _dafny.Companion_Sequence_.Concatenate(p, _dafny.SeqOf(m_Spec.Companion_Seg_.Create_SIdx_(_2_i))), (_1_xs).Select((_2_i).Uint32()).(m_Spec.Json), out)
+			} else {
 			}
+			_2_i = (_2_i).Plus(_dafny.One)
 		}
-		{
-			if _source0.Is_JObj() {
-				var _3_ms _dafny.Sequence = _source0.Get_().(m_Spec.Json_JObj).Members
-				_ = _3_ms
-				var _4_i _dafny.Int
-				_ = _4_i
-				_4_i = _dafny.Zero
-				for (_4_i).Cmp(_dafny.IntOfUint32((_3_ms).Cardinality())) < 0 {
-					Companion_Default___.DescSelInto(s, _dafny.Companion_Sequence_.Concatenate(p, _dafny.SeqOf(m_Spec.Companion_Seg_.Create_SKey_(((_3_ms).Select((_4_i).Uint32()).(m_Spec.Member)).Dtor_key()))), ((_3_ms).Select((_4_i).Uint32()).(m_Spec.Member)).Dtor_value(), out)
-					_4_i = (_4_i).Plus(_dafny.One)
-				}
-				goto Lmatch0
+	} else if (j).Is_JObj() {
+		var _3_ms _dafny.Sequence
+		_ = _3_ms
+		_3_ms = (j).Dtor_members()
+		var _4_i _dafny.Int
+		_ = _4_i
+		_4_i = _dafny.Zero
+		for (_4_i).Cmp(_dafny.IntOfUint32((_3_ms).Cardinality())) < 0 {
+			if ((((_3_ms).Select((_4_i).Uint32()).(m_Spec.Member)).Dtor_value()).Is_JArr()) || ((((_3_ms).Select((_4_i).Uint32()).(m_Spec.Member)).Dtor_value()).Is_JObj()) {
+				Companion_Default___.DescSelInto(s, _dafny.Companion_Sequence_.Concatenate(p, _dafny.SeqOf(m_Spec.Companion_Seg_.Create_SKey_(((_3_ms).Select((_4_i).Uint32()).(m_Spec.Member)).Dtor_key()))), ((_3_ms).Select((_4_i).Uint32()).(m_Spec.Member)).Dtor_value(), out)
+			} else {
 			}
+			_4_i = (_4_i).Plus(_dafny.One)
 		}
-		{
-		}
-		goto Lmatch0
 	}
-Lmatch0:
 }
 func (_static *CompanionStruct_Default___) ApplySegInto(g m_Spec.Segment, n m_Spec.Node, out *m_Data.Buf) {
-	var _source0 m_Spec.Segment = g
-	_ = _source0
-	{
-		{
-			if _source0.Is_Child() {
-				var _0_s m_Spec.Selector = _source0.Get_().(m_Spec.Segment_Child).Sel
-				_ = _0_s
-				var _1_r _dafny.Sequence
-				_ = _1_r
-				var _out0 _dafny.Sequence
-				_ = _out0
-				_out0 = Companion_Default___.ApplySelI(_0_s, n)
-				_1_r = _out0
-				(out).AppendSeq(_1_r)
-				goto Lmatch0
-			}
-		}
-		{
-			var _2_s m_Spec.Selector = _source0.Get_().(m_Spec.Segment_Desc).Sel
-			_ = _2_s
-			Companion_Default___.DescSelInto(_2_s, (n).Dtor_path(), (n).Dtor_val(), out)
-		}
-		goto Lmatch0
+	if (g).Is_Child() {
+		var _0_r _dafny.Sequence
+		_ = _0_r
+		var _out0 _dafny.Sequence
+		_ = _out0
+		_out0 = Companion_Default___.ApplySelI((g).Dtor_sel(), n)
+		_0_r = _out0
+		(out).AppendSeq(_0_r)
+	} else {
+		Companion_Default___.DescSelInto((g).Dtor_sel(), (n).Dtor_path(), (n).Dtor_val(), out)
 	}
-Lmatch0:
 }
 func (_static *CompanionStruct_Default___) ApplySegAllI(g m_Spec.Segment, ns _dafny.Sequence) _dafny.Sequence {
 	var out _dafny.Sequence = _dafny.EmptySeq
 	_ = out
 	if (_dafny.IntOfUint32((ns).Cardinality())).Sign() == 0 {
 		out = _dafny.SeqOf()
+		return out
+	}
+	if ((_dafny.IntOfUint32((ns).Cardinality())).Cmp(_dafny.One) == 0) && ((g).Is_Child()) {
+		var _out0 _dafny.Sequence
+		_ = _out0
+		_out0 = Companion_Default___.ApplySelI((g).Dtor_sel(), (ns).Select(0).(m_Spec.Node))
+		out = _out0
 		return out
 	}
 	var _0_b *m_Data.Buf
@@ -568,10 +515,10 @@ func (_static *CompanionStruct_Default___) ApplySegAllI(g m_Spec.Segment, ns _da
 		Companion_Default___.ApplySegInto(g, (ns).Select((_1_i).Uint32()).(m_Spec.Node), _0_b)
 		_1_i = (_1_i).Plus(_dafny.One)
 	}
-	var _out0 _dafny.Sequence
-	_ = _out0
-	_out0 = (_0_b).ToSeq()
-	out = _out0
+	var _out1 _dafny.Sequence
+	_ = _out1
+	_out1 = (_0_b).ToSeq()
+	out = _out1
 	return out
 }
 func (_static *CompanionStruct_Default___) RunQueryI(q _dafny.Sequence, ns _dafny.Sequence) _dafny.Sequence {
@@ -610,17 +557,47 @@ func (_static *CompanionStruct_Default___) SegHash(g m_Spec.Seg) _dafny.Int {
 		}
 	}
 }
-func (_static *CompanionStruct_Default___) HashPathI(p _dafny.Sequence) _dafny.Int {
-	var h _dafny.Int = _dafny.Zero
+func (_static *CompanionStruct_Default___) HashPathW(p _dafny.Sequence) uint64 {
+	var h uint64 = uint64(0)
 	_ = h
-	h = _dafny.Zero
+	h = uint64(0)
 	var _0_i _dafny.Int
 	_ = _0_i
 	_0_i = _dafny.Zero
 	for (_0_i).Cmp(_dafny.IntOfUint32((p).Cardinality())) < 0 {
-		h = (((h).Times(_dafny.IntOfInt64(1000003))).Plus(Companion_Default___.SegHash((p).Select((_0_i).Uint32()).(m_Spec.Seg)))).Modulo(Companion_Default___.MOD())
+		var _1_g m_Spec.Seg
+		_ = _1_g
+		_1_g = (p).Select((_0_i).Uint32()).(m_Spec.Seg)
+		var _2_sw uint64 = uint64(0)
+		_ = _2_sw
+		if (_1_g).Is_SIdx() {
+			var _3_m _dafny.Int
+			_ = _3_m
+			_3_m = ((_1_g).Dtor_i()).Modulo(Companion_Default___.MOD())
+			_2_sw = (uint64(2)) * ((_3_m).Uint64())
+		} else if (_dafny.IntOfUint32(((_1_g).Dtor_k()).Cardinality())).Sign() == 0 {
+			_2_sw = uint64(1)
+		} else {
+			var _4_m _dafny.Int
+			_ = _4_m
+			_4_m = ((_dafny.IntOfUint32(((_1_g).Dtor_k()).Cardinality())).Plus((_dafny.IntOfInt64(31)).Times(_dafny.IntOfInt32(rune(((_1_g).Dtor_k()).Select(0).(_dafny.CodePoint)))))).Modulo(Companion_Default___.MOD())
+			_2_sw = ((uint64(2)) * ((_4_m).Uint64())) + (uint64(1))
+		}
+		h = (((h) * (uint64(1000003))) + (_2_sw)) % (Companion_Default___.MODW())
 		_0_i = (_0_i).Plus(_dafny.One)
 	}
+	return h
+}
+func (_static *CompanionStruct_Default___) HashPathI(p _dafny.Sequence) _dafny.Int {
+	var h _dafny.Int = _dafny.Zero
+	_ = h
+	var _0_w uint64
+	_ = _0_w
+	var _out0 uint64
+	_ = _out0
+	_out0 = Companion_Default___.HashPathW(p)
+	_0_w = _out0
+	h = _dafny.IntOfUint64(_0_w)
 	return h
 }
 func (_static *CompanionStruct_Default___) DedupI(ns _dafny.Sequence) _dafny.Sequence {
@@ -690,17 +667,32 @@ func (_static *CompanionStruct_Default___) RunAllI(qs _dafny.Sequence, ns _dafny
 	}
 	return out
 }
-func (_static *CompanionStruct_Default___) HashStrI(s _dafny.Sequence) _dafny.Int {
-	var h _dafny.Int = _dafny.Zero
+func (_static *CompanionStruct_Default___) HashStrW(s _dafny.Sequence) uint64 {
+	var h uint64 = uint64(0)
 	_ = h
-	h = _dafny.Zero
+	h = uint64(0)
 	var _0_i _dafny.Int
 	_ = _0_i
 	_0_i = _dafny.Zero
 	for (_0_i).Cmp(_dafny.IntOfUint32((s).Cardinality())) < 0 {
-		h = (((h).Times(_dafny.IntOfInt64(1000003))).Plus((_dafny.IntOfInt32(rune((s).Select((_0_i).Uint32()).(_dafny.CodePoint)))).Modulo(Companion_Default___.MOD()))).Modulo(Companion_Default___.MOD())
+		var _1_c uint64
+		_ = _1_c
+		_1_c = uint64((s).Select((_0_i).Uint32()).(_dafny.CodePoint))
+		h = (((h) * (uint64(1000003))) + (_1_c)) % (Companion_Default___.MODW())
 		_0_i = (_0_i).Plus(_dafny.One)
 	}
+	return h
+}
+func (_static *CompanionStruct_Default___) HashStrI(s _dafny.Sequence) _dafny.Int {
+	var h _dafny.Int = _dafny.Zero
+	_ = h
+	var _0_w uint64
+	_ = _0_w
+	var _out0 uint64
+	_ = _out0
+	_out0 = Companion_Default___.HashStrW(s)
+	_0_w = _out0
+	h = _dafny.IntOfUint64(_0_w)
 	return h
 }
 func (_static *CompanionStruct_Default___) ChainSeqI(c Chain) _dafny.Sequence {
@@ -729,7 +721,7 @@ func (_static *CompanionStruct_Default___) ChainSeqI(c Chain) _dafny.Sequence {
 	if _len0_0.Cmp(_dafny.Zero) == 0 {
 		_nw0 = _dafny.NewArray(_len0_0)
 	} else {
-		var _init0 func(_dafny.Int) m_Spec.Node = func(_3___v4 _dafny.Int) m_Spec.Node {
+		var _init0 func(_dafny.Int) m_Spec.Node = func(_3___v2 _dafny.Int) m_Spec.Node {
 			return Companion_Default___.Dummy()
 		}
 		_ = _init0
@@ -827,6 +819,12 @@ func (_static *CompanionStruct_Default___) IndexMembers(p _dafny.Sequence, ms _d
 		_0_i = (_0_i).Plus(_dafny.One)
 	}
 }
+func (_static *CompanionStruct_Default___) WalkChildI(p _dafny.Sequence, j m_Spec.Json, need *m_Data.HTable, ix *m_Data.HTable) {
+	if ((j).Is_JArr()) || ((j).Is_JObj()) {
+		Companion_Default___.IndexWalk(p, j, need, ix)
+	} else {
+	}
+}
 func (_static *CompanionStruct_Default___) IndexArrKids(p _dafny.Sequence, j m_Spec.Json, need *m_Data.HTable, ix *m_Data.HTable) {
 	var _0_xs _dafny.Sequence
 	_ = _0_xs
@@ -835,7 +833,7 @@ func (_static *CompanionStruct_Default___) IndexArrKids(p _dafny.Sequence, j m_S
 	_ = _1_i
 	_1_i = _dafny.Zero
 	for (_1_i).Cmp(_dafny.IntOfUint32((_0_xs).Cardinality())) < 0 {
-		Companion_Default___.IndexWalk(_dafny.Companion_Sequence_.Concatenate(p, _dafny.SeqOf(m_Spec.Companion_Seg_.Create_SIdx_(_1_i))), (_0_xs).Select((_1_i).Uint32()).(m_Spec.Json), need, ix)
+		Companion_Default___.WalkChildI(_dafny.Companion_Sequence_.Concatenate(p, _dafny.SeqOf(m_Spec.Companion_Seg_.Create_SIdx_(_1_i))), (_0_xs).Select((_1_i).Uint32()).(m_Spec.Json), need, ix)
 		_1_i = (_1_i).Plus(_dafny.One)
 	}
 }
@@ -847,7 +845,7 @@ func (_static *CompanionStruct_Default___) IndexObjKids(p _dafny.Sequence, j m_S
 	_ = _1_i
 	_1_i = _dafny.Zero
 	for (_1_i).Cmp(_dafny.IntOfUint32((_0_ms).Cardinality())) < 0 {
-		Companion_Default___.IndexWalk(_dafny.Companion_Sequence_.Concatenate(p, _dafny.SeqOf(m_Spec.Companion_Seg_.Create_SKey_(((_0_ms).Select((_1_i).Uint32()).(m_Spec.Member)).Dtor_key()))), ((_0_ms).Select((_1_i).Uint32()).(m_Spec.Member)).Dtor_value(), need, ix)
+		Companion_Default___.WalkChildI(_dafny.Companion_Sequence_.Concatenate(p, _dafny.SeqOf(m_Spec.Companion_Seg_.Create_SKey_(((_0_ms).Select((_1_i).Uint32()).(m_Spec.Member)).Dtor_key()))), ((_0_ms).Select((_1_i).Uint32()).(m_Spec.Member)).Dtor_value(), need, ix)
 		_1_i = (_1_i).Plus(_dafny.One)
 	}
 }
@@ -1614,26 +1612,29 @@ func (_static *CompanionStruct_Default___) KeysI(kfs _dafny.Sequence, t m_Spec.N
 func (_static *CompanionStruct_Default___) HashKeyI(k _dafny.Sequence) _dafny.Int {
 	var h _dafny.Int = _dafny.Zero
 	_ = h
-	h = _dafny.Zero
-	var _0_i _dafny.Int
-	_ = _0_i
-	_0_i = _dafny.Zero
-	for (_0_i).Cmp(_dafny.IntOfUint32((k).Cardinality())) < 0 {
-		var _1_o _dafny.Int
-		_ = _1_o
-		_1_o = _dafny.Zero
-		if ((k).Select((_0_i).Uint32()).(m_Spec.Option)).Is_Some() {
-			var _2_hs _dafny.Int
-			_ = _2_hs
-			var _out0 _dafny.Int
+	var _0_w uint64
+	_ = _0_w
+	_0_w = uint64(0)
+	var _1_i _dafny.Int
+	_ = _1_i
+	_1_i = _dafny.Zero
+	for (_1_i).Cmp(_dafny.IntOfUint32((k).Cardinality())) < 0 {
+		var _2_o uint64
+		_ = _2_o
+		_2_o = uint64(0)
+		if ((k).Select((_1_i).Uint32()).(m_Spec.Option)).Is_Some() {
+			var _3_hs uint64
+			_ = _3_hs
+			var _out0 uint64
 			_ = _out0
-			_out0 = Companion_Default___.HashStrI(((k).Select((_0_i).Uint32()).(m_Spec.Option)).Dtor_v().(_dafny.Sequence))
-			_2_hs = _out0
-			_1_o = ((_2_hs).Plus(_dafny.One)).Modulo(Companion_Default___.MOD())
+			_out0 = Companion_Default___.HashStrW(((k).Select((_1_i).Uint32()).(m_Spec.Option)).Dtor_v().(_dafny.Sequence))
+			_3_hs = _out0
+			_2_o = ((_3_hs) + (uint64(1))) % (Companion_Default___.MODW())
 		}
-		h = (((h).Times(_dafny.IntOfInt64(1000003))).Plus(_1_o)).Modulo(Companion_Default___.MOD())
-		_0_i = (_0_i).Plus(_dafny.One)
+		_0_w = (((_0_w) * (uint64(1000003))) + (_2_o)) % (Companion_Default___.MODW())
+		_1_i = (_1_i).Plus(_dafny.One)
 	}
+	h = _dafny.IntOfUint64(_0_w)
 	return h
 }
 func (_static *CompanionStruct_Default___) AddNodeKeyI(kfs _dafny.Sequence, ts _dafny.Sequence, i _dafny.Int, ek _dafny.Sequence, key _dafny.Sequence, tbl *m_Data.HTable) {
@@ -2547,14 +2548,14 @@ func (_static *CompanionStruct_Default___) ProcessAllNamesI(ixs _dafny.Sequence,
 		return func(arg4 _dafny.Int) interface{} {
 			return coer4(arg4)
 		}
-	}(func(_1___v10 _dafny.Int) _dafny.Sequence {
+	}(func(_1___v8 _dafny.Int) _dafny.Sequence {
 		return _dafny.SeqOf()
 	}))
 	hres = _dafny.SeqCreate((_dafny.IntOfUint32((hks).Cardinality())).Uint32(), func(coer5 func(_dafny.Int) _dafny.Sequence) func(_dafny.Int) interface{} {
 		return func(arg5 _dafny.Int) interface{} {
 			return coer5(arg5)
 		}
-	}(func(_2___v11 _dafny.Int) _dafny.Sequence {
+	}(func(_2___v9 _dafny.Int) _dafny.Sequence {
 		return _dafny.SeqOf()
 	}))
 	var _3_k _dafny.Int
@@ -2648,6 +2649,9 @@ func (_static *CompanionStruct_Default___) CheckIndexes(ixs _dafny.Sequence, hks
 func (_static *CompanionStruct_Default___) Dummy() m_Spec.Node {
 	return m_Spec.Companion_Node_.Create_Node_(_dafny.SeqOf(), m_Spec.Companion_Json_.Create_JNull_())
 }
+func (_static *CompanionStruct_Default___) MODW() uint64 {
+	return uint64(1000000007)
+}
 func (_static *CompanionStruct_Default___) MOD() _dafny.Int {
 	return _dafny.IntOfInt64(1000000007)
 }
@@ -2656,6 +2660,63 @@ func (_static *CompanionStruct_Default___) DummyMember() m_Spec.IndexMember {
 }
 
 // End of class Default__
+
+// Definition of class Word
+type Word struct {
+}
+
+func New_Word_() *Word {
+	_this := Word{}
+
+	return &_this
+}
+
+type CompanionStruct_Word_ struct {
+}
+
+var Companion_Word_ = CompanionStruct_Word_{}
+
+func (*Word) String() string {
+	return "Impl.Word"
+}
+func (_this *Word) ParentTraits_() []*_dafny.TraitID {
+	return [](*_dafny.TraitID){}
+}
+
+var _ _dafny.TraitOffspring = &Word{}
+
+func (_this *CompanionStruct_Word_) IntegerRange(lo _dafny.Int, hi _dafny.Int) _dafny.Iterator {
+	iter := _dafny.IntegerRange(lo, hi)
+	return func() (interface{}, bool) {
+		next, ok := iter()
+		if !ok {
+			return uint64(0), false
+		}
+		return next.(_dafny.Int).Uint64(), true
+	}
+}
+
+// End of class Word
+
+func Type_Word_() _dafny.TypeDescriptor {
+	return type_Word_{}
+}
+
+type type_Word_ struct {
+}
+
+func (_this type_Word_) Default() interface{} {
+	return uint64(0)
+}
+
+func (_this type_Word_) String() string {
+	return "Impl.Word"
+}
+func (_this *CompanionStruct_Word_) Is_(__source uint64) bool {
+	var _0_x _dafny.Int = _dafny.IntOfUint64(__source)
+	_ = _0_x
+	return ((_0_x).Sign() != -1) && ((_0_x).Cmp(_dafny.IntOfInt64(9007199254740992)) < 0)
+}
 
 // Definition of datatype Chain
 type Chain struct {

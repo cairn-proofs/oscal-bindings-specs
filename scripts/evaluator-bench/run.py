@@ -1,22 +1,24 @@
 """Benchmark program of the Python evaluator. It is store tooling and is not in the archive.
 scripts/bench-evaluator.ts starts a few processes of this program for each document. A process loads its input once.
 Usage: python3 -I -B run.py LIB MANIFEST DOC --mode MODE [--entry ENTRY] [--samples N] [--repeats N]
-         [--phases require|optional|off] [--unique on|off] [--entries E,E] [--expected FILE] [--inputs FILE] [--out DIR]
+         [--phases require|optional|off] [--unique on|off] [--indexes on|off] [--entries E,E] [--expected FILE] [--inputs FILE] [--out DIR]
          [--name NAME] [--top N]
   LIB       the directory of a copy of evaluator/python/, imported by its directory name
   MANIFEST  manifest/<release>/constraints.json
   DOC       the path of a JSON document ("-" in mode corpus)
   MODE      time | memory | corpus | profile-cpu | profile-alloc
   --unique    `off` leaves out the is-unique entries and Api.CheckIsUnique, for an evaluator that lacks them. Default: on
-  --entries   the entry points that mode time samples. Default: check,cardinality,unique,all (check,cardinality with --unique off)
-  --expected  JSON { check: [...], cardinality: [...], unique: [...] }: the expected failures of DOC as "id TAB location", sorted
-  --inputs    JSON [{ id, input, expected: { check, cardinality, unique } }]: the documents of mode corpus
+  --indexes   `off` leaves out the index and index-has-key entries and Api.CheckIndexes, for an evaluator that lacks them. Default: on
+  --entries   the entry points that mode time samples. Default: check,cardinality,unique,indexes,all (without the entry points that
+              --unique off or --indexes off leave out, and without all when one of them is off)
+  --expected  JSON { check: [...], cardinality: [...], unique: [...], indexes: [...] }: the expected failures of DOC as "id TAB location", sorted
+  --inputs    JSON [{ id, input, expected: { check, cardinality, unique, indexes } }]: the documents of mode corpus
 The JSON parsing, the manifest parsing, the entry construction and the conversion of the documents to Dafny values
-happen before any timed region. Each mode but `memory` first runs Api.Check, Api.CheckCardinality and Api.CheckIsUnique
-once on each document and compares the failures with the expected ones. A wrong result prints { error: "wrong-result",
-details } and exits with 4, and no time is printed. The timed region holds the calls of `Api.Check`,
-`Api.CheckCardinality` and `Api.CheckIsUnique` (modes time and corpus), or each internal step (phases of mode time).
-Mode corpus times the loop that runs all three calls on each document, `--repeats` times, and gives the time of the loop
+happen before any timed region. Each mode but `memory` first runs Api.Check, Api.CheckCardinality, Api.CheckIsUnique and
+Api.CheckIndexes once on each document and compares the failures with the expected ones. A wrong result prints
+{ error: "wrong-result", details } and exits with 4, and no time is printed. The timed region holds the calls of `Api.Check`,
+`Api.CheckCardinality`, `Api.CheckIsUnique` and `Api.CheckIndexes` (modes time and corpus), or each internal step (phases of
+mode time). Mode corpus times the loop that runs all four calls on each document, `--repeats` times, and gives the time of the loop
 and of each document for each repeat.
 When an internal step that the phases need is missing, mode `time` with `--phases require` prints
 { error: "missing-step", step } and exits with 3. With `--phases optional` it skips the phases and says which step.
@@ -39,7 +41,9 @@ samples_n = int(flag("samples", "3"))
 repeats_n = int(flag("repeats", "5"))
 phases_mode = flag("phases", "require")
 use_unique = flag("unique", "on") != "off"
-timed_entries = flag("entries", "check,cardinality,unique,all" if use_unique else "check,cardinality").split(",")
+use_indexes = flag("indexes", "on") != "off"
+timed_entries = flag("entries", ",".join(["check", "cardinality"] + (["unique"] if use_unique else []) + (["indexes"] if use_indexes else [])
+                                         + (["all"] if use_unique and use_indexes else []))).split(",")
 expected_file = flag("expected")
 inputs_file = flag("inputs")
 out_dir = flag("out")
@@ -49,7 +53,7 @@ sys.path.insert(0, os.path.dirname(lib))
 pkg = os.path.basename(lib)
 _dafny, Spec, Data, Impl, Parser, Api = (importlib.import_module(pkg + "." + m) for m in ("_dafny", "Spec", "Data", "Impl", "Parser", "Api"))
 
-ENTRIES = ["check", "cardinality", "unique", "all"]
+ENTRIES = ["check", "cardinality", "unique", "indexes", "all"]
 
 
 def S(s):
@@ -130,8 +134,12 @@ def key_field(e, kf):
 entries = []
 card_entries = []
 uniq_entries = []
+index_entries = []
+has_key_entries = []
 for e in load(manifest_file)["entries"]:
-    if e["kind"] not in ("allowed-values", "has-cardinality") and not (use_unique and e["kind"] == "is-unique"):
+    wanted = (e["kind"] in ("allowed-values", "has-cardinality") or (use_unique and e["kind"] == "is-unique")
+              or (use_indexes and e["kind"] in ("index", "index-has-key")))
+    if not wanted:
         continue
     opt = Spec.Option_None() if e["id"] is None else Spec.Option_Some(S(e["id"]))
     context = seq_of(S(q) for q in e["context"]["document"])
@@ -140,19 +148,27 @@ for e in load(manifest_file)["entries"]:
         r = Parser.default__.BuildEntry(opt, context, target, seq_of(S(v) for v in e["values"]), e["allow-other"])
     elif e["kind"] == "has-cardinality":
         r = Parser.default__.BuildCardEntry(opt, context, target, bound(e.get("min-occurs")), bound(e.get("max-occurs")))
-    else:
+    elif e["kind"] == "is-unique":
         r = Parser.default__.BuildUniqEntry(opt, context, target, seq_of(key_field(e, kf) for kf in e["key-fields"]))
+    elif e["kind"] == "index":
+        # The name of an index or index-has-key entry is its `index-name`. The checker reads the flag `partial` from the index entries only.
+        r = Parser.default__.BuildIndexEntry(opt, S(e["index-name"]), context, target, seq_of(key_field(e, kf) for kf in e["key-fields"]), e.get("partial") is True)
+    else:
+        r = Parser.default__.BuildHasKeyEntry(opt, S(e["index-name"]), context, target, seq_of(key_field(e, kf) for kf in e["key-fields"]))
     if not r.is_Ok:
         raise RuntimeError(f"entry {e['id']}: {from_str(r.msg)}")
-    {"allowed-values": entries, "has-cardinality": card_entries, "is-unique": uniq_entries}[e["kind"]].append(r.value)
+    {"allowed-values": entries, "has-cardinality": card_entries, "is-unique": uniq_entries, "index": index_entries,
+     "index-has-key": has_key_entries}[e["kind"]].append(r.value)
 entry_seq = seq_of(entries)
 card_seq = seq_of(card_entries)
 uniq_seq = seq_of(uniq_entries)
+index_seq = seq_of(index_entries)
+has_key_seq = seq_of(has_key_entries)
 
 
 def call(d, which):
-    """The calls of one entry point, in the order Api.Check, Api.CheckCardinality, Api.CheckIsUnique. The entry point
-    `all` runs the three calls, or the first two with `--unique off`."""
+    """The calls of one entry point, in the order Api.Check, Api.CheckCardinality, Api.CheckIsUnique, Api.CheckIndexes. The
+    entry point `all` runs the four calls, or the calls that `--unique off` and `--indexes off` leave in."""
     lists = []
     if which in ("check", "all"):
         lists.append(Api.default__.Check(entry_seq, d))
@@ -160,6 +176,8 @@ def call(d, which):
         lists.append(Api.default__.CheckCardinality(card_seq, d))
     if which == "unique" or (which == "all" and use_unique):
         lists.append(Api.default__.CheckIsUnique(uniq_seq, d))
+    if which == "indexes" or (which == "all" and use_indexes):
+        lists.append(Api.default__.CheckIndexes(index_seq, has_key_seq, d))
     return lists
 
 
@@ -196,9 +214,14 @@ def verify(label, d, want):
     """Runs all calls on a converted document. It gives the failure counts and the lines of the differences."""
     check, cardinality, *rest = call(d, "all")
     lines = differences(f"{label}: allowed-values", pairs_of(check), want["check"]) + differences(f"{label}: has-cardinality", pairs_of(cardinality), want["cardinality"])
-    if rest:
-        lines += differences(f"{label}: is-unique", pairs_of(rest[0]), want["unique"])
-    counts = {"check": len(check), "cardinality": len(cardinality), "unique": len(rest[0]) if rest else 0}
+    unique = rest.pop(0) if use_unique else None
+    indexes = rest.pop(0) if use_indexes else None
+    if unique is not None:
+        lines += differences(f"{label}: is-unique", pairs_of(unique), want["unique"])
+    if indexes is not None:
+        lines += differences(f"{label}: index and index-has-key", pairs_of(indexes), want["indexes"])
+    counts = {"check": len(check), "cardinality": len(cardinality), "unique": len(unique) if unique is not None else 0,
+              "indexes": len(indexes) if indexes is not None else 0}
     return lines, {**counts, "all": sum(counts.values())}
 
 
@@ -242,11 +265,13 @@ STEPS = [("Impl", Impl, "BuildQIndexI"), ("Impl", Impl, "TargetsAllI"), ("Impl",
          ("Impl", Impl, "CardEntryFailuresI"), ("Spec", Spec, "AsEntry")]
 # The steps of Api.CheckIsUnique. An evaluator without is-unique lacks them, so `--unique off` does not look for them.
 UNIQUE_STEPS = [("Api", Api, "CheckIsUnique"), ("Impl", Impl, "UniqEntryFailuresI"), ("Spec", Spec, "UniqAsEntry")]
+# The steps of Api.CheckIndexes. An evaluator without the index kinds lacks them, so `--indexes off` does not look for them.
+INDEXES_STEPS = [("Api", Api, "CheckIndexes"), ("Impl", Impl, "ProcessAllNamesI"), ("Spec", Spec, "IndexAsEntry"), ("Spec", Spec, "HasKeyAsEntry")]
 
 
 def missing_step():
     """The first internal step that the evaluator does not define, as `Module.Name`, or None."""
-    for module_name, module, name in STEPS + UNIQUE_STEPS if use_unique else STEPS:
+    for module_name, module, name in STEPS + (UNIQUE_STEPS if use_unique else []) + (INDEXES_STEPS if use_indexes else []):
         if not callable(getattr(module.default__, name, None)):
             return f"{module_name}.{name}"
     return None
@@ -259,9 +284,10 @@ def new_buf():
 
 
 def steps(d, which, lap):
-    """`Api.Check`, `Api.CheckCardinality` or `Api.CheckIsUnique` step by step: the steps of Impl.CheckAllowedValues and
-    Impl.CheckHasCardinality, and the index build and Impl.UniqEntryFailuresI for is-unique. `lap(name)` is called after
-    each step. It gives the number of failures."""
+    """`Api.Check`, `Api.CheckCardinality`, `Api.CheckIsUnique` or `Api.CheckIndexes` step by step: the steps of
+    Impl.CheckAllowedValues and Impl.CheckHasCardinality, the index build and Impl.UniqEntryFailuresI for is-unique, and the
+    index build and Impl.ProcessAllNamesI for index and index-has-key. `lap(name)` is called after each step. It gives the
+    number of failures."""
     if which == "check":
         idx = Impl.default__.BuildQIndexI(entry_seq, d)
         lap("index")
@@ -274,6 +300,14 @@ def steps(d, which, lap):
             Impl.default__.EntryFailuresI(entry_seq, d, tg, app, i, ob)
         n = len(ob.ToSeq())
         lap("failures")
+    elif which == "indexes":
+        mapped = _dafny.SeqWithoutIsStrInference([Spec.default__.IndexAsEntry(index_seq[i]) for i in range(len(index_seq))]
+                                                 + [Spec.default__.HasKeyAsEntry(has_key_seq[i]) for i in range(len(has_key_seq))])
+        idx = Impl.default__.BuildQIndexI(mapped, d)
+        lap("indexes-index")
+        ires, hres = Impl.default__.ProcessAllNamesI(index_seq, has_key_seq, d, idx)
+        n = sum(len(x) for x in ires) + sum(len(x) for x in hres)
+        lap("indexes-names")
     elif which == "unique":
         mapped = _dafny.SeqWithoutIsStrInference([Spec.default__.UniqAsEntry(uniq_seq[i]) for i in range(len(uniq_seq))])
         idx = Impl.default__.BuildQIndexI(mapped, d)
@@ -342,6 +376,8 @@ def time_mode():
             reply["phases"] = {"check": phases_of(d, "check", counts["check"]), "cardinality": phases_of(d, "cardinality", counts["cardinality"])}
             if use_unique:
                 reply["phases"]["unique"] = phases_of(d, "unique", counts["unique"])
+            if use_indexes:
+                reply["phases"]["indexes"] = phases_of(d, "indexes", counts["indexes"])
         else:
             reply["phasesSkipped"] = missing
     emit(reply)
@@ -428,7 +464,7 @@ def profile_mode():
             snapshot.append(tracemalloc.take_snapshot())
 
     start = time.perf_counter()
-    n = steps(d, "check", lap) + steps(d, "cardinality", lap) + (steps(d, "unique", lap) if use_unique else 0)
+    n = steps(d, "check", lap) + steps(d, "cardinality", lap) + (steps(d, "unique", lap) if use_unique else 0) + (steps(d, "indexes", lap) if use_indexes else 0)
     ms = ms_since(start)
     snap = snapshot[0]
     sites = snap.statistics("lineno")[:top]

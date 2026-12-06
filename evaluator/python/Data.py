@@ -29,7 +29,7 @@ class Buf:
             return lambda1_
 
         init0_ = lambda0_(d)
-        nw0_ = _dafny.Array(None, 8)
+        nw0_ = _dafny.Array(None, 2)
         for i0_0_ in range(nw0_.length(0)):
             nw0_[i0_0_] = init0_(i0_0_)
         (self).a = nw0_

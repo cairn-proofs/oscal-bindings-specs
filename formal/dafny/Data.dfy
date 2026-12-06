@@ -37,7 +37,7 @@ module Data {
       ensures Valid() && Seq() == [] && fresh(Repr)
     {
       dflt := d;
-      a := new T[8](_ => d);
+      a := new T[2](_ => d);
       n := 0;
       Repr := {this, a};
     }

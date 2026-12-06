@@ -2227,7 +2227,7 @@ let Data = (function() {
       let _init0 = ((_0_d) => function (_1___v0) {
         return _0_d;
       })(d);
-      let _nw0 = Array((new BigNumber(8)).toNumber());
+      let _nw0 = Array((new BigNumber(2)).toNumber());
       for (let _i0_0 = 0; _i0_0 < new BigNumber(_nw0.length); _i0_0++) {
         _nw0[_i0_0] = _init0(new BigNumber(_i0_0));
       }
@@ -2434,37 +2434,31 @@ let Impl = (function() {
     }
     static ChildrenI(n) {
       let out = _dafny.Seq.of();
+      if ((!(((n).dtor_val).is_JArr)) && (!(((n).dtor_val).is_JObj))) {
+        out = _dafny.Seq.of();
+        return out;
+      }
       let _0_b;
       let _nw0 = new Data.Buf();
       _nw0.__ctor(Impl.__default.dummy);
       _0_b = _nw0;
-      let _source0 = (n).dtor_val;
-      Lmatch0: {
-        {
-          if (_source0.is_JArr) {
-            let _1_xs = (_source0).items;
-            let _2_i;
-            _2_i = _dafny.ZERO;
-            while ((_2_i).isLessThan(new BigNumber((_1_xs).length))) {
-              (_0_b).Push(Spec.Node.create_Node(_dafny.Seq.Concat((n).dtor_path, _dafny.Seq.of(Spec.Seg.create_SIdx(_2_i))), (_1_xs)[_2_i]));
-              _2_i = (_2_i).plus(_dafny.ONE);
-            }
-            break Lmatch0;
-          }
+      if (((n).dtor_val).is_JArr) {
+        let _1_xs;
+        _1_xs = ((n).dtor_val).dtor_items;
+        let _2_i;
+        _2_i = _dafny.ZERO;
+        while ((_2_i).isLessThan(new BigNumber((_1_xs).length))) {
+          (_0_b).Push(Spec.Node.create_Node(_dafny.Seq.Concat((n).dtor_path, _dafny.Seq.of(Spec.Seg.create_SIdx(_2_i))), (_1_xs)[_2_i]));
+          _2_i = (_2_i).plus(_dafny.ONE);
         }
-        {
-          if (_source0.is_JObj) {
-            let _3_ms = (_source0).members;
-            let _4_i;
-            _4_i = _dafny.ZERO;
-            while ((_4_i).isLessThan(new BigNumber((_3_ms).length))) {
-              (_0_b).Push(Spec.Node.create_Node(_dafny.Seq.Concat((n).dtor_path, _dafny.Seq.of(Spec.Seg.create_SKey(((_3_ms)[_4_i]).dtor_key))), ((_3_ms)[_4_i]).dtor_value));
-              _4_i = (_4_i).plus(_dafny.ONE);
-            }
-            break Lmatch0;
-          }
-        }
-        {
+      } else if (((n).dtor_val).is_JObj) {
+        let _3_ms;
+        _3_ms = ((n).dtor_val).dtor_members;
+        let _4_i;
+        _4_i = _dafny.ZERO;
+        while ((_4_i).isLessThan(new BigNumber((_3_ms).length))) {
+          (_0_b).Push(Spec.Node.create_Node(_dafny.Seq.Concat((n).dtor_path, _dafny.Seq.of(Spec.Seg.create_SKey(((_3_ms)[_4_i]).dtor_key))), ((_3_ms)[_4_i]).dtor_value));
+          _4_i = (_4_i).plus(_dafny.ONE);
         }
       }
       let _out0;
@@ -2661,60 +2655,38 @@ let Impl = (function() {
     }
     static ApplySelI(s, n) {
       let out = _dafny.Seq.of();
-      let _source0 = s;
-      Lmatch0: {
-        {
-          if (_source0.is_SelName) {
-            let _0_k = (_source0).name;
-            let _1_v;
-            let _out0;
-            _out0 = Impl.__default.LookupI((n).dtor_val, _0_k);
-            _1_v = _out0;
-            let _source1 = _1_v;
-            Lmatch1: {
-              {
-                if (_source1.is_Some) {
-                  let _2_x = (_source1).v;
-                  out = _dafny.Seq.of(Spec.Node.create_Node(_dafny.Seq.Concat((n).dtor_path, _dafny.Seq.of(Spec.Seg.create_SKey(_0_k))), _2_x));
-                  break Lmatch1;
-                }
-              }
-              {
-                out = _dafny.Seq.of();
-              }
-            }
-            break Lmatch0;
-          }
+      if ((s).is_SelName) {
+        let _0_k;
+        _0_k = (s).dtor_name;
+        let _1_v;
+        let _out0;
+        _out0 = Impl.__default.LookupI((n).dtor_val, _0_k);
+        _1_v = _out0;
+        if ((_1_v).is_Some) {
+          out = _dafny.Seq.of(Spec.Node.create_Node(_dafny.Seq.Concat((n).dtor_path, _dafny.Seq.of(Spec.Seg.create_SKey(_0_k))), (_1_v).dtor_v));
+        } else {
+          out = _dafny.Seq.of();
         }
-        {
-          if (_source0.is_SelWild) {
-            let _out1;
-            _out1 = Impl.__default.ChildrenI(n);
-            out = _out1;
-            break Lmatch0;
-          }
+      } else if ((s).is_SelWild) {
+        let _out1;
+        _out1 = Impl.__default.ChildrenI(n);
+        out = _out1;
+      } else if ((s).is_SelIndex) {
+        let _2_i;
+        _2_i = (s).dtor_idx;
+        if ((((n).dtor_val).is_JArr) && ((_2_i).isLessThan(new BigNumber((((n).dtor_val).dtor_items).length)))) {
+          out = _dafny.Seq.of(Spec.Node.create_Node(_dafny.Seq.Concat((n).dtor_path, _dafny.Seq.of(Spec.Seg.create_SIdx(_2_i))), (((n).dtor_val).dtor_items)[_2_i]));
+        } else {
+          out = _dafny.Seq.of();
         }
-        {
-          if (_source0.is_SelIndex) {
-            let _3_i = (_source0).idx;
-            if ((((n).dtor_val).is_JArr) && ((_3_i).isLessThan(new BigNumber((((n).dtor_val).dtor_items).length)))) {
-              out = _dafny.Seq.of(Spec.Node.create_Node(_dafny.Seq.Concat((n).dtor_path, _dafny.Seq.of(Spec.Seg.create_SIdx(_3_i))), (((n).dtor_val).dtor_items)[_3_i]));
-            } else {
-              out = _dafny.Seq.of();
-            }
-            break Lmatch0;
-          }
-        }
-        {
-          let _4_f = (_source0).f;
-          let _5_cs;
-          let _out2;
-          _out2 = Impl.__default.ChildrenI(n);
-          _5_cs = _out2;
-          let _out3;
-          _out3 = Impl.__default.FilterNodesI(_4_f, _5_cs);
-          out = _out3;
-        }
+      } else {
+        let _3_cs;
+        let _out2;
+        _out2 = Impl.__default.ChildrenI(n);
+        _3_cs = _out2;
+        let _out3;
+        _out3 = Impl.__default.FilterNodesI((s).dtor_f, _3_cs);
+        out = _out3;
       }
       return out;
     }
@@ -2745,55 +2717,42 @@ let Impl = (function() {
       _out0 = Impl.__default.ApplySelI(s, Spec.Node.create_Node(p, j));
       _0_r = _out0;
       (out).AppendSeq(_0_r);
-      let _source0 = j;
-      Lmatch0: {
-        {
-          if (_source0.is_JArr) {
-            let _1_xs = (_source0).items;
-            let _2_i;
-            _2_i = _dafny.ZERO;
-            while ((_2_i).isLessThan(new BigNumber((_1_xs).length))) {
-              Impl.__default.DescSelInto(s, _dafny.Seq.Concat(p, _dafny.Seq.of(Spec.Seg.create_SIdx(_2_i))), (_1_xs)[_2_i], out);
-              _2_i = (_2_i).plus(_dafny.ONE);
-            }
-            break Lmatch0;
+      if ((j).is_JArr) {
+        let _1_xs;
+        _1_xs = (j).dtor_items;
+        let _2_i;
+        _2_i = _dafny.ZERO;
+        while ((_2_i).isLessThan(new BigNumber((_1_xs).length))) {
+          if ((((_1_xs)[_2_i]).is_JArr) || (((_1_xs)[_2_i]).is_JObj)) {
+            Impl.__default.DescSelInto(s, _dafny.Seq.Concat(p, _dafny.Seq.of(Spec.Seg.create_SIdx(_2_i))), (_1_xs)[_2_i], out);
+          } else {
           }
+          _2_i = (_2_i).plus(_dafny.ONE);
         }
-        {
-          if (_source0.is_JObj) {
-            let _3_ms = (_source0).members;
-            let _4_i;
-            _4_i = _dafny.ZERO;
-            while ((_4_i).isLessThan(new BigNumber((_3_ms).length))) {
-              Impl.__default.DescSelInto(s, _dafny.Seq.Concat(p, _dafny.Seq.of(Spec.Seg.create_SKey(((_3_ms)[_4_i]).dtor_key))), ((_3_ms)[_4_i]).dtor_value, out);
-              _4_i = (_4_i).plus(_dafny.ONE);
-            }
-            break Lmatch0;
+      } else if ((j).is_JObj) {
+        let _3_ms;
+        _3_ms = (j).dtor_members;
+        let _4_i;
+        _4_i = _dafny.ZERO;
+        while ((_4_i).isLessThan(new BigNumber((_3_ms).length))) {
+          if (((((_3_ms)[_4_i]).dtor_value).is_JArr) || ((((_3_ms)[_4_i]).dtor_value).is_JObj)) {
+            Impl.__default.DescSelInto(s, _dafny.Seq.Concat(p, _dafny.Seq.of(Spec.Seg.create_SKey(((_3_ms)[_4_i]).dtor_key))), ((_3_ms)[_4_i]).dtor_value, out);
+          } else {
           }
-        }
-        {
+          _4_i = (_4_i).plus(_dafny.ONE);
         }
       }
       return;
     }
     static ApplySegInto(g, n, out) {
-      let _source0 = g;
-      Lmatch0: {
-        {
-          if (_source0.is_Child) {
-            let _0_s = (_source0).sel;
-            let _1_r;
-            let _out0;
-            _out0 = Impl.__default.ApplySelI(_0_s, n);
-            _1_r = _out0;
-            (out).AppendSeq(_1_r);
-            break Lmatch0;
-          }
-        }
-        {
-          let _2_s = (_source0).sel;
-          Impl.__default.DescSelInto(_2_s, (n).dtor_path, (n).dtor_val, out);
-        }
+      if ((g).is_Child) {
+        let _0_r;
+        let _out0;
+        _out0 = Impl.__default.ApplySelI((g).dtor_sel, n);
+        _0_r = _out0;
+        (out).AppendSeq(_0_r);
+      } else {
+        Impl.__default.DescSelInto((g).dtor_sel, (n).dtor_path, (n).dtor_val, out);
       }
       return;
     }
@@ -2801,6 +2760,12 @@ let Impl = (function() {
       let out = _dafny.Seq.of();
       if ((new BigNumber((ns).length)).isEqualTo(_dafny.ZERO)) {
         out = _dafny.Seq.of();
+        return out;
+      }
+      if (((new BigNumber((ns).length)).isEqualTo(_dafny.ONE)) && ((g).is_Child)) {
+        let _out0;
+        _out0 = Impl.__default.ApplySelI((g).dtor_sel, (ns)[_dafny.ZERO]);
+        out = _out0;
         return out;
       }
       let _0_b;
@@ -2813,9 +2778,9 @@ let Impl = (function() {
         Impl.__default.ApplySegInto(g, (ns)[_1_i], _0_b);
         _1_i = (_1_i).plus(_dafny.ONE);
       }
-      let _out0;
-      _out0 = (_0_b).ToSeq();
-      out = _out0;
+      let _out1;
+      _out1 = (_0_b).ToSeq();
+      out = _out1;
       return out;
     }
     static RunQueryI(q, ns) {
@@ -2848,15 +2813,38 @@ let Impl = (function() {
         }
       }
     };
-    static HashPathI(p) {
-      let h = _dafny.ZERO;
-      h = _dafny.ZERO;
+    static HashPathW(p) {
+      let h = 0;
+      h = 0;
       let _0_i;
       _0_i = _dafny.ZERO;
       while ((_0_i).isLessThan(new BigNumber((p).length))) {
-        h = (((h).multipliedBy(new BigNumber(1000003))).plus(Impl.__default.SegHash((p)[_0_i]))).mod(Impl.__default.MOD);
+        let _1_g;
+        _1_g = (p)[_0_i];
+        let _2_sw = 0;
+        if ((_1_g).is_SIdx) {
+          let _3_m;
+          _3_m = ((_1_g).dtor_i).mod(Impl.__default.MOD);
+          _2_sw = (2) * ((_3_m).toNumber());
+        } else if ((new BigNumber(((_1_g).dtor_k).length)).isEqualTo(_dafny.ZERO)) {
+          _2_sw = 1;
+        } else {
+          let _4_m;
+          _4_m = ((new BigNumber(((_1_g).dtor_k).length)).plus((new BigNumber(31)).multipliedBy(new BigNumber((((_1_g).dtor_k)[_dafny.ZERO]).value)))).mod(Impl.__default.MOD);
+          _2_sw = ((2) * ((_4_m).toNumber())) + (1);
+        }
+        h = _dafny.EuclideanModuloNumber(((h) * (1000003)) + (_2_sw), Impl.__default.MODW);
         _0_i = (_0_i).plus(_dafny.ONE);
       }
+      return h;
+    }
+    static HashPathI(p) {
+      let h = _dafny.ZERO;
+      let _0_w;
+      let _out0;
+      _out0 = Impl.__default.HashPathW(p);
+      _0_w = _out0;
+      h = new BigNumber(_0_w);
       return h;
     }
     static DedupI(ns) {
@@ -2911,15 +2899,26 @@ let Impl = (function() {
       }
       return out;
     }
-    static HashStrI(s) {
-      let h = _dafny.ZERO;
-      h = _dafny.ZERO;
+    static HashStrW(s) {
+      let h = 0;
+      h = 0;
       let _0_i;
       _0_i = _dafny.ZERO;
       while ((_0_i).isLessThan(new BigNumber((s).length))) {
-        h = (((h).multipliedBy(new BigNumber(1000003))).plus((new BigNumber(((s)[_0_i]).value)).mod(Impl.__default.MOD))).mod(Impl.__default.MOD);
+        let _1_c;
+        _1_c = ((s)[_0_i]).value;
+        h = _dafny.EuclideanModuloNumber(((h) * (1000003)) + (_1_c), Impl.__default.MODW);
         _0_i = (_0_i).plus(_dafny.ONE);
       }
+      return h;
+    }
+    static HashStrI(s) {
+      let h = _dafny.ZERO;
+      let _0_w;
+      let _out0;
+      _out0 = Impl.__default.HashStrW(s);
+      _0_w = _out0;
+      h = new BigNumber(_0_w);
       return h;
     }
     static ChainSeqI(c) {
@@ -2937,7 +2936,7 @@ let Impl = (function() {
         return out;
       }
       let _2_a;
-      let _init0 = function (_3___v4) {
+      let _init0 = function (_3___v2) {
         return Impl.__default.dummy;
       };
       let _nw0 = Array((_0_count).toNumber());
@@ -3016,13 +3015,20 @@ let Impl = (function() {
       }
       return;
     }
+    static WalkChildI(p, j, need, ix) {
+      if (((j).is_JArr) || ((j).is_JObj)) {
+        Impl.__default.IndexWalk(p, j, need, ix);
+      } else {
+      }
+      return;
+    }
     static IndexArrKids(p, j, need, ix) {
       let _0_xs;
       _0_xs = (j).dtor_items;
       let _1_i;
       _1_i = _dafny.ZERO;
       while ((_1_i).isLessThan(new BigNumber((_0_xs).length))) {
-        Impl.__default.IndexWalk(_dafny.Seq.Concat(p, _dafny.Seq.of(Spec.Seg.create_SIdx(_1_i))), (_0_xs)[_1_i], need, ix);
+        Impl.__default.WalkChildI(_dafny.Seq.Concat(p, _dafny.Seq.of(Spec.Seg.create_SIdx(_1_i))), (_0_xs)[_1_i], need, ix);
         _1_i = (_1_i).plus(_dafny.ONE);
       }
       return;
@@ -3033,7 +3039,7 @@ let Impl = (function() {
       let _1_i;
       _1_i = _dafny.ZERO;
       while ((_1_i).isLessThan(new BigNumber((_0_ms).length))) {
-        Impl.__default.IndexWalk(_dafny.Seq.Concat(p, _dafny.Seq.of(Spec.Seg.create_SKey(((_0_ms)[_1_i]).dtor_key))), ((_0_ms)[_1_i]).dtor_value, need, ix);
+        Impl.__default.WalkChildI(_dafny.Seq.Concat(p, _dafny.Seq.of(Spec.Seg.create_SKey(((_0_ms)[_1_i]).dtor_key))), ((_0_ms)[_1_i]).dtor_value, need, ix);
         _1_i = (_1_i).plus(_dafny.ONE);
       }
       return;
@@ -3639,22 +3645,24 @@ let Impl = (function() {
     }
     static HashKeyI(k) {
       let h = _dafny.ZERO;
-      h = _dafny.ZERO;
-      let _0_i;
-      _0_i = _dafny.ZERO;
-      while ((_0_i).isLessThan(new BigNumber((k).length))) {
-        let _1_o;
-        _1_o = _dafny.ZERO;
-        if (((k)[_0_i]).is_Some) {
-          let _2_hs;
+      let _0_w;
+      _0_w = 0;
+      let _1_i;
+      _1_i = _dafny.ZERO;
+      while ((_1_i).isLessThan(new BigNumber((k).length))) {
+        let _2_o;
+        _2_o = 0;
+        if (((k)[_1_i]).is_Some) {
+          let _3_hs;
           let _out0;
-          _out0 = Impl.__default.HashStrI(((k)[_0_i]).dtor_v);
-          _2_hs = _out0;
-          _1_o = ((_2_hs).plus(_dafny.ONE)).mod(Impl.__default.MOD);
+          _out0 = Impl.__default.HashStrW(((k)[_1_i]).dtor_v);
+          _3_hs = _out0;
+          _2_o = _dafny.EuclideanModuloNumber((_3_hs) + (1), Impl.__default.MODW);
         }
-        h = (((h).multipliedBy(new BigNumber(1000003))).plus(_1_o)).mod(Impl.__default.MOD);
-        _0_i = (_0_i).plus(_dafny.ONE);
+        _0_w = _dafny.EuclideanModuloNumber(((_0_w) * (1000003)) + (_2_o), Impl.__default.MODW);
+        _1_i = (_1_i).plus(_dafny.ONE);
       }
+      h = new BigNumber(_0_w);
       return h;
     }
     static AddNodeKeyI(kfs, ts, i, ek, key, tbl) {
@@ -4335,10 +4343,10 @@ let Impl = (function() {
       let hres = _dafny.Seq.of();
       let _0_names;
       _0_names = Impl.__default.EntryNames(ixs, hks);
-      ires = _dafny.Seq.Create(new BigNumber((ixs).length), function (_1___v10) {
+      ires = _dafny.Seq.Create(new BigNumber((ixs).length), function (_1___v8) {
         return _dafny.Seq.of();
       });
-      hres = _dafny.Seq.Create(new BigNumber((hks).length), function (_2___v11) {
+      hres = _dafny.Seq.Create(new BigNumber((hks).length), function (_2___v9) {
         return _dafny.Seq.of();
       });
       let _3_k;
@@ -4406,12 +4414,36 @@ let Impl = (function() {
     static get dummy() {
       return Spec.Node.create_Node(_dafny.Seq.of(), Spec.Json.create_JNull());
     };
+    static get MODW() {
+      return 1000000007;
+    };
     static get MOD() {
       return new BigNumber(1000000007);
     };
     static get dummyMember() {
       return Spec.IndexMember.create_IndexMember(_dafny.ZERO, Spec.Node.create_Node(_dafny.Seq.of(), Spec.Json.create_JNull()), _dafny.Seq.of());
     };
+  };
+
+  $module.Word = class Word {
+    constructor () {
+    }
+    _parentTraits() {
+      return [];
+    }
+    static *IntegerRange(lo, hi) {
+      while (lo.isLessThan(hi)) {
+        yield lo.toNumber();
+        lo = lo.plus(1);
+      }
+    }
+    static get Default() {
+      return 0;
+    }
+    static _Is(__source) {
+      let _0_x = new BigNumber(__source);
+      return ((_dafny.ZERO).isLessThanOrEqualTo(_0_x)) && ((_0_x).isLessThan(new BigNumber("9007199254740992")));
+    }
   };
 
   $module.Chain = class Chain {
