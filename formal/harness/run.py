@@ -196,7 +196,8 @@ def check_parsed_filters(manifest):
     # checker does not parse it.
     handled = {"allowed-values", "has-cardinality", "is-unique", "index", "index-has-key", "expect"}
     for e in (x for x in manifest["entries"] if x["kind"] in handled):
-        texts = list(e["context"]["document"]) + list(e["target"]) + [q for kf in e.get("key-fields", []) for q in kf["target"]]
+        texts = (list(e["context"]["document"]) + list(e["target"]) + [q for kf in e.get("key-fields", []) for q in kf["target"]]
+                 + ([e["test"]] if e["kind"] == "expect" else []))
         for text in texts:
             if re.search(r"\bmatch\(", text):
                 expect(e, text, "href", lambda f: f.is_StartsWith and from_str(f.lit) == "#", 'LExists("href", StartsWith("#"))', "startsWith")

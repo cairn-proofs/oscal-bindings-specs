@@ -14,8 +14,8 @@ checks the entries of these kinds:
 2. `has-cardinality`, with the function `Api.CheckCardinality`.
 3. `is-unique`, with the function `Api.CheckIsUnique`.
 4. `index` and `index-has-key`, together, with the function `Api.CheckIndexes`.
-
 5. `expect`, with the function `Api.CheckExpect`.
+
 It gives the failures of the document for those entries, as the requirements of the
 `constraint-validation` capability define them. A binding calls the five functions on the same
 document and joins the five lists of failures. An `index-has-key` entry reads the index that the
@@ -42,9 +42,9 @@ method CheckIndexes(ixs: seq<Spec.IndexEntry>, hks: seq<Spec.HasKeyEntry>, doc: 
     returns (out: seq<Spec.Failure>)
   ensures out == Spec.IndexFailures(ixs, hks, doc)
 method CheckExpect(entries: seq<Spec.ExpectEntry>, doc: Spec.Json) returns (out: seq<Spec.Failure>)
-
   ensures out == Spec.ExpectFailures(entries, doc)
 ```
+
 Each `ensures` line is a theorem that Dafny proves. For each list of entries and each document,
 `Check` returns exactly the failures of `Spec.Failures`, `CheckCardinality` returns exactly the
 failures of `Spec.CardFailures`, `CheckIsUnique` returns exactly the failures of
@@ -66,6 +66,7 @@ An `expect` entry runs its test query on an array that holds only one target nod
 that target node when the test selects no node of the array. A target node that two context nodes
 select gives one failure. The test query uses the filter forms that the parser accepts. For each
 other form, `Parser.BuildExpectEntry` returns `Err(message)`.
+
 The values are Dafny datatypes:
 
 1. `Spec.Json` is one of `JNull`, `JBool(b)`, `JNum(lexeme)`, `JStr(s)`, `JArr(items)` or
@@ -609,15 +610,15 @@ oscal-unique-metadata-property assessment-plan/metadata/props/1
 oscal-catalog-parts catalog/groups/0/parts/0
 oscal-catalog-groups-controls-parts catalog/groups/0/parts/0
 ```
-
 6. `constraints/oscal-catalog-control-require-statement-when-appropriate.json` gives the failure of
-
    an `expect` entry. The first control of the catalog has no `statement` part and no `status` prop
    that marks it as withdrawn, so the test of the entry selects no node:
 ```text
 oscal-catalog-control-require-statement-when-appropriate catalog/controls/0
 ```
+
 ## What the proof does not cover
+
 Dafny proves that `Api.Check` gives the failures of `Spec.Failures`, that `Api.CheckCardinality`
 gives the failures of `Spec.CardFailures`, that `Api.CheckIsUnique` gives the failures of
 `Spec.UniqFailures`, that `Api.CheckIndexes` gives the failures of `Spec.IndexFailures`, and that

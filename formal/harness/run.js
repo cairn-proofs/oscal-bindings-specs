@@ -151,7 +151,7 @@ function checkParsedFilters(manifest) {
   // checker does not parse it.
   const handled = new Set(["allowed-values", "has-cardinality", "is-unique", "index", "index-has-key", "expect"]);
   for (const e of manifest.entries.filter((x) => handled.has(x.kind))) {
-    const texts = [...e.context.document, ...e.target, ...(e["key-fields"] ?? []).flatMap((kf) => kf.target)];
+    const texts = [...e.context.document, ...e.target, ...(e["key-fields"] ?? []).flatMap((kf) => kf.target), ...(e.kind === "expect" ? [e.test] : [])];
     for (const text of texts) {
       if (/\bmatch\(/.test(text))
         expect(e, text, "href", (f) => f.is_StartsWith && fromStr(f.dtor_lit) === "#", 'LExists("href", StartsWith("#"))', "startsWith");

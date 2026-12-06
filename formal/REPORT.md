@@ -1237,7 +1237,7 @@ number is the count of the file now minus the count at the commit before the cha
 3. **Result:** each language gives the planted failures, stays below 60 s, and stays below the ratio
    of 2.5. A run of the Python program alone on the 10 MB document before the full run took 26.8 s.
 4. **Comparison with section 12.7:** the figures of that section were 16.8 s, 21.3 s and 2.5 s at
-   5 MB. These are lower for JavaScript and Go, and they are not a measure of the cost of the fifth
+   5 MB. These are lower in all three languages (Python 21.3 s to 13.0 s), and they are not a measure of the cost of the fifth
    call, because the two runs were on machines in different states. The cost of the fifth call is
    the single walk of one query on each of the 450 target nodes, plus the context and target
    queries of five entries. It is small against the four other calls.

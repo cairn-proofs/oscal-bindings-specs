@@ -589,6 +589,7 @@ export function expectAvailable(language: Language, root: string): boolean {
     throw error;
   }
 }
+
 /** Whether the evaluator in `root` has `Api.CheckIndexes` and its internal steps for the language. */
 export function indexesAvailable(language: Language, root: string): boolean {
   try {
