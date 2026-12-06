@@ -22,12 +22,15 @@ func newBuf() *data.Buf {
 	return buf
 }
 
-// steps runs `Api.Check`, `Api.CheckCardinality` or `Api.CheckIsUnique` step by step: the steps of
-// Impl.CheckAllowedValues and Impl.CheckHasCardinality, and uniqueSteps for is-unique. lap(name) is called after each
+// steps runs `Api.Check`, `Api.CheckCardinality`, `Api.CheckIsUnique` or `Api.CheckIndexes` step by step: the steps of
+// Impl.CheckAllowedValues and Impl.CheckHasCardinality, uniqueSteps for is-unique and indexesSteps for index. lap(name) is called after each
 // step. It gives the number of failures.
 func steps(d spec.Json, which string, lap func(string)) int {
 	if which == "unique" {
 		return uniqueSteps(d, lap)
+	}
+	if which == "indexes" {
+		return indexesSteps(d, lap)
 	}
 	if which == "check" {
 		idx := impl.Companion_Default___.BuildQIndexI(entrySeq, d)

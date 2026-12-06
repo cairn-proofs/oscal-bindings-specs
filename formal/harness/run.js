@@ -1,8 +1,14 @@
 // JS harness: loads the manifest and the document-level corpus cases, runs the compiled Dafny checker, and
-// compares the allowed-values, has-cardinality and is-unique failures with the expected ones. A failure is a pair
-// of the `id` of its entry and its location as an RFC 9535 Normalized Path (CNS-017, CNS-024). Pairs compare as
-// multisets, over the failures of the three entry points (`Api.Check`, `Api.CheckCardinality` and
-// `Api.CheckIsUnique`).
+// compares the allowed-values, has-cardinality, is-unique, index and index-has-key failures with the expected ones.
+// A failure is a pair of the `id` of its entry and its location as an RFC 9535 Normalized Path (CNS-017, CNS-024).
+// Pairs compare as multisets, over the failures of the four entry points (`Api.Check`, `Api.CheckCardinality`,
+// `Api.CheckIsUnique` and `Api.CheckIndexes`).
+//
+// The parser is not proved, and no failure of release 1.2.3 can show a wrong meaning of the two filter tests that the
+// `index-has-key` entries use (see formal/REPORT.md). So the harness also checks the parsed form of those queries:
+// each query with `match(@['href'], '#(.|\n|\r)*')` must hold the test `StartsWith("#")` on `href`, and each query
+// with `@['party-uuids'][*]` as a test must hold the test `HasItem` on `party-uuids`. The harness exits with 1 and
+// names the entry and the query when a query holds another value.
 // Usage: node harness/run.js [--out build/results-js.json]
 //        node harness/run.js --doc FILE   run the checker on one JSON document, print its failures and its time
 "use strict";
@@ -46,6 +52,7 @@ function buildKeyField(entryId, kf) {
 }
 function buildEntries(manifest) {
   const entries = [], meta = [], cardEntries = [], cardMeta = [], uniqEntries = [], uniqMeta = [];
+  const indexEntries = [], indexMeta = [], hasKeyEntries = [], hasKeyMeta = [];
   for (const e of manifest.entries) {
     const context = seqOf(e.context.document.map(S)), target = seqOf(e.target.map(S));
     if (e.kind === "allowed-values") {
@@ -64,16 +71,81 @@ function buildEntries(manifest) {
       if (!r.is_Ok) throw new Error(`entry ${e.id}: ${fromStr(r.dtor_msg)}`);
       uniqEntries.push(r.dtor_value);
       uniqMeta.push(e);
+    } else if (e.kind === "index") {
+      // The name is `index-name`, and the flag `partial` is the flag of the index (CNS-014).
+      const kfs = seqOf(e["key-fields"].map((kf) => buildKeyField(e.id, kf)));
+      const r = Parser.__default.BuildIndexEntry(optId(e.id), S(e["index-name"]), context, target, kfs, e.partial === true);
+      if (!r.is_Ok) throw new Error(`entry ${e.id}: ${fromStr(r.dtor_msg)}`);
+      indexEntries.push(r.dtor_value);
+      indexMeta.push(e);
+    } else if (e.kind === "index-has-key") {
+      // The checker does not read the `partial` flag of an `index-has-key` entry: the flag of the index decides (CNS-015).
+      const kfs = seqOf(e["key-fields"].map((kf) => buildKeyField(e.id, kf)));
+      const r = Parser.__default.BuildHasKeyEntry(optId(e.id), S(e["index-name"]), context, target, kfs);
+      if (!r.is_Ok) throw new Error(`entry ${e.id}: ${fromStr(r.dtor_msg)}`);
+      hasKeyEntries.push(r.dtor_value);
+      hasKeyMeta.push(e);
     }
   }
-  return { entries: seqOf(entries), meta, cardEntries: seqOf(cardEntries), cardMeta, uniqEntries: seqOf(uniqEntries), uniqMeta };
+  return { entries: seqOf(entries), meta, cardEntries: seqOf(cardEntries), cardMeta, uniqEntries: seqOf(uniqEntries), uniqMeta,
+    indexEntries: seqOf(indexEntries), indexMeta, hasKeyEntries: seqOf(hasKeyEntries), hasKeyMeta };
 }
 
-// The failures of the three entry points, in one Dafny-free list of `id TAB location` pairs.
+// The filters of a parsed query, one for each `[?...]` selector.
+const filtersOf = (query) => {
+  const out = [];
+  for (let i = 0; i < query.length; i++) if (query[i].dtor_sel.is_SelFilter) out.push(query[i].dtor_sel.dtor_f);
+  return out;
+};
+// The member tests of a filter, each with whether a `!` is above it. A comparison (`==`) holds no member test.
+const leavesOf = (f, negated = false) => {
+  if (f.is_LExists) return [{ leaf: f, negated }];
+  if (f.is_LNot) return leavesOf(f.dtor_e, !negated);
+  if (f.is_LOr || f.is_LAnd) return [...leavesOf(f.dtor_l, negated), ...leavesOf(f.dtor_r, negated)];
+  return [];
+};
+// A member test in a short text, for the message of a failed check.
+const describeLeaf = ({ leaf, negated }) => {
+  const form = leaf.dtor_form;
+  const t = form.is_Present ? "Present" : form.is_HasItem ? "HasItem" : `StartsWith(${JSON.stringify(fromStr(form.dtor_lit))})`;
+  return `${negated ? "!" : ""}LExists(${JSON.stringify(fromStr(leaf.dtor_name))}, ${t})`;
+};
+// The check of the parsed filter tests. Returns the messages of the failed checks, and the number of queries checked.
+function checkParsedFilters(manifest) {
+  const failures = [];
+  const count = { startsWith: 0, hasItem: 0 };
+  const expect = (e, text, name, isForm, label, counter) => {
+    const r = Parser.__default.ParseQuery(S(text));
+    if (!r.is_Ok) { failures.push(`entry ${e.id}: query ${text} does not parse: ${fromStr(r.dtor_msg)}`); return; }
+    // The query must hold exactly one test that is not a plain `@['name']`: the expected test, with no `!` above it.
+    const tests = filtersOf(r.dtor_value).flatMap((f) => leavesOf(f)).filter((x) => !x.leaf.dtor_form.is_Present);
+    count[counter]++;
+    const ok = tests.length === 1 && !tests[0].negated && fromStr(tests[0].leaf.dtor_name) === name && isForm(tests[0].leaf.dtor_form);
+    if (!ok) failures.push(`entry ${e.id}: query ${text} holds ${tests.map(describeLeaf).join(" and ") || "no such test"}, expected ${label}`);
+  };
+  // Only the entries of the five kinds that the checker runs. The other kinds use `match()` in other forms, and the
+  // checker does not parse them.
+  const handled = new Set(["allowed-values", "has-cardinality", "is-unique", "index", "index-has-key"]);
+  for (const e of manifest.entries.filter((x) => handled.has(x.kind))) {
+    const texts = [...e.context.document, ...e.target, ...(e["key-fields"] ?? []).flatMap((kf) => kf.target)];
+    for (const text of texts) {
+      if (/\bmatch\(/.test(text))
+        expect(e, text, "href", (f) => f.is_StartsWith && fromStr(f.dtor_lit) === "#", 'LExists("href", StartsWith("#"))', "startsWith");
+      if (/@\['party-uuids'\]\[\*\]\]/.test(text))
+        expect(e, text, "party-uuids", (f) => f.is_HasItem, 'LExists("party-uuids", HasItem)', "hasItem");
+    }
+  }
+  if (count.startsWith === 0) failures.push("no query of the five kinds has a match() test");
+  if (count.hasItem === 0) failures.push("no query of the five kinds has a party-uuids test");
+  return { failures, count };
+}
+
+// The failures of the four entry points, in one Dafny-free list of `id TAB location` pairs.
 const checkAll = (doc) => [
   ...failurePairs(Api.__default.Check(entries, doc)),
   ...failurePairs(Api.__default.CheckCardinality(cardEntries, doc)),
   ...failurePairs(Api.__default.CheckIsUnique(uniqEntries, doc)),
+  ...failurePairs(Api.__default.CheckIndexes(indexEntries, hasKeyEntries, doc)),
 ];
 
 // The RFC 9535 Normalized Path of a Dafny Path (section 2.7): `$`, then ['name'] or [index] for each step. In a
@@ -105,8 +177,9 @@ const failurePairs = (fs_) => {
 // ---- main -------------------------------------------------------------------------------------------------
 const t0 = process.hrtime.bigint();
 const manifest = JSON.parse(fs.readFileSync(MANIFEST, "utf8"));
-const { entries, meta, cardEntries, cardMeta, uniqEntries, uniqMeta } = buildEntries(manifest);
-const kindIds = new Set([...meta, ...cardMeta, ...uniqMeta].map((e) => e.id).filter((x) => x !== null));
+const { entries, meta, cardEntries, cardMeta, uniqEntries, uniqMeta, indexEntries, indexMeta, hasKeyEntries, hasKeyMeta } = buildEntries(manifest);
+const kindIds = new Set([...meta, ...cardMeta, ...uniqMeta, ...indexMeta, ...hasKeyMeta].map((e) => e.id).filter((x) => x !== null));
+const parsedFilters = checkParsedFilters(manifest);
 const t1 = process.hrtime.bigint();
 
 // One document from a path: print the failures (`id TAB location`) and the time of the check, and stop (task 1.3).
@@ -163,14 +236,22 @@ for (const r of results) {
 }
 // Reportable entries that no run exercises (CNS-020 coverage): reportable ids of the manifest seen in expected lists.
 const seenExpected = new Set(results.flatMap((r) => r.exp.map((p) => p.split("\t")[0])));
-const reportable = [...meta, ...cardMeta, ...uniqMeta].filter((e) => e.reportable).map((e) => e.id);
+const reportable = [...meta, ...cardMeta, ...uniqMeta, ...indexMeta, ...hasKeyMeta].filter((e) => e.reportable).map((e) => e.id);
 const uncovered = [...new Set(reportable)].filter((i) => !seenExpected.has(i));
+// Entries share an `id` (for example, one `index` entry and two `index-has-key` entries), so each count is over the
+// positions of the manifest, not over the ids. An entry that is not reportable has no expected failure.
 const cardExercised = cardMeta.filter((e) => seenExpected.has(e.id)).length;
 const uniqExercised = uniqMeta.filter((e) => seenExpected.has(e.id)).length;
+const indexExercised = indexMeta.filter((e) => seenExpected.has(e.id)).length;
+const hasKeyExercised = hasKeyMeta.filter((e) => seenExpected.has(e.id)).length;
 
-console.log(JSON.stringify({ language: "js", entries: meta.length, cardinalityEntries: cardMeta.length, cardinalityExercised: cardExercised, uniqueEntries: uniqMeta.length, uniqueExercised: uniqExercised, summary, uncoveredReportable: uncovered.length,
-  setupMs: Number(t1 - t0) / 1e6, runMs: Number(t2 - t1) / 1e6 }, null, 1));
+console.log(JSON.stringify({ language: "js", entries: meta.length, cardinalityEntries: cardMeta.length, cardinalityExercised: cardExercised, uniqueEntries: uniqMeta.length, uniqueExercised: uniqExercised,
+  indexEntries: indexMeta.length, indexExercised, indexReportable: indexMeta.filter((e) => e.reportable).length,
+  hasKeyEntries: hasKeyMeta.length, hasKeyExercised, hasKeyReportable: hasKeyMeta.filter((e) => e.reportable).length,
+  parsedFilters: { startsWith: parsedFilters.count.startsWith, hasItem: parsedFilters.count.hasItem, failures: parsedFilters.failures.length },
+  summary, uncoveredReportable: uncovered.length, setupMs: Number(t1 - t0) / 1e6, runMs: Number(t2 - t1) / 1e6 }, null, 1));
 for (const r of results) if (!r.ok) console.log("DISAGREE", r.id, "expected", JSON.stringify(r.exp), "got", JSON.stringify(r.got));
+for (const m of parsedFilters.failures) console.log("PARSED-FILTER", m);
 const outIdx = process.argv.indexOf("--out");
 if (outIdx > 0) fs.writeFileSync(process.argv[outIdx + 1], JSON.stringify({ summary, results }, null, 1));
-process.exit(results.every((r) => r.ok) ? 0 : 1);
+process.exit(results.every((r) => r.ok) && parsedFilters.failures.length === 0 ? 0 : 1);

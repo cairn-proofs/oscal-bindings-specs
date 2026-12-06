@@ -76,7 +76,7 @@ var _ _dafny.TraitOffspring = &Buf{}
 func (_this *Buf) Ctor__(d interface{}) {
 	{
 		(_this)._dflt = d
-		var _len0_0 _dafny.Int = _dafny.IntOfInt64(8)
+		var _len0_0 _dafny.Int = _dafny.IntOfInt64(2)
 		_ = _len0_0
 		var _nw0 _dafny.Array
 		_ = _nw0

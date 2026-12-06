@@ -109,6 +109,61 @@ module Parser {
           if f < |s| && s[f] == ']' then POk(name, f + 1) else PErr("expected ]")
   }
 
+  // The characters that I-Regexp (RFC 9485) reads as themselves: each character except `( ) * + . ? [ \ ] { | }`.
+  predicate NormalChar(c: char) {
+    !(c == '(' || c == ')' || c == '*' || c == '+' || c == '.' || c == '?' || c == '[' || c == '\\' ||
+      c == ']' || c == '{' || c == '|' || c == '}')
+  }
+
+  predicate AllNormal(s: string) {
+    forall i :: 0 <= i < |s| ==> NormalChar(s[i])
+  }
+
+  // The end of the only pattern that `match()` accepts: any string, because `.` matches each character except
+  // line feed and carriage return, and `\n` and `\r` add those two back. As text it is `(.|\n|\r)*`, with a
+  // backslash before the `n` and before the `r`.
+  const PatternTail: string := "(.|\\n|\\r)*"
+
+  // The literal of a pattern `lit(.|\n|\r)*`, where `lit` holds one character or more, and each character of it is a
+  // normal character. Each other pattern gives None. A string that matches the pattern is a string that starts with
+  // `lit`, because `.` of I-Regexp matches each character except line feed and carriage return.
+  function PatternLiteral(pat: string): Option<string> {
+    if |pat| > |PatternTail| && pat[|pat| - |PatternTail|..] == PatternTail && AllNormal(pat[..|pat| - |PatternTail|])
+    then Some(pat[..|pat| - |PatternTail|])
+    else None
+  }
+
+  // `match(@['name'], 'lit(.|\n|\r)*')`, read as the test "the member `name` is a string that starts with `lit`".
+  // Each other use of `match()` is an error. The meaning that this function gives the text is not proved (see
+  // REPORT.md, "Trusted base").
+  function ParseMatch(s: string, i: nat): (r: PR<LogExpr>)
+    requires i <= |s|
+    ensures r.POk? ==> i < r.next <= |s|
+  {
+    if !At(s, i, "match") then PErr("expected match")
+    else
+      var j := Ws(s, i + 5);
+      if !(j < |s| && s[j] == '(') then PErr("expected ( after match")
+      else
+        var k := Ws(s, j + 1);
+        match ParseRel(s, k)
+        case PErr(m) => PErr(m)
+        case POk(name, e) =>
+          var c := Ws(s, e);
+          if !(c < |s| && s[c] == ',') then PErr("expected , in match")
+          else
+            var l := Ws(s, c + 1);
+            match ParseStr(s, l)
+            case PErr(m) => PErr(m)
+            case POk(pat, f) =>
+              var g := Ws(s, f);
+              if !(g < |s| && s[g] == ')') then PErr("expected ) after the pattern of match")
+              else
+                match PatternLiteral(pat)
+                case None => PErr("only a literal followed by (.|\\n|\\r)* is supported in match")
+                case Some(lit) => POk(LExists(name, StartsWith(lit)), g + 1)
+  }
+
   // One side of `==`: either @['name'] or a quoted literal.
   function ParseOperand(s: string, i: nat): (r: PR<Operand>)
     requires i <= |s|
@@ -138,23 +193,25 @@ module Parser {
         case PErr(m) => PErr(m)
       else if j < |s| && s[j] == '@' then
         match ParseRel(s, j)
-        case POk(n, k) => POk(LNot(LExists(n)), k)
+        case POk(n, k) => POk(LNot(LExists(n, Present)), k)
         case PErr(m) => PErr(m)
       else PErr("! applies to a parenthesis or an existence test")
     else if i < |s| && s[i] == '(' then ParseParen(s, i)
+    else if At(s, i, "match") then ParseMatch(s, i)
     else
       match ParseOperand(s, i)
       case PErr(m) => PErr(m)
       case POk(a, j) =>
         var k := Ws(s, j);
-        if At(s, k, "==") then
+        if a.ORel? && At(s, j, "[*]") then POk(LExists(a.name, HasItem), j + 3)
+        else if At(s, k, "==") then
           var l := Ws(s, k + 2);
           match ParseOperand(s, l)
           case PErr(m) => PErr(m)
           case POk(b, e) => POk(LEq(a, b), e)
         else
           match a
-          case ORel(n) => POk(LExists(n), j)
+          case ORel(n) => POk(LExists(n, Present), j)
           case OLit(_) => PErr("a literal is not a test")
   }
 
@@ -336,6 +393,30 @@ module Parser {
     match ParseAll(target)
     case Err(m) => Err(m)
     case Ok(tg) => Ok(KeyField(tg, prefix))
+  }
+  // Builds a Spec.IndexEntry from the fields of one index entry of the manifest: the id, the index name, the two
+  // lists of query strings, its key fields, which BuildKeyField built, and whether the index is partial.
+  function BuildIndexEntry(id: Option<string>, name: string, docContext: seq<string>, target: seq<string>,
+                           keyFields: seq<KeyField>, partial: bool): Result<IndexEntry>
+  {
+    match ParseAll(docContext)
+    case Err(m) => Err(m)
+    case Ok(dc) =>
+      match ParseAll(target)
+      case Err(m) => Err(m)
+      case Ok(tg) => Ok(IndexEntry(id, name, dc, tg, keyFields, partial))
+  }
+  // Builds a Spec.HasKeyEntry from the fields of one index-has-key entry of the manifest. The entry has no
+  // partial flag: the flag of the index decides (CNS-015).
+  function BuildHasKeyEntry(id: Option<string>, name: string, docContext: seq<string>, target: seq<string>,
+                            keyFields: seq<KeyField>): Result<HasKeyEntry>
+  {
+    match ParseAll(docContext)
+    case Err(m) => Err(m)
+    case Ok(dc) =>
+      match ParseAll(target)
+      case Err(m) => Err(m)
+      case Ok(tg) => Ok(HasKeyEntry(id, name, dc, tg, keyFields))
   }
   // Builds a Spec.UniqEntry from the fields of one is-unique entry of the manifest: the id, the two lists of query
   // strings, and its key fields, which BuildKeyField built.

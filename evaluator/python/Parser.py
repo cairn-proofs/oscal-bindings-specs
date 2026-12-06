@@ -99,6 +99,68 @@ class default__:
                         return PR_PErr(_dafny.SeqWithoutIsStrInference(map(_dafny.CodePoint, "expected ]")))
 
     @staticmethod
+    def NormalChar(c):
+        return not(((((((((((((c) == (_dafny.CodePoint('('))) or ((c) == (_dafny.CodePoint(')')))) or ((c) == (_dafny.CodePoint('*')))) or ((c) == (_dafny.CodePoint('+')))) or ((c) == (_dafny.CodePoint('.')))) or ((c) == (_dafny.CodePoint('?')))) or ((c) == (_dafny.CodePoint('[')))) or ((c) == (_dafny.CodePoint('\\')))) or ((c) == (_dafny.CodePoint(']')))) or ((c) == (_dafny.CodePoint('{')))) or ((c) == (_dafny.CodePoint('|')))) or ((c) == (_dafny.CodePoint('}'))))
+
+    @staticmethod
+    def AllNormal(s):
+        def lambda0_(forall_var_0_):
+            d_0_i_: int = forall_var_0_
+            return not (((0) <= (d_0_i_)) and ((d_0_i_) < (len(s)))) or (default__.NormalChar((s)[d_0_i_]))
+
+        return _dafny.quantifier(_dafny.IntegerRange(0, len(s)), True, lambda0_)
+
+    @staticmethod
+    def PatternLiteral(pat):
+        if (((len(pat)) > (len(default__.PatternTail))) and ((_dafny.SeqWithoutIsStrInference((pat)[(len(pat)) - (len(default__.PatternTail))::])) == (default__.PatternTail))) and (default__.AllNormal(_dafny.SeqWithoutIsStrInference((pat)[:(len(pat)) - (len(default__.PatternTail)):]))):
+            return Spec.Option_Some(_dafny.SeqWithoutIsStrInference((pat)[:(len(pat)) - (len(default__.PatternTail)):]))
+        elif True:
+            return Spec.Option_None()
+
+    @staticmethod
+    def ParseMatch(s, i):
+        if not(default__.At(s, i, _dafny.SeqWithoutIsStrInference(map(_dafny.CodePoint, "match")))):
+            return PR_PErr(_dafny.SeqWithoutIsStrInference(map(_dafny.CodePoint, "expected match")))
+        elif True:
+            d_0_j_ = default__.Ws(s, (i) + (5))
+            if not(((d_0_j_) < (len(s))) and (((s)[d_0_j_]) == (_dafny.CodePoint('(')))):
+                return PR_PErr(_dafny.SeqWithoutIsStrInference(map(_dafny.CodePoint, "expected ( after match")))
+            elif True:
+                d_1_k_ = default__.Ws(s, (d_0_j_) + (1))
+                source0_ = default__.ParseRel(s, d_1_k_)
+                if True:
+                    if source0_.is_PErr:
+                        d_2_m_ = source0_.msg
+                        return PR_PErr(d_2_m_)
+                if True:
+                    d_3_name_ = source0_.v
+                    d_4_e_ = source0_.next_
+                    d_5_c_ = default__.Ws(s, d_4_e_)
+                    if not(((d_5_c_) < (len(s))) and (((s)[d_5_c_]) == (_dafny.CodePoint(',')))):
+                        return PR_PErr(_dafny.SeqWithoutIsStrInference(map(_dafny.CodePoint, "expected , in match")))
+                    elif True:
+                        d_6_l_ = default__.Ws(s, (d_5_c_) + (1))
+                        source1_ = default__.ParseStr(s, d_6_l_)
+                        if True:
+                            if source1_.is_PErr:
+                                d_7_m_ = source1_.msg
+                                return PR_PErr(d_7_m_)
+                        if True:
+                            d_8_pat_ = source1_.v
+                            d_9_f_ = source1_.next_
+                            d_10_g_ = default__.Ws(s, d_9_f_)
+                            if not(((d_10_g_) < (len(s))) and (((s)[d_10_g_]) == (_dafny.CodePoint(')')))):
+                                return PR_PErr(_dafny.SeqWithoutIsStrInference(map(_dafny.CodePoint, "expected ) after the pattern of match")))
+                            elif True:
+                                source2_ = default__.PatternLiteral(d_8_pat_)
+                                if True:
+                                    if source2_.is_None:
+                                        return PR_PErr(_dafny.SeqWithoutIsStrInference(map(_dafny.CodePoint, "only a literal followed by (.|\\n|\\r)* is supported in match")))
+                                if True:
+                                    d_11_lit_ = source2_.v
+                                    return PR_POk(Spec.LogExpr_LExists(d_3_name_, Spec.Form_StartsWith(d_11_lit_)), (d_10_g_) + (1))
+
+    @staticmethod
     def ParseOperand(s, i):
         if ((i) < (len(s))) and (((s)[i]) == (_dafny.CodePoint('@'))):
             source0_ = default__.ParseRel(s, i)
@@ -141,7 +203,7 @@ class default__:
                     if source1_.is_POk:
                         d_4_n_ = source1_.v
                         d_5_k_ = source1_.next_
-                        return PR_POk(Spec.LogExpr_LNot(Spec.LogExpr_LExists(d_4_n_)), d_5_k_)
+                        return PR_POk(Spec.LogExpr_LNot(Spec.LogExpr_LExists(d_4_n_, Spec.Form_Present())), d_5_k_)
                 if True:
                     d_6_m_ = source1_.msg
                     return PR_PErr(d_6_m_)
@@ -149,6 +211,8 @@ class default__:
                 return PR_PErr(_dafny.SeqWithoutIsStrInference(map(_dafny.CodePoint, "! applies to a parenthesis or an existence test")))
         elif ((i) < (len(s))) and (((s)[i]) == (_dafny.CodePoint('('))):
             return default__.ParseParen(s, i)
+        elif default__.At(s, i, _dafny.SeqWithoutIsStrInference(map(_dafny.CodePoint, "match"))):
+            return default__.ParseMatch(s, i)
         elif True:
             source2_ = default__.ParseOperand(s, i)
             if True:
@@ -159,7 +223,9 @@ class default__:
                 d_8_a_ = source2_.v
                 d_9_j_ = source2_.next_
                 d_10_k_ = default__.Ws(s, d_9_j_)
-                if default__.At(s, d_10_k_, _dafny.SeqWithoutIsStrInference(map(_dafny.CodePoint, "=="))):
+                if ((d_8_a_).is_ORel) and (default__.At(s, d_9_j_, _dafny.SeqWithoutIsStrInference(map(_dafny.CodePoint, "[*]")))):
+                    return PR_POk(Spec.LogExpr_LExists((d_8_a_).name, Spec.Form_HasItem()), (d_9_j_) + (3))
+                elif default__.At(s, d_10_k_, _dafny.SeqWithoutIsStrInference(map(_dafny.CodePoint, "=="))):
                     d_11_l_ = default__.Ws(s, (d_10_k_) + (2))
                     source3_ = default__.ParseOperand(s, d_11_l_)
                     if True:
@@ -175,7 +241,7 @@ class default__:
                     if True:
                         if source4_.is_ORel:
                             d_15_n_ = source4_.name
-                            return PR_POk(Spec.LogExpr_LExists(d_15_n_), d_9_j_)
+                            return PR_POk(Spec.LogExpr_LExists(d_15_n_, Spec.Form_Present()), d_9_j_)
                     if True:
                         return PR_PErr(_dafny.SeqWithoutIsStrInference(map(_dafny.CodePoint, "a literal is not a test")))
 
@@ -429,6 +495,42 @@ class default__:
             return Result_Ok(Spec.KeyField_KeyField(d_1_tg_, prefix))
 
     @staticmethod
+    def BuildIndexEntry(id_, name, docContext, target, keyFields, partial):
+        source0_ = default__.ParseAll(docContext)
+        if True:
+            if source0_.is_Err:
+                d_0_m_ = source0_.msg
+                return Result_Err(d_0_m_)
+        if True:
+            d_1_dc_ = source0_.value
+            source1_ = default__.ParseAll(target)
+            if True:
+                if source1_.is_Err:
+                    d_2_m_ = source1_.msg
+                    return Result_Err(d_2_m_)
+            if True:
+                d_3_tg_ = source1_.value
+                return Result_Ok(Spec.IndexEntry_IndexEntry(id_, name, d_1_dc_, d_3_tg_, keyFields, partial))
+
+    @staticmethod
+    def BuildHasKeyEntry(id_, name, docContext, target, keyFields):
+        source0_ = default__.ParseAll(docContext)
+        if True:
+            if source0_.is_Err:
+                d_0_m_ = source0_.msg
+                return Result_Err(d_0_m_)
+        if True:
+            d_1_dc_ = source0_.value
+            source1_ = default__.ParseAll(target)
+            if True:
+                if source1_.is_Err:
+                    d_2_m_ = source1_.msg
+                    return Result_Err(d_2_m_)
+            if True:
+                d_3_tg_ = source1_.value
+                return Result_Ok(Spec.HasKeyEntry_HasKeyEntry(id_, name, d_1_dc_, d_3_tg_, keyFields))
+
+    @staticmethod
     def BuildUniqEntry(id_, docContext, target, keyFields):
         source0_ = default__.ParseAll(docContext)
         if True:
@@ -446,6 +548,9 @@ class default__:
                 d_3_tg_ = source1_.value
                 return Result_Ok(Spec.UniqEntry_UniqEntry(id_, d_1_dc_, d_3_tg_, keyFields))
 
+    @_dafny.classproperty
+    def PatternTail(instance):
+        return _dafny.SeqWithoutIsStrInference(map(_dafny.CodePoint, "(.|\\n|\\r)*"))
 
 class Result:
     @classmethod

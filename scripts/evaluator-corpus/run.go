@@ -7,8 +7,8 @@
 //	WORK      a JSON list of { id, input }, where input is the path of a JSON document
 //
 // For each work item it prints one JSON line, { id, failures: [{ id, location }], ms }. The failures are those of
-// `Api.Check`, `Api.CheckCardinality` and `Api.CheckIsUnique`, in one list. ms is the time of the three calls
-// together, in milliseconds.
+// `Api.Check`, `Api.CheckCardinality`, `Api.CheckIsUnique` and `Api.CheckIndexes`, in one list. ms is the time of the
+// four calls together, in milliseconds.
 // The location is an RFC 9535 Normalized Path. A failure of an entry without an identifier has the identifier "<null-id>".
 package main
 
@@ -153,6 +153,8 @@ type entryJSON struct {
 	AllowOther bool                        `json:"allow-other"`
 	MinOccurs  *int64                      `json:"min-occurs"`
 	MaxOccurs  *int64                      `json:"max-occurs"`
+	IndexName  string                      `json:"index-name"`
+	Partial    bool                        `json:"partial"`
 	KeyFields  []struct {
 		Target []string `json:"target"`
 		Prefix *string  `json:"prefix"`
@@ -180,9 +182,9 @@ func main() {
 	var work []struct{ ID, Input string }
 	read(os.Args[2], &work)
 
-	var entries, cardEntries, uniqEntries []interface{}
+	var entries, cardEntries, uniqEntries, indexEntries, hasKeyEntries []interface{}
 	for _, e := range manifest.Entries {
-		if e.Kind != "allowed-values" && e.Kind != "has-cardinality" && e.Kind != "is-unique" {
+		if e.Kind != "allowed-values" && e.Kind != "has-cardinality" && e.Kind != "is-unique" && e.Kind != "index" && e.Kind != "index-has-key" {
 			continue
 		}
 		id := spec.Companion_Option_.Create_None_()
@@ -205,7 +207,15 @@ func main() {
 				}
 				keyFields = append(keyFields, kOk.Value)
 			}
-			r = parser.Companion_Default___.BuildUniqEntry(id, strs(e.Context.Document), strs(e.Target), _dafny.SeqOf(keyFields...))
+			// The name of an `index` or `index-has-key` entry is its `index-name`. The checker reads the flag `partial`
+			// from the `index` entries only, because the flag of the index decides (CNS-015).
+			if e.Kind == "is-unique" {
+				r = parser.Companion_Default___.BuildUniqEntry(id, strs(e.Context.Document), strs(e.Target), _dafny.SeqOf(keyFields...))
+			} else if e.Kind == "index" {
+				r = parser.Companion_Default___.BuildIndexEntry(id, str(e.IndexName), strs(e.Context.Document), strs(e.Target), _dafny.SeqOf(keyFields...), e.Partial)
+			} else {
+				r = parser.Companion_Default___.BuildHasKeyEntry(id, str(e.IndexName), strs(e.Context.Document), strs(e.Target), _dafny.SeqOf(keyFields...))
+			}
 		}
 		ok, isOk := r.Get_().(parser.Result_Ok)
 		if !isOk {
@@ -217,6 +227,10 @@ func main() {
 			entries = append(entries, ok.Value)
 		case "has-cardinality":
 			cardEntries = append(cardEntries, ok.Value)
+		case "index":
+			indexEntries = append(indexEntries, ok.Value)
+		case "index-has-key":
+			hasKeyEntries = append(hasKeyEntries, ok.Value)
 		default:
 			uniqEntries = append(uniqEntries, ok.Value)
 		}
@@ -224,6 +238,8 @@ func main() {
 	entrySeq := _dafny.SeqOf(entries...)
 	cardSeq := _dafny.SeqOf(cardEntries...)
 	uniqSeq := _dafny.SeqOf(uniqEntries...)
+	indexSeq := _dafny.SeqOf(indexEntries...)
+	hasKeySeq := _dafny.SeqOf(hasKeyEntries...)
 
 	out := json.NewEncoder(os.Stdout)
 	for _, w := range work {
@@ -246,7 +262,7 @@ func main() {
 		}
 		res := result{ID: w.ID, Failures: []failure{}}
 		start := time.Now()
-		fails := []_dafny.Sequence{api.Companion_Default___.Check(entrySeq, doc), api.Companion_Default___.CheckCardinality(cardSeq, doc), api.Companion_Default___.CheckIsUnique(uniqSeq, doc)}
+		fails := []_dafny.Sequence{api.Companion_Default___.Check(entrySeq, doc), api.Companion_Default___.CheckCardinality(cardSeq, doc), api.Companion_Default___.CheckIsUnique(uniqSeq, doc), api.Companion_Default___.CheckIndexes(indexSeq, hasKeySeq, doc)}
 		res.Ms = float64(time.Since(start)) / float64(time.Millisecond)
 		for _, list := range fails {
 			for it := _dafny.Iterate(list); ; {

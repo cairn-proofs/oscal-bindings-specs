@@ -42,6 +42,14 @@ class default__:
         return out
 
     @staticmethod
+    def CheckIndexes(ixs, hks, doc):
+        out: _dafny.Seq = _dafny.Seq({})
+        out0_: _dafny.Seq
+        out0_ = Impl.default__.CheckIndexes(ixs, hks, doc)
+        out = out0_
+        return out
+
+    @staticmethod
     def Main(noArgsParameter__):
         pass
         pass
