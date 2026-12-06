@@ -164,14 +164,35 @@ module Impl {
     case _ => false
   }
 
-  function MemberTestI(v: Option<Json>, form: Form): bool
-    ensures MemberTestI(v, form) == MemberTest(v, form)
+  // A member test. It is a method, and not a function, because the `HasChild` case calls `EvalLogI` for the
+  // children of the member. It stops at the first child that passes.
+  method {:isolate_assertions} MemberTestI(v: Option<Json>, form: Form) returns (r: bool)
+    ensures r == MemberTest(v, form)
+    decreases form
   {
     reveal MemberTest();
-    match form
-    case Present => v.Some?
-    case StartsWith(lit) => v.Some? && v.v.JStr? && lit <= v.v.s
-    case HasItem => v.Some? && ((v.v.JArr? && |v.v.items| > 0) || (v.v.JObj? && |v.v.members| > 0))
+    if form.Present? {
+      r := v.Some?;
+    } else if form.StartsWith? {
+      r := v.Some? && v.v.JStr? && form.lit <= v.v.s;
+    } else if form.HasItem? {
+      r := v.Some? && ((v.v.JArr? && |v.v.items| > 0) || (v.v.JObj? && |v.v.members| > 0));
+    } else {
+      r := false;
+      if v.Some? {
+        var cs := ChildrenI(Node([], v.v));
+        var i := 0;
+        while i < |cs| && !r
+          invariant 0 <= i <= |cs|
+          invariant r ==> exists n :: n in cs && EvalLog(form.f, n)
+          invariant !r ==> forall j :: 0 <= j < i ==> !EvalLog(form.f, cs[j])
+        {
+          r := EvalLogI(form.f, cs[i]);
+          if r { assert cs[i] in cs; }
+          i := i + 1;
+        }
+      }
+    }
   }
 
   method EvalLogI(e: LogExpr, cur: Node) returns (r: bool)
@@ -2940,4 +2961,55 @@ module Impl {
     out := b.ToSeq();
   }
   // END INDEX
+
+  // ---------------------------------------------------------------------------------------------------------
+  // CNS-016: expect entries (Spec section 12)
+  //
+  // The context nodes and the target nodes of an expect entry are those of `ExpectAsEntry(e)`, so this part
+  // reuses ContextNodesI and TargetsFromI. For each target node, the program runs the test query on the array
+  // that holds only that node (`RunQueryI`), and gives one failure when the result is empty.
+  // ---------------------------------------------------------------------------------------------------------
+
+  // The failures of one entry: the target nodes whose test selects no node, in the order of the target nodes.
+  method {:isolate_assertions} ExpectEntryFailuresI(e: ExpectEntry, doc: Json, idx: QIndex) returns (out: seq<Failure>)
+    requires idx.Valid() && idx.doc == doc
+    ensures out == ExpectEntryFailures(e, doc)
+  {
+    var cs := ContextNodesI(ExpectAsEntry(e), doc, idx);
+    var ts := TargetsFromI(ExpectAsEntry(e), doc, cs);
+    var b := new D.Buf<Failure>(Failure(None, []));
+    var i := 0;
+    while i < |ts|
+      invariant 0 <= i <= |ts| && b.Valid() && fresh(b.Repr) && b.Seq() == ExpectTargetFailures(e, ts[..i])
+    {
+      var r := RunQueryI(e.test, [Node([], JArr([ts[i].val]))]);
+      assert ts[..i + 1][..i] == ts[..i];
+      assert ts[..i + 1][i] == ts[i];
+      if |r| == 0 { b.Push(Failure(e.id, ts[i].path)); }
+      i := i + 1;
+    }
+    assert ts[..i] == ts;
+    out := b.ToSeq();
+  }
+
+  // THE MAIN METHOD for expect. Its promise is the theorem of this kind: the result equals the spec's
+  // ExpectFailures. Api.CheckExpect calls it.
+  method {:isolate_assertions} CheckExpectI(es: seq<ExpectEntry>, doc: Json) returns (out: seq<Failure>)
+    ensures out == ExpectFailures(es, doc)
+  {
+    var mapped := seq(|es|, i requires 0 <= i < |es| => ExpectAsEntry(es[i]));
+    var idx := BuildQIndexI(mapped, doc);
+    var ob := new D.Buf<Failure>(Failure(None, []));
+    var i := 0;
+    while i < |es|
+      invariant 0 <= i <= |es|
+      invariant idx.Valid() && idx.doc == doc && ob.Valid() && fresh(ob.Repr) && idx.Repr !! ob.Repr
+      invariant ob.Seq() == ExpectFailuresUpTo(es, doc, i)
+    {
+      var f := ExpectEntryFailuresI(es[i], doc, idx);
+      ob.AppendSeq(f);
+      i := i + 1;
+    }
+    out := ob.ToSeq();
+  }
 }

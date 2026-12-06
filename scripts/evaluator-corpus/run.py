@@ -4,8 +4,8 @@ Usage: python3 -I run.py LIB MANIFEST WORK
   MANIFEST  manifest/<release>/constraints.json
   WORK      a JSON list of { id, input }, where input is the path of a JSON document
 For each work item it prints one JSON line, { id, failures: [{ id, location }], ms }. The failures are those of
-`Api.Check`, `Api.CheckCardinality`, `Api.CheckIsUnique` and `Api.CheckIndexes`, in one list. ms is the time of the
-four calls together, in milliseconds.
+`Api.Check`, `Api.CheckCardinality`, `Api.CheckIsUnique`, `Api.CheckIndexes` and `Api.CheckExpect`, in one list. ms is
+the time of the five calls together, in milliseconds.
 The location is an RFC 9535 Normalized Path. A failure of an entry without an identifier has the identifier "<null-id>"."""
 import importlib, json, os, sys, time
 
@@ -86,8 +86,9 @@ card_entries = []
 uniq_entries = []
 index_entries = []
 has_key_entries = []
+expect_entries = []
 for e in load(manifest_file)["entries"]:
-    if e["kind"] not in ("allowed-values", "has-cardinality", "is-unique", "index", "index-has-key"):
+    if e["kind"] not in ("allowed-values", "has-cardinality", "is-unique", "index", "index-has-key", "expect"):
         continue
     opt = Spec.Option_None() if e["id"] is None else Spec.Option_Some(S(e["id"]))
     context = seq_of(S(q) for q in e["context"]["document"])
@@ -103,23 +104,27 @@ for e in load(manifest_file)["entries"]:
         # the `index` entries only, because the flag of the index decides (CNS-015).
         r = Parser.default__.BuildIndexEntry(opt, S(e["index-name"]), context, target,
                                              seq_of(key_field(e, kf) for kf in e["key-fields"]), e.get("partial") is True)
+    elif e["kind"] == "expect":
+        r = Parser.default__.BuildExpectEntry(opt, context, target, S(e["test"]))
     else:
         r = Parser.default__.BuildHasKeyEntry(opt, S(e["index-name"]), context, target, seq_of(key_field(e, kf) for kf in e["key-fields"]))
     if not r.is_Ok:
         raise RuntimeError(f"entry {e['id']}: {from_str(r.msg)}")
     {"allowed-values": entries, "has-cardinality": card_entries, "is-unique": uniq_entries, "index": index_entries,
-     "index-has-key": has_key_entries}[e["kind"]].append(r.value)
+     "index-has-key": has_key_entries, "expect": expect_entries}[e["kind"]].append(r.value)
 entry_seq = seq_of(entries)
 card_seq = seq_of(card_entries)
 uniq_seq = seq_of(uniq_entries)
 index_seq = seq_of(index_entries)
 has_key_seq = seq_of(has_key_entries)
+expect_seq = seq_of(expect_entries)
 
 for w in load(work_file):
     doc = to_json(load(w["input"]))
     start = time.perf_counter()
     fails = (list(Api.default__.Check(entry_seq, doc)) + list(Api.default__.CheckCardinality(card_seq, doc))
-             + list(Api.default__.CheckIsUnique(uniq_seq, doc)) + list(Api.default__.CheckIndexes(index_seq, has_key_seq, doc)))
+             + list(Api.default__.CheckIsUnique(uniq_seq, doc)) + list(Api.default__.CheckIndexes(index_seq, has_key_seq, doc))
+             + list(Api.default__.CheckExpect(expect_seq, doc)))
     ms = (time.perf_counter() - start) * 1000
     failures = [{"id": from_str(f.id_.v) if f.id_.is_Some else "<null-id>", "location": normalized_path(f.location)} for f in fails]
     print(json.dumps({"id": w["id"], "failures": failures, "ms": ms}))

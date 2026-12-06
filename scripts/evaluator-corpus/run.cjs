@@ -4,8 +4,8 @@
 //   MANIFEST  manifest/<release>/constraints.json
 //   WORK      a JSON list of { id, input }, where input is the path of a JSON document
 // For each work item it prints one JSON line, { id, failures: [{ id, location }], ms }. The failures are those of
-// `Api.Check`, `Api.CheckCardinality`, `Api.CheckIsUnique` and `Api.CheckIndexes`, in one list. ms is the time of the
-// four calls together, in milliseconds.
+// `Api.Check`, `Api.CheckCardinality`, `Api.CheckIsUnique`, `Api.CheckIndexes` and `Api.CheckExpect`, in one list. ms is
+// the time of the five calls together, in milliseconds.
 // The location is an RFC 9535 Normalized Path. A failure of an entry without an identifier has the identifier "<null-id>".
 "use strict";
 const fs = require("fs");
@@ -56,7 +56,8 @@ const cardEntries = [];
 const uniqEntries = [];
 const indexEntries = [];
 const hasKeyEntries = [];
-const KINDS = new Set(["allowed-values", "has-cardinality", "is-unique", "index", "index-has-key"]);
+const expectEntries = [];
+const KINDS = new Set(["allowed-values", "has-cardinality", "is-unique", "index", "index-has-key", "expect"]);
 for (const e of JSON.parse(fs.readFileSync(manifestFile, "utf8")).entries) {
   if (!KINDS.has(e.kind)) continue;
   const id = e.id === null ? Spec.Option.create_None() : Spec.Option.create_Some(S(e.id));
@@ -73,9 +74,11 @@ for (const e of JSON.parse(fs.readFileSync(manifestFile, "utf8")).entries) {
         ? Parser.__default.BuildUniqEntry(id, context, target, kfs())
         : e.kind === "index"
           ? Parser.__default.BuildIndexEntry(id, S(e["index-name"]), context, target, kfs(), e.partial === true)
-          : Parser.__default.BuildHasKeyEntry(id, S(e["index-name"]), context, target, kfs());
+          : e.kind === "expect"
+            ? Parser.__default.BuildExpectEntry(id, context, target, S(e.test))
+            : Parser.__default.BuildHasKeyEntry(id, S(e["index-name"]), context, target, kfs());
   if (!r.is_Ok) throw new Error(`entry ${e.id}: ${fromStr(r.dtor_msg)}`);
-  const list = { "allowed-values": entries, "has-cardinality": cardEntries, "is-unique": uniqEntries, index: indexEntries, "index-has-key": hasKeyEntries }[e.kind];
+  const list = { "allowed-values": entries, "has-cardinality": cardEntries, "is-unique": uniqEntries, index: indexEntries, "index-has-key": hasKeyEntries, expect: expectEntries }[e.kind];
   list.push(r.dtor_value);
 }
 const entrySeq = seqOf(entries);
@@ -83,11 +86,12 @@ const cardSeq = seqOf(cardEntries);
 const uniqSeq = seqOf(uniqEntries);
 const indexSeq = seqOf(indexEntries);
 const hasKeySeq = seqOf(hasKeyEntries);
+const expectSeq = seqOf(expectEntries);
 
 for (const w of JSON.parse(fs.readFileSync(workFile, "utf8"))) {
   const doc = toJson(JSON.parse(fs.readFileSync(w.input, "utf8")));
   const start = process.hrtime.bigint();
-  const fails = [Api.__default.Check(entrySeq, doc), Api.__default.CheckCardinality(cardSeq, doc), Api.__default.CheckIsUnique(uniqSeq, doc), Api.__default.CheckIndexes(indexSeq, hasKeySeq, doc)];
+  const fails = [Api.__default.Check(entrySeq, doc), Api.__default.CheckCardinality(cardSeq, doc), Api.__default.CheckIsUnique(uniqSeq, doc), Api.__default.CheckIndexes(indexSeq, hasKeySeq, doc), Api.__default.CheckExpect(expectSeq, doc)];
   const ms = Number(process.hrtime.bigint() - start) / 1e6;
   const failures = [];
   for (const list of fails) {

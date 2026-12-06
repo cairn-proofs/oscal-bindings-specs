@@ -225,23 +225,38 @@ class default__:
                 d_10_k_ = default__.Ws(s, d_9_j_)
                 if ((d_8_a_).is_ORel) and (default__.At(s, d_9_j_, _dafny.SeqWithoutIsStrInference(map(_dafny.CodePoint, "[*]")))):
                     return PR_POk(Spec.LogExpr_LExists((d_8_a_).name, Spec.Form_HasItem()), (d_9_j_) + (3))
-                elif default__.At(s, d_10_k_, _dafny.SeqWithoutIsStrInference(map(_dafny.CodePoint, "=="))):
-                    d_11_l_ = default__.Ws(s, (d_10_k_) + (2))
-                    source3_ = default__.ParseOperand(s, d_11_l_)
+                elif ((d_8_a_).is_ORel) and (default__.At(s, d_9_j_, _dafny.SeqWithoutIsStrInference(map(_dafny.CodePoint, "[?")))):
+                    d_11_m_ = default__.Ws(s, (d_9_j_) + (2))
+                    source3_ = default__.ParseOr(s, d_11_m_)
                     if True:
                         if source3_.is_PErr:
-                            d_12_m_ = source3_.msg
-                            return PR_PErr(d_12_m_)
+                            d_12_msg_ = source3_.msg
+                            return PR_PErr(d_12_msg_)
                     if True:
-                        d_13_b_ = source3_.v
+                        d_13_f_ = source3_.v
                         d_14_e_ = source3_.next_
-                        return PR_POk(Spec.LogExpr_LEq(d_8_a_, d_13_b_), d_14_e_)
-                elif True:
-                    source4_ = d_8_a_
+                        d_15_c_ = default__.Ws(s, d_14_e_)
+                        if ((d_15_c_) < (len(s))) and (((s)[d_15_c_]) == (_dafny.CodePoint(']'))):
+                            return PR_POk(Spec.LogExpr_LExists((d_8_a_).name, Spec.Form_HasChild(d_13_f_)), (d_15_c_) + (1))
+                        elif True:
+                            return PR_PErr(_dafny.SeqWithoutIsStrInference(map(_dafny.CodePoint, "expected ] after the filter of a member test")))
+                elif default__.At(s, d_10_k_, _dafny.SeqWithoutIsStrInference(map(_dafny.CodePoint, "=="))):
+                    d_16_l_ = default__.Ws(s, (d_10_k_) + (2))
+                    source4_ = default__.ParseOperand(s, d_16_l_)
                     if True:
-                        if source4_.is_ORel:
-                            d_15_n_ = source4_.name
-                            return PR_POk(Spec.LogExpr_LExists(d_15_n_, Spec.Form_Present()), d_9_j_)
+                        if source4_.is_PErr:
+                            d_17_m_ = source4_.msg
+                            return PR_PErr(d_17_m_)
+                    if True:
+                        d_18_b_ = source4_.v
+                        d_19_e_ = source4_.next_
+                        return PR_POk(Spec.LogExpr_LEq(d_8_a_, d_18_b_), d_19_e_)
+                elif True:
+                    source5_ = d_8_a_
+                    if True:
+                        if source5_.is_ORel:
+                            d_20_n_ = source5_.name
+                            return PR_POk(Spec.LogExpr_LExists(d_20_n_, Spec.Form_Present()), d_9_j_)
                     if True:
                         return PR_PErr(_dafny.SeqWithoutIsStrInference(map(_dafny.CodePoint, "a literal is not a test")))
 
@@ -529,6 +544,31 @@ class default__:
             if True:
                 d_3_tg_ = source1_.value
                 return Result_Ok(Spec.HasKeyEntry_HasKeyEntry(id_, name, d_1_dc_, d_3_tg_, keyFields))
+
+    @staticmethod
+    def BuildExpectEntry(id_, docContext, target, test):
+        source0_ = default__.ParseAll(docContext)
+        if True:
+            if source0_.is_Err:
+                d_0_m_ = source0_.msg
+                return Result_Err(d_0_m_)
+        if True:
+            d_1_dc_ = source0_.value
+            source1_ = default__.ParseAll(target)
+            if True:
+                if source1_.is_Err:
+                    d_2_m_ = source1_.msg
+                    return Result_Err(d_2_m_)
+            if True:
+                d_3_tg_ = source1_.value
+                source2_ = default__.ParseQuery(test)
+                if True:
+                    if source2_.is_Err:
+                        d_4_m_ = source2_.msg
+                        return Result_Err((((_dafny.SeqWithoutIsStrInference(map(_dafny.CodePoint, "in query "))) + (test)) + (_dafny.SeqWithoutIsStrInference(map(_dafny.CodePoint, ": ")))) + (d_4_m_))
+                if True:
+                    d_5_tq_ = source2_.value
+                    return Result_Ok(Spec.ExpectEntry_ExpectEntry(id_, d_1_dc_, d_3_tg_, d_5_tq_))
 
     @staticmethod
     def BuildUniqEntry(id_, docContext, target, keyFields):

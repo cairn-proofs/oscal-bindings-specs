@@ -1496,6 +1496,12 @@ each JSON `round-trip` case. They SHALL fail when:
   checker gives no failure for that entry
 - **THEN** the contract store checks fail and name the case
 
+#### Scenario: STO-070.08 An expect failure that the checker does not give
+
+- **WHEN** a case expects an `expect` failure for a target node whose test selects no node, and
+  the checker gives no failure for that entry
+- **THEN** the contract store checks fail and name the case
+
 ### Requirement: STO-072 The spec artifact holds the verified constraint evaluator for each language
 
 The spec artifact SHALL hold `evaluator/<language>/` for each of `javascript`, `python` and `go`. A
@@ -1595,6 +1601,11 @@ any failure for a valid document. They MUST fail when a runner skips an input.
 
 - **WHEN** a case expects an `index-has-key` failure for a key that is not in the index, and an
   evaluator gives no failure for that entry
+- **THEN** the contract store checks fail and name the case and the language
+
+#### Scenario: STO-074.08 An evaluator that omits an expect failure
+
+- **WHEN** an evaluator gives no failure for an `expect` entry that a case expects
 - **THEN** the contract store checks fail and name the case and the language
 
 ### Requirement: STO-075 Each shipped evaluator checks a large document within a time limit

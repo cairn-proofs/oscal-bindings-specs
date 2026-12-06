@@ -9,21 +9,24 @@
  *     For EVERY list of allowed-values entries and EVERY JSON document, the failures that `Check` returns
  *     are exactly `Spec.Failures(entries, doc)`: the failures that Spec.dfy defines.
  *
- * `CheckCardinality`, `CheckIsUnique` and `CheckIndexes` have the same theorem for has-cardinality, is-unique,
- * and index and index-has-key entries, with `Spec.CardFailures`, `Spec.UniqFailures` and `Spec.IndexFailures`.
- * Each of the first three kinds has its own entry point and its own entry type. The `index` and `index-has-key`
- * kinds share one entry point, because an `index-has-key` entry reads the index of the `index` entries of its
- * name. The three groups of kinds do not interact (CNS-008).
+ * `CheckCardinality`, `CheckIsUnique`, `CheckIndexes` and `CheckExpect` have the same theorem for
+ * has-cardinality, is-unique, index and index-has-key, and expect entries, with `Spec.CardFailures`,
+ * `Spec.UniqFailures`, `Spec.IndexFailures` and `Spec.ExpectFailures`. Each kind except `index` and
+ * `index-has-key` has its own entry point and its own entry type. Those two kinds share one entry point,
+ * because an `index-has-key` entry reads the index of the `index` entries of its name. The five groups of kinds
+ * do not interact (CNS-008).
  *
  * Dafny proves this before it compiles anything. `Impl.CheckAllowedValues`, `Impl.CheckHasCardinality`,
- * `Impl.CheckIsUnique` and `Impl.CheckIndexes` carry the same promises, and Impl.dfy holds the proofs.
+ * `Impl.CheckIsUnique`, `Impl.CheckIndexes` and `Impl.CheckExpectI` carry the same promises, and Impl.dfy holds
+ * the proofs.
  *
  * What the theorem does NOT cover (see REPORT.md, "Trusted base"):
  *   1. Parser.dfy, which turns manifest text into `Spec.Entry`, `Spec.CardEntry`, `Spec.KeyField`,
- *      `Spec.UniqEntry`, `Spec.IndexEntry` and `Spec.HasKeyEntry` values. It is not proved. In particular, it
- *      gives the form `match(@['name'], 'lit(.|\n|\r)*')` the meaning "the member `name` is a string that starts
- *      with `lit`", and it rejects each other use of `match()`. No result of release 1.2.3 depends on that
- *      meaning, because a false test only removes a key (REPORT.md).
+ *      `Spec.UniqEntry`, `Spec.IndexEntry`, `Spec.HasKeyEntry` and `Spec.ExpectEntry` values. It is not proved.
+ *      In particular, it gives the form `match(@['name'], 'lit(.|\n|\r)*')` the meaning "the member `name` is a
+ *      string that starts with `lit`", and it rejects each other use of `match()`. It gives the form
+ *      `@['name'][?filter]` the meaning "the member `name` has a child that passes the filter". The harnesses
+ *      check the parsed filter of the expect test that uses this form (REPORT.md).
  *   2. The harness code that turns parsed JSON into `Spec.Json` values.
  *   3. The Dafny compilers to JavaScript and Python, and their runtimes.
  *   4. Whether Spec.dfy says what the prose means. That is checked by review, by the corpus, and by the
@@ -67,6 +70,13 @@ module Api {
     ensures out == Spec.IndexFailures(ixs, hks, doc)
   {
     out := Impl.CheckIndexes(ixs, hks, doc);
+  }
+
+  // The same, for expect entries: the failures are exactly `Spec.ExpectFailures(entries, doc)`.
+  method CheckExpect(entries: seq<Spec.ExpectEntry>, doc: Spec.Json) returns (out: seq<Spec.Failure>)
+    ensures out == Spec.ExpectFailures(entries, doc)
+  {
+    out := Impl.CheckExpectI(entries, doc);
   }
 
   method Main() {}

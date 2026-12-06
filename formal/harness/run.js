@@ -1,14 +1,18 @@
 // JS harness: loads the manifest and the document-level corpus cases, runs the compiled Dafny checker, and
-// compares the allowed-values, has-cardinality, is-unique, index and index-has-key failures with the expected ones.
-// A failure is a pair of the `id` of its entry and its location as an RFC 9535 Normalized Path (CNS-017, CNS-024).
-// Pairs compare as multisets, over the failures of the four entry points (`Api.Check`, `Api.CheckCardinality`,
-// `Api.CheckIsUnique` and `Api.CheckIndexes`).
+// compares the allowed-values, has-cardinality, is-unique, index, index-has-key and expect failures with the expected
+// ones. A failure is a pair of the `id` of its entry and its location as an RFC 9535 Normalized Path (CNS-017,
+// CNS-024). Pairs compare as multisets, over the failures of the five entry points (`Api.Check`,
+// `Api.CheckCardinality`, `Api.CheckIsUnique`, `Api.CheckIndexes` and `Api.CheckExpect`).
 //
 // The parser is not proved, and no failure of release 1.2.3 can show a wrong meaning of the two filter tests that the
 // `index-has-key` entries use (see formal/REPORT.md). So the harness also checks the parsed form of those queries:
 // each query with `match(@['href'], '#(.|\n|\r)*')` must hold the test `StartsWith("#")` on `href`, and each query
 // with `@['party-uuids'][*]` as a test must hold the test `HasItem` on `party-uuids`. The harness exits with 1 and
 // names the entry and the query when a query holds another value.
+//
+// The test of the expect entry `oscal-catalog-control-require-statement-when-appropriate` holds two member-child
+// filters. A leaf list cannot show their grouping, so the harness compares the complete parsed filter with the
+// expected tree (`EXPECTED_STATEMENT_TEST`).
 // Usage: node harness/run.js [--out build/results-js.json]
 //        node harness/run.js --doc FILE   run the checker on one JSON document, print its failures and its time
 "use strict";
@@ -52,7 +56,7 @@ function buildKeyField(entryId, kf) {
 }
 function buildEntries(manifest) {
   const entries = [], meta = [], cardEntries = [], cardMeta = [], uniqEntries = [], uniqMeta = [];
-  const indexEntries = [], indexMeta = [], hasKeyEntries = [], hasKeyMeta = [];
+  const indexEntries = [], indexMeta = [], hasKeyEntries = [], hasKeyMeta = [], expectEntries = [], expectMeta = [];
   for (const e of manifest.entries) {
     const context = seqOf(e.context.document.map(S)), target = seqOf(e.target.map(S));
     if (e.kind === "allowed-values") {
@@ -85,10 +89,17 @@ function buildEntries(manifest) {
       if (!r.is_Ok) throw new Error(`entry ${e.id}: ${fromStr(r.dtor_msg)}`);
       hasKeyEntries.push(r.dtor_value);
       hasKeyMeta.push(e);
+    } else if (e.kind === "expect") {
+      // The test is one query. An entry whose query is outside the supported subset does not build (CNS-016).
+      const r = Parser.__default.BuildExpectEntry(optId(e.id), context, target, S(e.test));
+      if (!r.is_Ok) throw new Error(`entry ${e.id}: ${fromStr(r.dtor_msg)}`);
+      expectEntries.push(r.dtor_value);
+      expectMeta.push(e);
     }
   }
   return { entries: seqOf(entries), meta, cardEntries: seqOf(cardEntries), cardMeta, uniqEntries: seqOf(uniqEntries), uniqMeta,
-    indexEntries: seqOf(indexEntries), indexMeta, hasKeyEntries: seqOf(hasKeyEntries), hasKeyMeta };
+    indexEntries: seqOf(indexEntries), indexMeta, hasKeyEntries: seqOf(hasKeyEntries), hasKeyMeta,
+    expectEntries: seqOf(expectEntries), expectMeta };
 }
 
 // The filters of a parsed query, one for each `[?...]` selector.
@@ -104,12 +115,25 @@ const leavesOf = (f, negated = false) => {
   if (f.is_LOr || f.is_LAnd) return [...leavesOf(f.dtor_l, negated), ...leavesOf(f.dtor_r, negated)];
   return [];
 };
+// A filter as text, with every constructor and the grouping. Two filters are the same when their texts are the same.
+const operandShape = (o) => (o.is_ORel ? `@${JSON.stringify(fromStr(o.dtor_name))}` : JSON.stringify(fromStr(o.dtor_s)));
+const formShape = (f) =>
+  f.is_Present ? "Present" : f.is_HasItem ? "HasItem" : f.is_StartsWith ? `StartsWith(${JSON.stringify(fromStr(f.dtor_lit))})` : `HasChild(${shapeOf(f.dtor_f)})`;
+const shapeOf = (e) =>
+  e.is_LOr ? `LOr(${shapeOf(e.dtor_l)}, ${shapeOf(e.dtor_r)})`
+  : e.is_LAnd ? `LAnd(${shapeOf(e.dtor_l)}, ${shapeOf(e.dtor_r)})`
+  : e.is_LNot ? `LNot(${shapeOf(e.dtor_e)})`
+  : e.is_LExists ? `LExists(${JSON.stringify(fromStr(e.dtor_name))}, ${formShape(e.dtor_form)})`
+  : `LEq(${operandShape(e.dtor_a)}, ${operandShape(e.dtor_b)})`;
 // A member test in a short text, for the message of a failed check.
-const describeLeaf = ({ leaf, negated }) => {
-  const form = leaf.dtor_form;
-  const t = form.is_Present ? "Present" : form.is_HasItem ? "HasItem" : `StartsWith(${JSON.stringify(fromStr(form.dtor_lit))})`;
-  return `${negated ? "!" : ""}LExists(${JSON.stringify(fromStr(leaf.dtor_name))}, ${t})`;
-};
+const describeLeaf = ({ leaf, negated }) => `${negated ? "!" : ""}${shapeOf(leaf)}`;
+// The filter that the test of `oscal-catalog-control-require-statement-when-appropriate` must parse to. The `&&` of
+// the first comparison binds closer than each `||`, and each `||` groups to the left. Each member-child filter holds
+// its own comparisons.
+const STATEMENT_TEST_ID = "oscal-catalog-control-require-statement-when-appropriate";
+const EXPECTED_STATEMENT_TEST =
+  'LOr(LExists("props", HasChild(LOr(LOr(LOr(LAnd(LEq(@"name", "status"), LEq(@"value", "withdrawn")), LEq(@"value", "Withdrawn")), ' +
+  'LEq(@"value", "reserved")), LEq(@"value", "superseded")))), LExists("parts", HasChild(LEq(@"name", "statement"))))';
 // The check of the parsed filter tests. Returns the messages of the failed checks, and the number of queries checked.
 function checkParsedFilters(manifest) {
   const failures = [];
@@ -123,9 +147,9 @@ function checkParsedFilters(manifest) {
     const ok = tests.length === 1 && !tests[0].negated && fromStr(tests[0].leaf.dtor_name) === name && isForm(tests[0].leaf.dtor_form);
     if (!ok) failures.push(`entry ${e.id}: query ${text} holds ${tests.map(describeLeaf).join(" and ") || "no such test"}, expected ${label}`);
   };
-  // Only the entries of the five kinds that the checker runs. The other kinds use `match()` in other forms, and the
-  // checker does not parse them.
-  const handled = new Set(["allowed-values", "has-cardinality", "is-unique", "index", "index-has-key"]);
+  // Only the entries of the six kinds that the checker runs. The other kind uses `match()` in other forms, and the
+  // checker does not parse it.
+  const handled = new Set(["allowed-values", "has-cardinality", "is-unique", "index", "index-has-key", "expect"]);
   for (const e of manifest.entries.filter((x) => handled.has(x.kind))) {
     const texts = [...e.context.document, ...e.target, ...(e["key-fields"] ?? []).flatMap((kf) => kf.target)];
     for (const text of texts) {
@@ -135,17 +159,30 @@ function checkParsedFilters(manifest) {
         expect(e, text, "party-uuids", (f) => f.is_HasItem, 'LExists("party-uuids", HasItem)', "hasItem");
     }
   }
-  if (count.startsWith === 0) failures.push("no query of the five kinds has a match() test");
-  if (count.hasItem === 0) failures.push("no query of the five kinds has a party-uuids test");
+  if (count.startsWith === 0) failures.push("no query of the six kinds has a match() test");
+  if (count.hasItem === 0) failures.push("no query of the six kinds has a party-uuids test");
+  // The complete parsed filter of the test with two member-child filters.
+  const statement = manifest.entries.find((x) => x.kind === "expect" && x.id === STATEMENT_TEST_ID);
+  if (statement === undefined) failures.push(`no expect entry ${STATEMENT_TEST_ID}`);
+  else {
+    const r = Parser.__default.ParseQuery(S(statement.test));
+    if (!r.is_Ok) failures.push(`entry ${statement.id}: test ${statement.test} does not parse: ${fromStr(r.dtor_msg)}`);
+    else {
+      const filters = filtersOf(r.dtor_value);
+      const shape = r.dtor_value.length === 1 && filters.length === 1 ? shapeOf(filters[0]) : "a query that is not one filter";
+      if (shape !== EXPECTED_STATEMENT_TEST) failures.push(`entry ${statement.id}: test ${statement.test} parses to ${shape}, expected ${EXPECTED_STATEMENT_TEST}`);
+    }
+  }
   return { failures, count };
 }
 
-// The failures of the four entry points, in one Dafny-free list of `id TAB location` pairs.
+// The failures of the five entry points, in one Dafny-free list of `id TAB location` pairs.
 const checkAll = (doc) => [
   ...failurePairs(Api.__default.Check(entries, doc)),
   ...failurePairs(Api.__default.CheckCardinality(cardEntries, doc)),
   ...failurePairs(Api.__default.CheckIsUnique(uniqEntries, doc)),
   ...failurePairs(Api.__default.CheckIndexes(indexEntries, hasKeyEntries, doc)),
+  ...failurePairs(Api.__default.CheckExpect(expectEntries, doc)),
 ];
 
 // The RFC 9535 Normalized Path of a Dafny Path (section 2.7): `$`, then ['name'] or [index] for each step. In a
@@ -177,8 +214,8 @@ const failurePairs = (fs_) => {
 // ---- main -------------------------------------------------------------------------------------------------
 const t0 = process.hrtime.bigint();
 const manifest = JSON.parse(fs.readFileSync(MANIFEST, "utf8"));
-const { entries, meta, cardEntries, cardMeta, uniqEntries, uniqMeta, indexEntries, indexMeta, hasKeyEntries, hasKeyMeta } = buildEntries(manifest);
-const kindIds = new Set([...meta, ...cardMeta, ...uniqMeta, ...indexMeta, ...hasKeyMeta].map((e) => e.id).filter((x) => x !== null));
+const { entries, meta, cardEntries, cardMeta, uniqEntries, uniqMeta, indexEntries, indexMeta, hasKeyEntries, hasKeyMeta, expectEntries, expectMeta } = buildEntries(manifest);
+const kindIds = new Set([...meta, ...cardMeta, ...uniqMeta, ...indexMeta, ...hasKeyMeta, ...expectMeta].map((e) => e.id).filter((x) => x !== null));
 const parsedFilters = checkParsedFilters(manifest);
 const t1 = process.hrtime.bigint();
 
@@ -236,7 +273,7 @@ for (const r of results) {
 }
 // Reportable entries that no run exercises (CNS-020 coverage): reportable ids of the manifest seen in expected lists.
 const seenExpected = new Set(results.flatMap((r) => r.exp.map((p) => p.split("\t")[0])));
-const reportable = [...meta, ...cardMeta, ...uniqMeta, ...indexMeta, ...hasKeyMeta].filter((e) => e.reportable).map((e) => e.id);
+const reportable = [...meta, ...cardMeta, ...uniqMeta, ...indexMeta, ...hasKeyMeta, ...expectMeta].filter((e) => e.reportable).map((e) => e.id);
 const uncovered = [...new Set(reportable)].filter((i) => !seenExpected.has(i));
 // Entries share an `id` (for example, one `index` entry and two `index-has-key` entries), so each count is over the
 // positions of the manifest, not over the ids. An entry that is not reportable has no expected failure.
@@ -244,10 +281,12 @@ const cardExercised = cardMeta.filter((e) => seenExpected.has(e.id)).length;
 const uniqExercised = uniqMeta.filter((e) => seenExpected.has(e.id)).length;
 const indexExercised = indexMeta.filter((e) => seenExpected.has(e.id)).length;
 const hasKeyExercised = hasKeyMeta.filter((e) => seenExpected.has(e.id)).length;
+const expectExercised = expectMeta.filter((e) => seenExpected.has(e.id)).length;
 
 console.log(JSON.stringify({ language: "js", entries: meta.length, cardinalityEntries: cardMeta.length, cardinalityExercised: cardExercised, uniqueEntries: uniqMeta.length, uniqueExercised: uniqExercised,
   indexEntries: indexMeta.length, indexExercised, indexReportable: indexMeta.filter((e) => e.reportable).length,
   hasKeyEntries: hasKeyMeta.length, hasKeyExercised, hasKeyReportable: hasKeyMeta.filter((e) => e.reportable).length,
+  expectEntries: expectMeta.length, expectExercised, expectReportable: expectMeta.filter((e) => e.reportable).length,
   parsedFilters: { startsWith: parsedFilters.count.startsWith, hasItem: parsedFilters.count.hasItem, failures: parsedFilters.failures.length },
   summary, uncoveredReportable: uncovered.length, setupMs: Number(t1 - t0) / 1e6, runMs: Number(t2 - t1) / 1e6 }, null, 1));
 for (const r of results) if (!r.ok) console.log("DISAGREE", r.id, "expected", JSON.stringify(r.exp), "got", JSON.stringify(r.got));

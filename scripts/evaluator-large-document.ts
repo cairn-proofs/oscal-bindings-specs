@@ -9,7 +9,7 @@
  *
  * The document repeats one group of the shape of corpus/<release>/documents/valid/catalog.json: a group with props, and
  * controls with props, parts and nested controls, three levels deep. A repeated group changes only its identifiers, so
- * the output is the same for the same size. The planted failures are of five kinds:
+ * the output is the same for the same size. The planted failures are of six kinds:
  *
  * 1. Props and parts with a name that the manifest does not list. Each planted node fails the `allowed-values` entries
  *    that apply to it.
@@ -24,6 +24,9 @@
  * 5. A back matter with one resource for each group, and a link with the `rel` `reference` and an `href` that names a
  *    resource, in the first control of each group. In every fourth group, from the second group, the third control has
  *    a link that names no resource. Each planted link fails the `index-has-key` entry LINK_ENTRY.
+ * 6. The first reference link of each group has a `media-type` member. Its `href` starts with `#`, so it is a target node
+ *    of the `expect` entry EXPECT_ENTRY, and the test of that entry selects no node of it. Each such link fails
+ *    EXPECT_ENTRY. No other link has a `media-type` member.
  *
  * The list names the identifier of each entry and the RFC 9535 Normalized Path of the node. The metadata holds
  * LOCATIONS_PER_GROUP locations and PROPS_PER_GROUP props for each group, so that the number of context nodes of the
@@ -64,6 +67,8 @@ export const PROP_ENTRY = "oscal-unique-metadata-property";
 export const CONTROL_ENTRIES = ["oscal-catalog-controls", "oscal-catalog-groups-controls-parts"] as const;
 /** The `index-has-key` entry that each planted link fails. */
 export const LINK_ENTRY = "oscal-metadata-link-reference-index-back-matter-resource";
+/** The `expect` entry that the first reference link of each group fails. */
+export const EXPECT_ENTRY = "oscal-metadata-link-uri-reference-no-media-type";
 /** A uuid of the back matter resource of the group `g`, and a uuid that no resource has. */
 const resourceUuid = (g: number) => `10000000-0000-4000-8000-${g.toString(16).padStart(12, "0")}`;
 const missingUuid = (g: number) => `20000000-0000-4000-8000-${g.toString(16).padStart(12, "0")}`;
@@ -112,17 +117,20 @@ function control(id: string, depth: number, path: string, plantProp: boolean, fa
 }
 
 /**
- * The planted failures of the `index` and `index-has-key` kinds for the control `c` of the group `g`.
+ * The planted failures of the `index`, `index-has-key` and `expect` kinds for the control `c` of the group `g`.
  * The first control of the groups 1, 4, 7 and so on repeats the `id` of the first control of the group before it. The
- * first control of each group links to the resource of its group. In the groups 1, 5, 9 and so on, the third control
- * links to a uuid that no resource has.
+ * first control of each group links to the resource of its group, and the link has a `media-type` member. In the groups
+ * 1, 5, 9 and so on, the third control links to a uuid that no resource has.
  */
 function plantIndex(tree: Record<string, unknown>, g: number, c: number, here: string, failures: PlantedFailure[]): void {
   if (c === 0 && g % 3 === 1) {
     tree.id = `g${g - 1}.c0`;
     for (const entry of CONTROL_ENTRIES) failures.push({ id: entry, location: here });
   }
-  if (c === 0) tree.links = [{ href: `#${resourceUuid(g)}`, rel: "reference" }];
+  if (c === 0) {
+    tree.links = [{ href: `#${resourceUuid(g)}`, rel: "reference", "media-type": "application/json" }];
+    failures.push({ id: EXPECT_ENTRY, location: `${here}['links'][0]` });
+  }
   if (c === 2 && g % 4 === 1) {
     tree.links = [{ href: `#${missingUuid(g)}`, rel: "reference" }];
     failures.push({ id: LINK_ENTRY, location: `${here}['links'][0]` });
@@ -287,6 +295,12 @@ function selfTest(): number {
     "the document plants an index-has-key failure, and the links grow with its size",
     linkFailures > 0 && largeDocument(1_000_000).failures.filter((f) => f.id === LINK_ENTRY).length > linkFailures,
     String(linkFailures),
+  );
+  const expectFailures = small.failures.filter((f) => f.id === EXPECT_ENTRY).length;
+  check(
+    "the document plants an expect failure, and the links grow with its size",
+    expectFailures > 0 && largeDocument(1_000_000).failures.filter((f) => f.id === EXPECT_ENTRY).length > expectFailures,
+    String(expectFailures),
   );
   // The manifest evaluator in TypeScript reports exactly the planted failures.
   for (const bytes of [60_000, 300_000]) {

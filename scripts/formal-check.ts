@@ -7,7 +7,8 @@
  * 3. `formal/build.sh`: verifies every Dafny file and translates the checker. `Z3` holds the Z3 build of the Dafny
  *    install that Z3_BUILD names.
  * 4. `formal/harness/run.js`: runs the compiled checker on the corpus, and exits with 1 when an `allowed-values`, a
- *    `has-cardinality`, an `is-unique`, an `index` or an `index-has-key` failure differs from the expected one.
+ *    `has-cardinality`, an `is-unique`, an `index`, an `index-has-key` or an `expect` failure differs from the
+ *    expected one.
  *
  * The Dafny version is in mise.toml. The Z3 builds come with the Dafny release.
  *
@@ -160,8 +161,8 @@ export function formalCheck(host: Host): Outcome {
 
   if (host.run("bash", [BUILD_SCRIPT], { Z3: z3 }) !== 0) return fail(`formal: ${BUILD_SCRIPT} failed. Dafny rejects a proof, or a translation failed.`);
   lines.push("formal: Dafny verified every file");
-  if (host.run(process.execPath, [HARNESS], {}) !== 0) return fail(`formal: ${HARNESS} failed. The checker disagrees with the corpus on an allowed-values, a has-cardinality, an is-unique, an index or an index-has-key failure.`);
-  lines.push("formal: the checker agrees with the corpus on the allowed-values, has-cardinality, is-unique, index and index-has-key failures");
+  if (host.run(process.execPath, [HARNESS], {}) !== 0) return fail(`formal: ${HARNESS} failed. The checker disagrees with the corpus on an allowed-values, a has-cardinality, an is-unique, an index, an index-has-key or an expect failure.`);
+  lines.push("formal: the checker agrees with the corpus on the allowed-values, has-cardinality, is-unique, index, index-has-key and expect failures");
   return { code: 0, lines };
 }
 
@@ -215,16 +216,22 @@ const realHost: Host = {
 /**
  * A module with the shape of the compiled checker that `run.js` loads (FORMAL_JS_LIB). It answers from a recorded list.
  * Each entry point gives only the recorded pairs of its own kind, selected by the identifiers of the manifest.
- * `Check` runs before `CheckCardinality`, `CheckCardinality` before `CheckIsUnique`, and `CheckIsUnique` before
- * `CheckIndexes`, for each document. `CheckIndexes` gives the failures of the `index` and `index-has-key` entries. The
- * parser of the stub reads the two filter tests of the `index-has-key` entries (`match()` and `@['name'][*]`) as the
- * harness expects, so that the check of the parsed tests passes. The environment sets the faults:
+ * `Check` runs before `CheckCardinality`, `CheckCardinality` before `CheckIsUnique`, `CheckIsUnique` before
+ * `CheckIndexes`, and `CheckIndexes` before `CheckExpect`, for each document. `CheckIndexes` gives the failures of
+ * the `index` and `index-has-key` entries. `CheckExpect` gives the failures of the `expect` entries, and it counts
+ * the documents, because the harness calls it last. The parser of the stub reads the two filter tests of the
+ * `index-has-key` entries (`match()` and `@['name'][*]`) as the harness expects, and it gives the test of the entry
+ * `oscal-catalog-control-require-statement-when-appropriate` the expected tree with two `HasChild` filters, so that
+ * the check of the parsed tests passes. The environment sets the faults:
  * STUB_EXACT=1 gives no allowed-values fault, and without it `Check` moves its first failure to `$['moved']`.
  * STUB_CARD_TARGET=1 moves the first has-cardinality failure from its context node to a target node of it.
  * STUB_UNIQ_FIRST=1 moves the is-unique failure of the second responsible role of a step to the first one.
  * STUB_INDEX_FIRST=1 moves the `index` failure of the case `parse/index-parts-in-two-members` to the part in `controls`.
  * STUB_HASKEY_DROP=1 drops the `index-has-key` failures of the case `parse/constraint/oscal-metadata-link-reference-index-back-matter-resource`.
  * STUB_MATCH_PRESENT=1 makes the parser read `match(@['href'], '#(.|\n|\r)*')` as the plain test `@['href']`.
+ * STUB_EXPECT_DROP=1 drops the `expect` failure of the case `parse/constraint/oscal-catalog-control-require-statement-when-appropriate`.
+ * STUB_HASCHILD_FLAT=1 makes the parser give the first member-child filter of that test no `&&` group: it reads the
+ * `&&` as `||`.
  */
 const STUB = `"use strict";
 const fs = require("fs");
@@ -238,15 +245,29 @@ const cardIds = kindIds("has-cardinality");
 const uniqIds = kindIds("is-unique");
 const indexIds = kindIds("index");
 const hasKeyIds = kindIds("index-has-key");
+const expectIds = kindIds("expect");
 let shifted = process.env.STUB_EXACT === "1";
 let cardMoved = process.env.STUB_CARD_TARGET !== "1";
 let uniqMoved = process.env.STUB_UNIQ_FIRST !== "1";
 let indexMoved = process.env.STUB_INDEX_FIRST !== "1";
 let hasKeyDropped = process.env.STUB_HASKEY_DROP !== "1";
+let expectDropped = process.env.STUB_EXPECT_DROP !== "1";
 let call = 0;
 // The parsed form that the harness expects for a query with a filter test of the two new forms.
 const test = (name, form) => [{ dtor_sel: { is_SelFilter: true, dtor_f: { is_LExists: true, dtor_name: text(name), dtor_form: { is_Present: false, is_HasItem: false, is_StartsWith: false, dtor_lit: text(""), ...form } } } }];
+// The parsed form that the harness expects for the test with two member-child filters.
+const operand = { rel: (n) => ({ is_ORel: true, dtor_name: text(n) }), lit: (v) => ({ is_ORel: false, dtor_s: text(v) }) };
+const eq = (k, v) => ({ is_LEq: true, dtor_a: operand.rel(k), dtor_b: operand.lit(v) });
+const or = (l, r) => ({ is_LOr: true, dtor_l: l, dtor_r: r });
+const and = (l, r) => ({ is_LAnd: true, dtor_l: l, dtor_r: r });
+const child = (name, f) => ({ is_LExists: true, dtor_name: text(name), dtor_form: { is_Present: false, is_HasItem: false, is_StartsWith: false, dtor_f: f } });
+const statementTest = () => {
+  const first = process.env.STUB_HASCHILD_FLAT === "1" ? or : and;
+  const props = or(or(or(first(eq("name", "status"), eq("value", "withdrawn")), eq("value", "Withdrawn")), eq("value", "reserved")), eq("value", "superseded"));
+  return [{ dtor_sel: { is_SelFilter: true, dtor_f: or(child("props", props), child("parts", eq("name", "statement"))) } }];
+};
 const parseQuery = (q) => {
+  if (/@\\['props'\\]\\[\\?/.test(q)) return statementTest();
   if (/\\bmatch\\(/.test(q)) return process.env.STUB_MATCH_PRESENT === "1" ? test("href", { is_Present: true }) : test("href", { is_StartsWith: true, dtor_lit: text("#") });
   if (/@\\['party-uuids'\\]\\[\\*\\]\\]/.test(q)) return test("party-uuids", { is_HasItem: true });
   return [];
@@ -257,7 +278,7 @@ const idOf = (pair) => pair.split("\\t")[0];
 module.exports = {
   _dafny: { Seq: { UnicodeFromString: (s) => s, of: (...a) => a }, ZERO: { plus: () => ({}) } },
   Spec: { Json: new Proxy({}, { get: () => () => ({}) }), Member: { create_Member: () => ({}) }, Option: { create_None: () => ({}), create_Some: () => ({}) } },
-  Parser: { __default: { BuildEntry: () => ({ is_Ok: true, dtor_value: {} }), BuildCardEntry: () => ({ is_Ok: true, dtor_value: {} }), BuildKeyField: () => ({ is_Ok: true, dtor_value: {} }), BuildUniqEntry: () => ({ is_Ok: true, dtor_value: {} }), BuildIndexEntry: () => ({ is_Ok: true, dtor_value: {} }), BuildHasKeyEntry: () => ({ is_Ok: true, dtor_value: {} }), ParseQuery: (q) => ({ is_Ok: true, dtor_value: parseQuery(q) }) } },
+  Parser: { __default: { BuildEntry: () => ({ is_Ok: true, dtor_value: {} }), BuildCardEntry: () => ({ is_Ok: true, dtor_value: {} }), BuildKeyField: () => ({ is_Ok: true, dtor_value: {} }), BuildUniqEntry: () => ({ is_Ok: true, dtor_value: {} }), BuildIndexEntry: () => ({ is_Ok: true, dtor_value: {} }), BuildHasKeyEntry: () => ({ is_Ok: true, dtor_value: {} }), BuildExpectEntry: () => ({ is_Ok: true, dtor_value: {} }), ParseQuery: (q) => ({ is_Ok: true, dtor_value: parseQuery(q) }) } },
   Api: { __default: {
     Check: () => {
       const pairs = (recorded[call] ?? []).filter((p) => avIds.has(idOf(p)));
@@ -279,9 +300,15 @@ module.exports = {
     CheckIndexes: () => {
       let pairs = (recorded[call] ?? []).filter((p) => indexIds.has(idOf(p)) || hasKeyIds.has(idOf(p)));
       const caseId = results[call]?.id;
-      call++;
       if (!indexMoved && caseId === "parse/index-parts-in-two-members") { pairs = pairs.map((p) => p.replace("['groups'][0]", "['controls'][0]")); indexMoved = true; }
       if (!hasKeyDropped && caseId === "parse/constraint/oscal-metadata-link-reference-index-back-matter-resource") { pairs = pairs.filter((p) => !hasKeyIds.has(idOf(p))); hasKeyDropped = true; }
+      return pairs.map(failure);
+    },
+    CheckExpect: () => {
+      let pairs = (recorded[call] ?? []).filter((p) => expectIds.has(idOf(p)));
+      const caseId = results[call]?.id;
+      call++;
+      if (!expectDropped && caseId === "parse/constraint/oscal-catalog-control-require-statement-when-appropriate") { pairs = pairs.filter((p) => idOf(p) !== "oscal-catalog-control-require-statement-when-appropriate"); expectDropped = true; }
       return pairs.map(failure);
     },
   } },
@@ -410,6 +437,24 @@ function selfTest(): number {
       const dropped = runHarness(harnessDir, { STUB_RECORDED: recorded, STUB_EXACT: "1", STUB_HASKEY_DROP: "1" });
       const ok = dropped.code === 1 && /DISAGREE parse\/constraint\/oscal-metadata-link-reference-index-back-matter-resource expected \["oscal-metadata-link-reference-index-back-matter-resource\\t.*"\] got \[\]/.test(dropped.out) && !dropped.out.includes("$['moved']");
       return ok || `code ${dropped.code}: ${dropped.out.slice(-300)}`;
+    }],
+    ["STO-070.08: an expect failure that the checker does not give fails the harness and names the case", () => {
+      const recorded = path.join(harnessDir, "recorded-expect.json");
+      runHarness(harnessDir, {}, recorded);
+      const exact = runHarness(harnessDir, { STUB_RECORDED: recorded, STUB_EXACT: "1" });
+      if (exact.code !== 0) return `the control run did not pass: ${exact.out.slice(-300)}`;
+      const dropped = runHarness(harnessDir, { STUB_RECORDED: recorded, STUB_EXACT: "1", STUB_EXPECT_DROP: "1" });
+      const ok = dropped.code === 1 && /DISAGREE parse\/constraint\/oscal-catalog-control-require-statement-when-appropriate expected \["oscal-catalog-control-require-statement-when-appropriate\\t.*"\] got \[\]/.test(dropped.out) && !dropped.out.includes("$['moved']");
+      return ok || `code ${dropped.code}: ${dropped.out.slice(-300)}`;
+    }],
+    ["a parser that gives the member-child filters a wrong grouping fails the harness and names the entry", () => {
+      const recorded = path.join(harnessDir, "recorded-haschild.json");
+      runHarness(harnessDir, {}, recorded);
+      const exact = runHarness(harnessDir, { STUB_RECORDED: recorded, STUB_EXACT: "1" });
+      if (exact.code !== 0) return `the control run did not pass: ${exact.out.slice(-300)}`;
+      const wrong = runHarness(harnessDir, { STUB_RECORDED: recorded, STUB_EXACT: "1", STUB_HASCHILD_FLAT: "1" });
+      const ok = wrong.code === 1 && /PARSED-FILTER entry oscal-catalog-control-require-statement-when-appropriate: test .* parses to LOr\(LExists\("props", HasChild\(LOr\(LOr\(LOr\(LOr\(LEq.*expected LOr\(LExists/.test(wrong.out);
+      return ok || `code ${wrong.code}: ${wrong.out.slice(-300)}`;
     }],
     ["a parser that reads match() as the plain test fails the harness and names the entry", () => {
       const recorded = path.join(harnessDir, "recorded-match.json");

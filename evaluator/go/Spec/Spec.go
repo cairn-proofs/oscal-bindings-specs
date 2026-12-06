@@ -65,6 +65,9 @@ func (_static *CompanionStruct_Default___) IndexAsEntry(e IndexEntry) Entry {
 func (_static *CompanionStruct_Default___) HasKeyAsEntry(e HasKeyEntry) Entry {
 	return Companion_Entry_.Create_Entry_((e).Dtor_id(), (e).Dtor_docContext(), (e).Dtor_target(), _dafny.SeqOf(), true)
 }
+func (_static *CompanionStruct_Default___) ExpectAsEntry(e ExpectEntry) Entry {
+	return Companion_Entry_.Create_Entry_((e).Dtor_id(), (e).Dtor_docContext(), (e).Dtor_target(), _dafny.SeqOf(), true)
+}
 
 // End of class Default__
 
@@ -935,12 +938,31 @@ func (_this Form) Is_HasItem() bool {
 	return ok
 }
 
+type Form_HasChild struct {
+	F LogExpr
+}
+
+func (Form_HasChild) isForm() {}
+
+func (CompanionStruct_Form_) Create_HasChild_(F LogExpr) Form {
+	return Form{Form_HasChild{F}}
+}
+
+func (_this Form) Is_HasChild() bool {
+	_, ok := _this.Get_().(Form_HasChild)
+	return ok
+}
+
 func (CompanionStruct_Form_) Default() Form {
 	return Companion_Form_.Create_Present_()
 }
 
 func (_this Form) Dtor_lit() _dafny.Sequence {
 	return _this.Get_().(Form_StartsWith).Lit
+}
+
+func (_this Form) Dtor_f() LogExpr {
+	return _this.Get_().(Form_HasChild).F
 }
 
 func (_this Form) String() string {
@@ -958,6 +980,10 @@ func (_this Form) String() string {
 	case Form_HasItem:
 		{
 			return "Spec.Form.HasItem"
+		}
+	case Form_HasChild:
+		{
+			return "Spec.Form.HasChild" + "(" + _dafny.String(data.F) + ")"
 		}
 	default:
 		{
@@ -982,6 +1008,11 @@ func (_this Form) Equals(other Form) bool {
 		{
 			_, ok := other.Get_().(Form_HasItem)
 			return ok
+		}
+	case Form_HasChild:
+		{
+			data2, ok := other.Get_().(Form_HasChild)
+			return ok && data1.F.Equals(data2.F)
 		}
 	default:
 		{
@@ -1115,7 +1146,7 @@ func (_this LogExpr) Is_LEq() bool {
 }
 
 func (CompanionStruct_LogExpr_) Default() LogExpr {
-	return Companion_LogExpr_.Create_LExists_(_dafny.EmptySeq, Companion_Form_.Default())
+	return Companion_LogExpr_.Create_LEq_(Companion_Operand_.Default(), Companion_Operand_.Default())
 }
 
 func (_this LogExpr) Dtor_l() LogExpr {
@@ -2547,3 +2578,115 @@ func (_this KeyAt) ParentTraits_() []*_dafny.TraitID {
 var _ _dafny.TraitOffspring = KeyAt{}
 
 // End of datatype KeyAt
+
+// Definition of datatype ExpectEntry
+type ExpectEntry struct {
+	Data_ExpectEntry_
+}
+
+func (_this ExpectEntry) Get_() Data_ExpectEntry_ {
+	return _this.Data_ExpectEntry_
+}
+
+type Data_ExpectEntry_ interface {
+	isExpectEntry()
+}
+
+type CompanionStruct_ExpectEntry_ struct {
+}
+
+var Companion_ExpectEntry_ = CompanionStruct_ExpectEntry_{}
+
+type ExpectEntry_ExpectEntry struct {
+	Id         Option
+	DocContext _dafny.Sequence
+	Target     _dafny.Sequence
+	Test       _dafny.Sequence
+}
+
+func (ExpectEntry_ExpectEntry) isExpectEntry() {}
+
+func (CompanionStruct_ExpectEntry_) Create_ExpectEntry_(Id Option, DocContext _dafny.Sequence, Target _dafny.Sequence, Test _dafny.Sequence) ExpectEntry {
+	return ExpectEntry{ExpectEntry_ExpectEntry{Id, DocContext, Target, Test}}
+}
+
+func (_this ExpectEntry) Is_ExpectEntry() bool {
+	_, ok := _this.Get_().(ExpectEntry_ExpectEntry)
+	return ok
+}
+
+func (CompanionStruct_ExpectEntry_) Default() ExpectEntry {
+	return Companion_ExpectEntry_.Create_ExpectEntry_(Companion_Option_.Default(), _dafny.EmptySeq, _dafny.EmptySeq, _dafny.EmptySeq)
+}
+
+func (_this ExpectEntry) Dtor_id() Option {
+	return _this.Get_().(ExpectEntry_ExpectEntry).Id
+}
+
+func (_this ExpectEntry) Dtor_docContext() _dafny.Sequence {
+	return _this.Get_().(ExpectEntry_ExpectEntry).DocContext
+}
+
+func (_this ExpectEntry) Dtor_target() _dafny.Sequence {
+	return _this.Get_().(ExpectEntry_ExpectEntry).Target
+}
+
+func (_this ExpectEntry) Dtor_test() _dafny.Sequence {
+	return _this.Get_().(ExpectEntry_ExpectEntry).Test
+}
+
+func (_this ExpectEntry) String() string {
+	switch data := _this.Get_().(type) {
+	case nil:
+		return "null"
+	case ExpectEntry_ExpectEntry:
+		{
+			return "Spec.ExpectEntry.ExpectEntry" + "(" + _dafny.String(data.Id) + ", " + _dafny.String(data.DocContext) + ", " + _dafny.String(data.Target) + ", " + _dafny.String(data.Test) + ")"
+		}
+	default:
+		{
+			return "<unexpected>"
+		}
+	}
+}
+
+func (_this ExpectEntry) Equals(other ExpectEntry) bool {
+	switch data1 := _this.Get_().(type) {
+	case ExpectEntry_ExpectEntry:
+		{
+			data2, ok := other.Get_().(ExpectEntry_ExpectEntry)
+			return ok && data1.Id.Equals(data2.Id) && data1.DocContext.Equals(data2.DocContext) && data1.Target.Equals(data2.Target) && data1.Test.Equals(data2.Test)
+		}
+	default:
+		{
+			return false // unexpected
+		}
+	}
+}
+
+func (_this ExpectEntry) EqualsGeneric(other interface{}) bool {
+	typed, ok := other.(ExpectEntry)
+	return ok && _this.Equals(typed)
+}
+
+func Type_ExpectEntry_() _dafny.TypeDescriptor {
+	return type_ExpectEntry_{}
+}
+
+type type_ExpectEntry_ struct {
+}
+
+func (_this type_ExpectEntry_) Default() interface{} {
+	return Companion_ExpectEntry_.Default()
+}
+
+func (_this type_ExpectEntry_) String() string {
+	return "Spec.ExpectEntry"
+}
+func (_this ExpectEntry) ParentTraits_() []*_dafny.TraitID {
+	return [](*_dafny.TraitID){}
+}
+
+var _ _dafny.TraitOffspring = ExpectEntry{}
+
+// End of datatype ExpectEntry
