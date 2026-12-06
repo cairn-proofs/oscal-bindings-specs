@@ -157,7 +157,7 @@ func (_static *CompanionStruct_Default___) ParseRel(s _dafny.Sequence, i _dafny.
 	}
 }
 func (_static *CompanionStruct_Default___) NormalChar(c _dafny.CodePoint) bool {
-	return !((((((((((((c) == (_dafny.CodePoint('('))) || ((c) == (_dafny.CodePoint(')')))) || ((c) == (_dafny.CodePoint('*')))) || ((c) == (_dafny.CodePoint('+')))) || ((c) == (_dafny.CodePoint('.')))) || ((c) == (_dafny.CodePoint('?')))) || ((c) == (_dafny.CodePoint('[')))) || ((c) == (_dafny.CodePoint('\\')))) || ((c) == (_dafny.CodePoint(']')))) || ((c) == (_dafny.CodePoint('{')))) || ((c) == (_dafny.CodePoint('|'))))
+	return !(((((((((((((c) == (_dafny.CodePoint('('))) || ((c) == (_dafny.CodePoint(')')))) || ((c) == (_dafny.CodePoint('*')))) || ((c) == (_dafny.CodePoint('+')))) || ((c) == (_dafny.CodePoint('.')))) || ((c) == (_dafny.CodePoint('?')))) || ((c) == (_dafny.CodePoint('[')))) || ((c) == (_dafny.CodePoint('\\')))) || ((c) == (_dafny.CodePoint(']')))) || ((c) == (_dafny.CodePoint('{')))) || ((c) == (_dafny.CodePoint('|')))) || ((c) == (_dafny.CodePoint('}'))))
 }
 func (_static *CompanionStruct_Default___) AllNormal(s _dafny.Sequence) bool {
 	return _dafny.Quantifier(_dafny.IntegerRange(_dafny.Zero, _dafny.IntOfUint32((s).Cardinality())), true, func(_forall_var_0 _dafny.Int) bool {

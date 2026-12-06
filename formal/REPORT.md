@@ -398,8 +398,8 @@ Usability verdict: fine as a conformance oracle in a test suite, not for product
 5. **The compilers and runtimes.** That is the Dafny 4.11.0 JS and Python back ends, the `_dafny` runtimes,
    `bignumber.js`, Node and CPython. Verification covers termination and Dafny run-time errors, not stack depth or
    memory.
-6. **The verifier and harness.** Dafny 4.11.0 with Z3 4.12.1, and the harness logic itself (id restriction, multiset
-   comparison).
+6. **The verifier and harness.** Dafny 4.11.0 with the Z3 4.14.1 build that `scripts/formal-check.ts`
+   pins, and the harness logic itself (id restriction, multiset comparison).
 7. **Left out by choice:** the other two kinds (`matches` and `expect`), element mode, I-Regexp, YAML inputs, and `reportable` as an input.
 
 ## 8. Go/no-go for the other kinds
@@ -845,7 +845,9 @@ before the change.
 
 ## 12. The `index` and `index-has-key` kinds
 
-The change `add-index-kinds-to-verified-checker` adds the two kinds. `Data.dfy` did not change.
+The change `add-index-kinds-to-verified-checker` adds the two kinds. `Data.dfy` changes the initial
+capacity of `Buf` from 8 to 2. The index build makes many small buffers, and the capacity doubles as a buffer
+grows.
 The two kinds share one entry point, because an `index-has-key` entry reads the index that the
 `index` entries of its name define ([CNS-014], [CNS-015]).
 

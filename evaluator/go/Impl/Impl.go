@@ -1605,35 +1605,44 @@ func (_static *CompanionStruct_Default___) KeysI(kfs _dafny.Sequence, t m_Spec.N
 	out = _out2
 	return out
 }
+func (_static *CompanionStruct_Default___) HashKeyW(k _dafny.Sequence) uint64 {
+	var w uint64 = uint64(0)
+	_ = w
+	w = uint64(0)
+	var _0_i _dafny.Int
+	_ = _0_i
+	_0_i = _dafny.Zero
+	for (_0_i).Cmp(_dafny.IntOfUint32((k).Cardinality())) < 0 {
+		var _1_o uint64
+		_ = _1_o
+		_1_o = uint64(0)
+		if ((k).Select((_0_i).Uint32()).(m_Spec.Option)).Is_Some() {
+			var _2_hs uint64
+			_ = _2_hs
+			var _out0 uint64
+			_ = _out0
+			_out0 = Companion_Default___.HashStrW(((k).Select((_0_i).Uint32()).(m_Spec.Option)).Dtor_v().(_dafny.Sequence))
+			_2_hs = _out0
+			_1_o = ((_2_hs) + (uint64(1))) % (uint64(1000000007))
+		}
+		w = (((w) * (uint64(1000003))) + (_1_o)) % (uint64(1000000007))
+		_0_i = (_0_i).Plus(_dafny.One)
+	}
+	return w
+}
 func (_static *CompanionStruct_Default___) HashKeyI(k _dafny.Sequence) _dafny.Int {
 	var h _dafny.Int = _dafny.Zero
 	_ = h
 	var _0_w uint64
 	_ = _0_w
-	_0_w = uint64(0)
-	var _1_i _dafny.Int
-	_ = _1_i
-	_1_i = _dafny.Zero
-	for (_1_i).Cmp(_dafny.IntOfUint32((k).Cardinality())) < 0 {
-		var _2_o uint64
-		_ = _2_o
-		_2_o = uint64(0)
-		if ((k).Select((_1_i).Uint32()).(m_Spec.Option)).Is_Some() {
-			var _3_hs uint64
-			_ = _3_hs
-			var _out0 uint64
-			_ = _out0
-			_out0 = Companion_Default___.HashStrW(((k).Select((_1_i).Uint32()).(m_Spec.Option)).Dtor_v().(_dafny.Sequence))
-			_3_hs = _out0
-			_2_o = ((_3_hs) + (uint64(1))) % (uint64(1000000007))
-		}
-		_0_w = (((_0_w) * (uint64(1000003))) + (_2_o)) % (uint64(1000000007))
-		_1_i = (_1_i).Plus(_dafny.One)
-	}
+	var _out0 uint64
+	_ = _out0
+	_out0 = Companion_Default___.HashKeyW(k)
+	_0_w = _out0
 	h = _dafny.IntOfUint64(_0_w)
 	return h
 }
-func (_static *CompanionStruct_Default___) AddNodeKeyI(kfs _dafny.Sequence, ts _dafny.Sequence, i _dafny.Int, ek _dafny.Sequence, key _dafny.Sequence, tbl *m_Data.HTable) {
+func (_static *CompanionStruct_Default___) AddNodeKeyI(kfs _dafny.Sequence, ts _dafny.Sequence, i _dafny.Int, key _dafny.Sequence, tbl *m_Data.HTable) {
 	var _0_h _dafny.Int
 	_ = _0_h
 	var _out0 _dafny.Int
@@ -1665,7 +1674,7 @@ func (_static *CompanionStruct_Default___) AddNodeKeysI(kfs _dafny.Sequence, ts 
 	_ = _1_j
 	_1_j = _dafny.Zero
 	for (_1_j).Cmp(_dafny.IntOfUint32((_0_keys).Cardinality())) < 0 {
-		Companion_Default___.AddNodeKeyI(kfs, ts, i, (_0_keys).Take((_1_j).Uint32()), (_0_keys).Select((_1_j).Uint32()).(_dafny.Sequence), tbl)
+		Companion_Default___.AddNodeKeyI(kfs, ts, i, (_0_keys).Select((_1_j).Uint32()).(_dafny.Sequence), tbl)
 		_1_j = (_1_j).Plus(_dafny.One)
 	}
 }
@@ -1885,7 +1894,7 @@ func (_static *CompanionStruct_Default___) CheckIsUnique(es _dafny.Sequence, doc
 	out = _out2
 	return out
 }
-func (_static *CompanionStruct_Default___) AddKeyI(ms _dafny.Sequence, i _dafny.Int, ek _dafny.Sequence, key _dafny.Sequence, tbl *m_Data.HTable) {
+func (_static *CompanionStruct_Default___) AddKeyI(ms _dafny.Sequence, i _dafny.Int, key _dafny.Sequence, tbl *m_Data.HTable) {
 	var _0_h _dafny.Int
 	_ = _0_h
 	var _out0 _dafny.Int
@@ -1914,7 +1923,7 @@ func (_static *CompanionStruct_Default___) AddMemberKeysI(ms _dafny.Sequence, i 
 	_ = _1_j
 	_1_j = _dafny.Zero
 	for (_1_j).Cmp(_dafny.IntOfUint32((_0_keys).Cardinality())) < 0 {
-		Companion_Default___.AddKeyI(ms, i, (_0_keys).Take((_1_j).Uint32()), (_0_keys).Select((_1_j).Uint32()).(_dafny.Sequence), tbl)
+		Companion_Default___.AddKeyI(ms, i, (_0_keys).Select((_1_j).Uint32()).(_dafny.Sequence), tbl)
 		_1_j = (_1_j).Plus(_dafny.One)
 	}
 }
@@ -2237,19 +2246,19 @@ func (_static *CompanionStruct_Default___) HasKeyPairsI(h m_Spec.HasKeyEntry, do
 func (_static *CompanionStruct_Default___) HashPKI(pk _dafny.Tuple) _dafny.Int {
 	var h _dafny.Int = _dafny.Zero
 	_ = h
-	var _0_hp _dafny.Int
+	var _0_hp uint64
 	_ = _0_hp
-	var _out0 _dafny.Int
+	var _out0 uint64
 	_ = _out0
-	_out0 = Companion_Default___.HashPathI((*(pk).IndexInt(0)).(_dafny.Sequence))
+	_out0 = Companion_Default___.HashPathW((*(pk).IndexInt(0)).(_dafny.Sequence))
 	_0_hp = _out0
-	var _1_hk _dafny.Int
+	var _1_hk uint64
 	_ = _1_hk
-	var _out1 _dafny.Int
+	var _out1 uint64
 	_ = _out1
-	_out1 = Companion_Default___.HashKeyI((*(pk).IndexInt(1)).(_dafny.Sequence))
+	_out1 = Companion_Default___.HashKeyW((*(pk).IndexInt(1)).(_dafny.Sequence))
 	_1_hk = _out1
-	h = (((_0_hp).Times(_dafny.IntOfInt64(1000003))).Plus(_1_hk)).Modulo(Companion_Default___.MOD())
+	h = _dafny.IntOfUint64((((_0_hp) * (uint64(1000003))) + (_1_hk)) % (uint64(1000000007)))
 	return h
 }
 func (_static *CompanionStruct_Default___) DedupKeyAtsI(ps _dafny.Sequence) _dafny.Sequence {
@@ -2369,44 +2378,6 @@ func (_static *CompanionStruct_Default___) IndexPartialI(ixs _dafny.Sequence, n 
 			r = true
 		}
 		_0_i = (_0_i).Plus(_dafny.One)
-	}
-	if _dafny.Quantifier((ixs).UniqueElements(), false, func(_exists_var_0 m_Spec.IndexEntry) bool {
-		var _1_e m_Spec.IndexEntry
-		_1_e = interface{}(_exists_var_0).(m_Spec.IndexEntry)
-		return ((_dafny.Companion_Sequence_.Contains(ixs, _1_e)) && (_dafny.Companion_Sequence_.Equal((_1_e).Dtor_name(), n))) && ((_1_e).Dtor_partial())
-	}) {
-		var _2_e m_Spec.IndexEntry
-		_ = _2_e
-		{
-			for _iter0 := _dafny.Iterate((ixs).Elements()); ; {
-				_assign_such_that_0, _ok0 := _iter0()
-				if !_ok0 {
-					break
-				}
-				_2_e = interface{}(_assign_such_that_0).(m_Spec.IndexEntry)
-				if ((_dafny.Companion_Sequence_.Contains(ixs, _2_e)) && (_dafny.Companion_Sequence_.Equal((_2_e).Dtor_name(), n))) && ((_2_e).Dtor_partial()) {
-					goto L_ASSIGN_SUCH_THAT_0
-				}
-			}
-			panic("assign-such-that search produced no value")
-		}
-	L_ASSIGN_SUCH_THAT_0:
-		var _3_j _dafny.Int
-		_ = _3_j
-		{
-			for _iter1 := _dafny.Iterate(_dafny.IntegerRange(_dafny.Zero, _dafny.IntOfUint32((ixs).Cardinality()))); ; {
-				_assign_such_that_1, _ok1 := _iter1()
-				if !_ok1 {
-					break
-				}
-				_3_j = interface{}(_assign_such_that_1).(_dafny.Int)
-				if (((_3_j).Sign() != -1) && ((_3_j).Cmp(_dafny.IntOfUint32((ixs).Cardinality())) < 0)) && (((ixs).Select((_3_j).Uint32()).(m_Spec.IndexEntry)).Equals(_2_e)) {
-					goto L_ASSIGN_SUCH_THAT_1
-				}
-			}
-			panic("assign-such-that search produced no value")
-		}
-	L_ASSIGN_SUCH_THAT_1:
 	}
 	return r
 }

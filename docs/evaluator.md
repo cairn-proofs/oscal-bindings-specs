@@ -190,7 +190,7 @@ const keyField = (kf) => {
 };
 const lists = { "allowed-values": [], "has-cardinality": [], "is-unique": [], index: [], "index-has-key": [] };
 for (const e of JSON.parse(fs.readFileSync(manifestFile, "utf8")).entries) {
-  if (!(e.kind in lists)) continue;
+  if (!Object.hasOwn(lists, e.kind)) continue;
   const id = e.id === null ? Spec.Option.create_None() : Spec.Option.create_Some(str(e.id));
   const context = seq(e.context.document.map(str));
   const target = seq(e.target.map(str));

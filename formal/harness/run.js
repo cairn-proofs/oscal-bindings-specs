@@ -135,6 +135,8 @@ function checkParsedFilters(manifest) {
         expect(e, text, "party-uuids", (f) => f.is_HasItem, 'LExists("party-uuids", HasItem)', "hasItem");
     }
   }
+  if (count.startsWith === 0) failures.push("no query of the five kinds has a match() test");
+  if (count.hasItem === 0) failures.push("no query of the five kinds has a party-uuids test");
   return { failures, count };
 }
 

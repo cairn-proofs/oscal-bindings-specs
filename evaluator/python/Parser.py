@@ -100,7 +100,7 @@ class default__:
 
     @staticmethod
     def NormalChar(c):
-        return not((((((((((((c) == (_dafny.CodePoint('('))) or ((c) == (_dafny.CodePoint(')')))) or ((c) == (_dafny.CodePoint('*')))) or ((c) == (_dafny.CodePoint('+')))) or ((c) == (_dafny.CodePoint('.')))) or ((c) == (_dafny.CodePoint('?')))) or ((c) == (_dafny.CodePoint('[')))) or ((c) == (_dafny.CodePoint('\\')))) or ((c) == (_dafny.CodePoint(']')))) or ((c) == (_dafny.CodePoint('{')))) or ((c) == (_dafny.CodePoint('|'))))
+        return not(((((((((((((c) == (_dafny.CodePoint('('))) or ((c) == (_dafny.CodePoint(')')))) or ((c) == (_dafny.CodePoint('*')))) or ((c) == (_dafny.CodePoint('+')))) or ((c) == (_dafny.CodePoint('.')))) or ((c) == (_dafny.CodePoint('?')))) or ((c) == (_dafny.CodePoint('[')))) or ((c) == (_dafny.CodePoint('\\')))) or ((c) == (_dafny.CodePoint(']')))) or ((c) == (_dafny.CodePoint('{')))) or ((c) == (_dafny.CodePoint('|')))) or ((c) == (_dafny.CodePoint('}'))))
 
     @staticmethod
     def AllNormal(s):

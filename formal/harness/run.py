@@ -164,6 +164,10 @@ def check_parsed_filters(manifest):
                 expect(e, text, "href", lambda f: f.is_StartsWith and from_str(f.lit) == "#", 'LExists("href", StartsWith("#"))', "startsWith")
             if re.search(r"@\['party-uuids'\]\[\*\]\]", text):
                 expect(e, text, "party-uuids", lambda f: f.is_HasItem, 'LExists("party-uuids", HasItem)', "hasItem")
+    if count["startsWith"] == 0:
+        failures.append("no query of the five kinds has a match() test")
+    if count["hasItem"] == 0:
+        failures.append("no query of the five kinds has a party-uuids test")
     return failures, count
 
 # The RFC 9535 Normalized Path of a Dafny Path (section 2.7): `$`, then ['name'] or [index] for each step. In a

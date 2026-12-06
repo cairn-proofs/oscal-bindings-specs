@@ -109,18 +109,19 @@ module Parser {
           if f < |s| && s[f] == ']' then POk(name, f + 1) else PErr("expected ]")
   }
 
-  // The characters that I-Regexp (RFC 9485) reads as themselves: each character except `( ) * + . ? [ \ ] { |`.
+  // The characters that I-Regexp (RFC 9485) reads as themselves: each character except `( ) * + . ? [ \ ] { | }`.
   predicate NormalChar(c: char) {
     !(c == '(' || c == ')' || c == '*' || c == '+' || c == '.' || c == '?' || c == '[' || c == '\\' ||
-      c == ']' || c == '{' || c == '|')
+      c == ']' || c == '{' || c == '|' || c == '}')
   }
 
   predicate AllNormal(s: string) {
     forall i :: 0 <= i < |s| ==> NormalChar(s[i])
   }
 
-  // The end of the only pattern that `match()` accepts: any number of characters other than line feed and carriage
-  // return. As text it is `(.|\n|\r)*`, with a backslash before the `n` and before the `r`.
+  // The end of the only pattern that `match()` accepts: any string, because `.` matches each character except
+  // line feed and carriage return, and `\n` and `\r` add those two back. As text it is `(.|\n|\r)*`, with a
+  // backslash before the `n` and before the `r`.
   const PatternTail: string := "(.|\\n|\\r)*"
 
   // The literal of a pattern `lit(.|\n|\r)*`, where `lit` holds one character or more, and each character of it is a

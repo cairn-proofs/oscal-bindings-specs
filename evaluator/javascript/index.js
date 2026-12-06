@@ -3651,29 +3651,36 @@ let Impl = (function() {
       out = _out2;
       return out;
     }
+    static HashKeyW(k) {
+      let w = 0;
+      w = 0;
+      let _0_i;
+      _0_i = _dafny.ZERO;
+      while ((_0_i).isLessThan(new BigNumber((k).length))) {
+        let _1_o;
+        _1_o = 0;
+        if (((k)[_0_i]).is_Some) {
+          let _2_hs;
+          let _out0;
+          _out0 = Impl.__default.HashStrW(((k)[_0_i]).dtor_v);
+          _2_hs = _out0;
+          _1_o = _dafny.EuclideanModuloNumber((_2_hs) + (1), 1000000007);
+        }
+        w = _dafny.EuclideanModuloNumber(((w) * (1000003)) + (_1_o), 1000000007);
+        _0_i = (_0_i).plus(_dafny.ONE);
+      }
+      return w;
+    }
     static HashKeyI(k) {
       let h = _dafny.ZERO;
       let _0_w;
-      _0_w = 0;
-      let _1_i;
-      _1_i = _dafny.ZERO;
-      while ((_1_i).isLessThan(new BigNumber((k).length))) {
-        let _2_o;
-        _2_o = 0;
-        if (((k)[_1_i]).is_Some) {
-          let _3_hs;
-          let _out0;
-          _out0 = Impl.__default.HashStrW(((k)[_1_i]).dtor_v);
-          _3_hs = _out0;
-          _2_o = _dafny.EuclideanModuloNumber((_3_hs) + (1), 1000000007);
-        }
-        _0_w = _dafny.EuclideanModuloNumber(((_0_w) * (1000003)) + (_2_o), 1000000007);
-        _1_i = (_1_i).plus(_dafny.ONE);
-      }
+      let _out0;
+      _out0 = Impl.__default.HashKeyW(k);
+      _0_w = _out0;
       h = new BigNumber(_0_w);
       return h;
     }
-    static AddNodeKeyI(kfs, ts, i, ek, key, tbl) {
+    static AddNodeKeyI(kfs, ts, i, key, tbl) {
       let _0_h;
       let _out0;
       _out0 = Impl.__default.HashKeyI(key);
@@ -3698,7 +3705,7 @@ let Impl = (function() {
       let _1_j;
       _1_j = _dafny.ZERO;
       while ((_1_j).isLessThan(new BigNumber((_0_keys).length))) {
-        Impl.__default.AddNodeKeyI(kfs, ts, i, (_0_keys).slice(0, _1_j), (_0_keys)[_1_j], tbl);
+        Impl.__default.AddNodeKeyI(kfs, ts, i, (_0_keys)[_1_j], tbl);
         _1_j = (_1_j).plus(_dafny.ONE);
       }
       return;
@@ -3860,7 +3867,7 @@ let Impl = (function() {
       out = _out2;
       return out;
     }
-    static AddKeyI(ms, i, ek, key, tbl) {
+    static AddKeyI(ms, i, key, tbl) {
       let _0_h;
       let _out0;
       _out0 = Impl.__default.HashKeyI(key);
@@ -3883,7 +3890,7 @@ let Impl = (function() {
       let _1_j;
       _1_j = _dafny.ZERO;
       while ((_1_j).isLessThan(new BigNumber((_0_keys).length))) {
-        Impl.__default.AddKeyI(ms, i, (_0_keys).slice(0, _1_j), (_0_keys)[_1_j], tbl);
+        Impl.__default.AddKeyI(ms, i, (_0_keys)[_1_j], tbl);
         _1_j = (_1_j).plus(_dafny.ONE);
       }
       return;
@@ -4134,13 +4141,13 @@ let Impl = (function() {
       let h = _dafny.ZERO;
       let _0_hp;
       let _out0;
-      _out0 = Impl.__default.HashPathI((pk)[0]);
+      _out0 = Impl.__default.HashPathW((pk)[0]);
       _0_hp = _out0;
       let _1_hk;
       let _out1;
-      _out1 = Impl.__default.HashKeyI((pk)[1]);
+      _out1 = Impl.__default.HashKeyW((pk)[1]);
       _1_hk = _out1;
-      h = (((_0_hp).multipliedBy(new BigNumber(1000003))).plus(_1_hk)).mod(Impl.__default.MOD);
+      h = new BigNumber(_dafny.EuclideanModuloNumber(((_0_hp) * (1000003)) + (_1_hk), 1000000007));
       return h;
     }
     static DedupKeyAtsI(ps) {
@@ -4232,31 +4239,6 @@ let Impl = (function() {
           r = true;
         }
         _0_i = (_0_i).plus(_dafny.ONE);
-      }
-      if (_dafny.Quantifier((ixs).UniqueElements, false, function (_exists_var_0) {
-        let _1_e = _exists_var_0;
-        return ((_dafny.Seq.contains(ixs, _1_e)) && (_dafny.areEqual((_1_e).dtor_name, n))) && ((_1_e).dtor_partial);
-      })) {
-        let _2_e;
-        L_ASSIGN_SUCH_THAT_0: {
-          for (const _assign_such_that_0 of (ixs).Elements) {
-            _2_e = _assign_such_that_0;
-            if (((_dafny.Seq.contains(ixs, _2_e)) && (_dafny.areEqual((_2_e).dtor_name, n))) && ((_2_e).dtor_partial)) {
-              break L_ASSIGN_SUCH_THAT_0;
-            }
-          }
-          throw new Error("assign-such-that search produced no value");
-        }
-        let _3_j;
-        L_ASSIGN_SUCH_THAT_1: {
-          for (const _assign_such_that_1 of _dafny.IntegerRange(_dafny.ZERO, new BigNumber((ixs).length))) {
-            _3_j = _assign_such_that_1;
-            if ((((_dafny.ZERO).isLessThanOrEqualTo(_3_j)) && ((_3_j).isLessThan(new BigNumber((ixs).length)))) && (_dafny.areEqual((ixs)[_3_j], _2_e))) {
-              break L_ASSIGN_SUCH_THAT_1;
-            }
-          }
-          throw new Error("assign-such-that search produced no value");
-        }
       }
       return r;
     }
@@ -4649,7 +4631,7 @@ let Parser = (function() {
       }
     };
     static NormalChar(c) {
-      return !(((((((((((_dafny.areEqual(c, new _dafny.CodePoint('('.codePointAt(0)))) || (_dafny.areEqual(c, new _dafny.CodePoint(')'.codePointAt(0))))) || (_dafny.areEqual(c, new _dafny.CodePoint('*'.codePointAt(0))))) || (_dafny.areEqual(c, new _dafny.CodePoint('+'.codePointAt(0))))) || (_dafny.areEqual(c, new _dafny.CodePoint('.'.codePointAt(0))))) || (_dafny.areEqual(c, new _dafny.CodePoint('?'.codePointAt(0))))) || (_dafny.areEqual(c, new _dafny.CodePoint('['.codePointAt(0))))) || (_dafny.areEqual(c, new _dafny.CodePoint('\\'.codePointAt(0))))) || (_dafny.areEqual(c, new _dafny.CodePoint(']'.codePointAt(0))))) || (_dafny.areEqual(c, new _dafny.CodePoint('{'.codePointAt(0))))) || (_dafny.areEqual(c, new _dafny.CodePoint('|'.codePointAt(0)))));
+      return !((((((((((((_dafny.areEqual(c, new _dafny.CodePoint('('.codePointAt(0)))) || (_dafny.areEqual(c, new _dafny.CodePoint(')'.codePointAt(0))))) || (_dafny.areEqual(c, new _dafny.CodePoint('*'.codePointAt(0))))) || (_dafny.areEqual(c, new _dafny.CodePoint('+'.codePointAt(0))))) || (_dafny.areEqual(c, new _dafny.CodePoint('.'.codePointAt(0))))) || (_dafny.areEqual(c, new _dafny.CodePoint('?'.codePointAt(0))))) || (_dafny.areEqual(c, new _dafny.CodePoint('['.codePointAt(0))))) || (_dafny.areEqual(c, new _dafny.CodePoint('\\'.codePointAt(0))))) || (_dafny.areEqual(c, new _dafny.CodePoint(']'.codePointAt(0))))) || (_dafny.areEqual(c, new _dafny.CodePoint('{'.codePointAt(0))))) || (_dafny.areEqual(c, new _dafny.CodePoint('|'.codePointAt(0))))) || (_dafny.areEqual(c, new _dafny.CodePoint('}'.codePointAt(0)))));
     };
     static AllNormal(s) {
       return _dafny.Quantifier(_dafny.IntegerRange(_dafny.ZERO, new BigNumber((s).length)), true, function (_forall_var_0) {

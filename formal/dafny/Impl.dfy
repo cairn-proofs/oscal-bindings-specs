@@ -1719,10 +1719,10 @@ module Impl {
     if |k| == 0 then 0 else (HashKey(k[..|k| - 1]) * 1_000_003 + HashOpt(k[|k| - 1])) % MOD
   }
 
-  method HashKeyI(k: Key) returns (h: nat)
-    ensures h == HashKey(k)
+  method HashKeyW(k: Key) returns (w: Word)
+    ensures w as int == HashKey(k) && w < MODW
   {
-    var w: Word := 0;
+    w := 0;
     var i := 0;
     while i < |k|
       invariant 0 <= i <= |k| && w < MODW && w as int == HashKey(k[..i])
@@ -1736,6 +1736,11 @@ module Impl {
       i := i + 1;
     }
     assert k[..i] == k;
+  }
+  method HashKeyI(k: Key) returns (h: nat)
+    ensures h == HashKey(k)
+  {
+    var w := HashKeyW(k);
     h := w as nat;
   }
   // The keys of the target node j of a list. Opaque, so that the solver does not unfold the keys in the proofs
@@ -1879,7 +1884,7 @@ module Impl {
   // The first pass for one key of a node: the table gets the location of the node for the key, unless it holds a
   // location that is not after it. `ek` holds the keys of the node that the table already has. The step is a method
   // of its own, so that the loop of `AddNodeKeysI` does not reason about the table.
-  method {:isolate_assertions} AddNodeKeyI(kfs: seq<KeyField>, ts: seq<Node>, i: nat, ek: seq<Key>, key: Key,
+  method {:isolate_assertions} AddNodeKeyI(kfs: seq<KeyField>, ts: seq<Node>, i: nat, ghost ek: seq<Key>, key: Key,
                                            tbl: D.HTable<Key, Path>)
     requires i < |ts| && tbl.Valid() && tbl.hf == HashKey && LeastHeld(tbl.m, kfs, ts, i, ek, ts[i].path)
     modifies tbl.Repr
@@ -2177,7 +2182,7 @@ module Impl {
 
   // The first pass for one key of a member: the table gets the location of the member for the key, unless it
   // holds a location that is not after it. `ek` holds the keys of the member that the table already has.
-  method {:isolate_assertions} AddKeyI(ms: seq<IndexMember>, i: nat, ek: seq<Key>, key: Key, tbl: D.HTable<Key, Path>)
+  method {:isolate_assertions} AddKeyI(ms: seq<IndexMember>, i: nat, ghost ek: seq<Key>, key: Key, tbl: D.HTable<Key, Path>)
     requires i < |ms| && tbl.Valid() && tbl.hf == HashKey && LeastHeldM(tbl.m, ms, i, ek, ms[i].node.path)
     modifies tbl.Repr
     ensures tbl.Valid() && tbl.hf == HashKey && tbl.Repr == old(tbl.Repr)
@@ -2587,9 +2592,9 @@ module Impl {
   method HashPKI(pk: (Path, Key)) returns (h: nat)
     ensures h == HashPK(pk)
   {
-    var hp := HashPathI(pk.0);
-    var hk := HashKeyI(pk.1);
-    h := (hp * 1_000_003 + hk) % MOD;
+    var hp := HashPathW(pk.0);
+    var hk := HashKeyW(pk.1);
+    h := ((hp * 1_000_003 + hk) % 1_000_000_007) as nat;
   }
 
   // Adding a pair adds its location and key to the pairs of locations and keys.
@@ -2732,10 +2737,10 @@ module Impl {
       if ixs[i].name == n && ixs[i].partial { r := true; }
       i := i + 1;
     }
-    if exists e :: e in ixs && e.name == n && e.partial {
-      var e :| e in ixs && e.name == n && e.partial;
-      var j :| 0 <= j < |ixs| && ixs[j] == e;
-    }
+    // The loop states the existence over the indexes. `IndexPartial` states it over the members, and the two
+    // forms are the same. This is an assertion, so the compiler emits no search for a witness.
+    assert (exists j :: 0 <= j < |ixs| && ixs[j].name == n && ixs[j].partial) ==
+           (exists e :: e in ixs && e.name == n && e.partial);
   }
 
   // The failures of one `index-has-key` entry. `ms` is the index of the name of the entry, and `tbl` is its table.

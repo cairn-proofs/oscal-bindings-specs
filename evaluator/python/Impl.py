@@ -1176,28 +1176,36 @@ class default__:
         return out
 
     @staticmethod
+    def HashKeyW(k):
+        w: int = int(0)
+        w = 0
+        d_0_i_: int
+        d_0_i_ = 0
+        while (d_0_i_) < (len(k)):
+            d_1_o_: int
+            d_1_o_ = 0
+            if ((k)[d_0_i_]).is_Some:
+                d_2_hs_: int
+                out0_: int
+                out0_ = default__.HashStrW(((k)[d_0_i_]).v)
+                d_2_hs_ = out0_
+                d_1_o_ = _dafny.euclidian_modulus((d_2_hs_) + (1), 1000000007)
+            w = _dafny.euclidian_modulus(((w) * (1000003)) + (d_1_o_), 1000000007)
+            d_0_i_ = (d_0_i_) + (1)
+        return w
+
+    @staticmethod
     def HashKeyI(k):
         h: int = int(0)
         d_0_w_: int
-        d_0_w_ = 0
-        d_1_i_: int
-        d_1_i_ = 0
-        while (d_1_i_) < (len(k)):
-            d_2_o_: int
-            d_2_o_ = 0
-            if ((k)[d_1_i_]).is_Some:
-                d_3_hs_: int
-                out0_: int
-                out0_ = default__.HashStrW(((k)[d_1_i_]).v)
-                d_3_hs_ = out0_
-                d_2_o_ = _dafny.euclidian_modulus((d_3_hs_) + (1), 1000000007)
-            d_0_w_ = _dafny.euclidian_modulus(((d_0_w_) * (1000003)) + (d_2_o_), 1000000007)
-            d_1_i_ = (d_1_i_) + (1)
+        out0_: int
+        out0_ = default__.HashKeyW(k)
+        d_0_w_ = out0_
         h = d_0_w_
         return h
 
     @staticmethod
-    def AddNodeKeyI(kfs, ts, i, ek, key, tbl):
+    def AddNodeKeyI(kfs, ts, i, key, tbl):
         d_0_h_: int
         out0_: int
         out0_ = default__.HashKeyI(key)
@@ -1222,7 +1230,7 @@ class default__:
         d_1_j_: int
         d_1_j_ = 0
         while (d_1_j_) < (len(d_0_keys_)):
-            default__.AddNodeKeyI(kfs, ts, i, _dafny.SeqWithoutIsStrInference((d_0_keys_)[:d_1_j_:]), (d_0_keys_)[d_1_j_], tbl)
+            default__.AddNodeKeyI(kfs, ts, i, (d_0_keys_)[d_1_j_], tbl)
             d_1_j_ = (d_1_j_) + (1)
 
     @staticmethod
@@ -1380,7 +1388,7 @@ class default__:
         return out
 
     @staticmethod
-    def AddKeyI(ms, i, ek, key, tbl):
+    def AddKeyI(ms, i, key, tbl):
         d_0_h_: int
         out0_: int
         out0_ = default__.HashKeyI(key)
@@ -1403,7 +1411,7 @@ class default__:
         d_1_j_: int
         d_1_j_ = 0
         while (d_1_j_) < (len(d_0_keys_)):
-            default__.AddKeyI(ms, i, _dafny.SeqWithoutIsStrInference((d_0_keys_)[:d_1_j_:]), (d_0_keys_)[d_1_j_], tbl)
+            default__.AddKeyI(ms, i, (d_0_keys_)[d_1_j_], tbl)
             d_1_j_ = (d_1_j_) + (1)
 
     @staticmethod
@@ -1650,13 +1658,13 @@ class default__:
         h: int = int(0)
         d_0_hp_: int
         out0_: int
-        out0_ = default__.HashPathI((pk)[0])
+        out0_ = default__.HashPathW((pk)[0])
         d_0_hp_ = out0_
         d_1_hk_: int
         out1_: int
-        out1_ = default__.HashKeyI((pk)[1])
+        out1_ = default__.HashKeyW((pk)[1])
         d_1_hk_ = out1_
-        h = _dafny.euclidian_modulus(((d_0_hp_) * (1000003)) + (d_1_hk_), default__.MOD)
+        h = _dafny.euclidian_modulus(((d_0_hp_) * (1000003)) + (d_1_hk_), 1000000007)
         return h
 
     @staticmethod
@@ -1747,29 +1755,6 @@ class default__:
             if ((((ixs)[d_0_i_]).name) == (n)) and (((ixs)[d_0_i_]).partial):
                 r = True
             d_0_i_ = (d_0_i_) + (1)
-        def lambda0_(exists_var_0_):
-            d_1_e_: Spec.IndexEntry = exists_var_0_
-            return (((d_1_e_) in (ixs)) and (((d_1_e_).name) == (n))) and ((d_1_e_).partial)
-
-        if _dafny.quantifier((ixs).UniqueElements, False, lambda0_):
-            d_2_e_: Spec.IndexEntry
-            with _dafny.label("_ASSIGN_SUCH_THAT_d_0"):
-                assign_such_that_0_: Spec.IndexEntry
-                for assign_such_that_0_ in (ixs).Elements:
-                    d_2_e_ = assign_such_that_0_
-                    if (((d_2_e_) in (ixs)) and (((d_2_e_).name) == (n))) and ((d_2_e_).partial):
-                        raise _dafny.Break("_ASSIGN_SUCH_THAT_d_0")
-                raise Exception("assign-such-that search produced no value")
-                pass
-            d_3_j_: int
-            with _dafny.label("_ASSIGN_SUCH_THAT_d_1"):
-                assign_such_that_1_: int
-                for assign_such_that_1_ in _dafny.IntegerRange(0, len(ixs)):
-                    d_3_j_ = assign_such_that_1_
-                    if (((0) <= (d_3_j_)) and ((d_3_j_) < (len(ixs)))) and (((ixs)[d_3_j_]) == (d_2_e_)):
-                        raise _dafny.Break("_ASSIGN_SUCH_THAT_d_1")
-                raise Exception("assign-such-that search produced no value")
-                pass
         return r
 
     @staticmethod
