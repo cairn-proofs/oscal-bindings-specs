@@ -74,19 +74,12 @@ class default__:
     @staticmethod
     def OperandValueI(o, cur):
         r: Spec.Option = Spec.Option.default()()
-        source0_ = o
-        with _dafny.label("match0"):
-            if True:
-                if source0_.is_OLit:
-                    d_0_s_ = source0_.s
-                    r = Spec.Option_Some(Spec.Json_JStr(d_0_s_))
-                    raise _dafny.Break("match0")
-            if True:
-                d_1_k_ = source0_.name
-                out0_: Spec.Option
-                out0_ = default__.LookupI((cur).val, d_1_k_)
-                r = out0_
-            pass
+        if (o).is_ORel:
+            out0_: Spec.Option
+            out0_ = default__.LookupI((cur).val, (o).name)
+            r = out0_
+        elif True:
+            r = Spec.Option_Some(Spec.Json_JStr((o).s))
         return r
 
     @staticmethod
@@ -146,63 +139,43 @@ class default__:
     @staticmethod
     def EvalLogI(e, cur):
         r: bool = False
-        source0_ = e
-        with _dafny.label("match0"):
-            if True:
-                if source0_.is_LOr:
-                    d_0_l_ = source0_.l
-                    d_1_rr_ = source0_.r
-                    out0_: bool
-                    out0_ = default__.EvalLogI(d_0_l_, cur)
-                    r = out0_
-                    if not(r):
-                        out1_: bool
-                        out1_ = default__.EvalLogI(d_1_rr_, cur)
-                        r = out1_
-                    raise _dafny.Break("match0")
-            if True:
-                if source0_.is_LAnd:
-                    d_2_l_ = source0_.l
-                    d_3_rr_ = source0_.r
-                    out2_: bool
-                    out2_ = default__.EvalLogI(d_2_l_, cur)
-                    r = out2_
-                    if r:
-                        out3_: bool
-                        out3_ = default__.EvalLogI(d_3_rr_, cur)
-                        r = out3_
-                    raise _dafny.Break("match0")
-            if True:
-                if source0_.is_LNot:
-                    d_4_x_ = source0_.e
-                    out4_: bool
-                    out4_ = default__.EvalLogI(d_4_x_, cur)
-                    r = out4_
-                    r = not(r)
-                    raise _dafny.Break("match0")
-            if True:
-                if source0_.is_LExists:
-                    d_5_k_ = source0_.name
-                    d_6_f_ = source0_.form
-                    d_7_v_: Spec.Option
-                    out5_: Spec.Option
-                    out5_ = default__.LookupI((cur).val, d_5_k_)
-                    d_7_v_ = out5_
-                    r = default__.MemberTestI(d_7_v_, d_6_f_)
-                    raise _dafny.Break("match0")
-            if True:
-                d_8_a_ = source0_.a
-                d_9_b_ = source0_.b
-                d_10_va_: Spec.Option
-                out6_: Spec.Option
-                out6_ = default__.OperandValueI(d_8_a_, cur)
-                d_10_va_ = out6_
-                d_11_vb_: Spec.Option
-                out7_: Spec.Option
-                out7_ = default__.OperandValueI(d_9_b_, cur)
-                d_11_vb_ = out7_
-                r = default__.CmpEqI(d_10_va_, d_11_vb_)
-            pass
+        if (e).is_LEq:
+            d_0_va_: Spec.Option
+            out0_: Spec.Option
+            out0_ = default__.OperandValueI((e).a, cur)
+            d_0_va_ = out0_
+            d_1_vb_: Spec.Option
+            out1_: Spec.Option
+            out1_ = default__.OperandValueI((e).b, cur)
+            d_1_vb_ = out1_
+            r = default__.CmpEqI(d_0_va_, d_1_vb_)
+        elif (e).is_LExists:
+            d_2_v_: Spec.Option
+            out2_: Spec.Option
+            out2_ = default__.LookupI((cur).val, (e).name)
+            d_2_v_ = out2_
+            r = default__.MemberTestI(d_2_v_, (e).form)
+        elif (e).is_LAnd:
+            out3_: bool
+            out3_ = default__.EvalLogI((e).l, cur)
+            r = out3_
+            if r:
+                out4_: bool
+                out4_ = default__.EvalLogI((e).r, cur)
+                r = out4_
+        elif (e).is_LOr:
+            out5_: bool
+            out5_ = default__.EvalLogI((e).l, cur)
+            r = out5_
+            if not(r):
+                out6_: bool
+                out6_ = default__.EvalLogI((e).r, cur)
+                r = out6_
+        elif True:
+            out7_: bool
+            out7_ = default__.EvalLogI((e).e, cur)
+            r = out7_
+            r = not(r)
         return r
 
     @staticmethod
@@ -285,33 +258,42 @@ class default__:
 
     @staticmethod
     def DescSelInto(s, p, j, out):
-        d_0_r_: _dafny.Seq
-        out0_: _dafny.Seq
-        out0_ = default__.ApplySelI(s, Spec.Node_Node(p, j))
-        d_0_r_ = out0_
-        (out).AppendSeq(d_0_r_)
+        if (s).is_SelName:
+            if (j).is_JObj:
+                d_0_v_: Spec.Option
+                out0_: Spec.Option
+                out0_ = default__.FindKeyI((j).members, (s).name)
+                d_0_v_ = out0_
+                if (d_0_v_).is_Some:
+                    (out).Push(Spec.Node_Node((p) + (_dafny.SeqWithoutIsStrInference([Spec.Seg_SKey((s).name)])), (d_0_v_).v))
+        elif True:
+            d_1_r_: _dafny.Seq
+            out1_: _dafny.Seq
+            out1_ = default__.ApplySelI(s, Spec.Node_Node(p, j))
+            d_1_r_ = out1_
+            (out).AppendSeq(d_1_r_)
         if (j).is_JArr:
-            d_1_xs_: _dafny.Seq
-            d_1_xs_ = (j).items
-            d_2_i_: int
-            d_2_i_ = 0
-            while (d_2_i_) < (len(d_1_xs_)):
-                if (((d_1_xs_)[d_2_i_]).is_JArr) or (((d_1_xs_)[d_2_i_]).is_JObj):
-                    default__.DescSelInto(s, (p) + (_dafny.SeqWithoutIsStrInference([Spec.Seg_SIdx(d_2_i_)])), (d_1_xs_)[d_2_i_], out)
+            d_2_xs_: _dafny.Seq
+            d_2_xs_ = (j).items
+            d_3_i_: int
+            d_3_i_ = 0
+            while (d_3_i_) < (len(d_2_xs_)):
+                if (((d_2_xs_)[d_3_i_]).is_JArr) or (((d_2_xs_)[d_3_i_]).is_JObj):
+                    default__.DescSelInto(s, (p) + (_dafny.SeqWithoutIsStrInference([Spec.Seg_SIdx(d_3_i_)])), (d_2_xs_)[d_3_i_], out)
                 elif True:
                     pass
-                d_2_i_ = (d_2_i_) + (1)
+                d_3_i_ = (d_3_i_) + (1)
         elif (j).is_JObj:
-            d_3_ms_: _dafny.Seq
-            d_3_ms_ = (j).members
-            d_4_i_: int
-            d_4_i_ = 0
-            while (d_4_i_) < (len(d_3_ms_)):
-                if ((((d_3_ms_)[d_4_i_]).value).is_JArr) or ((((d_3_ms_)[d_4_i_]).value).is_JObj):
-                    default__.DescSelInto(s, (p) + (_dafny.SeqWithoutIsStrInference([Spec.Seg_SKey(((d_3_ms_)[d_4_i_]).key)])), ((d_3_ms_)[d_4_i_]).value, out)
+            d_4_ms_: _dafny.Seq
+            d_4_ms_ = (j).members
+            d_5_i_: int
+            d_5_i_ = 0
+            while (d_5_i_) < (len(d_4_ms_)):
+                if ((((d_4_ms_)[d_5_i_]).value).is_JArr) or ((((d_4_ms_)[d_5_i_]).value).is_JObj):
+                    default__.DescSelInto(s, (p) + (_dafny.SeqWithoutIsStrInference([Spec.Seg_SKey(((d_4_ms_)[d_5_i_]).key)])), ((d_4_ms_)[d_5_i_]).value, out)
                 elif True:
                     pass
-                d_4_i_ = (d_4_i_) + (1)
+                d_5_i_ = (d_5_i_) + (1)
 
     @staticmethod
     def ApplySegInto(g, n, out):
@@ -388,15 +370,23 @@ class default__:
             d_2_sw_: int = int(0)
             if (d_1_g_).is_SIdx:
                 d_3_m_: int
-                d_3_m_ = _dafny.euclidian_modulus((d_1_g_).i, default__.MOD)
+                if ((d_1_g_).i) < (1000000007):
+                    d_3_m_ = (d_1_g_).i
+                elif True:
+                    d_3_m_ = _dafny.euclidian_modulus((d_1_g_).i, 1000000007)
                 d_2_sw_ = (2) * (d_3_m_)
             elif (len((d_1_g_).k)) == (0):
                 d_2_sw_ = 1
             elif True:
-                d_4_m_: int
-                d_4_m_ = _dafny.euclidian_modulus((len((d_1_g_).k)) + ((31) * (ord(((d_1_g_).k)[0]))), default__.MOD)
-                d_2_sw_ = ((2) * (d_4_m_)) + (1)
-            h = _dafny.euclidian_modulus(((h) * (1000003)) + (d_2_sw_), default__.MODW)
+                d_4_t_: int
+                d_4_t_ = (len((d_1_g_).k)) + ((31) * (ord(((d_1_g_).k)[0])))
+                d_5_m_: int
+                if (d_4_t_) < (1000000007):
+                    d_5_m_ = d_4_t_
+                elif True:
+                    d_5_m_ = _dafny.euclidian_modulus(d_4_t_, 1000000007)
+                d_2_sw_ = ((2) * (d_5_m_)) + (1)
+            h = _dafny.euclidian_modulus(((h) * (1000003)) + (d_2_sw_), 1000000007)
             d_0_i_ = (d_0_i_) + (1)
         return h
 
@@ -449,14 +439,19 @@ class default__:
     @staticmethod
     def RunAllI(qs, ns):
         out: _dafny.Seq = _dafny.Seq({})
+        if (len(qs)) == (1):
+            out0_: _dafny.Seq
+            out0_ = default__.RunQueryI((qs)[0], ns)
+            out = out0_
+            return out
         out = _dafny.SeqWithoutIsStrInference([])
         d_0_i_: int
         d_0_i_ = 0
         while (d_0_i_) < (len(qs)):
             d_1_r_: _dafny.Seq
-            out0_: _dafny.Seq
-            out0_ = default__.RunQueryI((qs)[d_0_i_], ns)
-            d_1_r_ = out0_
+            out1_: _dafny.Seq
+            out1_ = default__.RunQueryI((qs)[d_0_i_], ns)
+            d_1_r_ = out1_
             out = (out) + (d_1_r_)
             d_0_i_ = (d_0_i_) + (1)
         return out
@@ -470,7 +465,7 @@ class default__:
         while (d_0_i_) < (len(s)):
             d_1_c_: int
             d_1_c_ = ord((s)[d_0_i_])
-            h = _dafny.euclidian_modulus(((h) * (1000003)) + (d_1_c_), default__.MODW)
+            h = _dafny.euclidian_modulus(((h) * (1000003)) + (d_1_c_), 1000000007)
             d_0_i_ = (d_0_i_) + (1)
         return h
 
@@ -714,20 +709,29 @@ class default__:
         if (len(ns)) == (0):
             out = _dafny.SeqWithoutIsStrInference([])
             return out
-        d_0_b_: Data.Buf
+        if (len(ns)) == (1):
+            d_0_n_: Spec.Node
+            d_0_n_ = (ns)[0]
+            if ((len((d_0_n_).path)) >= (1)) and ((((d_0_n_).path)[0]) == (Spec.Seg_SIdx(0))):
+                out = _dafny.SeqWithoutIsStrInference([Spec.Node_Node(((c).path) + (_dafny.SeqWithoutIsStrInference(((d_0_n_).path)[1::])), (d_0_n_).val)])
+                return out
+            elif True:
+                out = _dafny.SeqWithoutIsStrInference([])
+                return out
+        d_1_b_: Data.Buf
         nw0_ = Data.Buf()
         nw0_.ctor__(default__.dummy)
-        d_0_b_ = nw0_
-        d_1_i_: int
-        d_1_i_ = 0
-        while (d_1_i_) < (len(ns)):
-            d_2_n_: Spec.Node
-            d_2_n_ = (ns)[d_1_i_]
-            if ((len((d_2_n_).path)) >= (1)) and ((((d_2_n_).path)[0]) == (Spec.Seg_SIdx(0))):
-                (d_0_b_).Push(Spec.Node_Node(((c).path) + (_dafny.SeqWithoutIsStrInference(((d_2_n_).path)[1::])), (d_2_n_).val))
-            d_1_i_ = (d_1_i_) + (1)
+        d_1_b_ = nw0_
+        d_2_i_: int
+        d_2_i_ = 0
+        while (d_2_i_) < (len(ns)):
+            d_3_n_: Spec.Node
+            d_3_n_ = (ns)[d_2_i_]
+            if ((len((d_3_n_).path)) >= (1)) and ((((d_3_n_).path)[0]) == (Spec.Seg_SIdx(0))):
+                (d_1_b_).Push(Spec.Node_Node(((c).path) + (_dafny.SeqWithoutIsStrInference(((d_3_n_).path)[1::])), (d_3_n_).val))
+            d_2_i_ = (d_2_i_) + (1)
         out0_: _dafny.Seq
-        out0_ = (d_0_b_).ToSeq()
+        out0_ = (d_1_b_).ToSeq()
         out = out0_
         return out
 
@@ -1180,8 +1184,8 @@ class default__:
                 out0_: int
                 out0_ = default__.HashStrW(((k)[d_1_i_]).v)
                 d_3_hs_ = out0_
-                d_2_o_ = _dafny.euclidian_modulus((d_3_hs_) + (1), default__.MODW)
-            d_0_w_ = _dafny.euclidian_modulus(((d_0_w_) * (1000003)) + (d_2_o_), default__.MODW)
+                d_2_o_ = _dafny.euclidian_modulus((d_3_hs_) + (1), 1000000007)
+            d_0_w_ = _dafny.euclidian_modulus(((d_0_w_) * (1000003)) + (d_2_o_), 1000000007)
             d_1_i_ = (d_1_i_) + (1)
         h = d_0_w_
         return h

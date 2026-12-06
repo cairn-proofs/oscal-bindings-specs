@@ -2468,21 +2468,12 @@ let Impl = (function() {
     }
     static OperandValueI(o, cur) {
       let r = Spec.Option.Default();
-      let _source0 = o;
-      Lmatch0: {
-        {
-          if (_source0.is_OLit) {
-            let _0_s = (_source0).s;
-            r = Spec.Option.create_Some(Spec.Json.create_JStr(_0_s));
-            break Lmatch0;
-          }
-        }
-        {
-          let _1_k = (_source0).name;
-          let _out0;
-          _out0 = Impl.__default.LookupI((cur).dtor_val, _1_k);
-          r = _out0;
-        }
+      if ((o).is_ORel) {
+        let _out0;
+        _out0 = Impl.__default.LookupI((cur).dtor_val, (o).dtor_name);
+        r = _out0;
+      } else {
+        r = Spec.Option.create_Some(Spec.Json.create_JStr((o).dtor_s));
       }
       return r;
     }
@@ -2560,73 +2551,45 @@ let Impl = (function() {
     };
     static EvalLogI(e, cur) {
       let r = false;
-      let _source0 = e;
-      Lmatch0: {
-        {
-          if (_source0.is_LOr) {
-            let _0_l = (_source0).l;
-            let _1_rr = (_source0).r;
-            let _out0;
-            _out0 = Impl.__default.EvalLogI(_0_l, cur);
-            r = _out0;
-            if (!(r)) {
-              let _out1;
-              _out1 = Impl.__default.EvalLogI(_1_rr, cur);
-              r = _out1;
-            }
-            break Lmatch0;
-          }
+      if ((e).is_LEq) {
+        let _0_va;
+        let _out0;
+        _out0 = Impl.__default.OperandValueI((e).dtor_a, cur);
+        _0_va = _out0;
+        let _1_vb;
+        let _out1;
+        _out1 = Impl.__default.OperandValueI((e).dtor_b, cur);
+        _1_vb = _out1;
+        r = Impl.__default.CmpEqI(_0_va, _1_vb);
+      } else if ((e).is_LExists) {
+        let _2_v;
+        let _out2;
+        _out2 = Impl.__default.LookupI((cur).dtor_val, (e).dtor_name);
+        _2_v = _out2;
+        r = Impl.__default.MemberTestI(_2_v, (e).dtor_form);
+      } else if ((e).is_LAnd) {
+        let _out3;
+        _out3 = Impl.__default.EvalLogI((e).dtor_l, cur);
+        r = _out3;
+        if (r) {
+          let _out4;
+          _out4 = Impl.__default.EvalLogI((e).dtor_r, cur);
+          r = _out4;
         }
-        {
-          if (_source0.is_LAnd) {
-            let _2_l = (_source0).l;
-            let _3_rr = (_source0).r;
-            let _out2;
-            _out2 = Impl.__default.EvalLogI(_2_l, cur);
-            r = _out2;
-            if (r) {
-              let _out3;
-              _out3 = Impl.__default.EvalLogI(_3_rr, cur);
-              r = _out3;
-            }
-            break Lmatch0;
-          }
-        }
-        {
-          if (_source0.is_LNot) {
-            let _4_x = (_source0).e;
-            let _out4;
-            _out4 = Impl.__default.EvalLogI(_4_x, cur);
-            r = _out4;
-            r = !(r);
-            break Lmatch0;
-          }
-        }
-        {
-          if (_source0.is_LExists) {
-            let _5_k = (_source0).name;
-            let _6_f = (_source0).form;
-            let _7_v;
-            let _out5;
-            _out5 = Impl.__default.LookupI((cur).dtor_val, _5_k);
-            _7_v = _out5;
-            r = Impl.__default.MemberTestI(_7_v, _6_f);
-            break Lmatch0;
-          }
-        }
-        {
-          let _8_a = (_source0).a;
-          let _9_b = (_source0).b;
-          let _10_va;
+      } else if ((e).is_LOr) {
+        let _out5;
+        _out5 = Impl.__default.EvalLogI((e).dtor_l, cur);
+        r = _out5;
+        if (!(r)) {
           let _out6;
-          _out6 = Impl.__default.OperandValueI(_8_a, cur);
-          _10_va = _out6;
-          let _11_vb;
-          let _out7;
-          _out7 = Impl.__default.OperandValueI(_9_b, cur);
-          _11_vb = _out7;
-          r = Impl.__default.CmpEqI(_10_va, _11_vb);
+          _out6 = Impl.__default.EvalLogI((e).dtor_r, cur);
+          r = _out6;
         }
+      } else {
+        let _out7;
+        _out7 = Impl.__default.EvalLogI((e).dtor_e, cur);
+        r = _out7;
+        r = !(r);
       }
       return r;
     }
@@ -2712,34 +2675,46 @@ let Impl = (function() {
       return out;
     }
     static DescSelInto(s, p, j, out) {
-      let _0_r;
-      let _out0;
-      _out0 = Impl.__default.ApplySelI(s, Spec.Node.create_Node(p, j));
-      _0_r = _out0;
-      (out).AppendSeq(_0_r);
+      if ((s).is_SelName) {
+        if ((j).is_JObj) {
+          let _0_v;
+          let _out0;
+          _out0 = Impl.__default.FindKeyI((j).dtor_members, (s).dtor_name);
+          _0_v = _out0;
+          if ((_0_v).is_Some) {
+            (out).Push(Spec.Node.create_Node(_dafny.Seq.Concat(p, _dafny.Seq.of(Spec.Seg.create_SKey((s).dtor_name))), (_0_v).dtor_v));
+          }
+        }
+      } else {
+        let _1_r;
+        let _out1;
+        _out1 = Impl.__default.ApplySelI(s, Spec.Node.create_Node(p, j));
+        _1_r = _out1;
+        (out).AppendSeq(_1_r);
+      }
       if ((j).is_JArr) {
-        let _1_xs;
-        _1_xs = (j).dtor_items;
-        let _2_i;
-        _2_i = _dafny.ZERO;
-        while ((_2_i).isLessThan(new BigNumber((_1_xs).length))) {
-          if ((((_1_xs)[_2_i]).is_JArr) || (((_1_xs)[_2_i]).is_JObj)) {
-            Impl.__default.DescSelInto(s, _dafny.Seq.Concat(p, _dafny.Seq.of(Spec.Seg.create_SIdx(_2_i))), (_1_xs)[_2_i], out);
+        let _2_xs;
+        _2_xs = (j).dtor_items;
+        let _3_i;
+        _3_i = _dafny.ZERO;
+        while ((_3_i).isLessThan(new BigNumber((_2_xs).length))) {
+          if ((((_2_xs)[_3_i]).is_JArr) || (((_2_xs)[_3_i]).is_JObj)) {
+            Impl.__default.DescSelInto(s, _dafny.Seq.Concat(p, _dafny.Seq.of(Spec.Seg.create_SIdx(_3_i))), (_2_xs)[_3_i], out);
           } else {
           }
-          _2_i = (_2_i).plus(_dafny.ONE);
+          _3_i = (_3_i).plus(_dafny.ONE);
         }
       } else if ((j).is_JObj) {
-        let _3_ms;
-        _3_ms = (j).dtor_members;
-        let _4_i;
-        _4_i = _dafny.ZERO;
-        while ((_4_i).isLessThan(new BigNumber((_3_ms).length))) {
-          if (((((_3_ms)[_4_i]).dtor_value).is_JArr) || ((((_3_ms)[_4_i]).dtor_value).is_JObj)) {
-            Impl.__default.DescSelInto(s, _dafny.Seq.Concat(p, _dafny.Seq.of(Spec.Seg.create_SKey(((_3_ms)[_4_i]).dtor_key))), ((_3_ms)[_4_i]).dtor_value, out);
+        let _4_ms;
+        _4_ms = (j).dtor_members;
+        let _5_i;
+        _5_i = _dafny.ZERO;
+        while ((_5_i).isLessThan(new BigNumber((_4_ms).length))) {
+          if (((((_4_ms)[_5_i]).dtor_value).is_JArr) || ((((_4_ms)[_5_i]).dtor_value).is_JObj)) {
+            Impl.__default.DescSelInto(s, _dafny.Seq.Concat(p, _dafny.Seq.of(Spec.Seg.create_SKey(((_4_ms)[_5_i]).dtor_key))), ((_4_ms)[_5_i]).dtor_value, out);
           } else {
           }
-          _4_i = (_4_i).plus(_dafny.ONE);
+          _5_i = (_5_i).plus(_dafny.ONE);
         }
       }
       return;
@@ -2824,16 +2799,26 @@ let Impl = (function() {
         let _2_sw = 0;
         if ((_1_g).is_SIdx) {
           let _3_m;
-          _3_m = ((_1_g).dtor_i).mod(Impl.__default.MOD);
+          if (((_1_g).dtor_i).isLessThan(new BigNumber(1000000007))) {
+            _3_m = (_1_g).dtor_i;
+          } else {
+            _3_m = ((_1_g).dtor_i).mod(new BigNumber(1000000007));
+          }
           _2_sw = (2) * ((_3_m).toNumber());
         } else if ((new BigNumber(((_1_g).dtor_k).length)).isEqualTo(_dafny.ZERO)) {
           _2_sw = 1;
         } else {
-          let _4_m;
-          _4_m = ((new BigNumber(((_1_g).dtor_k).length)).plus((new BigNumber(31)).multipliedBy(new BigNumber((((_1_g).dtor_k)[_dafny.ZERO]).value)))).mod(Impl.__default.MOD);
-          _2_sw = ((2) * ((_4_m).toNumber())) + (1);
+          let _4_t;
+          _4_t = (new BigNumber(((_1_g).dtor_k).length)).plus((new BigNumber(31)).multipliedBy(new BigNumber((((_1_g).dtor_k)[_dafny.ZERO]).value)));
+          let _5_m;
+          if ((_4_t).isLessThan(new BigNumber(1000000007))) {
+            _5_m = _4_t;
+          } else {
+            _5_m = (_4_t).mod(new BigNumber(1000000007));
+          }
+          _2_sw = ((2) * ((_5_m).toNumber())) + (1);
         }
-        h = _dafny.EuclideanModuloNumber(((h) * (1000003)) + (_2_sw), Impl.__default.MODW);
+        h = _dafny.EuclideanModuloNumber(((h) * (1000003)) + (_2_sw), 1000000007);
         _0_i = (_0_i).plus(_dafny.ONE);
       }
       return h;
@@ -2886,14 +2871,20 @@ let Impl = (function() {
     }
     static RunAllI(qs, ns) {
       let out = _dafny.Seq.of();
+      if ((new BigNumber((qs).length)).isEqualTo(_dafny.ONE)) {
+        let _out0;
+        _out0 = Impl.__default.RunQueryI((qs)[_dafny.ZERO], ns);
+        out = _out0;
+        return out;
+      }
       out = _dafny.Seq.of();
       let _0_i;
       _0_i = _dafny.ZERO;
       while ((_0_i).isLessThan(new BigNumber((qs).length))) {
         let _1_r;
-        let _out0;
-        _out0 = Impl.__default.RunQueryI((qs)[_0_i], ns);
-        _1_r = _out0;
+        let _out1;
+        _out1 = Impl.__default.RunQueryI((qs)[_0_i], ns);
+        _1_r = _out1;
         out = _dafny.Seq.Concat(out, _1_r);
         _0_i = (_0_i).plus(_dafny.ONE);
       }
@@ -2907,7 +2898,7 @@ let Impl = (function() {
       while ((_0_i).isLessThan(new BigNumber((s).length))) {
         let _1_c;
         _1_c = ((s)[_0_i]).value;
-        h = _dafny.EuclideanModuloNumber(((h) * (1000003)) + (_1_c), Impl.__default.MODW);
+        h = _dafny.EuclideanModuloNumber(((h) * (1000003)) + (_1_c), 1000000007);
         _0_i = (_0_i).plus(_dafny.ONE);
       }
       return h;
@@ -3167,22 +3158,33 @@ let Impl = (function() {
         out = _dafny.Seq.of();
         return out;
       }
-      let _0_b;
+      if ((new BigNumber((ns).length)).isEqualTo(_dafny.ONE)) {
+        let _0_n;
+        _0_n = (ns)[_dafny.ZERO];
+        if (((_dafny.ONE).isLessThanOrEqualTo(new BigNumber(((_0_n).dtor_path).length))) && (_dafny.areEqual(((_0_n).dtor_path)[_dafny.ZERO], Spec.Seg.create_SIdx(_dafny.ZERO)))) {
+          out = _dafny.Seq.of(Spec.Node.create_Node(_dafny.Seq.Concat((c).dtor_path, ((_0_n).dtor_path).slice(_dafny.ONE)), (_0_n).dtor_val));
+          return out;
+        } else {
+          out = _dafny.Seq.of();
+          return out;
+        }
+      }
+      let _1_b;
       let _nw0 = new Data.Buf();
       _nw0.__ctor(Impl.__default.dummy);
-      _0_b = _nw0;
-      let _1_i;
-      _1_i = _dafny.ZERO;
-      while ((_1_i).isLessThan(new BigNumber((ns).length))) {
-        let _2_n;
-        _2_n = (ns)[_1_i];
-        if (((_dafny.ONE).isLessThanOrEqualTo(new BigNumber(((_2_n).dtor_path).length))) && (_dafny.areEqual(((_2_n).dtor_path)[_dafny.ZERO], Spec.Seg.create_SIdx(_dafny.ZERO)))) {
-          (_0_b).Push(Spec.Node.create_Node(_dafny.Seq.Concat((c).dtor_path, ((_2_n).dtor_path).slice(_dafny.ONE)), (_2_n).dtor_val));
+      _1_b = _nw0;
+      let _2_i;
+      _2_i = _dafny.ZERO;
+      while ((_2_i).isLessThan(new BigNumber((ns).length))) {
+        let _3_n;
+        _3_n = (ns)[_2_i];
+        if (((_dafny.ONE).isLessThanOrEqualTo(new BigNumber(((_3_n).dtor_path).length))) && (_dafny.areEqual(((_3_n).dtor_path)[_dafny.ZERO], Spec.Seg.create_SIdx(_dafny.ZERO)))) {
+          (_1_b).Push(Spec.Node.create_Node(_dafny.Seq.Concat((c).dtor_path, ((_3_n).dtor_path).slice(_dafny.ONE)), (_3_n).dtor_val));
         }
-        _1_i = (_1_i).plus(_dafny.ONE);
+        _2_i = (_2_i).plus(_dafny.ONE);
       }
       let _out0;
-      _out0 = (_0_b).ToSeq();
+      _out0 = (_1_b).ToSeq();
       out = _out0;
       return out;
     }
@@ -3657,9 +3659,9 @@ let Impl = (function() {
           let _out0;
           _out0 = Impl.__default.HashStrW(((k)[_1_i]).dtor_v);
           _3_hs = _out0;
-          _2_o = _dafny.EuclideanModuloNumber((_3_hs) + (1), Impl.__default.MODW);
+          _2_o = _dafny.EuclideanModuloNumber((_3_hs) + (1), 1000000007);
         }
-        _0_w = _dafny.EuclideanModuloNumber(((_0_w) * (1000003)) + (_2_o), Impl.__default.MODW);
+        _0_w = _dafny.EuclideanModuloNumber(((_0_w) * (1000003)) + (_2_o), 1000000007);
         _1_i = (_1_i).plus(_dafny.ONE);
       }
       h = new BigNumber(_0_w);

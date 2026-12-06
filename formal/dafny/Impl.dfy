@@ -142,12 +142,8 @@ module Impl {
   method OperandValueI(o: Operand, cur: Node) returns (r: Option<Json>)
     ensures r == OperandValue(o, cur)
   {
-    match o {
-      case OLit(s) => r := Some(JStr(s));
-      case ORel(k) => r := LookupI(cur.val, k);
-    }
+    if o.ORel? { r := LookupI(cur.val, o.name); } else { r := Some(JStr(o.s)); }
   }
-
   function JEqI(a: Json, b: Json): bool
     ensures JEqI(a, b) == JEq(a, b)
   {
@@ -182,23 +178,22 @@ module Impl {
     ensures r == EvalLog(e, cur)
     decreases e
   {
-    match e {
-      case LOr(l, rr) =>
-        r := EvalLogI(l, cur);
-        if !r { r := EvalLogI(rr, cur); }
-      case LAnd(l, rr) =>
-        r := EvalLogI(l, cur);
-        if r { r := EvalLogI(rr, cur); }
-      case LNot(x) =>
-        r := EvalLogI(x, cur);
-        r := !r;
-      case LExists(k, f) =>
-        var v := LookupI(cur.val, k);
-        r := MemberTestI(v, f);
-      case LEq(a, b) =>
-        var va := OperandValueI(a, cur);
-        var vb := OperandValueI(b, cur);
-        r := CmpEqI(va, vb);
+    if e.LEq? {
+      var va := OperandValueI(e.a, cur);
+      var vb := OperandValueI(e.b, cur);
+      r := CmpEqI(va, vb);
+    } else if e.LExists? {
+      var v := LookupI(cur.val, e.name);
+      r := MemberTestI(v, e.form);
+    } else if e.LAnd? {
+      r := EvalLogI(e.l, cur);
+      if r { r := EvalLogI(e.r, cur); }
+    } else if e.LOr? {
+      r := EvalLogI(e.l, cur);
+      if !r { r := EvalLogI(e.r, cur); }
+    } else {
+      r := EvalLogI(e.e, cur);
+      r := !r;
     }
   }
 
@@ -311,8 +306,17 @@ module Impl {
   {
     ghost var s0 := out.Seq();
     ghost var r0 := out.Repr;
-    var r := ApplySelI(s, Node(p, j));
-    out.AppendSeq(r);
+    if s.SelName? {
+      // The common case, a name: the node of the member, found without the general selector.
+      ApplySelIsPart(s.name, p, j);
+      if j.JObj? {
+        var v := FindKeyI(j.members, s.name);
+        if v.Some? { out.Push(Node(p + [SKey(s.name)], v.v)); }
+      }
+    } else {
+      var r := ApplySelI(s, Node(p, j));
+      out.AppendSeq(r);
+    }
     ApplySelAllOne(s, Node(p, j));
     if j.JArr? {
         var xs := j.items;
@@ -419,6 +423,8 @@ module Impl {
   // `uint64`), so the hash arithmetic below does not use the slow arbitrary-size integers of the Dafny runtime.
   // The bound keeps the product of a hash value and 1_000_003 in range, and Dafny proves that.
   newtype Word = x: int | 0 <= x < 0x20_0000_0000_0000
+  // (The loops below write 1_000_000_007 as a number and not as MOD or MODW: the Python output reads a constant
+  // through a property, which costs a call each time.)
   const MODW: Word := 1_000_000_007
 
   // A number for one step of a location. A name gives its length and its first character. An index gives itself.
@@ -448,15 +454,17 @@ module Impl {
       var g := p[i];
       var sw: Word;
       if g.SIdx? {
-        var m: nat := g.i % MOD;
+        // A number below MOD is its own remainder; the test saves the call of the remainder.
+        var m: nat := if g.i < 1_000_000_007 then g.i else g.i % 1_000_000_007;
         sw := 2 * (m as Word);
       } else if |g.k| == 0 {
         sw := 1;
       } else {
-        var m: nat := (|g.k| + 31 * (g.k[0] as int)) % MOD;
+        var t: nat := |g.k| + 31 * (g.k[0] as int);
+        var m: nat := if t < 1_000_000_007 then t else t % 1_000_000_007;
         sw := 2 * (m as Word) + 1;
       }
-      h := (h * 1_000_003 + sw) % MODW;
+      h := (h * 1_000_003 + sw) % 1_000_000_007;
       i := i + 1;
     }
     assert p[..i] == p;
@@ -544,6 +552,13 @@ module Impl {
   method RunAllI(qs: seq<Query>, ns: seq<Node>) returns (out: seq<Node>)
     ensures out == RunAll(qs, ns)
   {
+    // One query: no list is joined.
+    if |qs| == 1 {
+      assert qs[..0] == [];
+      assert qs[..1] == qs;
+      out := RunQueryI(qs[0], ns);
+      return;
+    }
     out := [];
     var i := 0;
     while i < |qs|
@@ -591,7 +606,7 @@ module Impl {
       assert s[..i + 1][i] == s[i];
       var c: Word := s[i] as Word;
       assert (s[i] as int) % MOD == s[i] as int;
-      h := (h * 1_000_003 + c) % MODW;
+      h := (h * 1_000_003 + c) % 1_000_000_007;
       i := i + 1;
     }
     assert s[..i] == s;
@@ -1102,6 +1117,12 @@ module Impl {
     ensures out == Rebase(c, ns)
   {
     if |ns| == 0 { return []; }
+    // One node: no list is needed.
+    if |ns| == 1 {
+      assert ns[..0] == [];
+      var n := ns[0];
+      if |n.path| >= 1 && n.path[0] == SIdx(0) { return [Node(c.path + n.path[1..], n.val)]; } else { return []; }
+    }
     var b := new D.Buf<Node>(dummy);
     var i := 0;
     while i < |ns|
@@ -1696,9 +1717,9 @@ module Impl {
       assert k[..i + 1][..i] == k[..i];
       assert k[..i + 1][i] == k[i];
       var o: Word := 0;
-      if k[i].Some? { var hs := HashStrW(k[i].v); o := (hs + 1) % MODW; }
+      if k[i].Some? { var hs := HashStrW(k[i].v); o := (hs + 1) % 1_000_000_007; }
       assert o as int == HashOpt(k[i]);
-      w := (w * 1_000_003 + o) % MODW;
+      w := (w * 1_000_003 + o) % 1_000_000_007;
       i := i + 1;
     }
     assert k[..i] == k;
