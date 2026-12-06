@@ -100,8 +100,9 @@ jobs:
           version: 2026.9.15
       - name: Install dependencies
         run: npm ci
+      # `--verbose` prints the times of the large-document check when it passes. A passing step prints nothing otherwise.
       - name: Check
-        run: npm run check:parallel -- --group evaluator-time-limit
+        run: npm run check:parallel -- --group evaluator-time-limit --verbose
   # The one required status check of the main ruleset is `build`. It passes only when `contract-checks`, `dafny-proofs` and `evaluator-time-limit` pass.
   # `if: always()` is needed: a job whose `needs` failed is skipped, and a skipped required check does not block a merge.
   build:
