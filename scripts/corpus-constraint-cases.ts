@@ -1,7 +1,7 @@
 /**
  * Generates the `parse` cases for the constraint failures of the corpus (openspec/specs/constraint-validation, STO-014;
  * tasks.md 4.3 of the change validate-metaschema-constraints). For each reportable entry of the constraint manifest it
- * writes one input under documents/invalid/constraints/ and one case at the end of cases.json.
+ * writes one input under documents/invalid/constraints/ and one case in the generated run of cases.json.
  *
  * Each input starts from the smallest document that conforms to the JSON Schema (the required members only). The
  * generator adds the context node of the entry at the place where the generated documents of STO-012 hold it, and the
@@ -27,8 +27,11 @@ const SCHEMA_FILE = `schemas/${RELEASE}/oscal_complete_schema.json`;
 const CORPUS = `corpus/${RELEASE}`;
 const OUTPUT = "documents/invalid/constraints";
 const CASES_FILE = `${CORPUS}/cases.json`;
-/** The first line of the first generated case: the generated cases are the last cases of the index. */
-const FIRST_CASE = '    {\n      "id": "parse/constraint/';
+/** The first lines of a case of the index, and of a generated case: the generated cases are one run of the index. */
+const CASE_START = '    {\n      "id": "';
+const FIRST_CASE = `${CASE_START}parse/constraint/`;
+/** The end of the index. */
+const INDEX_END = "\n  ]\n}\n";
 
 /** The scenario of the rule of each kind of entry, which a generated case cites with PRS-015.01. */
 const SCENARIO: Record<string, string> = {
@@ -634,7 +637,20 @@ const caseText = (slug: string, e: Entry, failures: EntryFailure[]) =>
     "    }",
   ].join("\n");
 
-/** Writes the inputs, and replaces the generated cases at the end of cases.json. */
+/**
+ * The text of cases.json with the generated cases replaced: the run of generated cases from the first to the last. Every
+ * other case stays where it is. Without a run, the generated cases go after the last case.
+ */
+export function replaceGenerated(text: string, cases: string[]): string {
+  const first = text.indexOf(FIRST_CASE);
+  if (first < 0) return `${text.slice(0, text.lastIndexOf(INDEX_END))},\n${cases.join(",\n")}${INDEX_END}`;
+  let next = text.indexOf(`,\n${CASE_START}`, first);
+  while (next >= 0 && text.startsWith(FIRST_CASE, next + 2)) next = text.indexOf(`,\n${CASE_START}`, next + 2);
+  const rest = next >= 0 ? `,\n${text.slice(next + 2)}` : INDEX_END;
+  return `${text.slice(0, first)}${cases.join(",\n")}${rest}`;
+}
+
+/** Writes the inputs, and replaces the generated cases in cases.json. */
 function write(tool: Tool, results: Map<number, Outcome>): void {
   const dir = `${CORPUS}/${OUTPUT}`;
   fs.rmSync(dir, { recursive: true, force: true });
@@ -648,11 +664,7 @@ function write(tool: Tool, results: Map<number, Outcome>): void {
     fs.writeFileSync(`${dir}/${slug}.json`, `${JSON.stringify(out.doc, null, 2)}\n`);
     cases.push(caseText(slug, tool.entries[i], out.failures));
   }
-  const text = fs.readFileSync(CASES_FILE, "utf8");
-  const end = "\n  ]\n}\n";
-  const first = text.indexOf(FIRST_CASE);
-  const head = first >= 0 ? text.slice(0, first) : `${text.slice(0, text.lastIndexOf(end))},\n`;
-  fs.writeFileSync(CASES_FILE, `${head}${cases.join(",\n")}${end}`);
+  fs.writeFileSync(CASES_FILE, replaceGenerated(fs.readFileSync(CASES_FILE, "utf8"), cases));
 }
 
 function selfTest(): number {
@@ -695,6 +707,23 @@ function selfTest(): number {
         { id: "a", location: "$[2]" },
         { id: "b", location: "$[1]" },
       ]);
+    }],
+    ["replacing the generated cases keeps the cases before and after the run, and replaces the whole run", () => {
+      const item = (id: string) => `    {\n      "id": "${id}",\n      "requirements": [\n        "X-1"\n      ]\n    }`;
+      const index = (ids: string[]) => `{\n  "cases": [\n${ids.map(item).join(",\n")}\n  ]\n}\n`;
+      const fresh = [item("parse/constraint/new-a"), item("parse/constraint/new-b")];
+      const before = ["a/1", "a/2"];
+      const old = ["parse/constraint/old-a", "parse/constraint/old-b", "parse/constraint/old-c"];
+      const after = ["b/1", "b/2"];
+      const want = (ids: string[]) => index(ids);
+      const checks: Array<[string, string, string]> = [
+        ["a run in the middle", replaceGenerated(index([...before, ...old, ...after]), fresh), want([...before, "parse/constraint/new-a", "parse/constraint/new-b", ...after])],
+        ["a run at the end", replaceGenerated(index([...before, ...old]), fresh), want([...before, "parse/constraint/new-a", "parse/constraint/new-b"])],
+        ["a run at the start", replaceGenerated(index([...old, ...after]), fresh), want(["parse/constraint/new-a", "parse/constraint/new-b", ...after])],
+        ["no run", replaceGenerated(index(before), fresh), want([...before, "parse/constraint/new-a", "parse/constraint/new-b"])],
+      ];
+      const bad = checks.find(([, got, expected]) => got !== expected);
+      return bad === undefined || `${bad[0]}:\n${bad[1]}`;
     }],
     ["entries with the same id get different names", () => {
       const names = slugs(tool.entries, tool.entries.flatMap((e, i) => (e.reportable ? [i] : [])));
