@@ -1,5 +1,6 @@
 /*
  * Parser from the query strings of the manifest to the AST of Spec.dfy, and the entry builder the harness calls.
+ * The last part of the file is the parser from the pattern text of a `matches` entry to a `Spec.Pattern`.
  *
  * OUTSIDE THE TRUSTED CLAIM: there is no postcondition that relates a string to its AST. Dafny only checks that
  * this code terminates and does not index out of range. A query outside the subset gives an error, not a guess.
@@ -16,7 +17,8 @@
  * Proving a parser correct needs a formal grammar of the query text to prove it against, and RFC 9535's
  * grammar is large. Instead, the parser is checked by use: it parses all 494 queries of the allowed-values
  * entries, the 18 queries of the 7 has-cardinality entries, the 151 queries of the 47 is-unique entries and
- * their key fields, and the queries of the 5 expect entries, and the results agree with the corpus in JavaScript
+ * their key fields, the queries of the 5 expect entries, and the queries and the patterns of the 18 supported
+ * matches entries, and the results agree with the corpus in JavaScript
  * and Python. A wrong parse would make the theorem in Api.dfy talk about the wrong query, so
  * this file is part of what must be trusted. The member-child test is in that trusted base: the harnesses check
  * the complete parsed filter of the one expect test that uses it, and directed documents (formal/REPORT.md).
@@ -461,5 +463,183 @@ module Parser {
       match ParseAll(target)
       case Err(m) => Err(m)
       case Ok(tg) => Ok(UniqEntry(id, dc, tg, keyFields))
+  }
+
+  // ---------------------------------------------------------------------------------------------------------
+  // The pattern of a `matches` entry (Spec section 13).
+  //
+  // OUTSIDE THE TRUSTED CLAIM, as the query parser is: no postcondition relates a pattern text to its
+  // `Spec.Pattern`. A text outside the supported set gives an error, not a guess. The harnesses compare the
+  // parsed form of each supported pattern of the manifest with an expected form (formal/REPORT.md).
+  //
+  // Accepted (a subset of I-Regexp, RFC 9485):
+  //   1. The two exact texts `TrimmedLineText` and `FragmentText`.
+  //   2. A class sequence: a sequence of items. An item is one character test and an optional count.
+  //      A character test is a normal character, a single-character escape, `.`, or a class expression
+  //      `[...]` or `[^...]`. A count is `?`, `*`, `+`, `{n}`, `{n,}` or `{n,m}`.
+  // A text with a group `(`, an alternation `|` or a category escape such as `\p{L}` gives an error.
+  // ---------------------------------------------------------------------------------------------------------
+
+  // The pattern text that gives `PTrimmedLine`. As text it is `[^ \t\n\r](.*[^ \t\n\r])?`, with a backslash
+  // before each `t`, `n` and `r`.
+  const TrimmedLineText: string := "[^ \\t\\n\\r](.*[^ \\t\\n\\r])?"
+
+  // The pattern text that gives `PFragment`.
+  const FragmentText: string := "(([0-9a-zA-Z._~/?!$&'()*+;=:@-]|,)|%[0-9A-F][0-9A-F])+"
+
+  // The character of a single-character escape of RFC 9485: the character after the backslash. `n`, `r` and `t`
+  // give line feed, carriage return and tab. Each of `( ) * + - . ? [ \ ] ^ { | }` gives itself. Each other
+  // character gives None.
+  function EscapedChar(c: char): Option<char> {
+    if c == 'n' then Some('\n')
+    else if c == 'r' then Some('\r')
+    else if c == 't' then Some('\t')
+    else if c == '(' || c == ')' || c == '*' || c == '+' || c == '-' || c == '.' || c == '?' || c == '[' ||
+            c == '\\' || c == ']' || c == '^' || c == '{' || c == '|' || c == '}' then Some(c)
+    else None
+  }
+
+  // The class that holds one character.
+  function OneChar(c: char): CharClass { CharClass(false, [Range(c, c)]) }
+
+  // One character of a class expression: a single-character escape, or a character other than `-`, `[`, `\`
+  // and `]`.
+  function ParseClassChar(s: string, i: nat): (r: PR<char>)
+    requires i <= |s|
+    ensures r.POk? ==> i < r.next <= |s|
+  {
+    if i >= |s| then PErr("unterminated class expression")
+    else if s[i] == '\\' then
+      if i + 1 >= |s| then PErr("unterminated escape")
+      else
+        match EscapedChar(s[i + 1])
+        case Some(c) => POk(c, i + 2)
+        case None => PErr("unsupported escape")
+    else if s[i] == '[' || s[i] == ']' || s[i] == '-' then PErr("unexpected character in a class expression")
+    else POk(s[i], i + 1)
+  }
+
+  // The members of a class expression, up to the closing `]`, and the position after it. A member is a character
+  // or a range of two characters. A `-` directly before `]` is a character. `acc` holds the ranges read so far.
+  function ClassMembers(s: string, i: nat, acc: seq<Range>): (r: PR<seq<Range>>)
+    requires i <= |s|
+    ensures r.POk? ==> i < r.next <= |s|
+    decreases |s| - i
+  {
+    if i >= |s| then PErr("unterminated class expression")
+    else if s[i] == ']' then
+      if |acc| == 0 then PErr("empty class expression") else POk(acc, i + 1)
+    else if s[i] == '-' then
+      if i + 1 < |s| && s[i + 1] == ']' then POk(acc + [Range('-', '-')], i + 2)
+      else PErr("unexpected - in a class expression")
+    else
+      match ParseClassChar(s, i)
+      case PErr(m) => PErr(m)
+      case POk(lo, j) =>
+        if j + 1 < |s| && s[j] == '-' && s[j + 1] != ']' then
+          match ParseClassChar(s, j + 1)
+          case PErr(m) => PErr(m)
+          case POk(hi, k) =>
+            if hi < lo then PErr("range with its ends out of order")
+            else ClassMembers(s, k, acc + [Range(lo, hi)])
+        else ClassMembers(s, j, acc + [Range(lo, lo)])
+  }
+
+  // A class expression `[...]` or `[^...]`. A `-` directly after the start is a character.
+  function ParseClass(s: string, i: nat): (r: PR<CharClass>)
+    requires i < |s| && s[i] == '['
+    ensures r.POk? ==> i < r.next <= |s|
+  {
+    var negated := i + 1 < |s| && s[i + 1] == '^';
+    var j := if negated then i + 2 else i + 1;
+    var dash := j < |s| && s[j] == '-';
+    match ClassMembers(s, if dash then j + 1 else j, if dash then [Range('-', '-')] else [])
+    case PErr(m) => PErr(m)
+    case POk(ranges, k) => POk(CharClass(negated, ranges), k)
+  }
+
+  // One character test: a class expression, `.`, a single-character escape or a normal character. `.` gives
+  // `Spec.Dot`: each character except line feed and carriage return.
+  function ParseCharTest(s: string, i: nat): (r: PR<CharClass>)
+    requires i <= |s|
+    ensures r.POk? ==> i < r.next <= |s|
+  {
+    if i >= |s| then PErr("expected a character test")
+    else if s[i] == '[' then ParseClass(s, i)
+    else if s[i] == '.' then POk(Dot, i + 1)
+    else if s[i] == '\\' then
+      if i + 1 >= |s| then PErr("unterminated escape")
+      else
+        match EscapedChar(s[i + 1])
+        case Some(c) => POk(OneChar(c), i + 2)
+        case None => PErr("unsupported escape")
+    else if NormalChar(s[i]) then POk(OneChar(s[i]), i + 1)
+    else PErr("groups and alternation are not supported")
+  }
+
+  // The count after a character test: the minimum, the optional maximum, and the position after the count. No
+  // count gives the minimum 1 and the maximum 1.
+  function ParseCount(s: string, i: nat): (r: PR<(nat, Option<nat>)>)
+    requires i <= |s|
+    ensures r.POk? ==> i <= r.next <= |s|
+  {
+    if i < |s| && s[i] == '?' then POk((0, Some(1)), i + 1)
+    else if i < |s| && s[i] == '*' then POk((0, None), i + 1)
+    else if i < |s| && s[i] == '+' then POk((1, None), i + 1)
+    else if i < |s| && s[i] == '{' then
+      var (n, j) := Digits(s, i + 1, 0);
+      if j == i + 1 then PErr("expected a number in a count")
+      else if j < |s| && s[j] == '}' then POk((n, Some(n)), j + 1)
+      else if j < |s| && s[j] == ',' then
+        var (m, k) := Digits(s, j + 1, 0);
+        if !(k < |s| && s[k] == '}') then PErr("expected } after a count")
+        else if k == j + 1 then POk((n, None), k + 1)
+        else if m < n then PErr("count with its maximum below its minimum")
+        else POk((n, Some(m)), k + 1)
+      else PErr("expected } after a count")
+    else POk((1, Some(1)), i)
+  }
+
+  // The items of a class sequence, one after another, until the text ends. `acc` holds the items read so far.
+  function ParseItems(s: string, i: nat, acc: seq<Item>): Result<seq<Item>>
+    requires i <= |s|
+    decreases |s| - i
+  {
+    if i == |s| then Ok(acc)
+    else
+      match ParseCharTest(s, i)
+      case PErr(m) => Err(m)
+      case POk(cls, j) =>
+        match ParseCount(s, j)
+        case PErr(m) => Err(m)
+        case POk(count, k) => ParseItems(s, k, acc + [Item(cls, count.0, count.1)])
+  }
+
+  // A whole pattern. The two exact texts come first, because the rules of a class sequence reject them. The
+  // error message names the pattern.
+  function ParsePattern(text: string): Result<Pattern> {
+    if text == TrimmedLineText then Ok(PTrimmedLine)
+    else if text == FragmentText then Ok(PFragment)
+    else
+      match ParseItems(text, 0, [])
+      case Err(m) => Err("in pattern " + text + ": " + m)
+      case Ok(items) => Ok(PItems(items))
+  }
+
+  // Builds a Spec.MatchesEntry from the fields of one matches entry of the manifest: the id, the two lists of
+  // query strings, and the pattern text. A query or a pattern outside the supported subset gives an error, and
+  // the error names the query or the pattern.
+  function BuildMatchesEntry(id: Option<string>, docContext: seq<string>, target: seq<string>,
+                             pattern: string): Result<MatchesEntry>
+  {
+    match ParseAll(docContext)
+    case Err(m) => Err(m)
+    case Ok(dc) =>
+      match ParseAll(target)
+      case Err(m) => Err(m)
+      case Ok(tg) =>
+        match ParsePattern(pattern)
+        case Err(m) => Err(m)
+        case Ok(p) => Ok(MatchesEntry(id, dc, tg, p))
   }
 }

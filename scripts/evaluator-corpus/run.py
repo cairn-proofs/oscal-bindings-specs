@@ -3,9 +3,11 @@ Usage: python3 -I run.py LIB MANIFEST WORK
   LIB       the directory of a copy of evaluator/python/, imported by its directory name
   MANIFEST  manifest/<release>/constraints.json
   WORK      a JSON list of { id, input }, where input is the path of a JSON document
+It prints one JSON line first, { rejected: [id] }: the identifiers of the `matches` entries that
+`Parser.BuildMatchesEntry` rejects. The program holds no list of these entries. It runs the other entries.
 For each work item it prints one JSON line, { id, failures: [{ id, location }], ms }. The failures are those of
-`Api.Check`, `Api.CheckCardinality`, `Api.CheckIsUnique`, `Api.CheckIndexes` and `Api.CheckExpect`, in one list. ms is
-the time of the five calls together, in milliseconds.
+`Api.Check`, `Api.CheckCardinality`, `Api.CheckIsUnique`, `Api.CheckIndexes`, `Api.CheckExpect` and `Api.CheckMatches`,
+in one list. ms is the time of the six calls together, in milliseconds.
 The location is an RFC 9535 Normalized Path. A failure of an entry without an identifier has the identifier "<null-id>"."""
 import importlib, json, os, sys, time
 
@@ -87,12 +89,22 @@ uniq_entries = []
 index_entries = []
 has_key_entries = []
 expect_entries = []
+matches_entries = []
+rejected = []
 for e in load(manifest_file)["entries"]:
-    if e["kind"] not in ("allowed-values", "has-cardinality", "is-unique", "index", "index-has-key", "expect"):
+    if e["kind"] not in ("allowed-values", "has-cardinality", "is-unique", "index", "index-has-key", "expect", "matches"):
         continue
     opt = Spec.Option_None() if e["id"] is None else Spec.Option_Some(S(e["id"]))
     context = seq_of(S(q) for q in e["context"]["document"])
     target = seq_of(S(q) for q in e["target"])
+    if e["kind"] == "matches":
+        # The builder gives an error for a pattern outside the supported set. The entry is then reported, not run.
+        m = Parser.default__.BuildMatchesEntry(opt, context, target, S(e["pattern"]))
+        if m.is_Ok:
+            matches_entries.append(m.value)
+        else:
+            rejected.append("<null-id>" if e["id"] is None else e["id"])
+        continue
     if e["kind"] == "allowed-values":
         r = Parser.default__.BuildEntry(opt, context, target, seq_of(S(v) for v in e["values"]), e["allow-other"])
     elif e["kind"] == "has-cardinality":
@@ -118,13 +130,15 @@ uniq_seq = seq_of(uniq_entries)
 index_seq = seq_of(index_entries)
 has_key_seq = seq_of(has_key_entries)
 expect_seq = seq_of(expect_entries)
+matches_seq = seq_of(matches_entries)
+print(json.dumps({"rejected": rejected}))
 
 for w in load(work_file):
     doc = to_json(load(w["input"]))
     start = time.perf_counter()
     fails = (list(Api.default__.Check(entry_seq, doc)) + list(Api.default__.CheckCardinality(card_seq, doc))
              + list(Api.default__.CheckIsUnique(uniq_seq, doc)) + list(Api.default__.CheckIndexes(index_seq, has_key_seq, doc))
-             + list(Api.default__.CheckExpect(expect_seq, doc)))
+             + list(Api.default__.CheckExpect(expect_seq, doc)) + list(Api.default__.CheckMatches(matches_seq, doc)))
     ms = (time.perf_counter() - start) * 1000
     failures = [{"id": from_str(f.id_.v) if f.id_.is_Some else "<null-id>", "location": normalized_path(f.location)} for f in fails]
     print(json.dumps({"id": w["id"], "failures": failures, "ms": ms}))

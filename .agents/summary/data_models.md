@@ -78,7 +78,7 @@ version increment.
 3. Kind-specific members. `allowed-values` uses `values` and `allow-other`. `has-cardinality` uses
    `min-occurs` and `max-occurs`. Either cardinality bound can be absent. `is-unique`, `index` and
    `index-has-key` use `key-fields`, a list of `{ target, prefix }` items, and the index kinds add
-   `index-name`. `index` also has `partial`. `expect` has `test`, one query text.
+   `index-name`. `index` also has `partial`. `expect` has `test`, one query text. `matches` has `pattern`, one text.
 
 The kinds are `allowed-values`, `matches`, `has-cardinality`, `is-unique`, `index`, `index-has-key`
 and `expect`. A relative query runs on a one-element array that wraps its node. `$[0]` selects that
@@ -121,12 +121,14 @@ resolution, profile resolution and YAML variants. `corpus/1.2.3/README.md` defin
    to the entry fields.
 5. `Spec.IndexEntry` and `Spec.HasKeyEntry` add `name` and key fields. `IndexEntry` also has
    `partial`.
-6. `Spec.ExpectEntry` has `id`, `docContext`, `target` and one `test` query.
+6. `Spec.ExpectEntry` has `id`, `docContext`, `target` and one `test` query. `Spec.MatchesEntry` has
+   `id`, `docContext`, `target` and one `pattern`. A supported pattern is a class sequence or one of
+   two fixed patterns.
 7. `Spec.Failure` has an optional identifier and a `location`. A location contains `SKey` and `SIdx`
    steps.
 8. `Spec.Failures`, `Spec.CardFailures`, `Spec.UniqFailures`, `Spec.IndexFailures` and
-   `Spec.ExpectFailures` are the specification functions. The five API theorems state equality with
-   them.
+   `Spec.ExpectFailures` and `Spec.MatchesFailures` are the specification functions. The six API
+   theorems state equality with them.
 9. The benchmark writes JSON to `tmp/evaluator-bench/`. `formal/benchmark-baseline.json` holds the
    committed baseline.
 

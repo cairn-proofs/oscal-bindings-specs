@@ -27,6 +27,7 @@
 | Generated Python and Go | `evaluator/python/`, `evaluator/go/` | Evaluator copies |
 | POSIX sh and Bash | Binding files and `verify-release.sh` | Installer, hook and release checks |
 | GitHub Actions YAML | `.github/workflows/` | CI, release verification and pin-move notification |
+| Agent tooling | `.agents/skills/`, `.kiro/`, `.claude/` | OpenSpec skills, and the agents and workflow of the threat-model run. Not part of the contract. The `.kiro/` and `.claude/` threat-model files are untracked in the working tree at this analysis |
 
 ## Directory map
 

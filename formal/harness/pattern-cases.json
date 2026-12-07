@@ -1,0 +1,378 @@
+[
+  {
+    "id": "hash-224",
+    "pattern": "[0-9a-fA-F]{56}",
+    "values": [
+      {
+        "value": "0123456789abcdefABCDEF0123456789abcdefABCDEF0123456789ab",
+        "matches": true
+      },
+      {
+        "value": "0123456789abcdefABCDEF0123456789abcdefABCDEF0123456789a",
+        "matches": false
+      },
+      {
+        "value": "0123456789abcdefABCDEF0123456789abcdefABCDEF0123456789abc",
+        "matches": false
+      },
+      {
+        "value": "0123456789abcdefABCDEF0123456789abcdefABCDEF0123456789ag",
+        "matches": false
+      },
+      {
+        "value": 5,
+        "matches": false
+      }
+    ]
+  },
+  {
+    "id": "hash-256",
+    "pattern": "[0-9a-fA-F]{64}",
+    "values": [
+      {
+        "value": "0123456789abcdefABCDEF0123456789abcdefABCDEF0123456789abcdefABCD",
+        "matches": true
+      },
+      {
+        "value": "0123456789abcdefABCDEF0123456789abcdefABCDEF0123456789abcdefABC",
+        "matches": false
+      },
+      {
+        "value": "0123456789abcdefABCDEF0123456789abcdefABCDEF0123456789abcdefABCDE",
+        "matches": false
+      },
+      {
+        "value": "0123456789abcdefABCDEF0123456789abcdefABCDEF0123456789abcdefABCg",
+        "matches": false
+      },
+      {
+        "value": 5,
+        "matches": false
+      }
+    ]
+  },
+  {
+    "id": "hash-384",
+    "pattern": "[0-9a-fA-F]{96}",
+    "values": [
+      {
+        "value": "0123456789abcdefABCDEF0123456789abcdefABCDEF0123456789abcdefABCDEF0123456789abcdefABCDEF01234567",
+        "matches": true
+      },
+      {
+        "value": "0123456789abcdefABCDEF0123456789abcdefABCDEF0123456789abcdefABCDEF0123456789abcdefABCDEF0123456",
+        "matches": false
+      },
+      {
+        "value": "0123456789abcdefABCDEF0123456789abcdefABCDEF0123456789abcdefABCDEF0123456789abcdefABCDEF012345678",
+        "matches": false
+      },
+      {
+        "value": "0123456789abcdefABCDEF0123456789abcdefABCDEF0123456789abcdefABCDEF0123456789abcdefABCDEF0123456g",
+        "matches": false
+      },
+      {
+        "value": 5,
+        "matches": false
+      }
+    ]
+  },
+  {
+    "id": "hash-512",
+    "pattern": "[0-9a-fA-F]{128}",
+    "values": [
+      {
+        "value": "0123456789abcdefABCDEF0123456789abcdefABCDEF0123456789abcdefABCDEF0123456789abcdefABCDEF0123456789abcdefABCDEF0123456789abcdefAB",
+        "matches": true
+      },
+      {
+        "value": "0123456789abcdefABCDEF0123456789abcdefABCDEF0123456789abcdefABCDEF0123456789abcdefABCDEF0123456789abcdefABCDEF0123456789abcdefA",
+        "matches": false
+      },
+      {
+        "value": "0123456789abcdefABCDEF0123456789abcdefABCDEF0123456789abcdefABCDEF0123456789abcdefABCDEF0123456789abcdefABCDEF0123456789abcdefABC",
+        "matches": false
+      },
+      {
+        "value": "0123456789abcdefABCDEF0123456789abcdefABCDEF0123456789abcdefABCDEF0123456789abcdefABCDEF0123456789abcdefABCDEF0123456789abcdefAg",
+        "matches": false
+      },
+      {
+        "value": 5,
+        "matches": false
+      }
+    ]
+  },
+  {
+    "id": "country",
+    "pattern": "[A-Z]{2}",
+    "values": [
+      {
+        "value": "US",
+        "matches": true
+      },
+      {
+        "value": "us",
+        "matches": false
+      },
+      {
+        "value": "USA",
+        "matches": false
+      },
+      {
+        "value": "U",
+        "matches": false
+      },
+      {
+        "value": "",
+        "matches": false
+      }
+    ]
+  },
+  {
+    "id": "priority",
+    "pattern": "[+-]?[0-9]+",
+    "values": [
+      {
+        "value": "5",
+        "matches": true
+      },
+      {
+        "value": "+5",
+        "matches": true
+      },
+      {
+        "value": "-12",
+        "matches": true
+      },
+      {
+        "value": "-",
+        "matches": false
+      },
+      {
+        "value": "5.0",
+        "matches": false
+      },
+      {
+        "value": " 5",
+        "matches": false
+      },
+      {
+        "value": "5 ",
+        "matches": false
+      },
+      {
+        "value": "",
+        "matches": false
+      },
+      {
+        "value": 5,
+        "matches": false
+      }
+    ]
+  },
+  {
+    "id": "uuid",
+    "pattern": "[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[45][0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}",
+    "values": [
+      {
+        "value": "0123abcd-4567-4def-8a9b-0123456789ab",
+        "matches": true
+      },
+      {
+        "value": "0123ABCD-4567-5DEF-BA9B-0123456789AB",
+        "matches": true
+      },
+      {
+        "value": "0123abcd-4567-3def-8a9b-0123456789ab",
+        "matches": false
+      },
+      {
+        "value": "0123abcd-4567-4def-ca9b-0123456789ab",
+        "matches": false
+      },
+      {
+        "value": "0123abcd-4567-4def-8a9b-0123456789a",
+        "matches": false
+      },
+      {
+        "value": "0123abcd-4567-4def-8a9b-0123456789abc",
+        "matches": false
+      }
+    ]
+  },
+  {
+    "id": "uri",
+    "pattern": "[a-zA-Z][a-zA-Z0-9+\\-.]+:.*[^ \\t\\n\\r]",
+    "values": [
+      {
+        "value": "ab:c",
+        "matches": true
+      },
+      {
+        "value": "a1:b:c",
+        "matches": true
+      },
+      {
+        "value": "ab:x y",
+        "matches": true
+      },
+      {
+        "value": "a+-.:c",
+        "matches": true
+      },
+      {
+        "value": "a:c",
+        "matches": false
+      },
+      {
+        "value": "ab:",
+        "matches": false
+      },
+      {
+        "value": "ab:c ",
+        "matches": false
+      },
+      {
+        "value": "1b:c",
+        "matches": false
+      },
+      {
+        "value": "ab:x\ny",
+        "matches": false
+      },
+      {
+        "value": "ab:x\ry",
+        "matches": false
+      }
+    ]
+  },
+  {
+    "id": "uri-reference",
+    "pattern": "[^ \\t\\n\\r](.*[^ \\t\\n\\r])?",
+    "values": [
+      {
+        "value": "#",
+        "matches": true
+      },
+      {
+        "value": "a",
+        "matches": true
+      },
+      {
+        "value": "a b",
+        "matches": true
+      },
+      {
+        "value": "a\tb",
+        "matches": true
+      },
+      {
+        "value": "",
+        "matches": false
+      },
+      {
+        "value": " a",
+        "matches": false
+      },
+      {
+        "value": "a ",
+        "matches": false
+      },
+      {
+        "value": "\t",
+        "matches": false
+      },
+      {
+        "value": "a\nb",
+        "matches": false
+      },
+      {
+        "value": "a\rb",
+        "matches": false
+      },
+      {
+        "value": null,
+        "matches": false
+      },
+      {
+        "value": true,
+        "matches": false
+      },
+      {
+        "value": [
+          "a"
+        ],
+        "matches": false
+      },
+      {
+        "value": {
+          "a": "b"
+        },
+        "matches": false
+      }
+    ]
+  },
+  {
+    "id": "fragment",
+    "pattern": "(([0-9a-zA-Z._~/?!$&'()*+;=:@-]|,)|%[0-9A-F][0-9A-F])+",
+    "values": [
+      {
+        "value": "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ._~/?!$&'()*+;=:@,-",
+        "matches": true
+      },
+      {
+        "value": "a%2F",
+        "matches": true
+      },
+      {
+        "value": "%00",
+        "matches": true
+      },
+      {
+        "value": "",
+        "matches": false
+      },
+      {
+        "value": "a b",
+        "matches": false
+      },
+      {
+        "value": "a%2f",
+        "matches": false
+      },
+      {
+        "value": "a%2",
+        "matches": false
+      },
+      {
+        "value": "%",
+        "matches": false
+      },
+      {
+        "value": "#",
+        "matches": false
+      },
+      {
+        "value": "\"",
+        "matches": false
+      },
+      {
+        "value": "<",
+        "matches": false
+      },
+      {
+        "value": "[",
+        "matches": false
+      },
+      {
+        "value": "\\",
+        "matches": false
+      },
+      {
+        "value": "é",
+        "matches": false
+      }
+    ]
+  }
+]

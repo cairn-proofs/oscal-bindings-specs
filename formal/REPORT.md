@@ -1,4 +1,4 @@
-# Feasibility pilot: verified Dafny evaluator for the `allowed-values`, `has-cardinality`, `is-unique`, `index`, `index-has-key` and `expect` kinds
+# Feasibility pilot: verified Dafny evaluator for the `allowed-values`, `has-cardinality`, `is-unique`, `index`, `index-has-key`, `expect` and `matches` kinds
 
 > **Update, after the linear-time rewrite (ship-verified-constraint-evaluator).** `Impl.dfy` was rewritten so that its time
 > grows with the size of the document. Section 9 gives the changes and the measured times. Sections 1 to 8 describe the
@@ -36,6 +36,12 @@
 > test `@['name'][?filter]`. Section 13 gives the design, the choices of the specification, the
 > trusted base, the size, the proof effort, the verification time and the checks. Sections 1 to 12
 > keep their numbers.
+
+> **Update, after the `matches` kind (add-matches-to-verified-checker).** The checker has a sixth
+> entry point, `Api.CheckMatches`, for the `matches` kind. It accepts ten of the 15 patterns of
+> release 1.2.3, which 18 of the 24 `matches` entries use. The builder rejects each other pattern.
+> Section 14 gives the design, the trusted base, the rejected entries, the size, the proof effort,
+> the verification time and the checks. Sections 1 to 13 keep their numbers.
 Checks run on this report's claims:
 
 1. `build.sh` gives 89 verified and 6 verified, with 0 errors.
@@ -48,7 +54,7 @@ CNS-021 was read only, to see which entries take part. Document mode only. Since
 CNS-011 and CNS-017 are also specified for `has-cardinality` (section 10). CNS-012, CNS-013, CNS-017
 and CNS-026 are also specified for `is-unique` (section 11). CNS-014, CNS-015, CNS-017, CNS-024 and
 CNS-026 are also specified for `index` and `index-has-key` (section 12). CNS-016 and CNS-017 are also specified for
-`expect` (section 13).
+`expect` (section 13). CNS-010 and CNS-017 are also specified for `matches`, for the supported patterns (section 14).
 
 ## Bottom line
 
@@ -64,13 +70,14 @@ All paths are relative to `formal/` (this directory was `pilot/` when the report
 | Path | What |
 |---|---|
 | `dafny/Spec.dfy` | Ghost spec, plus the datatypes (these are compiled) |
-| `dafny/SpecProps.dfy` | Lemmas that the spec meets CNS-017 "at most one failure for one location", and the scenarios of CNS-012, CNS-013 and CNS-026 |
+| `dafny/SpecProps.dfy` | Lemmas that the spec meets CNS-017 "at most one failure for one location", the scenarios of CNS-012, CNS-013 and CNS-026, and the meaning of the pattern shapes of section 14 |
 | `dafny/Impl.dfy` | Compiled implementation and its proofs |
 | `dafny/Data.dfy` | Growable array and hash table that Impl.dfy uses (section 9) |
-| `dafny/Parser.dfy` | Query parser and entry builder. **Outside the claim.** |
-| `dafny/Api.dfy` | Entry points: `Api.Check`, `Api.CheckCardinality`, `Api.CheckIsUnique`, `Api.CheckIndexes` and `Api.CheckExpect`, plus an empty `Main` |
+| `dafny/Parser.dfy` | Query parser, pattern parser and entry builder. **Outside the claim.** |
+| `dafny/Api.dfy` | Entry points: `Api.Check`, `Api.CheckCardinality`, `Api.CheckIsUnique`, `Api.CheckIndexes`, `Api.CheckExpect` and `Api.CheckMatches`, plus an empty `Main` |
 | `harness/run.js`, `harness/run.py` | Harnesses |
 | `harness/extra-cases.json` | The 31 directed cases (13 of the pilot, 4 for `has-cardinality`, 6 for `is-unique`, 4 for `index` and `index-has-key`, 4 for `expect`) |
+| `harness/pattern-cases.json` | The 10 pattern cases of section 14.6, one for each supported pattern |
 | `harness/xcheck-ts.ts` | Cross-check against the store's TS manifest evaluator |
 | `build.sh` | Verify everything, then translate to JS and Python |
 | `mutants.sh` | Mutation experiments (5.2) |
@@ -380,6 +387,8 @@ Usability verdict: fine as a conformance oracle in a test suite, not for product
       is `Api.CheckCardinality(entries, doc) == CardFailures(entries, doc)`. For `is-unique`, it is
       `Api.CheckIsUnique(entries, doc) == UniqFailures(entries, doc)`. For `index` and `index-has-key`, it is
       `Api.CheckIndexes(indexEntries, hasKeyEntries, doc) == IndexFailures(indexEntries, hasKeyEntries, doc)`.
+      For `expect`, it is `Api.CheckExpect(entries, doc) == ExpectFailures(entries, doc)`. For `matches`, it is
+      `Api.CheckMatches(entries, doc) == MatchesFailures(entries, doc)`.
    2. That `Failures` means what CNS-006, 007, 008 and 017 say rests on one reading of the prose (section 4), the
       corpus (5.1), the TS cross-check (5.3) and one spec lemma.
    3. The TS code and the spec were written by readers of the same prose, and they agree on every ambiguity TS decides,
@@ -393,12 +402,13 @@ Usability verdict: fine as a conformance oracle in a test suite, not for product
    6. Numbers are kept as their lexeme, so `1` and `1.0` are not equated.
    7. Deep equality of arrays and objects is not modeled and gives false.
    8. Items 6 and 7 are unreachable by `@['k'] == 'literal'`, but a later kind would need them.
-3. **The parser** (`Parser.dfy`, 228 lines at the pilot, 238 with `BuildCardEntry`, 316 with the `index` and `index-has-key` builders and the two filter tests of section 12.3, 337 with `BuildExpectEntry` and the member-child filter of section 13.3).
+3. **The parser** (`Parser.dfy`, 228 lines at the pilot, 238 with `BuildCardEntry`, 316 with the `index` and `index-has-key` builders and the two filter tests of section 12.3, 337 with `BuildExpectEntry` and the member-child filter of section 13.3, 466 with `BuildMatchesEntry` and the pattern parser of section 14.3).
    1. No postcondition relates a string to its AST. Dafny checked only termination and index safety.
    2. It is compiled to both languages from one source. It parses all 494 queries of the
       `allowed-values` entries, the 18 queries of the 7 `has-cardinality` entries, and the 151 queries of
       the 47 `is-unique` entries and their key fields, and the 62 queries of the 20 `index` entries and the
       73 queries of the 22 `index-has-key` entries, with their key fields, and the queries of the 5 `expect` entries.
+      It parses the queries and the patterns of the 18 `matches` entries that section 14 covers.
    3. A parser bug would make the theorem about the wrong query. Corpus agreement is evidence for it, not proof.
 4. **The adapters** (33 lines JS, 39 lines Python) and the host JSON parsers. Number lexemes are lost, JS reorders
    integer-like keys (order only), and duplicate keys keep the last member.
@@ -407,7 +417,8 @@ Usability verdict: fine as a conformance oracle in a test suite, not for product
    memory.
 6. **The verifier and harness.** Dafny 4.11.0 with the Z3 4.14.1 build that `scripts/formal-check.ts`
    pins, and the harness logic itself (id restriction, multiset comparison).
-7. **Left out by choice:** the other kind (`matches`), element mode, I-Regexp, YAML inputs, and `reportable` as an input.
+7. **Left out by choice:** the six `matches` entries of section 14.4, element mode, a regular-expression engine for
+   I-Regexp, YAML inputs, and `reportable` as an input.
 
 ## 8. Go/no-go for the other kinds
 
@@ -1242,6 +1253,221 @@ number is the count of the file now minus the count at the commit before the cha
    the single walk of one query on each of the 450 target nodes, plus the context and target
    queries of five entries. It is small against the four other calls.
 5. **Margin:** Python takes 27.2 s of the 60 s of the limit at 10 MB.
+## 14. The `matches` kind
+The change `add-matches-to-verified-checker` adds the kind for ten of the 15 patterns of release
+1.2.3 ([CNS-010], [CNS-017]). It adds no regular-expression engine.
+### 14.1 Design
+1. **One entry point.** `Spec.MatchesEntry(id, docContext, target, pattern)` is the entry.
+   `Spec.MatchesFailures(es, doc)` defines the failures. `Api.CheckMatches` returns them, and its
+   `ensures` line says `out == Spec.MatchesFailures(entries, doc)`. `Parser.BuildMatchesEntry`
+   parses the two lists of queries and the pattern text, and an error names the pattern.
+2. **The failure rule.** The context nodes and the target nodes are those of `MatchesAsEntry(e)`,
+   so the kind reuses `ContextNodesI` and `TargetsFromI`. A target node passes when its value is
+   `JStr(s)` and `s` matches the pattern. Each other target node gives one failure at its own
+   location ([CNS-010]). `Targets` gives each location once, so a target that two context nodes
+   select gives at most one failure ([CNS-017]).
+3. **The pattern types.** `Spec.Pattern` is `PItems(items)`, `PTrimmedLine` or `PFragment`.
+   1. `PItems` is a class sequence. An `Item` is a `CharClass`, a minimum count and an optional
+      maximum count. A `CharClass` is a list of `Range(lo, hi)` and the flag `negated`.
+   2. `ItemsMatch(items, s)` holds when `s` divides into one part for each item, in order, and
+      each part holds only characters of its class and has a permitted length. The definition has
+      an `exists` over the length of the first part. It permits each division, so it is the
+      full-string rule of [CNS-010] and does not depend on a greedy or a lazy reading of a count.
+   3. `PTrimmedLine` is the pattern `[^ \t\n\r](.*[^ \t\n\r])?`. Its definition is `ItemsMatch`
+      for the one item `[^ \t\n\r]`, or for the three items `[^ \t\n\r]`, `.*` and `[^ \t\n\r]`.
+   4. `PFragment` is the pattern of `oscal-metadata-link-resource-fragment-datatype`. A string
+      matches when it divides into one token or more. A token is one character of the class, or
+      `%` and two characters of `[0-9A-F]`.
+4. **`ItemsMatch` calls itself, and a lemma gives the division.** `SplitOk(items, s, k)` states
+   that `k` is a permitted length of the first part and that the other items match the other
+   characters. The lemma `ItemsMatchSplit` proves that `ItemsMatch` holds exactly when some `k`
+   meets `SplitOk`. A proof calls the lemma before it takes a witness. A first form, in which
+   `ItemsMatch` and `SplitOk` called each other, did not let Dafny find the witness.
+5. **`ItemsMatchI` uses positions.** `ItemsMatchI(items, ii, s, pos)` returns
+   `ItemsMatch(items[ii..], s[pos..])`. It finds the longest run of class characters from `pos`,
+   limited by the maximum count. It then tries each count from the minimum to that run, and calls
+   itself for the other items. It stops at the first count that succeeds. It makes no copy of a
+   part of the string, and its recursion depth is the number of items.
+6. **`FragmentI` is one loop over the string.** The lemma `PercentNotFragmentChar` proves that `%`
+   is not in the class, so each position has at most one token that starts there. `PTrimmedLine`
+   needs no code of its own: `ValueMatchesI` calls `ItemsMatchI` for each of its two item lists.
+7. **Constants in a local.** The translation builds a Dafny `const` again at each access.
+   `FragmentI` reads `FragmentChar` and `UpperHex` into locals before its loop.
+8. **Cost limit of `ItemsMatchI`.** The cost depends on the pattern. For each supported pattern
+   of release 1.2.3, at most one count of an item lets the next item start, or the next item is
+   the last one and has a fixed count. Thus the cost is linear in the length of the value. A
+   later pattern with two adjacent items of variable count and classes that overlap, such as
+   `a*a*b`, can cost the square of the length. The parser accepts such a pattern, and no proof
+   limits the cost. Check the cost before a release adds such a pattern.
+### 14.2 Choices that the specification makes and the prose does not
+[CNS-010] gives the full-string rule and the result of a target node that holds no string, so this
+kind needed no new choice. A character is one Unicode scalar value, as section 13 of `Spec.dfy`
+states for each string.
+### 14.3 Trusted base: the pattern parser and two exact texts
+The parser is not proved. `Parser.ParsePattern` gives the meaning of a pattern text.
+1. **Two exact texts.** The constant `TrimmedLineText` holds the text of `PTrimmedLine`, and the
+   constant `FragmentText` holds the text of `PFragment`. The parser gives the fixed pattern only
+   for a text that is equal to the constant. It tries the two texts first, because the
+   class-sequence rules reject them.
+2. **The class-sequence subset of I-Regexp (RFC 9485).** Each other text must be a sequence of
+   items. A character test is a normal character, a single-character escape, `.` or a class
+   expression. A count is `?`, `*`, `+`, `{n}`, `{n,}` or `{n,m}`. A text with `(`, `|` or a
+   category escape gives `Err`, and the message names the pattern.
+3. **The harnesses check each parsed pattern.** `run.js` and `run.py` print the parsed form of the
+   pattern of each built entry as text, and compare it with the expected form of the entry
+   (`EXPECTED_PATTERNS`). A harness that finds another form exits with 1 and names the entry.
+4. **The pattern cases check the meaning in both directions** (14.6).
+5. **The check of `match()` covers the `matches` targets, with the polarity.** Eight target
+   queries of `matches` entries use `match(@['href'], '#(.|\n|\r)*')`, four of them with `!`. The
+   harnesses now report 13 queries with `StartsWith("#")` and 3 with `HasItem`, and they compare
+   the negation of each one. The self-test "a parser that gives the target query no `!`" in
+   `scripts/formal-check.ts` shows it.
+6. **`PatternLiteral` and `ParseMatch` did not change.**
+### 14.4 The entries that the checker rejects, and the entries that cannot fail
+1. **Six entries are rejected.** Their patterns have groups or alternation: the date pattern (two
+   entries with the identifier `oscal-component-release-date-value-datatype`), the two date-time
+   patterns (`oscal-component-prop-isa-date-value-datatype` and
+   `oscal-back-matter-resource-prop-published-datatype`), the IPv4 pattern
+   (`oscal-component-prop-ipv4address-value-datatype`) and the IPv6 pattern
+   (`oscal-component-prop-ipv6address-value-datatype`). `BuildMatchesEntry` returns `Err` for each.
+   A binding checks them with its own code.
+2. **One list.** `UNSUPPORTED_MATCHES` in `scripts/formal-check.ts` holds the five identifiers.
+   The harnesses hold no list. They report the identifiers that the builder rejects
+   (`matchesRejected`). `npm run formal:check` fails when the reported identifiers are not exactly
+   the list, and when the section of `docs/evaluator.md` does not name exactly the list (STO-077).
+   The harnesses compare the corpus expectations of the built entries only, so an expected failure
+   of a rejected entry does not take part.
+3. **Four entries cannot fail.** The four entries with the pattern of `PTrimmedLine` are in
+   `cannot-fail` of `manifest/1.2.3/constraint-exclusions.json`:
+   `oscal-metadata-link-reference-href-datatype-uri-reference` and three others. The pattern
+   rejects only a value with white space at an end or with a line break. PRS-017 requires that
+   such a value matches the production `URI-reference` of RFC 3986, which allows no white space.
+   Thus no schema-conforming harness input fails them, and no corpus case expects them. The
+   entries build and parse in each harness. The pattern case `uri-reference` checks their pattern on values
+   that do not conform to the schema (14.6).
+### 14.5 Size and proof effort
+The lines are those of `formal/count-lines.py`: blank lines and comment-only lines are dropped. Each
+number is the count of the file now minus the count at the commit before the change.
+| File | Lines added |
+|---|---|
+| `Spec.dfy` | 92 |
+| `SpecProps.dfy` | 142 |
+| `Impl.dfy` | 172 |
+| `Parser.dfy` | 129 |
+| `Api.dfy` | 5 |
+| `Data.dfy` | 0 |
+| Total | 540 |
+1. **Against section 13:** the `expect` kind took 150 lines. This kind takes 540. The pattern
+   types, the matcher and its proof, and the pattern parser are new. The context and target
+   machinery is reused.
+2. **`count-lines.py`, before and after:**
+| Class | Before | After |
+|---|---|---|
+| Spec, ghost functions and predicates | 272 | 312 |
+| Spec, datatypes | 39 | 45 |
+| `Impl.dfy`, code | 1264 | 1370 |
+| `Impl.dfy`, contracts | 173 | 181 |
+| `Impl.dfy`, proof | 885 | 936 |
+| `SpecProps.dfy` | 825 | 967 |
+| `Parser.dfy` | 337 | 466 |
+| `Api.dfy` | 34 | 39 |
+   `Spec.dfy` also gets 46 lines that the script puts in neither class of `Spec.dfy`: the compiled
+   constants of the two fixed patterns, the compiled function `MatchesAsEntry`, and the lemma
+   `ItemsMatchSplit`.
+3. **Lemmas of `SpecProps.dfy`:**
+   1. `MatchesNodeFailuresDistinct` and `MatchesAtMostOneFailurePerLocation`: an entry gives at
+      most one failure for one location ([CNS-017]).
+   2. `MatchesNonString`: a target node that holds no string gives one failure ([CNS-010]).
+   3. `SingleItemExact`: a string matches one item with the minimum and the maximum `n` exactly
+      when its length is `n` and each character is in the class. This is the plain meaning of the
+      hash patterns and the country pattern.
+   4. `ItemsMatchAppend`: a string matches `a + b` exactly when it divides into a part that
+      matches `a` and a part that matches `b`. Thus the definition does not depend on the grouping
+      of the items.
+   5. `FragmentNeverEmpty` and `FragmentAppend`: the empty string does not match `PFragment`, and
+      two strings that match it give a string that matches it.
+4. **Existing code that changed:** none. No theorem, no contract and no body of an existing
+   definition changed. `Data.dfy` did not change. The grep of section 3, item 1 finds no
+   `assume`, `{:axiom}`, `{:verify false}` or `{:extern`.
+5. **Verification time.** `dafny verify --verify-included-files Api.dfy` with Z3 4.14.1, on one
+   machine that was also in use. The per-item figures come from `--log-format csv`. The state
+   before the change ran first, and the state after it ran second.
+| | Before | After |
+|---|---|---|
+| Items verified (`Api.dfy`) | 5258 | 5595 |
+| Items verified (`SpecProps.dfy`) | 74 | 85 |
+| Solver resource count of the existing methods | 935,307,460 | 935,307,460 |
+| Slowest single batch | 3.7 s (`IndexWalk`) | 4.7 s (`BuildQIndexI`) |
+| Wall time of `formal/build.sh` | 3 min 33 s | 3 min 54 s |
+6. **Existing methods:** the solver resource count of each of the 294 existing items is the same
+   before and after. The change appends its definitions and edits no existing one. The summed time
+   of the existing items was 619 s before and 665 s after. The machine was in use, so this
+   difference is noise.
+7. **New methods:** the 28 new items have a summed resource count of 73.7 million and a summed
+   time of 48 s. `CheckMatchesI` takes 28 s and `MatchesEntryFailuresI` 16 s, each in many small
+   batches. `ItemsMatchI` takes 2.4 s and `FragmentI` 0.7 s. The slowest single batch of the new
+   code is 1.8 s. No new method needed a mitigation beyond `{:isolate_assertions}`.
+### 14.6 Checks against the corpus
+1. **Harnesses:** `harness/run.js` and `harness/run.py` build the `matches` entries of the
+   manifest, call `CheckMatches` after `CheckExpect`, and compare the failures of the six entry
+   points with `expected-constraints`. The identifiers of the built entries are in `kindIds`.
+2. **Entries:** both harnesses report `matchesEntries` 18, `matchesExercised` 14 and
+   `matchesReportable` 14, so the 14 reportable entries with a supported pattern are exercised.
+   Both report six rejected entries with the five identifiers of 14.4, and `uncoveredReportable`
+   0.
+3. **Runs:** 306 runs (20 valid, 239 failing, 6 other valid documents, 31 directed cases and 10
+   pattern cases). Both harnesses report no disagreement.
+4. **Pattern cases:** `harness/pattern-cases.json` has one case for each of the ten supported
+   patterns, with 78 values in total. Each value states whether the pattern matches it. A harness
+   builds one entry for the case and one document that holds the values, calls `CheckMatches`
+   only, and expects one failure for each value that does not match. The values include a string
+   that is one character too short or too long, a character outside a class, the empty string, a
+   line break inside a value, white space at each end, and a `%` with one or no hexadecimal digit.
+   The expected results are those of the TypeScript manifest evaluator on the same pattern, and
+   they agree with the table of decision 6 of the design.
+5. **Directed cases:** the 31 existing cases give no `matches` failure in the TypeScript manifest
+   evaluator, so the file did not change, and the checker gives none.
+6. **Self-tests:** `scripts/formal-check.ts` has these self-tests.
+   1. `STO-070.09`: the stub drops the `matches` failure of
+      `parse/constraint/oscal-check-hash-length-SHA2-3-224`. The harness exits with 1 and names
+      the case.
+   2. `STO-077.01`: the stub builder rejects the pattern of `oscal-check-hash-length-SHA2-3-224`.
+      The check fails and names the entry.
+   3. `STO-077.02`, two self-tests: the stub builder rejects no pattern, and a copy of
+      `docs/evaluator.md` lacks one identifier. Each check fails and names the entry.
+   4. The stub parser gives the target query of `oscal-diagram-datatype-uri` no `!`. The harness
+      exits with 1 and names the entry.
+### 14.7 Time of the shipped evaluators on the large document
+1. **Document:** the catalog of `scripts/evaluator-large-document.ts` (STO-075). Each back-matter
+   resource now has one `rlinks` item with one hash of the algorithm `SHA-256`. The value has 64
+   hexadecimal digits. In every fourth group the value has 63 digits, and the document records one
+   failure of `oscal-check-hash-length-SHA2-3-256` for it. The 10 MB document holds 111 such
+   failures in 1986 planted failures. The second control of each group has a reference link whose
+   `href` has a scheme, so the entry `oscal-metadata-link-reference-href-datatype-uri` tests one
+   value for each group with the URI pattern, and gives no failure. The self-test
+   `evaluator:document:self-test` shows that the planted failures equal the failures of the
+   TypeScript manifest evaluator.
+2. **Time:** the test programs time `Api.Check`, `Api.CheckCardinality`, `Api.CheckIsUnique`,
+   `Api.CheckIndexes`, `Api.CheckExpect` and `Api.CheckMatches` together. The figures come from one
+   run of `npm run evaluator:large:check` on an idle machine (x86-64, Linux in WSL2). The limit of
+   STO-075 is 60 s. The ratio is the time at 10 MB divided by the time at 5 MB. Task 4.3 of the
+   change `add-matches-to-verified-checker` required a limit of 60 s and a ratio of at most 2.5,
+   once. STO-075 and `evaluator:large:check` do not check the ratio.
+| Language | 5 MB | 10 MB | Ratio |
+|---|---|---|---|
+| JavaScript | 12.1 s | 25.5 s | 2.10 |
+| Python | 20.2 s | 43.9 s | 2.18 |
+| Go | 3.7 s | 7.8 s | 2.13 |
+3. **Result:** each language gives the planted failures, stays below 60 s, and stays below the ratio
+   of 2.5. A run of the Python program alone on the 10 MB document before the full run took 43.1 s.
+4. **Comparison with section 13.7:** the figures of that section come from another machine, and
+   they are not comparable with these. On the machine of this section, the Python evaluator of the
+   commit before the change took 45.1 s for its five calls on the same 10 MB document. The six
+   calls took 43.1 s and 43.9 s. Thus the cost of the sixth call is below the noise of the
+   measurement. The call tests one hash value and two `href` values for each group.
+5. **Margin:** Python takes 43.9 s of the 60 s of the limit at 10 MB on this machine. The margin
+   depends on the machine: section 13.7 gives 27.2 s for five calls on another machine.
+[CNS-010]: ../openspec/specs/constraint-validation/spec.md#requirement-cns-010-a-matches-entry-checks-the-full-value-against-its-pattern
 [CNS-016]: ../openspec/specs/constraint-validation/spec.md#requirement-cns-016-an-expect-entry-fails-for-a-target-node-that-its-test-does-not-select
 [CNS-014]: ../openspec/specs/constraint-validation/spec.md#requirement-cns-014-an-index-holds-the-keys-of-each-index-entry-with-the-same-name
 [CNS-015]: ../openspec/specs/constraint-validation/spec.md#requirement-cns-015-an-index-has-key-entry-fails-for-a-key-that-is-not-in-the-index

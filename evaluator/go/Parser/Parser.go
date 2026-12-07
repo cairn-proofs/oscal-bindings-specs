@@ -906,8 +906,355 @@ func (_static *CompanionStruct_Default___) BuildUniqEntry(id m_Spec.Option, docC
 		}
 	}
 }
+func (_static *CompanionStruct_Default___) EscapedChar(c _dafny.CodePoint) m_Spec.Option {
+	if (c) == (_dafny.CodePoint('n')) {
+		return m_Spec.Companion_Option_.Create_Some_(_dafny.CodePoint('\n'))
+	} else if (c) == (_dafny.CodePoint('r')) {
+		return m_Spec.Companion_Option_.Create_Some_(_dafny.CodePoint('\r'))
+	} else if (c) == (_dafny.CodePoint('t')) {
+		return m_Spec.Companion_Option_.Create_Some_(_dafny.CodePoint('\t'))
+	} else if ((((((((((((((c) == (_dafny.CodePoint('('))) || ((c) == (_dafny.CodePoint(')')))) || ((c) == (_dafny.CodePoint('*')))) || ((c) == (_dafny.CodePoint('+')))) || ((c) == (_dafny.CodePoint('-')))) || ((c) == (_dafny.CodePoint('.')))) || ((c) == (_dafny.CodePoint('?')))) || ((c) == (_dafny.CodePoint('[')))) || ((c) == (_dafny.CodePoint('\\')))) || ((c) == (_dafny.CodePoint(']')))) || ((c) == (_dafny.CodePoint('^')))) || ((c) == (_dafny.CodePoint('{')))) || ((c) == (_dafny.CodePoint('|')))) || ((c) == (_dafny.CodePoint('}'))) {
+		return m_Spec.Companion_Option_.Create_Some_(c)
+	} else {
+		return m_Spec.Companion_Option_.Create_None_()
+	}
+}
+func (_static *CompanionStruct_Default___) OneChar(c _dafny.CodePoint) m_Spec.CharClass {
+	return m_Spec.Companion_CharClass_.Create_CharClass_(false, _dafny.SeqOf(m_Spec.Companion_Range_.Create_Range_(c, c)))
+}
+func (_static *CompanionStruct_Default___) ParseClassChar(s _dafny.Sequence, i _dafny.Int) PR {
+	if (i).Cmp(_dafny.IntOfUint32((s).Cardinality())) >= 0 {
+		return Companion_PR_.Create_PErr_(_dafny.UnicodeSeqOfUtf8Bytes("unterminated class expression"))
+	} else if ((s).Select((i).Uint32()).(_dafny.CodePoint)) == (_dafny.CodePoint('\\')) {
+		if ((i).Plus(_dafny.One)).Cmp(_dafny.IntOfUint32((s).Cardinality())) >= 0 {
+			return Companion_PR_.Create_PErr_(_dafny.UnicodeSeqOfUtf8Bytes("unterminated escape"))
+		} else {
+			var _source0 m_Spec.Option = Companion_Default___.EscapedChar((s).Select(((i).Plus(_dafny.One)).Uint32()).(_dafny.CodePoint))
+			_ = _source0
+			{
+				if _source0.Is_Some() {
+					var _0_c _dafny.CodePoint = _source0.Get_().(m_Spec.Option_Some).V.(_dafny.CodePoint)
+					_ = _0_c
+					return Companion_PR_.Create_POk_(_0_c, (i).Plus(_dafny.IntOfInt64(2)))
+				}
+			}
+			{
+				return Companion_PR_.Create_PErr_(_dafny.UnicodeSeqOfUtf8Bytes("unsupported escape"))
+			}
+		}
+	} else if ((((s).Select((i).Uint32()).(_dafny.CodePoint)) == (_dafny.CodePoint('['))) || (((s).Select((i).Uint32()).(_dafny.CodePoint)) == (_dafny.CodePoint(']')))) || (((s).Select((i).Uint32()).(_dafny.CodePoint)) == (_dafny.CodePoint('-'))) {
+		return Companion_PR_.Create_PErr_(_dafny.UnicodeSeqOfUtf8Bytes("unexpected character in a class expression"))
+	} else {
+		return Companion_PR_.Create_POk_((s).Select((i).Uint32()).(_dafny.CodePoint), (i).Plus(_dafny.One))
+	}
+}
+func (_static *CompanionStruct_Default___) ClassMembers(s _dafny.Sequence, i _dafny.Int, acc _dafny.Sequence) PR {
+	goto TAIL_CALL_START
+TAIL_CALL_START:
+	if (i).Cmp(_dafny.IntOfUint32((s).Cardinality())) >= 0 {
+		return Companion_PR_.Create_PErr_(_dafny.UnicodeSeqOfUtf8Bytes("unterminated class expression"))
+	} else if ((s).Select((i).Uint32()).(_dafny.CodePoint)) == (_dafny.CodePoint(']')) {
+		if (_dafny.IntOfUint32((acc).Cardinality())).Sign() == 0 {
+			return Companion_PR_.Create_PErr_(_dafny.UnicodeSeqOfUtf8Bytes("empty class expression"))
+		} else {
+			return Companion_PR_.Create_POk_(acc, (i).Plus(_dafny.One))
+		}
+	} else if ((s).Select((i).Uint32()).(_dafny.CodePoint)) == (_dafny.CodePoint('-')) {
+		if (((i).Plus(_dafny.One)).Cmp(_dafny.IntOfUint32((s).Cardinality())) < 0) && (((s).Select(((i).Plus(_dafny.One)).Uint32()).(_dafny.CodePoint)) == (_dafny.CodePoint(']'))) {
+			return Companion_PR_.Create_POk_(_dafny.Companion_Sequence_.Concatenate(acc, _dafny.SeqOf(m_Spec.Companion_Range_.Create_Range_(_dafny.CodePoint('-'), _dafny.CodePoint('-')))), (i).Plus(_dafny.IntOfInt64(2)))
+		} else {
+			return Companion_PR_.Create_PErr_(_dafny.UnicodeSeqOfUtf8Bytes("unexpected - in a class expression"))
+		}
+	} else {
+		var _source0 PR = Companion_Default___.ParseClassChar(s, i)
+		_ = _source0
+		{
+			if _source0.Is_PErr() {
+				var _0_m _dafny.Sequence = _source0.Get_().(PR_PErr).Msg
+				_ = _0_m
+				return Companion_PR_.Create_PErr_(_0_m)
+			}
+		}
+		{
+			var _1_lo _dafny.CodePoint = _source0.Get_().(PR_POk).V.(_dafny.CodePoint)
+			_ = _1_lo
+			var _2_j _dafny.Int = _source0.Get_().(PR_POk).Next
+			_ = _2_j
+			if ((((_2_j).Plus(_dafny.One)).Cmp(_dafny.IntOfUint32((s).Cardinality())) < 0) && (((s).Select((_2_j).Uint32()).(_dafny.CodePoint)) == (_dafny.CodePoint('-')))) && (((s).Select(((_2_j).Plus(_dafny.One)).Uint32()).(_dafny.CodePoint)) != (_dafny.CodePoint(']')) /* dircomp */) {
+				var _source1 PR = Companion_Default___.ParseClassChar(s, (_2_j).Plus(_dafny.One))
+				_ = _source1
+				{
+					if _source1.Is_PErr() {
+						var _3_m _dafny.Sequence = _source1.Get_().(PR_PErr).Msg
+						_ = _3_m
+						return Companion_PR_.Create_PErr_(_3_m)
+					}
+				}
+				{
+					var _4_hi _dafny.CodePoint = _source1.Get_().(PR_POk).V.(_dafny.CodePoint)
+					_ = _4_hi
+					var _5_k _dafny.Int = _source1.Get_().(PR_POk).Next
+					_ = _5_k
+					if (_4_hi) < (_1_lo) {
+						return Companion_PR_.Create_PErr_(_dafny.UnicodeSeqOfUtf8Bytes("range with its ends out of order"))
+					} else {
+						var _in0 _dafny.Sequence = s
+						_ = _in0
+						var _in1 _dafny.Int = _5_k
+						_ = _in1
+						var _in2 _dafny.Sequence = _dafny.Companion_Sequence_.Concatenate(acc, _dafny.SeqOf(m_Spec.Companion_Range_.Create_Range_(_1_lo, _4_hi)))
+						_ = _in2
+						s = _in0
+						i = _in1
+						acc = _in2
+						goto TAIL_CALL_START
+					}
+				}
+			} else {
+				var _in3 _dafny.Sequence = s
+				_ = _in3
+				var _in4 _dafny.Int = _2_j
+				_ = _in4
+				var _in5 _dafny.Sequence = _dafny.Companion_Sequence_.Concatenate(acc, _dafny.SeqOf(m_Spec.Companion_Range_.Create_Range_(_1_lo, _1_lo)))
+				_ = _in5
+				s = _in3
+				i = _in4
+				acc = _in5
+				goto TAIL_CALL_START
+			}
+		}
+	}
+}
+func (_static *CompanionStruct_Default___) ParseClass(s _dafny.Sequence, i _dafny.Int) PR {
+	var _0_negated bool = (((i).Plus(_dafny.One)).Cmp(_dafny.IntOfUint32((s).Cardinality())) < 0) && (((s).Select(((i).Plus(_dafny.One)).Uint32()).(_dafny.CodePoint)) == (_dafny.CodePoint('^')))
+	_ = _0_negated
+	var _1_j _dafny.Int = (func() _dafny.Int {
+		if _0_negated {
+			return (i).Plus(_dafny.IntOfInt64(2))
+		}
+		return (i).Plus(_dafny.One)
+	})()
+	_ = _1_j
+	var _2_dash bool = ((_1_j).Cmp(_dafny.IntOfUint32((s).Cardinality())) < 0) && (((s).Select((_1_j).Uint32()).(_dafny.CodePoint)) == (_dafny.CodePoint('-')))
+	_ = _2_dash
+	var _source0 PR = Companion_Default___.ClassMembers(s, (func() _dafny.Int {
+		if _2_dash {
+			return (_1_j).Plus(_dafny.One)
+		}
+		return _1_j
+	})(), (func() _dafny.Sequence {
+		if _2_dash {
+			return _dafny.SeqOf(m_Spec.Companion_Range_.Create_Range_(_dafny.CodePoint('-'), _dafny.CodePoint('-')))
+		}
+		return _dafny.SeqOf()
+	})())
+	_ = _source0
+	{
+		if _source0.Is_PErr() {
+			var _3_m _dafny.Sequence = _source0.Get_().(PR_PErr).Msg
+			_ = _3_m
+			return Companion_PR_.Create_PErr_(_3_m)
+		}
+	}
+	{
+		var _4_ranges _dafny.Sequence = _source0.Get_().(PR_POk).V.(_dafny.Sequence)
+		_ = _4_ranges
+		var _5_k _dafny.Int = _source0.Get_().(PR_POk).Next
+		_ = _5_k
+		return Companion_PR_.Create_POk_(m_Spec.Companion_CharClass_.Create_CharClass_(_0_negated, _4_ranges), _5_k)
+	}
+}
+func (_static *CompanionStruct_Default___) ParseCharTest(s _dafny.Sequence, i _dafny.Int) PR {
+	if (i).Cmp(_dafny.IntOfUint32((s).Cardinality())) >= 0 {
+		return Companion_PR_.Create_PErr_(_dafny.UnicodeSeqOfUtf8Bytes("expected a character test"))
+	} else if ((s).Select((i).Uint32()).(_dafny.CodePoint)) == (_dafny.CodePoint('[')) {
+		return Companion_Default___.ParseClass(s, i)
+	} else if ((s).Select((i).Uint32()).(_dafny.CodePoint)) == (_dafny.CodePoint('.')) {
+		return Companion_PR_.Create_POk_(m_Spec.Companion_Default___.Dot(), (i).Plus(_dafny.One))
+	} else if ((s).Select((i).Uint32()).(_dafny.CodePoint)) == (_dafny.CodePoint('\\')) {
+		if ((i).Plus(_dafny.One)).Cmp(_dafny.IntOfUint32((s).Cardinality())) >= 0 {
+			return Companion_PR_.Create_PErr_(_dafny.UnicodeSeqOfUtf8Bytes("unterminated escape"))
+		} else {
+			var _source0 m_Spec.Option = Companion_Default___.EscapedChar((s).Select(((i).Plus(_dafny.One)).Uint32()).(_dafny.CodePoint))
+			_ = _source0
+			{
+				if _source0.Is_Some() {
+					var _0_c _dafny.CodePoint = _source0.Get_().(m_Spec.Option_Some).V.(_dafny.CodePoint)
+					_ = _0_c
+					return Companion_PR_.Create_POk_(Companion_Default___.OneChar(_0_c), (i).Plus(_dafny.IntOfInt64(2)))
+				}
+			}
+			{
+				return Companion_PR_.Create_PErr_(_dafny.UnicodeSeqOfUtf8Bytes("unsupported escape"))
+			}
+		}
+	} else if Companion_Default___.NormalChar((s).Select((i).Uint32()).(_dafny.CodePoint)) {
+		return Companion_PR_.Create_POk_(Companion_Default___.OneChar((s).Select((i).Uint32()).(_dafny.CodePoint)), (i).Plus(_dafny.One))
+	} else {
+		return Companion_PR_.Create_PErr_(_dafny.UnicodeSeqOfUtf8Bytes("groups and alternation are not supported"))
+	}
+}
+func (_static *CompanionStruct_Default___) ParseCount(s _dafny.Sequence, i _dafny.Int) PR {
+	if ((i).Cmp(_dafny.IntOfUint32((s).Cardinality())) < 0) && (((s).Select((i).Uint32()).(_dafny.CodePoint)) == (_dafny.CodePoint('?'))) {
+		return Companion_PR_.Create_POk_(_dafny.TupleOf(_dafny.Zero, m_Spec.Companion_Option_.Create_Some_(_dafny.One)), (i).Plus(_dafny.One))
+	} else if ((i).Cmp(_dafny.IntOfUint32((s).Cardinality())) < 0) && (((s).Select((i).Uint32()).(_dafny.CodePoint)) == (_dafny.CodePoint('*'))) {
+		return Companion_PR_.Create_POk_(_dafny.TupleOf(_dafny.Zero, m_Spec.Companion_Option_.Create_None_()), (i).Plus(_dafny.One))
+	} else if ((i).Cmp(_dafny.IntOfUint32((s).Cardinality())) < 0) && (((s).Select((i).Uint32()).(_dafny.CodePoint)) == (_dafny.CodePoint('+'))) {
+		return Companion_PR_.Create_POk_(_dafny.TupleOf(_dafny.One, m_Spec.Companion_Option_.Create_None_()), (i).Plus(_dafny.One))
+	} else if ((i).Cmp(_dafny.IntOfUint32((s).Cardinality())) < 0) && (((s).Select((i).Uint32()).(_dafny.CodePoint)) == (_dafny.CodePoint('{'))) {
+		var _let_tmp_rhs0 _dafny.Tuple = Companion_Default___.Digits(s, (i).Plus(_dafny.One), _dafny.Zero)
+		_ = _let_tmp_rhs0
+		var _0_n _dafny.Int = (*(_let_tmp_rhs0).IndexInt(0)).(_dafny.Int)
+		_ = _0_n
+		var _1_j _dafny.Int = (*(_let_tmp_rhs0).IndexInt(1)).(_dafny.Int)
+		_ = _1_j
+		if (_1_j).Cmp((i).Plus(_dafny.One)) == 0 {
+			return Companion_PR_.Create_PErr_(_dafny.UnicodeSeqOfUtf8Bytes("expected a number in a count"))
+		} else if ((_1_j).Cmp(_dafny.IntOfUint32((s).Cardinality())) < 0) && (((s).Select((_1_j).Uint32()).(_dafny.CodePoint)) == (_dafny.CodePoint('}'))) {
+			return Companion_PR_.Create_POk_(_dafny.TupleOf(_0_n, m_Spec.Companion_Option_.Create_Some_(_0_n)), (_1_j).Plus(_dafny.One))
+		} else if ((_1_j).Cmp(_dafny.IntOfUint32((s).Cardinality())) < 0) && (((s).Select((_1_j).Uint32()).(_dafny.CodePoint)) == (_dafny.CodePoint(','))) {
+			var _let_tmp_rhs1 _dafny.Tuple = Companion_Default___.Digits(s, (_1_j).Plus(_dafny.One), _dafny.Zero)
+			_ = _let_tmp_rhs1
+			var _2_m _dafny.Int = (*(_let_tmp_rhs1).IndexInt(0)).(_dafny.Int)
+			_ = _2_m
+			var _3_k _dafny.Int = (*(_let_tmp_rhs1).IndexInt(1)).(_dafny.Int)
+			_ = _3_k
+			if !(((_3_k).Cmp(_dafny.IntOfUint32((s).Cardinality())) < 0) && (((s).Select((_3_k).Uint32()).(_dafny.CodePoint)) == (_dafny.CodePoint('}')))) {
+				return Companion_PR_.Create_PErr_(_dafny.UnicodeSeqOfUtf8Bytes("expected } after a count"))
+			} else if (_3_k).Cmp((_1_j).Plus(_dafny.One)) == 0 {
+				return Companion_PR_.Create_POk_(_dafny.TupleOf(_0_n, m_Spec.Companion_Option_.Create_None_()), (_3_k).Plus(_dafny.One))
+			} else if (_2_m).Cmp(_0_n) < 0 {
+				return Companion_PR_.Create_PErr_(_dafny.UnicodeSeqOfUtf8Bytes("count with its maximum below its minimum"))
+			} else {
+				return Companion_PR_.Create_POk_(_dafny.TupleOf(_0_n, m_Spec.Companion_Option_.Create_Some_(_2_m)), (_3_k).Plus(_dafny.One))
+			}
+		} else {
+			return Companion_PR_.Create_PErr_(_dafny.UnicodeSeqOfUtf8Bytes("expected } after a count"))
+		}
+	} else {
+		return Companion_PR_.Create_POk_(_dafny.TupleOf(_dafny.One, m_Spec.Companion_Option_.Create_Some_(_dafny.One)), i)
+	}
+}
+func (_static *CompanionStruct_Default___) ParseItems(s _dafny.Sequence, i _dafny.Int, acc _dafny.Sequence) Result {
+	goto TAIL_CALL_START
+TAIL_CALL_START:
+	if (i).Cmp(_dafny.IntOfUint32((s).Cardinality())) == 0 {
+		return Companion_Result_.Create_Ok_(acc)
+	} else {
+		var _source0 PR = Companion_Default___.ParseCharTest(s, i)
+		_ = _source0
+		{
+			if _source0.Is_PErr() {
+				var _0_m _dafny.Sequence = _source0.Get_().(PR_PErr).Msg
+				_ = _0_m
+				return Companion_Result_.Create_Err_(_0_m)
+			}
+		}
+		{
+			var _1_cls m_Spec.CharClass = _source0.Get_().(PR_POk).V.(m_Spec.CharClass)
+			_ = _1_cls
+			var _2_j _dafny.Int = _source0.Get_().(PR_POk).Next
+			_ = _2_j
+			var _source1 PR = Companion_Default___.ParseCount(s, _2_j)
+			_ = _source1
+			{
+				if _source1.Is_PErr() {
+					var _3_m _dafny.Sequence = _source1.Get_().(PR_PErr).Msg
+					_ = _3_m
+					return Companion_Result_.Create_Err_(_3_m)
+				}
+			}
+			{
+				var _4_count _dafny.Tuple = _source1.Get_().(PR_POk).V.(_dafny.Tuple)
+				_ = _4_count
+				var _5_k _dafny.Int = _source1.Get_().(PR_POk).Next
+				_ = _5_k
+				var _in0 _dafny.Sequence = s
+				_ = _in0
+				var _in1 _dafny.Int = _5_k
+				_ = _in1
+				var _in2 _dafny.Sequence = _dafny.Companion_Sequence_.Concatenate(acc, _dafny.SeqOf(m_Spec.Companion_Item_.Create_Item_(_1_cls, (*(_4_count).IndexInt(0)).(_dafny.Int), (*(_4_count).IndexInt(1)).(m_Spec.Option))))
+				_ = _in2
+				s = _in0
+				i = _in1
+				acc = _in2
+				goto TAIL_CALL_START
+			}
+		}
+	}
+}
+func (_static *CompanionStruct_Default___) ParsePattern(text _dafny.Sequence) Result {
+	if _dafny.Companion_Sequence_.Equal(text, Companion_Default___.TrimmedLineText()) {
+		return Companion_Result_.Create_Ok_(m_Spec.Companion_Pattern_.Create_PTrimmedLine_())
+	} else if _dafny.Companion_Sequence_.Equal(text, Companion_Default___.FragmentText()) {
+		return Companion_Result_.Create_Ok_(m_Spec.Companion_Pattern_.Create_PFragment_())
+	} else {
+		var _source0 Result = Companion_Default___.ParseItems(text, _dafny.Zero, _dafny.SeqOf())
+		_ = _source0
+		{
+			if _source0.Is_Err() {
+				var _0_m _dafny.Sequence = _source0.Get_().(Result_Err).Msg
+				_ = _0_m
+				return Companion_Result_.Create_Err_(_dafny.Companion_Sequence_.Concatenate(_dafny.Companion_Sequence_.Concatenate(_dafny.Companion_Sequence_.Concatenate(_dafny.UnicodeSeqOfUtf8Bytes("in pattern "), text), _dafny.UnicodeSeqOfUtf8Bytes(": ")), _0_m))
+			}
+		}
+		{
+			var _1_items _dafny.Sequence = _source0.Get_().(Result_Ok).Value.(_dafny.Sequence)
+			_ = _1_items
+			return Companion_Result_.Create_Ok_(m_Spec.Companion_Pattern_.Create_PItems_(_1_items))
+		}
+	}
+}
+func (_static *CompanionStruct_Default___) BuildMatchesEntry(id m_Spec.Option, docContext _dafny.Sequence, target _dafny.Sequence, pattern _dafny.Sequence) Result {
+	var _source0 Result = Companion_Default___.ParseAll(docContext)
+	_ = _source0
+	{
+		if _source0.Is_Err() {
+			var _0_m _dafny.Sequence = _source0.Get_().(Result_Err).Msg
+			_ = _0_m
+			return Companion_Result_.Create_Err_(_0_m)
+		}
+	}
+	{
+		var _1_dc _dafny.Sequence = _source0.Get_().(Result_Ok).Value.(_dafny.Sequence)
+		_ = _1_dc
+		var _source1 Result = Companion_Default___.ParseAll(target)
+		_ = _source1
+		{
+			if _source1.Is_Err() {
+				var _2_m _dafny.Sequence = _source1.Get_().(Result_Err).Msg
+				_ = _2_m
+				return Companion_Result_.Create_Err_(_2_m)
+			}
+		}
+		{
+			var _3_tg _dafny.Sequence = _source1.Get_().(Result_Ok).Value.(_dafny.Sequence)
+			_ = _3_tg
+			var _source2 Result = Companion_Default___.ParsePattern(pattern)
+			_ = _source2
+			{
+				if _source2.Is_Err() {
+					var _4_m _dafny.Sequence = _source2.Get_().(Result_Err).Msg
+					_ = _4_m
+					return Companion_Result_.Create_Err_(_4_m)
+				}
+			}
+			{
+				var _5_p m_Spec.Pattern = _source2.Get_().(Result_Ok).Value.(m_Spec.Pattern)
+				_ = _5_p
+				return Companion_Result_.Create_Ok_(m_Spec.Companion_MatchesEntry_.Create_MatchesEntry_(id, _1_dc, _3_tg, _5_p))
+			}
+		}
+	}
+}
 func (_static *CompanionStruct_Default___) PatternTail() _dafny.Sequence {
 	return _dafny.UnicodeSeqOfUtf8Bytes("(.|\\n|\\r)*")
+}
+func (_static *CompanionStruct_Default___) TrimmedLineText() _dafny.Sequence {
+	return _dafny.UnicodeSeqOfUtf8Bytes("[^ \\t\\n\\r](.*[^ \\t\\n\\r])?")
+}
+func (_static *CompanionStruct_Default___) FragmentText() _dafny.Sequence {
+	return _dafny.UnicodeSeqOfUtf8Bytes("(([0-9a-zA-Z._~/?!$&'()*+;=:@-]|,)|%[0-9A-F][0-9A-F])+")
 }
 
 // End of class Default__

@@ -3012,4 +3012,213 @@ module Impl {
     }
     out := ob.ToSeq();
   }
+
+  // ---------------------------------------------------------------------------------------------------------
+  // CNS-010: matches entries (Spec section 13)
+  //
+  // The context nodes and the target nodes of a matches entry are those of `MatchesAsEntry(e)`, so this part
+  // reuses ContextNodesI and TargetsFromI. For each target node, the program tests the string of the node
+  // against the pattern, and gives one failure when the node holds no string or the pattern does not match.
+  //
+  // The matcher reads the string by position. It makes no copy of a part of the string, and its recursion depth
+  // is the number of items of the pattern, not the length of the string.
+  // ---------------------------------------------------------------------------------------------------------
+
+  // Whether a character is in a class: one pass over the ranges.
+  method InClassI(cls: CharClass, c: char) returns (r: bool)
+    ensures r == InClass(cls, c)
+  {
+    var rs := cls.ranges;
+    var i := 0;
+    while i < |rs|
+      invariant 0 <= i <= |rs|
+      invariant forall j :: 0 <= j < i ==> !(rs[j].lo <= c <= rs[j].hi)
+    {
+      if rs[i].lo <= c <= rs[i].hi {
+        assert InRanges(rs, c);
+        return !cls.negated;
+      }
+      i := i + 1;
+    }
+    assert !InRanges(rs, c);
+    return cls.negated;
+  }
+
+  // Whether the string from the position `pos` matches the items from the item `ii`.
+  //
+  // The spec says "some division exists". The program finds `run`: the number of characters from `pos` that
+  // are in the class of the item, up to the maximum count of the item. A part of the item cannot be longer.
+  // Then the program tries each count from the minimum to `run`, in order, and it stops at the first count for
+  // which the other items match the rest of the string.
+  method {:isolate_assertions} ItemsMatchI(items: seq<Item>, ii: nat, s: string, pos: nat) returns (r: bool)
+    requires ii <= |items| && pos <= |s|
+    ensures r == ItemsMatch(items[ii..], s[pos..])
+    decreases |items| - ii
+  {
+    ghost var rest := items[ii..];
+    ghost var t := s[pos..];
+    if ii == |items| {
+      return pos == |s|;
+    }
+    var it := items[ii];
+    assert rest[0] == it;
+    assert rest[1..] == items[ii + 1..];
+    ItemsMatchSplit(rest, t);
+    // 1. The longest part that the item permits.
+    var run := 0;
+    ghost var stopped := false;
+    while pos + run < |s| && (it.max.None? || run < it.max.v)
+      invariant pos + run <= |s| && (it.max.None? || run <= it.max.v)
+      invariant forall j :: pos <= j < pos + run ==> InClass(it.cls, s[j])
+      invariant !stopped
+      decreases |s| - pos - run
+    {
+      var c := InClassI(it.cls, s[pos + run]);
+      if !c { stopped := true; break; }
+      run := run + 1;
+    }
+    // No part is longer than `run`: the string ends, or the maximum count stops it, or the next character is
+    // not in the class.
+    assert forall k: nat :: SplitOk(rest, t, k) ==> k <= run by {
+      forall k: nat | SplitOk(rest, t, k) ensures k <= run {
+        if k > run {
+          assert pos + run < |s| && stopped;
+          assert t[..k][run] == s[pos + run];
+          assert InClass(it.cls, t[..k][run]);
+        }
+      }
+    }
+    if run < it.min {
+      return false;
+    }
+    // 2. Each count from the minimum to `run`.
+    var k := it.min;
+    while k <= run
+      invariant it.min <= k <= run + 1
+      invariant forall k': nat :: k' < k ==> !SplitOk(rest, t, k')
+    {
+      var sub := ItemsMatchI(items, ii + 1, s, pos + k);
+      assert t[k..] == s[pos + k..];
+      if sub {
+        assert AllInClass(it.cls, t[..k]) by {
+          forall j | 0 <= j < k ensures InClass(it.cls, t[..k][j]) { assert t[..k][j] == s[pos + j]; }
+        }
+        assert SplitOk(rest, t, k);
+        return true;
+      }
+      k := k + 1;
+    }
+    return false;
+  }
+
+  // `%` is not a character of `FragmentChar`. Thus a string has at most one division into tokens, and FragmentI
+  // can read it from the left with no second attempt.
+  lemma PercentNotFragmentChar()
+    ensures !InClass(FragmentChar, '%')
+  {
+    var rs := FragmentChar.ranges;
+    assert |rs| == 22;
+    forall i | 0 <= i < |rs| ensures !(rs[i].lo <= '%' <= rs[i].hi) {
+    }
+  }
+
+  // Whether a string matches `PFragment`: one loop over the string, one token for each pass.
+  method {:isolate_assertions} FragmentI(s: string) returns (r: bool)
+    ensures r == FragmentMatch(s)
+  {
+    if |s| == 0 { return false; }
+    // The two classes, read once. The translation of a constant builds its value at each use.
+    var fragmentChar := FragmentChar;
+    var upperHex := UpperHex;
+    var i := 0;
+    while i < |s|
+      invariant 0 <= i <= |s|
+      invariant FragmentTokens(s) == FragmentTokens(s[i..])
+    {
+      ghost var t := s[i..];
+      assert t[0] == s[i];
+      var a := InClassI(fragmentChar, s[i]);
+      if a {
+        PercentNotFragmentChar();
+        assert t[1..] == s[i + 1..];
+        i := i + 1;
+      } else if i + 2 < |s| && s[i] == '%' {
+        assert t[1] == s[i + 1] && t[2] == s[i + 2];
+        var h1 := InClassI(upperHex, s[i + 1]);
+        var h2 := InClassI(upperHex, s[i + 2]);
+        if h1 && h2 {
+          assert t[3..] == s[i + 3..];
+          i := i + 3;
+        } else {
+          return false;
+        }
+      } else {
+        return false;
+      }
+    }
+    assert s[i..] == [];
+    return true;
+  }
+
+  // Whether a target node passes: it holds a string that the pattern matches in full.
+  method ValueMatchesI(p: Pattern, t: Node) returns (r: bool)
+    ensures r == ValueMatches(p, t)
+  {
+    if !t.val.JStr? { return false; }
+    var s := t.val.s;
+    assert s[0..] == s;
+    if p.PItems? {
+      assert p.items[0..] == p.items;
+      r := ItemsMatchI(p.items, 0, s, 0);
+    } else if p.PTrimmedLine? {
+      assert TrimmedShort[0..] == TrimmedShort && TrimmedLong[0..] == TrimmedLong;
+      r := ItemsMatchI(TrimmedShort, 0, s, 0);
+      if !r { r := ItemsMatchI(TrimmedLong, 0, s, 0); }
+    } else {
+      r := FragmentI(s);
+    }
+  }
+
+  // The failures of one entry: the target nodes that do not pass, in the order of the target nodes.
+  method {:isolate_assertions} MatchesEntryFailuresI(e: MatchesEntry, doc: Json, idx: QIndex) returns (out: seq<Failure>)
+    requires idx.Valid() && idx.doc == doc
+    ensures out == MatchesEntryFailures(e, doc)
+  {
+    var cs := ContextNodesI(MatchesAsEntry(e), doc, idx);
+    var ts := TargetsFromI(MatchesAsEntry(e), doc, cs);
+    var b := new D.Buf<Failure>(Failure(None, []));
+    var i := 0;
+    while i < |ts|
+      invariant 0 <= i <= |ts| && b.Valid() && fresh(b.Repr) && b.Seq() == MatchesTargetFailures(e, ts[..i])
+    {
+      var ok := ValueMatchesI(e.pattern, ts[i]);
+      assert ts[..i + 1][..i] == ts[..i];
+      assert ts[..i + 1][i] == ts[i];
+      if !ok { b.Push(Failure(e.id, ts[i].path)); }
+      i := i + 1;
+    }
+    assert ts[..i] == ts;
+    out := b.ToSeq();
+  }
+
+  // THE MAIN METHOD for matches. Its promise is the theorem of this kind: the result equals the spec's
+  // MatchesFailures. Api.CheckMatches calls it.
+  method {:isolate_assertions} CheckMatchesI(es: seq<MatchesEntry>, doc: Json) returns (out: seq<Failure>)
+    ensures out == MatchesFailures(es, doc)
+  {
+    var mapped := seq(|es|, i requires 0 <= i < |es| => MatchesAsEntry(es[i]));
+    var idx := BuildQIndexI(mapped, doc);
+    var ob := new D.Buf<Failure>(Failure(None, []));
+    var i := 0;
+    while i < |es|
+      invariant 0 <= i <= |es|
+      invariant idx.Valid() && idx.doc == doc && ob.Valid() && fresh(ob.Repr) && idx.Repr !! ob.Repr
+      invariant ob.Seq() == MatchesFailuresUpTo(es, doc, i)
+    {
+      var f := MatchesEntryFailuresI(es[i], doc, idx);
+      ob.AppendSeq(f);
+      i := i + 1;
+    }
+    out := ob.ToSeq();
+  }
 }

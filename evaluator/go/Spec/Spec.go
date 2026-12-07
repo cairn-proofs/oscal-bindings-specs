@@ -68,6 +68,27 @@ func (_static *CompanionStruct_Default___) HasKeyAsEntry(e HasKeyEntry) Entry {
 func (_static *CompanionStruct_Default___) ExpectAsEntry(e ExpectEntry) Entry {
 	return Companion_Entry_.Create_Entry_((e).Dtor_id(), (e).Dtor_docContext(), (e).Dtor_target(), _dafny.SeqOf(), true)
 }
+func (_static *CompanionStruct_Default___) MatchesAsEntry(e MatchesEntry) Entry {
+	return Companion_Entry_.Create_Entry_((e).Dtor_id(), (e).Dtor_docContext(), (e).Dtor_target(), _dafny.SeqOf(), true)
+}
+func (_static *CompanionStruct_Default___) NotSpace() CharClass {
+	return Companion_CharClass_.Create_CharClass_(true, _dafny.SeqOf(Companion_Range_.Create_Range_(_dafny.CodePoint(' '), _dafny.CodePoint(' ')), Companion_Range_.Create_Range_(_dafny.CodePoint('\t'), _dafny.CodePoint('\t')), Companion_Range_.Create_Range_(_dafny.CodePoint('\n'), _dafny.CodePoint('\n')), Companion_Range_.Create_Range_(_dafny.CodePoint('\r'), _dafny.CodePoint('\r'))))
+}
+func (_static *CompanionStruct_Default___) Dot() CharClass {
+	return Companion_CharClass_.Create_CharClass_(true, _dafny.SeqOf(Companion_Range_.Create_Range_(_dafny.CodePoint('\n'), _dafny.CodePoint('\n')), Companion_Range_.Create_Range_(_dafny.CodePoint('\r'), _dafny.CodePoint('\r'))))
+}
+func (_static *CompanionStruct_Default___) TrimmedShort() _dafny.Sequence {
+	return _dafny.SeqOf(Companion_Item_.Create_Item_(Companion_Default___.NotSpace(), _dafny.One, Companion_Option_.Create_Some_(_dafny.One)))
+}
+func (_static *CompanionStruct_Default___) TrimmedLong() _dafny.Sequence {
+	return _dafny.SeqOf(Companion_Item_.Create_Item_(Companion_Default___.NotSpace(), _dafny.One, Companion_Option_.Create_Some_(_dafny.One)), Companion_Item_.Create_Item_(Companion_Default___.Dot(), _dafny.Zero, Companion_Option_.Create_None_()), Companion_Item_.Create_Item_(Companion_Default___.NotSpace(), _dafny.One, Companion_Option_.Create_Some_(_dafny.One)))
+}
+func (_static *CompanionStruct_Default___) FragmentChar() CharClass {
+	return Companion_CharClass_.Create_CharClass_(false, _dafny.SeqOf(Companion_Range_.Create_Range_(_dafny.CodePoint('0'), _dafny.CodePoint('9')), Companion_Range_.Create_Range_(_dafny.CodePoint('a'), _dafny.CodePoint('z')), Companion_Range_.Create_Range_(_dafny.CodePoint('A'), _dafny.CodePoint('Z')), Companion_Range_.Create_Range_(_dafny.CodePoint('.'), _dafny.CodePoint('.')), Companion_Range_.Create_Range_(_dafny.CodePoint('_'), _dafny.CodePoint('_')), Companion_Range_.Create_Range_(_dafny.CodePoint('~'), _dafny.CodePoint('~')), Companion_Range_.Create_Range_(_dafny.CodePoint('/'), _dafny.CodePoint('/')), Companion_Range_.Create_Range_(_dafny.CodePoint('?'), _dafny.CodePoint('?')), Companion_Range_.Create_Range_(_dafny.CodePoint('!'), _dafny.CodePoint('!')), Companion_Range_.Create_Range_(_dafny.CodePoint('$'), _dafny.CodePoint('$')), Companion_Range_.Create_Range_(_dafny.CodePoint('&'), _dafny.CodePoint('&')), Companion_Range_.Create_Range_(_dafny.CodePoint('\''), _dafny.CodePoint('\'')), Companion_Range_.Create_Range_(_dafny.CodePoint('('), _dafny.CodePoint('(')), Companion_Range_.Create_Range_(_dafny.CodePoint(')'), _dafny.CodePoint(')')), Companion_Range_.Create_Range_(_dafny.CodePoint('*'), _dafny.CodePoint('*')), Companion_Range_.Create_Range_(_dafny.CodePoint('+'), _dafny.CodePoint('+')), Companion_Range_.Create_Range_(_dafny.CodePoint(';'), _dafny.CodePoint(';')), Companion_Range_.Create_Range_(_dafny.CodePoint('='), _dafny.CodePoint('=')), Companion_Range_.Create_Range_(_dafny.CodePoint(':'), _dafny.CodePoint(':')), Companion_Range_.Create_Range_(_dafny.CodePoint('@'), _dafny.CodePoint('@')), Companion_Range_.Create_Range_(_dafny.CodePoint(','), _dafny.CodePoint(',')), Companion_Range_.Create_Range_(_dafny.CodePoint('-'), _dafny.CodePoint('-'))))
+}
+func (_static *CompanionStruct_Default___) UpperHex() CharClass {
+	return Companion_CharClass_.Create_CharClass_(false, _dafny.SeqOf(Companion_Range_.Create_Range_(_dafny.CodePoint('0'), _dafny.CodePoint('9')), Companion_Range_.Create_Range_(_dafny.CodePoint('A'), _dafny.CodePoint('F'))))
+}
 
 // End of class Default__
 
@@ -2690,3 +2711,569 @@ func (_this ExpectEntry) ParentTraits_() []*_dafny.TraitID {
 var _ _dafny.TraitOffspring = ExpectEntry{}
 
 // End of datatype ExpectEntry
+
+// Definition of datatype Range
+type Range struct {
+	Data_Range_
+}
+
+func (_this Range) Get_() Data_Range_ {
+	return _this.Data_Range_
+}
+
+type Data_Range_ interface {
+	isRange()
+}
+
+type CompanionStruct_Range_ struct {
+}
+
+var Companion_Range_ = CompanionStruct_Range_{}
+
+type Range_Range struct {
+	Lo _dafny.CodePoint
+	Hi _dafny.CodePoint
+}
+
+func (Range_Range) isRange() {}
+
+func (CompanionStruct_Range_) Create_Range_(Lo _dafny.CodePoint, Hi _dafny.CodePoint) Range {
+	return Range{Range_Range{Lo, Hi}}
+}
+
+func (_this Range) Is_Range() bool {
+	_, ok := _this.Get_().(Range_Range)
+	return ok
+}
+
+func (CompanionStruct_Range_) Default() Range {
+	return Companion_Range_.Create_Range_(_dafny.CodePoint('D'), _dafny.CodePoint('D'))
+}
+
+func (_this Range) Dtor_lo() _dafny.CodePoint {
+	return _this.Get_().(Range_Range).Lo
+}
+
+func (_this Range) Dtor_hi() _dafny.CodePoint {
+	return _this.Get_().(Range_Range).Hi
+}
+
+func (_this Range) String() string {
+	switch data := _this.Get_().(type) {
+	case nil:
+		return "null"
+	case Range_Range:
+		{
+			return "Spec.Range.Range" + "(" + _dafny.String(data.Lo) + ", " + _dafny.String(data.Hi) + ")"
+		}
+	default:
+		{
+			return "<unexpected>"
+		}
+	}
+}
+
+func (_this Range) Equals(other Range) bool {
+	switch data1 := _this.Get_().(type) {
+	case Range_Range:
+		{
+			data2, ok := other.Get_().(Range_Range)
+			return ok && data1.Lo == data2.Lo && data1.Hi == data2.Hi
+		}
+	default:
+		{
+			return false // unexpected
+		}
+	}
+}
+
+func (_this Range) EqualsGeneric(other interface{}) bool {
+	typed, ok := other.(Range)
+	return ok && _this.Equals(typed)
+}
+
+func Type_Range_() _dafny.TypeDescriptor {
+	return type_Range_{}
+}
+
+type type_Range_ struct {
+}
+
+func (_this type_Range_) Default() interface{} {
+	return Companion_Range_.Default()
+}
+
+func (_this type_Range_) String() string {
+	return "Spec.Range"
+}
+func (_this Range) ParentTraits_() []*_dafny.TraitID {
+	return [](*_dafny.TraitID){}
+}
+
+var _ _dafny.TraitOffspring = Range{}
+
+// End of datatype Range
+
+// Definition of datatype CharClass
+type CharClass struct {
+	Data_CharClass_
+}
+
+func (_this CharClass) Get_() Data_CharClass_ {
+	return _this.Data_CharClass_
+}
+
+type Data_CharClass_ interface {
+	isCharClass()
+}
+
+type CompanionStruct_CharClass_ struct {
+}
+
+var Companion_CharClass_ = CompanionStruct_CharClass_{}
+
+type CharClass_CharClass struct {
+	Negated bool
+	Ranges  _dafny.Sequence
+}
+
+func (CharClass_CharClass) isCharClass() {}
+
+func (CompanionStruct_CharClass_) Create_CharClass_(Negated bool, Ranges _dafny.Sequence) CharClass {
+	return CharClass{CharClass_CharClass{Negated, Ranges}}
+}
+
+func (_this CharClass) Is_CharClass() bool {
+	_, ok := _this.Get_().(CharClass_CharClass)
+	return ok
+}
+
+func (CompanionStruct_CharClass_) Default() CharClass {
+	return Companion_CharClass_.Create_CharClass_(false, _dafny.EmptySeq)
+}
+
+func (_this CharClass) Dtor_negated() bool {
+	return _this.Get_().(CharClass_CharClass).Negated
+}
+
+func (_this CharClass) Dtor_ranges() _dafny.Sequence {
+	return _this.Get_().(CharClass_CharClass).Ranges
+}
+
+func (_this CharClass) String() string {
+	switch data := _this.Get_().(type) {
+	case nil:
+		return "null"
+	case CharClass_CharClass:
+		{
+			return "Spec.CharClass.CharClass" + "(" + _dafny.String(data.Negated) + ", " + _dafny.String(data.Ranges) + ")"
+		}
+	default:
+		{
+			return "<unexpected>"
+		}
+	}
+}
+
+func (_this CharClass) Equals(other CharClass) bool {
+	switch data1 := _this.Get_().(type) {
+	case CharClass_CharClass:
+		{
+			data2, ok := other.Get_().(CharClass_CharClass)
+			return ok && data1.Negated == data2.Negated && data1.Ranges.Equals(data2.Ranges)
+		}
+	default:
+		{
+			return false // unexpected
+		}
+	}
+}
+
+func (_this CharClass) EqualsGeneric(other interface{}) bool {
+	typed, ok := other.(CharClass)
+	return ok && _this.Equals(typed)
+}
+
+func Type_CharClass_() _dafny.TypeDescriptor {
+	return type_CharClass_{}
+}
+
+type type_CharClass_ struct {
+}
+
+func (_this type_CharClass_) Default() interface{} {
+	return Companion_CharClass_.Default()
+}
+
+func (_this type_CharClass_) String() string {
+	return "Spec.CharClass"
+}
+func (_this CharClass) ParentTraits_() []*_dafny.TraitID {
+	return [](*_dafny.TraitID){}
+}
+
+var _ _dafny.TraitOffspring = CharClass{}
+
+// End of datatype CharClass
+
+// Definition of datatype Item
+type Item struct {
+	Data_Item_
+}
+
+func (_this Item) Get_() Data_Item_ {
+	return _this.Data_Item_
+}
+
+type Data_Item_ interface {
+	isItem()
+}
+
+type CompanionStruct_Item_ struct {
+}
+
+var Companion_Item_ = CompanionStruct_Item_{}
+
+type Item_Item struct {
+	Cls CharClass
+	Min _dafny.Int
+	Max Option
+}
+
+func (Item_Item) isItem() {}
+
+func (CompanionStruct_Item_) Create_Item_(Cls CharClass, Min _dafny.Int, Max Option) Item {
+	return Item{Item_Item{Cls, Min, Max}}
+}
+
+func (_this Item) Is_Item() bool {
+	_, ok := _this.Get_().(Item_Item)
+	return ok
+}
+
+func (CompanionStruct_Item_) Default() Item {
+	return Companion_Item_.Create_Item_(Companion_CharClass_.Default(), _dafny.Zero, Companion_Option_.Default())
+}
+
+func (_this Item) Dtor_cls() CharClass {
+	return _this.Get_().(Item_Item).Cls
+}
+
+func (_this Item) Dtor_min() _dafny.Int {
+	return _this.Get_().(Item_Item).Min
+}
+
+func (_this Item) Dtor_max() Option {
+	return _this.Get_().(Item_Item).Max
+}
+
+func (_this Item) String() string {
+	switch data := _this.Get_().(type) {
+	case nil:
+		return "null"
+	case Item_Item:
+		{
+			return "Spec.Item.Item" + "(" + _dafny.String(data.Cls) + ", " + _dafny.String(data.Min) + ", " + _dafny.String(data.Max) + ")"
+		}
+	default:
+		{
+			return "<unexpected>"
+		}
+	}
+}
+
+func (_this Item) Equals(other Item) bool {
+	switch data1 := _this.Get_().(type) {
+	case Item_Item:
+		{
+			data2, ok := other.Get_().(Item_Item)
+			return ok && data1.Cls.Equals(data2.Cls) && data1.Min.Cmp(data2.Min) == 0 && data1.Max.Equals(data2.Max)
+		}
+	default:
+		{
+			return false // unexpected
+		}
+	}
+}
+
+func (_this Item) EqualsGeneric(other interface{}) bool {
+	typed, ok := other.(Item)
+	return ok && _this.Equals(typed)
+}
+
+func Type_Item_() _dafny.TypeDescriptor {
+	return type_Item_{}
+}
+
+type type_Item_ struct {
+}
+
+func (_this type_Item_) Default() interface{} {
+	return Companion_Item_.Default()
+}
+
+func (_this type_Item_) String() string {
+	return "Spec.Item"
+}
+func (_this Item) ParentTraits_() []*_dafny.TraitID {
+	return [](*_dafny.TraitID){}
+}
+
+var _ _dafny.TraitOffspring = Item{}
+
+// End of datatype Item
+
+// Definition of datatype Pattern
+type Pattern struct {
+	Data_Pattern_
+}
+
+func (_this Pattern) Get_() Data_Pattern_ {
+	return _this.Data_Pattern_
+}
+
+type Data_Pattern_ interface {
+	isPattern()
+}
+
+type CompanionStruct_Pattern_ struct {
+}
+
+var Companion_Pattern_ = CompanionStruct_Pattern_{}
+
+type Pattern_PItems struct {
+	Items _dafny.Sequence
+}
+
+func (Pattern_PItems) isPattern() {}
+
+func (CompanionStruct_Pattern_) Create_PItems_(Items _dafny.Sequence) Pattern {
+	return Pattern{Pattern_PItems{Items}}
+}
+
+func (_this Pattern) Is_PItems() bool {
+	_, ok := _this.Get_().(Pattern_PItems)
+	return ok
+}
+
+type Pattern_PTrimmedLine struct {
+}
+
+func (Pattern_PTrimmedLine) isPattern() {}
+
+func (CompanionStruct_Pattern_) Create_PTrimmedLine_() Pattern {
+	return Pattern{Pattern_PTrimmedLine{}}
+}
+
+func (_this Pattern) Is_PTrimmedLine() bool {
+	_, ok := _this.Get_().(Pattern_PTrimmedLine)
+	return ok
+}
+
+type Pattern_PFragment struct {
+}
+
+func (Pattern_PFragment) isPattern() {}
+
+func (CompanionStruct_Pattern_) Create_PFragment_() Pattern {
+	return Pattern{Pattern_PFragment{}}
+}
+
+func (_this Pattern) Is_PFragment() bool {
+	_, ok := _this.Get_().(Pattern_PFragment)
+	return ok
+}
+
+func (CompanionStruct_Pattern_) Default() Pattern {
+	return Companion_Pattern_.Create_PItems_(_dafny.EmptySeq)
+}
+
+func (_this Pattern) Dtor_items() _dafny.Sequence {
+	return _this.Get_().(Pattern_PItems).Items
+}
+
+func (_this Pattern) String() string {
+	switch data := _this.Get_().(type) {
+	case nil:
+		return "null"
+	case Pattern_PItems:
+		{
+			return "Spec.Pattern.PItems" + "(" + _dafny.String(data.Items) + ")"
+		}
+	case Pattern_PTrimmedLine:
+		{
+			return "Spec.Pattern.PTrimmedLine"
+		}
+	case Pattern_PFragment:
+		{
+			return "Spec.Pattern.PFragment"
+		}
+	default:
+		{
+			return "<unexpected>"
+		}
+	}
+}
+
+func (_this Pattern) Equals(other Pattern) bool {
+	switch data1 := _this.Get_().(type) {
+	case Pattern_PItems:
+		{
+			data2, ok := other.Get_().(Pattern_PItems)
+			return ok && data1.Items.Equals(data2.Items)
+		}
+	case Pattern_PTrimmedLine:
+		{
+			_, ok := other.Get_().(Pattern_PTrimmedLine)
+			return ok
+		}
+	case Pattern_PFragment:
+		{
+			_, ok := other.Get_().(Pattern_PFragment)
+			return ok
+		}
+	default:
+		{
+			return false // unexpected
+		}
+	}
+}
+
+func (_this Pattern) EqualsGeneric(other interface{}) bool {
+	typed, ok := other.(Pattern)
+	return ok && _this.Equals(typed)
+}
+
+func Type_Pattern_() _dafny.TypeDescriptor {
+	return type_Pattern_{}
+}
+
+type type_Pattern_ struct {
+}
+
+func (_this type_Pattern_) Default() interface{} {
+	return Companion_Pattern_.Default()
+}
+
+func (_this type_Pattern_) String() string {
+	return "Spec.Pattern"
+}
+func (_this Pattern) ParentTraits_() []*_dafny.TraitID {
+	return [](*_dafny.TraitID){}
+}
+
+var _ _dafny.TraitOffspring = Pattern{}
+
+// End of datatype Pattern
+
+// Definition of datatype MatchesEntry
+type MatchesEntry struct {
+	Data_MatchesEntry_
+}
+
+func (_this MatchesEntry) Get_() Data_MatchesEntry_ {
+	return _this.Data_MatchesEntry_
+}
+
+type Data_MatchesEntry_ interface {
+	isMatchesEntry()
+}
+
+type CompanionStruct_MatchesEntry_ struct {
+}
+
+var Companion_MatchesEntry_ = CompanionStruct_MatchesEntry_{}
+
+type MatchesEntry_MatchesEntry struct {
+	Id         Option
+	DocContext _dafny.Sequence
+	Target     _dafny.Sequence
+	Pattern    Pattern
+}
+
+func (MatchesEntry_MatchesEntry) isMatchesEntry() {}
+
+func (CompanionStruct_MatchesEntry_) Create_MatchesEntry_(Id Option, DocContext _dafny.Sequence, Target _dafny.Sequence, Pattern Pattern) MatchesEntry {
+	return MatchesEntry{MatchesEntry_MatchesEntry{Id, DocContext, Target, Pattern}}
+}
+
+func (_this MatchesEntry) Is_MatchesEntry() bool {
+	_, ok := _this.Get_().(MatchesEntry_MatchesEntry)
+	return ok
+}
+
+func (CompanionStruct_MatchesEntry_) Default() MatchesEntry {
+	return Companion_MatchesEntry_.Create_MatchesEntry_(Companion_Option_.Default(), _dafny.EmptySeq, _dafny.EmptySeq, Companion_Pattern_.Default())
+}
+
+func (_this MatchesEntry) Dtor_id() Option {
+	return _this.Get_().(MatchesEntry_MatchesEntry).Id
+}
+
+func (_this MatchesEntry) Dtor_docContext() _dafny.Sequence {
+	return _this.Get_().(MatchesEntry_MatchesEntry).DocContext
+}
+
+func (_this MatchesEntry) Dtor_target() _dafny.Sequence {
+	return _this.Get_().(MatchesEntry_MatchesEntry).Target
+}
+
+func (_this MatchesEntry) Dtor_pattern() Pattern {
+	return _this.Get_().(MatchesEntry_MatchesEntry).Pattern
+}
+
+func (_this MatchesEntry) String() string {
+	switch data := _this.Get_().(type) {
+	case nil:
+		return "null"
+	case MatchesEntry_MatchesEntry:
+		{
+			return "Spec.MatchesEntry.MatchesEntry" + "(" + _dafny.String(data.Id) + ", " + _dafny.String(data.DocContext) + ", " + _dafny.String(data.Target) + ", " + _dafny.String(data.Pattern) + ")"
+		}
+	default:
+		{
+			return "<unexpected>"
+		}
+	}
+}
+
+func (_this MatchesEntry) Equals(other MatchesEntry) bool {
+	switch data1 := _this.Get_().(type) {
+	case MatchesEntry_MatchesEntry:
+		{
+			data2, ok := other.Get_().(MatchesEntry_MatchesEntry)
+			return ok && data1.Id.Equals(data2.Id) && data1.DocContext.Equals(data2.DocContext) && data1.Target.Equals(data2.Target) && data1.Pattern.Equals(data2.Pattern)
+		}
+	default:
+		{
+			return false // unexpected
+		}
+	}
+}
+
+func (_this MatchesEntry) EqualsGeneric(other interface{}) bool {
+	typed, ok := other.(MatchesEntry)
+	return ok && _this.Equals(typed)
+}
+
+func Type_MatchesEntry_() _dafny.TypeDescriptor {
+	return type_MatchesEntry_{}
+}
+
+type type_MatchesEntry_ struct {
+}
+
+func (_this type_MatchesEntry_) Default() interface{} {
+	return Companion_MatchesEntry_.Default()
+}
+
+func (_this type_MatchesEntry_) String() string {
+	return "Spec.MatchesEntry"
+}
+func (_this MatchesEntry) ParentTraits_() []*_dafny.TraitID {
+	return [](*_dafny.TraitID){}
+}
+
+var _ _dafny.TraitOffspring = MatchesEntry{}
+
+// End of datatype MatchesEntry

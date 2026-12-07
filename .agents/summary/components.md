@@ -144,7 +144,8 @@ functions.
 
 23. **Parallel gate:** `check-parallel.ts`: `check:parallel`, `check:parallel:self-test`
 
-24. **Formal checker:** `formal-check.ts`: `formal:check`, `formal:self-test`
+24. **Formal checker:** `formal-check.ts`: `formal:check`, `formal:self-test`. It also holds
+    `UNSUPPORTED_MATCHES`
 
 25. **Evaluator generation:** `evaluator.ts`: `evaluator:write`, `evaluator:check`,
     `evaluator:self-test`
@@ -170,14 +171,15 @@ shipped.
 
 | Path | Role |
 |---|---|
-| `formal/dafny/Spec.dfy` | Datatypes and the failure specification for the six verified kinds |
+| `formal/dafny/Spec.dfy` | Datatypes and the failure specification for the seven verified kinds |
 | `formal/dafny/SpecProps.dfy` | Proven properties, including the one-failure-per-location rule |
 | `formal/dafny/Impl.dfy` | Compiled checker and its proofs |
 | `formal/dafny/Data.dfy` | Mutable buffer and hash table used for linear-time behavior |
 | `formal/dafny/Parser.dfy` | Parser and entry builders. The parser is outside the proof claim |
-| `formal/dafny/Api.dfy` | `Check`, `CheckCardinality`, `CheckIsUnique`, `CheckIndexes`, `CheckExpect` and their theorems |
+| `formal/dafny/Api.dfy` | `Check`, `CheckCardinality`, `CheckIsUnique`, `CheckIndexes`, `CheckExpect`, `CheckMatches` and their theorems |
 | `formal/harness/run.js`, `run.py` | Corpus comparison for the verified kinds |
 | `formal/harness/extra-cases.json` | Directed cases for rules that the corpus does not isolate |
+| `formal/harness/pattern-cases.json` | Directed cases for the supported `matches` patterns |
 | `formal/harness/xcheck-ts.ts` | Cross-check against the manifest evaluator |
 | `formal/build.sh`, `count-lines.py`, `mutants.sh` | Build, counts and mutation experiments |
 | `formal/README.md` | The theorem, verified kinds, proof limits and layout |

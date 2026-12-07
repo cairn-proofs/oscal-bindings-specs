@@ -53,7 +53,7 @@ prefixes:
     implemented-by: binding
   STO:
     capability: contract-store
-    next: 77
+    next: 78
     implemented-by: contract-store
   YML:
     capability: yaml-documents

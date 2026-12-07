@@ -7,6 +7,8 @@
  *
  *     CNS-017: "An entry SHALL give at most one failure for one location."
  *     CNS-012, CNS-013 and CNS-026: the scenarios of keys, of is-unique failures and of the order of locations.
+ *     CNS-010: a target node of a `matches` entry that holds no string gives one failure, and the definition of
+ *     a class sequence has its plain meaning.
  *
  * It states the scenarios as lemmas because the corpus cannot test each of them: no is-unique entry of the manifest
  * has a prefix or a key field that selects several values.
@@ -1019,5 +1021,188 @@ module SpecProps {
     ensures ExpectTargetFailure(e, t) == [Failure(e.id, t.path)]
   {
     assert !TestPasses(e.test, t);
+  }
+
+  // ===========================================================================================================
+  // matches (CNS-010, CNS-017)
+  // ===========================================================================================================
+
+  // CLAIM, for one matches entry and a list of target nodes with distinct locations:
+  //   1. the failures have pairwise different locations, and
+  //   2. every failure is at the location of one of the nodes.
+  //
+  // Proof idea: the same induction as ExpectNodeFailuresDistinct. A target node gives at most one failure, at its
+  // own location.
+  lemma MatchesNodeFailuresDistinct(e: MatchesEntry, ts: seq<Node>)
+    requires DistinctPaths(ts)
+    ensures forall a, b :: 0 <= a < b < |MatchesTargetFailures(e, ts)| ==>
+              MatchesTargetFailures(e, ts)[a].location != MatchesTargetFailures(e, ts)[b].location
+    ensures forall f :: f in MatchesTargetFailures(e, ts) ==> exists n :: n in ts && n.path == f.location
+    decreases |ts|
+  {
+    if |ts| > 0 {
+      var pre := ts[..|ts| - 1];
+      var last := ts[|ts| - 1];
+      assert DistinctPaths(pre);
+      MatchesNodeFailuresDistinct(e, pre);
+      var fs := MatchesTargetFailures(e, pre);
+      var nf := MatchesTargetFailure(e, last);
+      assert MatchesTargetFailures(e, ts) == fs + nf;
+      if |nf| == 1 {
+        forall a | 0 <= a < |fs| ensures fs[a].location != last.path {
+          assert fs[a] in fs;
+          var n :| n in pre && n.path == fs[a].location;
+          var k :| 0 <= k < |pre| && pre[k] == n;
+          assert pre[k] == ts[k];
+        }
+        forall f | f in fs + nf ensures exists n :: n in ts && n.path == f.location {
+          if f in nf { assert last in ts; } else {
+            var n :| n in pre && n.path == f.location; assert n in ts;
+          }
+        }
+      } else {
+        forall f | f in fs ensures exists n :: n in ts && n.path == f.location {
+          var n :| n in pre && n.path == f.location; assert n in ts;
+        }
+      }
+    }
+  }
+
+  // CLAIM (CNS-017): for any manifest, any document and any matches entry, the failures of that entry have
+  // pairwise different locations. A target that two context nodes select gives at most one failure.
+  //
+  // Proof: the target nodes of an entry come out of Dedup, so they have distinct locations (DedupDistinct);
+  // and failures over nodes with distinct locations have distinct locations (MatchesNodeFailuresDistinct).
+  lemma MatchesAtMostOneFailurePerLocation(es: seq<MatchesEntry>, doc: Json, i: nat)
+    requires i < |es|
+    ensures forall a, b :: 0 <= a < b < |MatchesEntryFailures(es[i], doc)| ==>
+              MatchesEntryFailures(es[i], doc)[a].location != MatchesEntryFailures(es[i], doc)[b].location
+  {
+    var e := MatchesAsEntry(es[i]);
+    DedupDistinct(TargetsOfAll(e, ContextNodes(e, doc)));
+    MatchesNodeFailuresDistinct(es[i], Targets(e, doc));
+  }
+
+  // CLAIM (CNS-010): a target node that holds no string gives one failure, at the target node. This is true for
+  // each pattern.
+  lemma MatchesNonString(e: MatchesEntry, t: Node)
+    requires !t.val.JStr?
+    ensures MatchesTargetFailure(e, t) == [Failure(e.id, t.path)]
+  {
+    assert !ValueMatches(e.pattern, t);
+  }
+
+  // CLAIM: a string matches one item with the minimum n and the maximum n exactly when it has n characters and
+  // each character is in the class. This is the plain meaning of a pattern such as `[0-9a-fA-F]{64}` or
+  // `[A-Z]{2}`. A string with one character more or one character less does not match (CNS-010.01).
+  lemma SingleItemExact(cls: CharClass, n: nat, s: string)
+    ensures ItemsMatch([Item(cls, n, Some(n))], s) <==> (|s| == n && AllInClass(cls, s))
+  {
+    var items := [Item(cls, n, Some(n))];
+    assert items[1..] == [];
+    ItemsMatchSplit(items, s);
+    if ItemsMatch(items, s) {
+      var k: nat :| SplitOk(items, s, k);
+      assert k == n;
+      assert ItemsMatch([], s[k..]);
+      assert |s[k..]| == 0;
+      assert s[..k] == s;
+    }
+    if |s| == n && AllInClass(cls, s) {
+      assert s[..n] == s;
+      assert s[n..] == [];
+      assert ItemsMatch([], s[n..]);
+      assert SplitOk(items, s, n);
+    }
+  }
+
+  // Whether the first k characters of a string match the items `a`, and the rest of the string matches the
+  // items `b`.
+  ghost predicate SplitsInto(a: seq<Item>, b: seq<Item>, s: string, k: nat) {
+    k <= |s| && ItemsMatch(a, s[..k]) && ItemsMatch(b, s[k..])
+  }
+
+  // CLAIM: a string matches the items `a + b` exactly when it divides into a part that matches `a` and a part
+  // that matches `b`. Thus the definition does not depend on the grouping of the items.
+  //
+  // Proof: induction on the number of items of `a`. The part of the first item of `a` is the part of the first
+  // item of `a + b`.
+  lemma ItemsMatchAppend(a: seq<Item>, b: seq<Item>, s: string)
+    ensures ItemsMatch(a + b, s) <==> exists k: nat :: SplitsInto(a, b, s, k)
+    decreases |a|
+  {
+    if |a| == 0 {
+      assert a + b == b;
+      if ItemsMatch(b, s) {
+        assert s[..0] == [];
+        assert s[0..] == s;
+        assert SplitsInto(a, b, s, 0);
+      }
+      if exists k: nat :: SplitsInto(a, b, s, k) {
+        var k: nat :| SplitsInto(a, b, s, k);
+        assert |s[..k]| == 0;
+        assert s[k..] == s;
+      }
+    } else {
+      var ab := a + b;
+      assert ab[0] == a[0];
+      assert ab[1..] == a[1..] + b;
+      ItemsMatchSplit(ab, s);
+      if ItemsMatch(ab, s) {
+        var j: nat :| SplitOk(ab, s, j);
+        ItemsMatchAppend(a[1..], b, s[j..]);
+        var m: nat :| SplitsInto(a[1..], b, s[j..], m);
+        assert s[..j + m][..j] == s[..j];
+        assert s[..j + m][j..] == s[j..][..m];
+        assert s[j..][m..] == s[j + m..];
+        assert SplitOk(a, s[..j + m], j);
+        assert SplitsInto(a, b, s, j + m);
+      }
+      if exists k: nat :: SplitsInto(a, b, s, k) {
+        var k: nat :| SplitsInto(a, b, s, k);
+        ItemsMatchSplit(a, s[..k]);
+        var j: nat :| SplitOk(a, s[..k], j);
+        ItemsMatchAppend(a[1..], b, s[j..]);
+        assert s[j..][..k - j] == s[..k][j..];
+        assert s[j..][k - j..] == s[k..];
+        assert SplitsInto(a[1..], b, s[j..], k - j);
+        assert s[..k][..j] == s[..j];
+        assert SplitOk(ab, s, j);
+      }
+    }
+  }
+
+  // CLAIM: the empty string does not match `PFragment`. The pattern text ends with `+`, so it needs one token or
+  // more.
+  lemma FragmentNeverEmpty()
+    ensures !PatternMatches(PFragment, "")
+  {
+  }
+
+  // Two strings that divide into tokens give a string that divides into tokens.
+  lemma FragmentTokensAppend(a: string, b: string)
+    requires FragmentTokens(a) && FragmentTokens(b)
+    ensures FragmentTokens(a + b)
+    decreases |a|
+  {
+    var ab := a + b;
+    if |a| == 0 {
+      assert ab == b;
+    } else if InClass(FragmentChar, a[0]) && FragmentTokens(a[1..]) {
+      FragmentTokensAppend(a[1..], b);
+      assert ab[1..] == a[1..] + b;
+    } else {
+      FragmentTokensAppend(a[3..], b);
+      assert ab[3..] == a[3..] + b;
+    }
+  }
+
+  // CLAIM: two strings that match `PFragment` give a string that matches it. This is the meaning of the `+` of
+  // the pattern text: a sequence of tokens and a sequence of tokens are a sequence of tokens.
+  lemma FragmentAppend(a: string, b: string)
+    requires PatternMatches(PFragment, a) && PatternMatches(PFragment, b)
+    ensures PatternMatches(PFragment, a + b)
+  {
+    FragmentTokensAppend(a, b);
   }
 }

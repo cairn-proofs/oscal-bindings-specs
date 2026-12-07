@@ -1,7 +1,7 @@
 """Benchmark program of the Python evaluator. It is store tooling and is not in the archive.
 scripts/bench-evaluator.ts starts a few processes of this program for each document. A process loads its input once.
 Usage: python3 -I -B run.py LIB MANIFEST DOC --mode MODE [--entry ENTRY] [--samples N] [--repeats N]
-         [--phases require|optional|off] [--unique on|off] [--indexes on|off] [--expect on|off] [--entries E,E] [--expected FILE] [--inputs FILE] [--out DIR]
+         [--phases require|optional|off] [--unique on|off] [--indexes on|off] [--expect on|off] [--matches on|off] [--entries E,E] [--expected FILE] [--inputs FILE] [--out DIR]
          [--name NAME] [--top N]
   LIB       the directory of a copy of evaluator/python/, imported by its directory name
   MANIFEST  manifest/<release>/constraints.json
@@ -10,16 +10,18 @@ Usage: python3 -I -B run.py LIB MANIFEST DOC --mode MODE [--entry ENTRY] [--samp
   --unique    `off` leaves out the is-unique entries and Api.CheckIsUnique, for an evaluator that lacks them. Default: on
   --indexes   `off` leaves out the index and index-has-key entries and Api.CheckIndexes, for an evaluator that lacks them. Default: on
   --expect    `off` leaves out the expect entries and Api.CheckExpect, for an evaluator that lacks them. Default: on
-  --entries   the entry points that mode time samples. Default: check,cardinality,unique,indexes,expect,all (without the entry points that
-              --unique off, --indexes off or --expect off leave out, and without all when one of them is off)
-  --expected  JSON { check: [...], cardinality: [...], unique: [...], indexes: [...], expect: [...] }: the expected failures of DOC as "id TAB location", sorted
-  --inputs    JSON [{ id, input, expected: { check, cardinality, unique, indexes, expect } }]: the documents of mode corpus
+  --matches   `off` leaves out the matches entries and Api.CheckMatches, for an evaluator that lacks them. Default: on
+  --entries   the entry points that mode time samples. Default: check,cardinality,unique,indexes,expect,matches,all (without the entry points that
+              --unique off, --indexes off, --expect off or --matches off leave out, and without all when one of them is off)
+  --expected  JSON { check: [...], cardinality: [...], unique: [...], indexes: [...], expect: [...], matches: [...] }: the expected failures of DOC as "id TAB location", sorted
+  --inputs    JSON [{ id, input, expected: { check, cardinality, unique, indexes, expect, matches } }]: the documents of mode corpus
+A matches entry whose pattern Parser.BuildMatchesEntry rejects is left out. The expected failures hold no failure of such an entry.
 The JSON parsing, the manifest parsing, the entry construction and the conversion of the documents to Dafny values
 happen before any timed region. Each mode but `memory` first runs Api.Check, Api.CheckCardinality, Api.CheckIsUnique,
-Api.CheckIndexes and Api.CheckExpect once on each document and compares the failures with the expected ones. A wrong result prints
+Api.CheckIndexes, Api.CheckExpect and Api.CheckMatches once on each document and compares the failures with the expected ones. A wrong result prints
 { error: "wrong-result", details } and exits with 4, and no time is printed. The timed region holds the calls of `Api.Check`,
-`Api.CheckCardinality`, `Api.CheckIsUnique`, `Api.CheckIndexes` and `Api.CheckExpect` (modes time and corpus), or each internal step
-(phases of mode time). Mode corpus times the loop that runs all five calls on each document, `--repeats` times, and gives the time of the loop
+`Api.CheckCardinality`, `Api.CheckIsUnique`, `Api.CheckIndexes`, `Api.CheckExpect` and `Api.CheckMatches` (modes time and corpus), or each internal step
+(phases of mode time). Mode corpus times the loop that runs all six calls on each document, `--repeats` times, and gives the time of the loop
 and of each document for each repeat.
 When an internal step that the phases need is missing, mode `time` with `--phases require` prints
 { error: "missing-step", step } and exits with 3. With `--phases optional` it skips the phases and says which step.
@@ -44,9 +46,10 @@ phases_mode = flag("phases", "require")
 use_unique = flag("unique", "on") != "off"
 use_indexes = flag("indexes", "on") != "off"
 use_expect = flag("expect", "on") != "off"
+use_matches = flag("matches", "on") != "off"
 timed_entries = flag("entries", ",".join(["check", "cardinality"] + (["unique"] if use_unique else []) + (["indexes"] if use_indexes else [])
-                                         + (["expect"] if use_expect else [])
-                                         + (["all"] if use_unique and use_indexes and use_expect else []))).split(",")
+                                         + (["expect"] if use_expect else []) + (["matches"] if use_matches else [])
+                                         + (["all"] if use_unique and use_indexes and use_expect and use_matches else []))).split(",")
 expected_file = flag("expected")
 inputs_file = flag("inputs")
 out_dir = flag("out")
@@ -56,7 +59,7 @@ sys.path.insert(0, os.path.dirname(lib))
 pkg = os.path.basename(lib)
 _dafny, Spec, Data, Impl, Parser, Api = (importlib.import_module(pkg + "." + m) for m in ("_dafny", "Spec", "Data", "Impl", "Parser", "Api"))
 
-ENTRIES = ["check", "cardinality", "unique", "indexes", "expect", "all"]
+ENTRIES = ["check", "cardinality", "unique", "indexes", "expect", "matches", "all"]
 
 
 def S(s):
@@ -140,14 +143,22 @@ uniq_entries = []
 index_entries = []
 has_key_entries = []
 expect_entries = []
+matches_entries = []
 for e in load(manifest_file)["entries"]:
     wanted = (e["kind"] in ("allowed-values", "has-cardinality") or (use_unique and e["kind"] == "is-unique")
-              or (use_indexes and e["kind"] in ("index", "index-has-key")) or (use_expect and e["kind"] == "expect"))
+              or (use_indexes and e["kind"] in ("index", "index-has-key")) or (use_expect and e["kind"] == "expect")
+              or (use_matches and e["kind"] == "matches"))
     if not wanted:
         continue
     opt = Spec.Option_None() if e["id"] is None else Spec.Option_Some(S(e["id"]))
     context = seq_of(S(q) for q in e["context"]["document"])
     target = seq_of(S(q) for q in e["target"])
+    if e["kind"] == "matches":
+        # The builder gives an error for a pattern outside the supported set. The entry is then left out.
+        m = Parser.default__.BuildMatchesEntry(opt, context, target, S(e["pattern"]))
+        if m.is_Ok:
+            matches_entries.append(m.value)
+        continue
     if e["kind"] == "allowed-values":
         r = Parser.default__.BuildEntry(opt, context, target, seq_of(S(v) for v in e["values"]), e["allow-other"])
     elif e["kind"] == "has-cardinality":
@@ -171,12 +182,13 @@ uniq_seq = seq_of(uniq_entries)
 index_seq = seq_of(index_entries)
 has_key_seq = seq_of(has_key_entries)
 expect_seq = seq_of(expect_entries)
+matches_seq = seq_of(matches_entries)
 
 
 def call(d, which):
     """The calls of one entry point, in the order Api.Check, Api.CheckCardinality, Api.CheckIsUnique, Api.CheckIndexes,
-    Api.CheckExpect. The entry point `all` runs the five calls, or the calls that `--unique off`, `--indexes off` and
-    `--expect off` leave in."""
+    Api.CheckExpect, Api.CheckMatches. The entry point `all` runs the six calls, or the calls that `--unique off`,
+    `--indexes off`, `--expect off` and `--matches off` leave in."""
     lists = []
     if which in ("check", "all"):
         lists.append(Api.default__.Check(entry_seq, d))
@@ -188,6 +200,8 @@ def call(d, which):
         lists.append(Api.default__.CheckIndexes(index_seq, has_key_seq, d))
     if which == "expect" or (which == "all" and use_expect):
         lists.append(Api.default__.CheckExpect(expect_seq, d))
+    if which == "matches" or (which == "all" and use_matches):
+        lists.append(Api.default__.CheckMatches(matches_seq, d))
     return lists
 
 
@@ -227,14 +241,18 @@ def verify(label, d, want):
     unique = rest.pop(0) if use_unique else None
     indexes = rest.pop(0) if use_indexes else None
     expect = rest.pop(0) if use_expect else None
+    matches = rest.pop(0) if use_matches else None
     if unique is not None:
         lines += differences(f"{label}: is-unique", pairs_of(unique), want["unique"])
     if indexes is not None:
         lines += differences(f"{label}: index and index-has-key", pairs_of(indexes), want["indexes"])
     if expect is not None:
         lines += differences(f"{label}: expect", pairs_of(expect), want["expect"])
+    if matches is not None:
+        lines += differences(f"{label}: matches", pairs_of(matches), want["matches"])
     counts = {"check": len(check), "cardinality": len(cardinality), "unique": len(unique) if unique is not None else 0,
-              "indexes": len(indexes) if indexes is not None else 0, "expect": len(expect) if expect is not None else 0}
+              "indexes": len(indexes) if indexes is not None else 0, "expect": len(expect) if expect is not None else 0,
+              "matches": len(matches) if matches is not None else 0}
     return lines, {**counts, "all": sum(counts.values())}
 
 
@@ -282,11 +300,13 @@ UNIQUE_STEPS = [("Api", Api, "CheckIsUnique"), ("Impl", Impl, "UniqEntryFailures
 INDEXES_STEPS = [("Api", Api, "CheckIndexes"), ("Impl", Impl, "ProcessAllNamesI"), ("Spec", Spec, "IndexAsEntry"), ("Spec", Spec, "HasKeyAsEntry")]
 # The steps of Api.CheckExpect. An evaluator without the expect kind lacks them, so `--expect off` does not look for them.
 EXPECT_STEPS = [("Api", Api, "CheckExpect"), ("Impl", Impl, "ExpectEntryFailuresI"), ("Spec", Spec, "ExpectAsEntry")]
+# The steps of Api.CheckMatches. An evaluator without the matches kind lacks them, so `--matches off` does not look for them.
+MATCHES_STEPS = [("Api", Api, "CheckMatches"), ("Impl", Impl, "MatchesEntryFailuresI"), ("Spec", Spec, "MatchesAsEntry")]
 
 
 def missing_step():
     """The first internal step that the evaluator does not define, as `Module.Name`, or None."""
-    for module_name, module, name in STEPS + (UNIQUE_STEPS if use_unique else []) + (INDEXES_STEPS if use_indexes else []) + (EXPECT_STEPS if use_expect else []):
+    for module_name, module, name in STEPS + (UNIQUE_STEPS if use_unique else []) + (INDEXES_STEPS if use_indexes else []) + (EXPECT_STEPS if use_expect else []) + (MATCHES_STEPS if use_matches else []):
         if not callable(getattr(module.default__, name, None)):
             return f"{module_name}.{name}"
     return None
@@ -299,10 +319,10 @@ def new_buf():
 
 
 def steps(d, which, lap):
-    """`Api.Check`, `Api.CheckCardinality`, `Api.CheckIsUnique`, `Api.CheckIndexes` or `Api.CheckExpect` step by step: the
-    steps of Impl.CheckAllowedValues and Impl.CheckHasCardinality, the index build and Impl.UniqEntryFailuresI for is-unique,
-    the index build and Impl.ProcessAllNamesI for index and index-has-key, and the index build and Impl.ExpectEntryFailuresI
-    for expect. `lap(name)` is called after each step. It gives the number of failures."""
+    """`Api.Check`, `Api.CheckCardinality`, `Api.CheckIsUnique`, `Api.CheckIndexes`, `Api.CheckExpect` or `Api.CheckMatches`
+    step by step: the steps of Impl.CheckAllowedValues and Impl.CheckHasCardinality, the index build and
+    Impl.UniqEntryFailuresI for is-unique, the index build and Impl.ProcessAllNamesI for index and index-has-key, the index
+    build and Impl.ExpectEntryFailuresI for expect, and the index build and Impl.MatchesEntryFailuresI for matches. `lap(name)` is called after each step. It gives the number of failures."""
     if which == "check":
         idx = Impl.default__.BuildQIndexI(entry_seq, d)
         lap("index")
@@ -323,6 +343,15 @@ def steps(d, which, lap):
         ires, hres = Impl.default__.ProcessAllNamesI(index_seq, has_key_seq, d, idx)
         n = sum(len(x) for x in ires) + sum(len(x) for x in hres)
         lap("indexes-names")
+    elif which == "matches":
+        mapped = _dafny.SeqWithoutIsStrInference([Spec.default__.MatchesAsEntry(matches_seq[i]) for i in range(len(matches_seq))])
+        idx = Impl.default__.BuildQIndexI(mapped, d)
+        lap("matches-index")
+        ob = new_buf()
+        for i in range(len(matches_seq)):
+            ob.AppendSeq(Impl.default__.MatchesEntryFailuresI(matches_seq[i], d, idx))
+        n = len(ob.ToSeq())
+        lap("matches-failures")
     elif which == "expect":
         mapped = _dafny.SeqWithoutIsStrInference([Spec.default__.ExpectAsEntry(expect_seq[i]) for i in range(len(expect_seq))])
         idx = Impl.default__.BuildQIndexI(mapped, d)
@@ -404,6 +433,8 @@ def time_mode():
                 reply["phases"]["indexes"] = phases_of(d, "indexes", counts["indexes"])
             if use_expect:
                 reply["phases"]["expect"] = phases_of(d, "expect", counts["expect"])
+            if use_matches:
+                reply["phases"]["matches"] = phases_of(d, "matches", counts["matches"])
         else:
             reply["phasesSkipped"] = missing
     emit(reply)
@@ -490,7 +521,7 @@ def profile_mode():
             snapshot.append(tracemalloc.take_snapshot())
 
     start = time.perf_counter()
-    n = steps(d, "check", lap) + steps(d, "cardinality", lap) + (steps(d, "unique", lap) if use_unique else 0) + (steps(d, "indexes", lap) if use_indexes else 0) + (steps(d, "expect", lap) if use_expect else 0)
+    n = steps(d, "check", lap) + steps(d, "cardinality", lap) + (steps(d, "unique", lap) if use_unique else 0) + (steps(d, "indexes", lap) if use_indexes else 0) + (steps(d, "expect", lap) if use_expect else 0) + (steps(d, "matches", lap) if use_matches else 0)
     ms = ms_since(start)
     snap = snapshot[0]
     sites = snap.statistics("lineno")[:top]

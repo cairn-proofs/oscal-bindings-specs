@@ -27,7 +27,7 @@ configuration stay out of the archive.
 ## Verified evaluator API
 
 A binding copies one language directory without edits. It builds entries with the `Parser.Build*`
-functions, converts a JSON document to `Spec.Json`, and calls five functions in `Api`. Each function
+functions, converts a JSON document to `Spec.Json`, and calls six functions in `Api`. Each function
 has a theorem that equates its result with a specification function.
 
 ```dafny
@@ -42,17 +42,21 @@ method Check(entries: seq<Spec.Entry>, doc: Spec.Json) returns (out: seq<Spec.Fa
 | `Api.CheckIsUnique` | `is-unique` | `Parser.BuildUniqEntry`, `Parser.BuildKeyField` |
 | `Api.CheckIndexes` | `index` and `index-has-key` together | `Parser.BuildIndexEntry`, `Parser.BuildHasKeyEntry`, `Parser.BuildKeyField` |
 | `Api.CheckExpect` | `expect` | `Parser.BuildExpectEntry` |
+| `Api.CheckMatches` | `matches`, for a supported pattern | `Parser.BuildMatchesEntry` |
 
 1. A builder returns `Ok(entry)` or `Err(message)`.
 2. Each failure has an optional identifier and a location. A location is a list of `SKey` and `SIdx`
    steps.
-3. A binding calls the five functions for a document and joins the five failure lists. An
+3. A binding calls the six functions for a document and joins the six failure lists. An
    `index-has-key` entry reads the index that the `index` entries of its name define. For that
    reason one function takes both kinds.
 4. A binding calls `Api.CheckIndexes` for a document only, because an element check does not
    include `index` and `index-has-key` (CNS-018).
-5. The evaluator does not handle the `matches` kind or element mode. The binding checks those with
-   its own code.
+5. `Parser.BuildMatchesEntry` returns `Err(message)` for a pattern that is not supported. The
+   binding does not pass such an entry to `CheckMatches` and checks it with its own code. In release
+   1.2.3 these are six entries with five identifiers. `docs/evaluator.md` names them, and
+   `UNSUPPORTED_MATCHES` in `scripts/formal-check.ts` must hold the same identifiers (STO-077).
+6. The evaluator does not handle element mode. The binding checks an element with its own code.
 
 | Language | Archive path | Required binding path | Runtime |
 |---|---|---|---|

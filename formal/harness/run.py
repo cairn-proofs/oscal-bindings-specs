@@ -1,14 +1,24 @@
 """Python harness: loads the manifest and the document-level corpus cases, runs the compiled Dafny checker, and
-compares the allowed-values, has-cardinality, is-unique, index, index-has-key and expect failures with the expected
-ones. A failure is a pair of the `id` of its entry and its location as an RFC 9535 Normalized Path (CNS-017, CNS-024).
-Pairs compare as multisets, over the failures of the five entry points (`Api.Check`, `Api.CheckCardinality`,
-`Api.CheckIsUnique`, `Api.CheckIndexes` and `Api.CheckExpect`).
+compares the allowed-values, has-cardinality, is-unique, index, index-has-key, expect and matches failures with the
+expected ones. A failure is a pair of the `id` of its entry and its location as an RFC 9535 Normalized Path (CNS-017,
+CNS-024). Pairs compare as multisets, over the failures of the six entry points (`Api.Check`, `Api.CheckCardinality`,
+`Api.CheckIsUnique`, `Api.CheckIndexes`, `Api.CheckExpect` and `Api.CheckMatches`).
+
+The checker supports a subset of the patterns of the `matches` kind. `Parser.BuildMatchesEntry` gives an error for each
+other pattern. The harness holds no list of the entries that it rejects: it builds each `matches` entry, compares the
+failures of the entries that build, and reports the identifiers of the others as `matchesRejected`.
 
 The parser is not proved, and no failure of release 1.2.3 can show a wrong meaning of the two filter tests that the
 `index-has-key` entries use (see formal/REPORT.md). So the harness also checks the parsed form of those queries: each
 query with `match(@['href'], '#(.|\\n|\\r)*')` must hold the test `StartsWith("#")` on `href`, and each query with
-`@['party-uuids'][*]` as a test must hold the test `HasItem` on `party-uuids`. The harness exits with 1 and names the
-entry and the query when a query holds another value.
+`@['party-uuids'][*]` as a test must hold the test `HasItem` on `party-uuids`. The `match()` test must have a `!` above
+it exactly when the query text has `!(match(`. The harness exits with 1 and names the entry and the query when a query
+holds another value.
+
+The pattern parser is not proved. So the harness compares the parsed form of the pattern of each `matches` entry that
+builds with an expected form (`EXPECTED_PATTERNS`), and it runs the pattern cases of `pattern-cases.json`: for each
+pattern, an array of JSON values and the expected result of each value. The manifest queries limit the values that an
+entry can test, so the pattern cases use an entry with the target query `$[0][*]` on the array.
 The test of the expect entry `oscal-catalog-control-require-statement-when-appropriate` holds two member-child filters.
 A leaf list cannot show their grouping, so the harness compares the complete parsed filter with the expected tree
 (`EXPECTED_STATEMENT_TEST`).
@@ -75,6 +85,7 @@ def build_entries(manifest):
     entries, meta, card_entries, card_meta, uniq_entries, uniq_meta = [], [], [], [], [], []
     index_entries, index_meta, has_key_entries, has_key_meta = [], [], [], []
     expect_entries, expect_meta = [], []
+    matches_entries, matches_meta, matches_rejected = [], [], []
     for e in manifest["entries"]:
         if e["kind"] == "allowed-values":
             r = Parser.default__.BuildEntry(opt_id(e["id"]), seq_of(S(q) for q in e["context"]["document"]),
@@ -126,8 +137,19 @@ def build_entries(manifest):
                 raise RuntimeError(f"entry {e['id']}: {from_str(r.msg)}")
             expect_entries.append(r.value)
             expect_meta.append(e)
+        elif e["kind"] == "matches":
+            # An entry whose pattern is outside the supported set does not build (CNS-010). This is not an error of
+            # the harness: the entry goes to `matches_rejected`, and scripts/formal-check.ts checks the list of run.js.
+            r = Parser.default__.BuildMatchesEntry(opt_id(e["id"]), seq_of(S(q) for q in e["context"]["document"]),
+                                                   seq_of(S(q) for q in e["target"]), S(e["pattern"]))
+            if r.is_Ok:
+                matches_entries.append(r.value)
+                matches_meta.append(e)
+            else:
+                matches_rejected.append(e["id"])
     return (seq_of(entries), meta, seq_of(card_entries), card_meta, seq_of(uniq_entries), uniq_meta,
-            seq_of(index_entries), index_meta, seq_of(has_key_entries), has_key_meta, seq_of(expect_entries), expect_meta)
+            seq_of(index_entries), index_meta, seq_of(has_key_entries), has_key_meta, seq_of(expect_entries), expect_meta,
+            seq_of(matches_entries), matches_meta, matches_rejected)
 
 # The filters of a parsed query, one for each `[?...]` selector.
 def filters_of(query):
@@ -180,33 +202,33 @@ EXPECTED_STATEMENT_TEST = (
 def check_parsed_filters(manifest):
     import re
     failures, count = [], {"startsWith": 0, "hasItem": 0}
-    def expect(e, text, name, is_form, label, counter):
+    def expect(e, text, name, is_form, label, counter, negated):
         r = Parser.default__.ParseQuery(S(text))
         if not r.is_Ok:
             failures.append(f"entry {e['id']}: query {text} does not parse: {from_str(r.msg)}")
             return
-        # The query must hold exactly one test that is not a plain `@['name']`: the expected test, with no `!` above it.
+        # The query must hold exactly one test that is not a plain `@['name']`: the expected test, with the expected `!`.
         tests = [x for f in filters_of(r.value) for x in leaves_of(f) if not x[0].form.is_Present]
         count[counter] += 1
-        ok = len(tests) == 1 and not tests[0][1] and from_str(tests[0][0].name) == name and is_form(tests[0][0].form)
+        ok = len(tests) == 1 and tests[0][1] == negated and from_str(tests[0][0].name) == name and is_form(tests[0][0].form)
         if not ok:
             held = " and ".join(describe_leaf(x) for x in tests) or "no such test"
-            failures.append(f"entry {e['id']}: query {text} holds {held}, expected {label}")
-    # Only the entries of the six kinds that the checker runs. The other kind uses `match()` in other forms, and the
-    # checker does not parse it.
-    handled = {"allowed-values", "has-cardinality", "is-unique", "index", "index-has-key", "expect"}
-    for e in (x for x in manifest["entries"] if x["kind"] in handled):
+            failures.append(f"entry {e['id']}: query {text} holds {held}, expected {'!' if negated else ''}{label}")
+    # The entries of the seven kinds. The target queries of four `matches` entries hold `!(match(...))`: the test must
+    # then have a `!` above it. Each other `match()` test must have none.
+    for e in manifest["entries"]:
         texts = (list(e["context"]["document"]) + list(e["target"]) + [q for kf in e.get("key-fields", []) for q in kf["target"]]
                  + ([e["test"]] if e["kind"] == "expect" else []))
         for text in texts:
             if re.search(r"\bmatch\(", text):
-                expect(e, text, "href", lambda f: f.is_StartsWith and from_str(f.lit) == "#", 'LExists("href", StartsWith("#"))', "startsWith")
+                expect(e, text, "href", lambda f: f.is_StartsWith and from_str(f.lit) == "#", 'LExists("href", StartsWith("#"))', "startsWith",
+                       re.search(r"!\s*\(\s*match\(", text) is not None)
             if re.search(r"@\['party-uuids'\]\[\*\]\]", text):
-                expect(e, text, "party-uuids", lambda f: f.is_HasItem, 'LExists("party-uuids", HasItem)', "hasItem")
+                expect(e, text, "party-uuids", lambda f: f.is_HasItem, 'LExists("party-uuids", HasItem)', "hasItem", False)
     if count["startsWith"] == 0:
-        failures.append("no query of the six kinds has a match() test")
+        failures.append("no query of the seven kinds has a match() test")
     if count["hasItem"] == 0:
-        failures.append("no query of the six kinds has a party-uuids test")
+        failures.append("no query of the seven kinds has a party-uuids test")
     # The complete parsed filter of the test with two member-child filters.
     statement = next((x for x in manifest["entries"] if x["kind"] == "expect" and x["id"] == STATEMENT_TEST_ID), None)
     if statement is None:
@@ -221,6 +243,67 @@ def check_parsed_filters(manifest):
             if shape != EXPECTED_STATEMENT_TEST:
                 failures.append(f"entry {statement['id']}: test {statement['test']} parses to {shape}, expected {EXPECTED_STATEMENT_TEST}")
     return failures, count
+
+# ---- the parsed patterns of the matches entries -------------------------------------------------------------
+# A parsed pattern as text, with each item, its class ranges, its `negated` flag, `min` and `max`. A character is
+# written as `U+` and its code point in hexadecimal digits, so that a space or a line break is visible.
+def char_shape(c):
+    return "U+%04X" % ord(c)
+def class_shape(cls):
+    ranges = [char_shape(r.lo) if r.lo == r.hi else char_shape(r.lo) + "-" + char_shape(r.hi) for r in cls.ranges]
+    return "[%s%s]" % ("^" if cls.negated else "", " ".join(ranges))
+def pattern_shape(p):
+    if p.is_PTrimmedLine:
+        return "PTrimmedLine"
+    if p.is_PFragment:
+        return "PFragment"
+    return "PItems(%s)" % " ".join("%s{%d,%s}" % (class_shape(it.cls), it.min_, it.max_.v if it.max_.is_Some else "") for it in p.items)
+
+# The expected form of each supported pattern of release 1.2.3, in the notation of `pattern_shape`. `cls` takes the
+# `negated` flag and the ranges: one character, or the two ends of a range. `item` takes a class, `min` and `max`
+# (None for no maximum).
+def cls(negated, *ranges):
+    return "[%s%s]" % ("^" if negated else "", " ".join("-".join(char_shape(c) for c in r) for r in ranges))
+def item(c, lo, hi):
+    return "%s{%d,%s}" % (c, lo, "" if hi is None else hi)
+def items(*its):
+    return "PItems(%s)" % " ".join(its)
+HEX = cls(False, "09", "af", "AF")
+UUID_HEX = cls(False, "09", "AF", "af")
+DASH = item(cls(False, "-"), 1, 1)
+NOT_SPACE = cls(True, " ", "\t", "\n", "\r")
+EXPECTED_PATTERNS = {
+    "[0-9a-fA-F]{56}": items(item(HEX, 56, 56)),
+    "[0-9a-fA-F]{64}": items(item(HEX, 64, 64)),
+    "[0-9a-fA-F]{96}": items(item(HEX, 96, 96)),
+    "[0-9a-fA-F]{128}": items(item(HEX, 128, 128)),
+    "[A-Z]{2}": items(item(cls(False, "AZ"), 2, 2)),
+    "[+-]?[0-9]+": items(item(cls(False, "+", "-"), 0, 1), item(cls(False, "09"), 1, None)),
+    "[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[45][0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}":
+        items(item(UUID_HEX, 8, 8), DASH, item(UUID_HEX, 4, 4), DASH, item(cls(False, "4", "5"), 1, 1), item(UUID_HEX, 3, 3), DASH,
+              item(cls(False, "8", "9", "A", "B", "a", "b"), 1, 1), item(UUID_HEX, 3, 3), DASH, item(UUID_HEX, 12, 12)),
+    "[a-zA-Z][a-zA-Z0-9+\\-.]+:.*[^ \\t\\n\\r]":
+        items(item(cls(False, "az", "AZ"), 1, 1), item(cls(False, "az", "AZ", "09", "+", "-", "."), 1, None), item(cls(False, ":"), 1, 1),
+              item(cls(True, "\n", "\r"), 0, None), item(NOT_SPACE, 1, 1)),
+    "[^ \\t\\n\\r](.*[^ \\t\\n\\r])?": "PTrimmedLine",
+    "(([0-9a-zA-Z._~/?!$&'()*+;=:@-]|,)|%[0-9A-F][0-9A-F])+": "PFragment",
+}
+
+# The check of one pattern text: its parsed form must be the expected form. Returns the message of a failed check, or
+# None.
+def check_parsed_pattern(owner, text):
+    r = Parser.default__.ParsePattern(S(text))
+    if not r.is_Ok:
+        return f"{owner}: pattern {text} does not parse: {from_str(r.msg)}"
+    expected = EXPECTED_PATTERNS.get(text)
+    if expected is None:
+        return f"{owner}: pattern {text} parses, and the harness has no expected form for it"
+    shape = pattern_shape(r.value)
+    return None if shape == expected else f"{owner}: pattern {text} parses to {shape}, expected {expected}"
+
+# The check of the patterns of the `matches` entries that build. Returns the messages of the failed checks.
+def check_parsed_patterns(metas):
+    return [m for m in (check_parsed_pattern(f"entry {e['id']}", e["pattern"]) for e in metas) if m is not None]
 
 # The RFC 9535 Normalized Path of a Dafny Path (section 2.7): `$`, then ['name'] or [index] for each step. In a
 # name, `'` and `\\` get a backslash, and each control character below U+0020 is written as \\b \\f \\n \\r \\t or
@@ -255,12 +338,13 @@ def failure_pairs(fails):
         out.append(pair_of(from_str(i.v) if i.is_Some else "<null-id>", normalized_path(f.location)))
     return out
 
-# The failures of the five entry points, as one list of `id TAB location` pairs.
+# The failures of the six entry points, as one list of `id TAB location` pairs.
 def check_all(doc):
     return (failure_pairs(Api.default__.Check(entries, doc)) + failure_pairs(Api.default__.CheckCardinality(card_entries, doc))
             + failure_pairs(Api.default__.CheckIsUnique(uniq_entries, doc))
             + failure_pairs(Api.default__.CheckIndexes(index_entries, has_key_entries, doc))
-            + failure_pairs(Api.default__.CheckExpect(expect_entries, doc)))
+            + failure_pairs(Api.default__.CheckExpect(expect_entries, doc))
+            + failure_pairs(Api.default__.CheckMatches(matches_entries, doc)))
 
 # ---- main --------------------------------------------------------------------------------------------------
 def load(p):
@@ -269,9 +353,14 @@ def load(p):
 
 t0 = time.perf_counter()
 manifest = load(MANIFEST)
-entries, meta, card_entries, card_meta, uniq_entries, uniq_meta, index_entries, index_meta, has_key_entries, has_key_meta, expect_entries, expect_meta = build_entries(manifest)
-kind_ids = {e["id"] for e in meta + card_meta + uniq_meta + index_meta + has_key_meta + expect_meta if e["id"] is not None}
+(entries, meta, card_entries, card_meta, uniq_entries, uniq_meta, index_entries, index_meta, has_key_entries, has_key_meta,
+ expect_entries, expect_meta, matches_entries, matches_meta, matches_rejected) = build_entries(manifest)
+# The identifiers of the entries that the checker runs. A `matches` entry that did not build is not in the set, so the
+# harness does not compare its expected failures.
+all_meta = meta + card_meta + uniq_meta + index_meta + has_key_meta + expect_meta + matches_meta
+kind_ids = {e["id"] for e in all_meta if e["id"] is not None}
 parsed_failures, parsed_count = check_parsed_filters(manifest)
+parsed_patterns = check_parsed_patterns(matches_meta)
 t1 = time.perf_counter()
 
 # One document from a path: print the failures (`id TAB location`) and the time of the check, and stop (task 1.3).
@@ -301,11 +390,26 @@ for f in sorted(os.listdir(os.path.join(CORPUS, "documents/valid"))):
 for c in load(os.path.join(HERE, "extra-cases.json")):
     work.append(dict(id="directed/" + c["id"], kind="directed", doc=c["document"], expected=[pair_of(x["id"], x["location"]) for x in c["expected"]]))
 
+# The pattern cases (not corpus cases): one entry for each pattern, with the context query `$` and the target query
+# `$[0][*]`, on the array of the values. A value that must not match gives one failure at its position. The entry has
+# the identifier `pattern/` and the identifier of the case.
+for c in load(os.path.join(HERE, "pattern-cases.json")):
+    pid = "pattern/" + c["id"]
+    wrong = check_parsed_pattern(f"pattern case {c['id']}", c["pattern"])
+    if wrong is not None:
+        parsed_patterns.append(wrong)
+    r = Parser.default__.BuildMatchesEntry(opt_id(pid), seq_of([S("$")]), seq_of([S("$[0][*]")]), S(c["pattern"]))
+    if not r.is_Ok:
+        parsed_patterns.append(f"pattern case {c['id']}: the entry does not build: {from_str(r.msg)}")
+        continue
+    work.append(dict(id=pid, kind="pattern", doc=[v["value"] for v in c["values"]], only=seq_of([r.value]),
+                     expected=[pair_of(pid, "$[%d]" % i) for i, v in enumerate(c["values"]) if not v["matches"]]))
+
 results = []
 for w in work:
     doc = w["doc"] if "doc" in w else load(os.path.join(CORPUS, w["input"]))
     ts = time.perf_counter()
-    fails = check_all(to_json(doc))
+    fails = failure_pairs(Api.default__.CheckMatches(w["only"], to_json(doc))) if "only" in w else check_all(to_json(doc))
     ms = (time.perf_counter() - ts) * 1000
     got = sorted(fails)
     exp = sorted(w["expected"])
@@ -318,7 +422,7 @@ for r in results:
     s["total"] += 1
     s["agree"] += r["ok"]
 seen = {p.split("\t")[0] for r in results for p in r["exp"]}
-uncovered = [i for i in {e["id"] for e in meta + card_meta + uniq_meta + index_meta + has_key_meta + expect_meta if e["reportable"]} if i not in seen]
+uncovered = [i for i in {e["id"] for e in all_meta if e["reportable"]} if i not in seen]
 # Entries share an `id` (for example, one `index` entry and two `index-has-key` entries), so each count is over the
 # positions of the manifest, not over the ids. An entry that is not reportable has no expected failure.
 card_exercised = sum(1 for e in card_meta if e["id"] in seen)
@@ -326,6 +430,7 @@ uniq_exercised = sum(1 for e in uniq_meta if e["id"] in seen)
 index_exercised = sum(1 for e in index_meta if e["id"] in seen)
 has_key_exercised = sum(1 for e in has_key_meta if e["id"] in seen)
 expect_exercised = sum(1 for e in expect_meta if e["id"] in seen)
+matches_exercised = sum(1 for e in matches_meta if e["id"] in seen)
 print(json.dumps(dict(language="python", entries=len(meta), cardinalityEntries=len(card_meta),
                       cardinalityExercised=card_exercised, uniqueEntries=len(uniq_meta), uniqueExercised=uniq_exercised,
                       indexEntries=len(index_meta), indexExercised=index_exercised,
@@ -334,7 +439,10 @@ print(json.dumps(dict(language="python", entries=len(meta), cardinalityEntries=l
                       hasKeyReportable=sum(1 for e in has_key_meta if e["reportable"]),
                       expectEntries=len(expect_meta), expectExercised=expect_exercised,
                       expectReportable=sum(1 for e in expect_meta if e["reportable"]),
+                      matchesEntries=len(matches_meta), matchesExercised=matches_exercised,
+                      matchesReportable=sum(1 for e in matches_meta if e["reportable"]), matchesRejected=matches_rejected,
                       parsedFilters=dict(startsWith=parsed_count["startsWith"], hasItem=parsed_count["hasItem"], failures=len(parsed_failures)),
+                      parsedPatterns=dict(checked=len(matches_meta), failures=len(parsed_patterns)),
                       summary=summary, uncoveredReportable=len(uncovered),
                       setupMs=(t1 - t0) * 1000, runMs=(t2 - t1) * 1000), indent=1))
 for r in results:
@@ -342,7 +450,9 @@ for r in results:
         print("DISAGREE", r["id"], "expected", json.dumps(r["exp"]), "got", json.dumps(r["got"]))
 for m in parsed_failures:
     print("PARSED-FILTER", m)
+for m in parsed_patterns:
+    print("PARSED-PATTERN", m)
 if "--out" in sys.argv:
     with open(sys.argv[sys.argv.index("--out") + 1], "w") as fh:
-        json.dump(dict(summary=summary, results=results), fh, indent=1)
-sys.exit(0 if all(r["ok"] for r in results) and not parsed_failures else 1)
+        json.dump(dict(summary=summary, matchesRejected=matches_rejected, results=results), fh, indent=1)
+sys.exit(0 if all(r["ok"] for r in results) and not parsed_failures and not parsed_patterns else 1)

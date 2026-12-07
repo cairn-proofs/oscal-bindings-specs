@@ -37,6 +37,28 @@ class default__:
     def ExpectAsEntry(e):
         return Entry_Entry((e).id_, (e).docContext, (e).target, _dafny.SeqWithoutIsStrInference([]), True)
 
+    @staticmethod
+    def MatchesAsEntry(e):
+        return Entry_Entry((e).id_, (e).docContext, (e).target, _dafny.SeqWithoutIsStrInference([]), True)
+
+    @_dafny.classproperty
+    def NotSpace(instance):
+        return CharClass_CharClass(True, _dafny.SeqWithoutIsStrInference([Range_Range(_dafny.CodePoint(' '), _dafny.CodePoint(' ')), Range_Range(_dafny.CodePoint('\t'), _dafny.CodePoint('\t')), Range_Range(_dafny.CodePoint('\n'), _dafny.CodePoint('\n')), Range_Range(_dafny.CodePoint('\r'), _dafny.CodePoint('\r'))]))
+    @_dafny.classproperty
+    def Dot(instance):
+        return CharClass_CharClass(True, _dafny.SeqWithoutIsStrInference([Range_Range(_dafny.CodePoint('\n'), _dafny.CodePoint('\n')), Range_Range(_dafny.CodePoint('\r'), _dafny.CodePoint('\r'))]))
+    @_dafny.classproperty
+    def TrimmedShort(instance):
+        return _dafny.SeqWithoutIsStrInference([Item_Item(default__.NotSpace, 1, Option_Some(1))])
+    @_dafny.classproperty
+    def TrimmedLong(instance):
+        return _dafny.SeqWithoutIsStrInference([Item_Item(default__.NotSpace, 1, Option_Some(1)), Item_Item(default__.Dot, 0, Option_None()), Item_Item(default__.NotSpace, 1, Option_Some(1))])
+    @_dafny.classproperty
+    def FragmentChar(instance):
+        return CharClass_CharClass(False, _dafny.SeqWithoutIsStrInference([Range_Range(_dafny.CodePoint('0'), _dafny.CodePoint('9')), Range_Range(_dafny.CodePoint('a'), _dafny.CodePoint('z')), Range_Range(_dafny.CodePoint('A'), _dafny.CodePoint('Z')), Range_Range(_dafny.CodePoint('.'), _dafny.CodePoint('.')), Range_Range(_dafny.CodePoint('_'), _dafny.CodePoint('_')), Range_Range(_dafny.CodePoint('~'), _dafny.CodePoint('~')), Range_Range(_dafny.CodePoint('/'), _dafny.CodePoint('/')), Range_Range(_dafny.CodePoint('?'), _dafny.CodePoint('?')), Range_Range(_dafny.CodePoint('!'), _dafny.CodePoint('!')), Range_Range(_dafny.CodePoint('$'), _dafny.CodePoint('$')), Range_Range(_dafny.CodePoint('&'), _dafny.CodePoint('&')), Range_Range(_dafny.CodePoint('\''), _dafny.CodePoint('\'')), Range_Range(_dafny.CodePoint('('), _dafny.CodePoint('(')), Range_Range(_dafny.CodePoint(')'), _dafny.CodePoint(')')), Range_Range(_dafny.CodePoint('*'), _dafny.CodePoint('*')), Range_Range(_dafny.CodePoint('+'), _dafny.CodePoint('+')), Range_Range(_dafny.CodePoint(';'), _dafny.CodePoint(';')), Range_Range(_dafny.CodePoint('='), _dafny.CodePoint('=')), Range_Range(_dafny.CodePoint(':'), _dafny.CodePoint(':')), Range_Range(_dafny.CodePoint('@'), _dafny.CodePoint('@')), Range_Range(_dafny.CodePoint(','), _dafny.CodePoint(',')), Range_Range(_dafny.CodePoint('-'), _dafny.CodePoint('-'))]))
+    @_dafny.classproperty
+    def UpperHex(instance):
+        return CharClass_CharClass(False, _dafny.SeqWithoutIsStrInference([Range_Range(_dafny.CodePoint('0'), _dafny.CodePoint('9')), Range_Range(_dafny.CodePoint('A'), _dafny.CodePoint('F'))]))
 
 class Option:
     @classmethod
@@ -623,6 +645,123 @@ class ExpectEntry_ExpectEntry(ExpectEntry, NamedTuple('ExpectEntry', [('id_', An
         return f'Spec.ExpectEntry.ExpectEntry({_dafny.string_of(self.id_)}, {_dafny.string_of(self.docContext)}, {_dafny.string_of(self.target)}, {_dafny.string_of(self.test)})'
     def __eq__(self, __o: object) -> bool:
         return isinstance(__o, ExpectEntry_ExpectEntry) and self.id_ == __o.id_ and self.docContext == __o.docContext and self.target == __o.target and self.test == __o.test
+    def __hash__(self) -> int:
+        return super().__hash__()
+
+
+class Range:
+    @classmethod
+    def default(cls, ):
+        return lambda: Range_Range(_dafny.CodePoint('D'), _dafny.CodePoint('D'))
+    def __ne__(self, __o: object) -> bool:
+        return not self.__eq__(__o)
+    @property
+    def is_Range(self) -> bool:
+        return isinstance(self, Range_Range)
+
+class Range_Range(Range, NamedTuple('Range', [('lo', Any), ('hi', Any)])):
+    def __dafnystr__(self) -> str:
+        return f'Spec.Range.Range({_dafny.string_of(self.lo)}, {_dafny.string_of(self.hi)})'
+    def __eq__(self, __o: object) -> bool:
+        return isinstance(__o, Range_Range) and self.lo == __o.lo and self.hi == __o.hi
+    def __hash__(self) -> int:
+        return super().__hash__()
+
+
+class CharClass:
+    @classmethod
+    def default(cls, ):
+        return lambda: CharClass_CharClass(False, _dafny.Seq({}))
+    def __ne__(self, __o: object) -> bool:
+        return not self.__eq__(__o)
+    @property
+    def is_CharClass(self) -> bool:
+        return isinstance(self, CharClass_CharClass)
+
+class CharClass_CharClass(CharClass, NamedTuple('CharClass', [('negated', Any), ('ranges', Any)])):
+    def __dafnystr__(self) -> str:
+        return f'Spec.CharClass.CharClass({_dafny.string_of(self.negated)}, {_dafny.string_of(self.ranges)})'
+    def __eq__(self, __o: object) -> bool:
+        return isinstance(__o, CharClass_CharClass) and self.negated == __o.negated and self.ranges == __o.ranges
+    def __hash__(self) -> int:
+        return super().__hash__()
+
+
+class Item:
+    @classmethod
+    def default(cls, ):
+        return lambda: Item_Item(CharClass.default()(), int(0), Option.default()())
+    def __ne__(self, __o: object) -> bool:
+        return not self.__eq__(__o)
+    @property
+    def is_Item(self) -> bool:
+        return isinstance(self, Item_Item)
+
+class Item_Item(Item, NamedTuple('Item', [('cls', Any), ('min_', Any), ('max_', Any)])):
+    def __dafnystr__(self) -> str:
+        return f'Spec.Item.Item({_dafny.string_of(self.cls)}, {_dafny.string_of(self.min_)}, {_dafny.string_of(self.max_)})'
+    def __eq__(self, __o: object) -> bool:
+        return isinstance(__o, Item_Item) and self.cls == __o.cls and self.min_ == __o.min_ and self.max_ == __o.max_
+    def __hash__(self) -> int:
+        return super().__hash__()
+
+
+class Pattern:
+    @classmethod
+    def default(cls, ):
+        return lambda: Pattern_PItems(_dafny.Seq({}))
+    def __ne__(self, __o: object) -> bool:
+        return not self.__eq__(__o)
+    @property
+    def is_PItems(self) -> bool:
+        return isinstance(self, Pattern_PItems)
+    @property
+    def is_PTrimmedLine(self) -> bool:
+        return isinstance(self, Pattern_PTrimmedLine)
+    @property
+    def is_PFragment(self) -> bool:
+        return isinstance(self, Pattern_PFragment)
+
+class Pattern_PItems(Pattern, NamedTuple('PItems', [('items', Any)])):
+    def __dafnystr__(self) -> str:
+        return f'Spec.Pattern.PItems({_dafny.string_of(self.items)})'
+    def __eq__(self, __o: object) -> bool:
+        return isinstance(__o, Pattern_PItems) and self.items == __o.items
+    def __hash__(self) -> int:
+        return super().__hash__()
+
+class Pattern_PTrimmedLine(Pattern, NamedTuple('PTrimmedLine', [])):
+    def __dafnystr__(self) -> str:
+        return f'Spec.Pattern.PTrimmedLine'
+    def __eq__(self, __o: object) -> bool:
+        return isinstance(__o, Pattern_PTrimmedLine)
+    def __hash__(self) -> int:
+        return super().__hash__()
+
+class Pattern_PFragment(Pattern, NamedTuple('PFragment', [])):
+    def __dafnystr__(self) -> str:
+        return f'Spec.Pattern.PFragment'
+    def __eq__(self, __o: object) -> bool:
+        return isinstance(__o, Pattern_PFragment)
+    def __hash__(self) -> int:
+        return super().__hash__()
+
+
+class MatchesEntry:
+    @classmethod
+    def default(cls, ):
+        return lambda: MatchesEntry_MatchesEntry(Option.default()(), _dafny.Seq({}), _dafny.Seq({}), Pattern.default()())
+    def __ne__(self, __o: object) -> bool:
+        return not self.__eq__(__o)
+    @property
+    def is_MatchesEntry(self) -> bool:
+        return isinstance(self, MatchesEntry_MatchesEntry)
+
+class MatchesEntry_MatchesEntry(MatchesEntry, NamedTuple('MatchesEntry', [('id_', Any), ('docContext', Any), ('target', Any), ('pattern', Any)])):
+    def __dafnystr__(self) -> str:
+        return f'Spec.MatchesEntry.MatchesEntry({_dafny.string_of(self.id_)}, {_dafny.string_of(self.docContext)}, {_dafny.string_of(self.target)}, {_dafny.string_of(self.pattern)})'
+    def __eq__(self, __o: object) -> bool:
+        return isinstance(__o, MatchesEntry_MatchesEntry) and self.id_ == __o.id_ and self.docContext == __o.docContext and self.target == __o.target and self.pattern == __o.pattern
     def __hash__(self) -> int:
         return super().__hash__()
 

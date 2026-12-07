@@ -19,8 +19,8 @@ every binding must do. It holds no binding itself (see [Known implementations](#
 
 ## Formally verified constraints
 
-Some OSCAL rules fit in its schema. The rest (allowed values, cardinality, uniqueness, key indexes, `expect` tests)
-live only in its source specification (Metaschema), but every binding has to enforce them. A bug silently accepts a
+Some OSCAL rules fit in its schema. The rest (allowed values, cardinality, uniqueness, key indexes, `expect` tests,
+patterns) live only in its source specification (Metaschema), but every binding has to enforce them. A bug silently accepts a
 bad compliance document or rejects a good one, and traditional tests can only show that the inputs you tried come
 out right. That is too low a bar for security compliance.
 
@@ -29,9 +29,10 @@ in [Dafny](https://dafny.org), and the verifier proves that the fast implementat
 short, readable specification defines, for every possible document. Every binding gets the same checked behavior, and
 none of them has to reimplement and re-test it.
 
-1. **295 of 319** constraints in OSCAL 1.2.3 are covered (92%), across 6 of the 7 constraint kinds.
+1. **313 of 319** constraints in OSCAL 1.2.3 are covered (98%), across all 7 constraint kinds. The other 6 are
+   `matches` constraints with a date, date-time or IP address pattern, which a binding checks with its own code.
 2. **3 languages**: the proved checker is translated to JavaScript, Python and Go. A binding copies one directory.
-3. **Zero** `assume`, `axiom` or `extern` escape hatches in about 5,900 lines of Dafny. CI fails if one appears.
+3. **Zero** `assume`, `axiom` or `extern` escape hatches in about 6,700 lines of Dafny. CI fails if one appears.
 4. **Fast**: CI runs each language on a large document against a time limit.
 5. **Cross-checked**: every translated copy also passes the whole conformance corpus.
 

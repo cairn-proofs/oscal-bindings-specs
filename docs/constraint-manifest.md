@@ -63,9 +63,11 @@ failure.
 
 Some kinds go one step further. The evaluator in `evaluator/` is a Dafny checker that is formally proved to return
 exactly the failures that its specification defines, for the kinds `allowed-values`, `has-cardinality`, `is-unique`,
-`index`, `index-has-key` and `expect`. The proof starts at the manifest: it takes the entries as given. So the chain is:
-the Metaschema, the generator checked against the reference evaluator, then the manifest, then the proved checker. The
-`matches` kind has no proved checker, and a binding checks it with its own code.
+`index`, `index-has-key`, `expect` and `matches`. The proof starts at the manifest: it takes the entries as given. So the
+chain is: the Metaschema, the generator checked against the reference evaluator, then the manifest, then the proved
+checker. For the `matches` kind, the checker accepts the supported patterns only. [The evaluator
+guide](evaluator.md#the-matches-entries-that-the-evaluator-does-not-check) names the `matches` entries with another
+pattern, and a binding checks them with its own code.
 
 ## Change the manifest
 

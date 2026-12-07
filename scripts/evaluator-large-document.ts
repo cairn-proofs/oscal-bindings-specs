@@ -9,7 +9,7 @@
  *
  * The document repeats one group of the shape of corpus/<release>/documents/valid/catalog.json: a group with props, and
  * controls with props, parts and nested controls, three levels deep. A repeated group changes only its identifiers, so
- * the output is the same for the same size. The planted failures are of six kinds:
+ * the output is the same for the same size. The planted failures are of seven kinds:
  *
  * 1. Props and parts with a name that the manifest does not list. Each planted node fails the `allowed-values` entries
  *    that apply to it.
@@ -27,6 +27,13 @@
  * 6. The first reference link of each group has a `media-type` member. Its `href` starts with `#`, so it is a target node
  *    of the `expect` entry EXPECT_ENTRY, and the test of that entry selects no node of it. Each such link fails
  *    EXPECT_ENTRY. No other link has a `media-type` member.
+ * 7. Each resource of the back matter has one `rlinks` item with one hash of the algorithm `SHA-256`. The value has 64
+ *    hexadecimal digits. In every fourth group, from the third group, the value has 63 digits. Each such hash fails
+ *    the `matches` entry MATCHES_ENTRY.
+ *
+ * The second control of each group has a link with the `rel` `reference` and an `href` with a scheme. The `matches`
+ * entry of the `uri` datatype tests this value and gives no failure. Thus the document makes the evaluator test the
+ * URI pattern one time for each group.
  *
  * The list names the identifier of each entry and the RFC 9535 Normalized Path of the node. The metadata holds
  * LOCATIONS_PER_GROUP locations and PROPS_PER_GROUP props for each group, so that the number of context nodes of the
@@ -69,6 +76,8 @@ export const CONTROL_ENTRIES = ["oscal-catalog-controls", "oscal-catalog-groups-
 export const LINK_ENTRY = "oscal-metadata-link-reference-index-back-matter-resource";
 /** The `expect` entry that the first reference link of each group fails. */
 export const EXPECT_ENTRY = "oscal-metadata-link-uri-reference-no-media-type";
+/** The `matches` entry that each planted hash of a back matter resource fails. */
+export const MATCHES_ENTRY = "oscal-check-hash-length-SHA2-3-256";
 /** A uuid of the back matter resource of the group `g`, and a uuid that no resource has. */
 const resourceUuid = (g: number) => `10000000-0000-4000-8000-${g.toString(16).padStart(12, "0")}`;
 const missingUuid = (g: number) => `20000000-0000-4000-8000-${g.toString(16).padStart(12, "0")}`;
@@ -120,7 +129,8 @@ function control(id: string, depth: number, path: string, plantProp: boolean, fa
  * The planted failures of the `index`, `index-has-key` and `expect` kinds for the control `c` of the group `g`.
  * The first control of the groups 1, 4, 7 and so on repeats the `id` of the first control of the group before it. The
  * first control of each group links to the resource of its group, and the link has a `media-type` member. In the groups
- * 1, 5, 9 and so on, the third control links to a uuid that no resource has.
+ * 1, 5, 9 and so on, the third control links to a uuid that no resource has. The second control of each group has a
+ * reference link whose `href` has a scheme. This link gives no failure.
  */
 function plantIndex(tree: Record<string, unknown>, g: number, c: number, here: string, failures: PlantedFailure[]): void {
   if (c === 0 && g % 3 === 1) {
@@ -131,6 +141,7 @@ function plantIndex(tree: Record<string, unknown>, g: number, c: number, here: s
     tree.links = [{ href: `#${resourceUuid(g)}`, rel: "reference", "media-type": "application/json" }];
     failures.push({ id: EXPECT_ENTRY, location: `${here}['links'][0]` });
   }
+  if (c === 1) tree.links = [{ href: `https://example.com/reference/${g}`, rel: "reference" }];
   if (c === 2 && g % 4 === 1) {
     tree.links = [{ href: `#${missingUuid(g)}`, rel: "reference" }];
     failures.push({ id: LINK_ENTRY, location: `${here}['links'][0]` });
@@ -185,8 +196,19 @@ function metadataProps(g: number, failures: PlantedFailure[]): unknown[] {
   return [first, second, { ...first }];
 }
 /**
+ * The resource `g` of the back matter. Its hash has 64 hexadecimal digits. In the groups 2, 6, 10 and so on, the hash
+ * has 63 digits, and so fails MATCHES_ENTRY.
+ */
+function resource(g: number, failures: PlantedFailure[]): unknown {
+  const planted = g % 4 === 2;
+  const value = g.toString(16).padStart(planted ? 63 : 64, "0");
+  if (planted) failures.push({ id: MATCHES_ENTRY, location: `$['catalog']['back-matter']['resources'][${g}]['rlinks'][0]['hashes'][0]['value']` });
+  return { uuid: resourceUuid(g), title: `Resource ${g}`, rlinks: [{ href: `https://example.com/resource/${g}`, hashes: [{ algorithm: "SHA-256", value }] }] };
+}
+
+/**
  * The document with `groups` groups, and its planted failures. The failures follow the order of the document: the
- * locations of the metadata, then its props, then the groups in their order.
+ * locations of the metadata, then its props, then the groups in their order, then the resources of the back matter.
  */
 export function build(groups: number): { document: unknown; failures: PlantedFailure[] } {
   const failures: PlantedFailure[] = [];
@@ -199,6 +221,7 @@ export function build(groups: number): { document: unknown; failures: PlantedFai
     failures.push(...own);
     return node;
   });
+  const resources = Array.from({ length: groups }, (_, g) => resource(g, failures));
   return {
     document: {
       catalog: {
@@ -212,7 +235,7 @@ export function build(groups: number): { document: unknown; failures: PlantedFai
           props,
         },
         groups: list,
-        "back-matter": { resources: Array.from({ length: groups }, (_, g) => ({ uuid: resourceUuid(g), title: `Resource ${g}` })) },
+        "back-matter": { resources },
       },
     },
     failures,
@@ -301,6 +324,16 @@ function selfTest(): number {
     "the document plants an expect failure, and the links grow with its size",
     expectFailures > 0 && largeDocument(1_000_000).failures.filter((f) => f.id === EXPECT_ENTRY).length > expectFailures,
     String(expectFailures),
+  );
+  const matchesFailures = small.failures.filter((f) => f.id === MATCHES_ENTRY).length;
+  check(
+    "the document plants a matches failure, and the hashes grow with its size",
+    matchesFailures > 0 && largeDocument(1_000_000).failures.filter((f) => f.id === MATCHES_ENTRY).length > matchesFailures,
+    String(matchesFailures),
+  );
+  check(
+    "the second control of each group has a reference link with a scheme",
+    text.includes("\"href\":\"https://example.com/reference/0\",\"rel\":\"reference\""),
   );
   // The manifest evaluator in TypeScript reports exactly the planted failures.
   for (const bytes of [60_000, 300_000]) {
