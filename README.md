@@ -4,7 +4,9 @@ The language-neutral contract for OSCAL data bindings: OpenSpec capability specs
 and Metaschema, the naming manifest, the conformance corpus, and a formally verified constraint evaluator. Each language
 binding implements the contract and passes the corpus.
 
-This repo is an [OpenSpec store](https://github.com/Fission-AI/OpenSpec/blob/main/docs/stores-beta/user-guide.md).
+A **binding** is a library for one programming language that lets programs read, check, change and write OSCAL
+documents as native objects (classes, structs or typed values) instead of raw JSON, YAML or XML. This repo defines what
+every binding must do. It holds no binding itself (see [Known implementations](#known-implementations)).
 
 ## Formally verified constraints
 
@@ -31,6 +33,13 @@ none of them has to reimplement and re-test it.
 information in a form computers can read: what a system is, which security controls it uses, and how well it meets
 them. Organizations exchange these documents with auditors, agencies, and each other.
 
+The point of OSCAL is interoperability: a document written by one tool must mean the same thing to every other tool.
+A schema alone cannot deliver that. It fixes the shape of a document, but not the names that code uses for each part,
+how the rules that a schema cannot state are enforced, or how errors are reported. Independent libraries in different
+languages will answer these questions differently unless someone decides them once and lets everyone test against the
+decision. OSCAL's goal cannot be reached without that agreement, and this repo is that agreement, written so that a
+machine can check it.
+
 The standard is published as a schema, which is a technical description of what a valid document looks like. A schema
 is not a ready-made tool. Each team that wants to read or write OSCAL in its own programming language has to build a
 library from it, and that causes three problems:
@@ -51,7 +60,7 @@ This repo fixes this by holding the rules once, in a form that does not depend o
 5. **A verified constraint evaluator**, so the hardest rules need no reimplementation in each language (see
    [Formally verified constraints](#formally-verified-constraints)).
 
-The libraries that read and write OSCAL (see [Known implementations](#known-implementations)) follow this contract and
+Libraries that read and write OSCAL (see [Known implementations](#known-implementations)) should follow this contract and
 prove it by passing the test documents. Releases are numbered and signed, so a library can name the exact version of the
 rules it follows and anyone can check it (see [Verify a release](#verify-a-release)).
 
@@ -61,7 +70,7 @@ rules it follows and anyone can check it (see [Verify a release](#verify-a-relea
 |---|---|
 | `openspec/` | The capability specs, the changes, the identifier ledger and the requirement index |
 | `schemas/<release>/`, `metaschema/<release>/` | The NIST JSON Schema and Metaschema of one OSCAL release, byte-for-byte |
-| `manifest/<release>/` | The naming manifest and the constraint manifest |
+| `manifest/<release>/` | The naming manifest and the constraint manifest ([how it is produced](docs/constraint-manifest.md)) |
 | `corpus/<release>/` | The conformance corpus: documents, cases and expected results |
 | `evaluator/` | The verified constraint evaluator in JavaScript, Python and Go (generated) |
 | `formal/` | The Dafny specification, the implementation and the proofs that `evaluator/` comes from |
@@ -72,6 +81,7 @@ rules it follows and anyone can check it (see [Verify a release](#verify-a-relea
 [DEVELOPING.md](DEVELOPING.md#repository-layout) describes each directory in full.
 
 ## Use the contract store
+This repo is an [OpenSpec store](https://github.com/Fission-AI/OpenSpec/blob/main/docs/stores-beta/user-guide.md).
 
 1. Clone this repo.
 2. Check out the release tag that you plan against: `git -C <path> checkout v<version>`. Usually this is the release

@@ -108,6 +108,7 @@ resolution, profile resolution and YAML variants. `corpus/1.2.3/README.md` defin
 | `docs/resolved-catalog-uuid.md` | UUID namespace and canonical name for a resolved catalog |
 | `docs/sticker.md` | Binding badge content |
 | `docs/evaluator.md` | Evaluator API, language layouts, vendoring and examples |
+| `docs/constraint-manifest.md` | How the constraint manifest is generated and checked |
 
 ## Evaluator values
 

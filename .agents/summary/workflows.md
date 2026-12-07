@@ -44,6 +44,8 @@ flowchart TD
 
 ## Change constraints
 
+`docs/constraint-manifest.md` explains the generation and the checks behind these steps.
+
 1. Edit `manifest/<release>/constraint-exclusions.json` for an exclusion or a cannot-fail
    constraint.
 2. Run `npm run constraints:write`.

@@ -23,5 +23,8 @@ constraint-validation capability in `openspec/specs/` defines it, and `constrain
 2. `constraint-exclusions.json` is the list of constraints that the manifest leaves out. `excluded` holds each
    defective constraint with its issue in `usnistgov/OSCAL`. `cannot-fail` holds each constraint that no document can
    fail, with the reason. A person edits this file, and `constraint-exclusions.schema.json` is its JSON Schema.
+[docs/constraint-manifest.md](../../docs/constraint-manifest.md) explains how the generator builds the manifest and how
+the contract store checks it.
+
 To change the constraint manifest, edit `constraint-exclusions.json` if needed, run `npm run constraints:write`, and
 commit both files. `npm run constraints:check` fails when `constraints.json` differs from the generator output.
