@@ -1,6 +1,6 @@
 # Contribute
 
-This repo holds the contract that every OSCAL binding implements. The [README](README.md#develop) describes the
+This repo holds the contract that every OSCAL binding implements. [DEVELOPING.md](DEVELOPING.md) describes the
 toolchain and the checks. Run `npm run check` before you open a pull request.
 
 ## Change a requirement
@@ -36,10 +36,27 @@ methods.
 One pull request carries a change from proposal to archive:
 
 1. Sync the delta specs into the main specs. When the change needs a version increment, set `VERSION` as
-   [README.md, Version](README.md#version) states.
+   [Version](#version) states.
 2. Archive the change in the same pull request. Steps that can run only after the merge, such as the release tag and
    follow-up issues in binding repos, go in the `## Workflow follow-up` section of `tasks.md`, not in tracked tasks.
 3. After the merge, tag the release on `main`. Record the archive `sha256` in the release notes.
+
+## Version
+
+`VERSION` holds the spec artifact version. The version is `MAJOR.MINOR.PATCH+oscal.<release>`, for example
+`0.1.0+oscal.1.2.3`. It follows [Semantic Versioning 2.0.0][STO-001], has no pre-release label, and holds the OSCAL
+release as [build metadata][STO-002].
+
+1. A reviewer decides if a change is a break, an addition or a fix ([STO-001]). Semantic Versioning 2.0.0 gives the
+   increment for each kind.
+2. A change that needs an increment sets `VERSION` to the version of the next release. Do this also when no release
+   follows at once. Changes between two releases share one increment.
+3. `VERSION` must be the latest release, or one patch, minor or major step above it ([STO-004]). The latest release is
+   the release tag on `main` with the highest precedence, for all OSCAL releases. `npm run releases:check` fails
+   when `VERSION` is not one of these versions. It cannot find an increment that is too small, so the reviewer
+   checks that too.
+4. A change to a released name needs a breaking increment ([STO-029]).
+5. For the steps after the merge, see [DEVELOPING.md, Release](DEVELOPING.md#release).
 
 ## Add an operation to a binding
 
@@ -77,3 +94,7 @@ contract:
 [SRF-010]: openspec/specs/binding-surface/spec.md#requirement-srf-010-a-binding-local-requirement-does-not-use-a-contract-store-prefix
 [STO-057]: openspec/specs/contract-store/spec.md#requirement-sto-057-the-binding-checker-checks-the-traceability-record
 [STO-058]: openspec/specs/contract-store/spec.md#requirement-sto-058-the-template-config-follows-the-contract-store-config
+[STO-001]: openspec/specs/contract-store/spec.md#requirement-sto-001-the-shared-spec-artifact-uses-semantic-versioning-for-its-own-compatibility
+[STO-002]: openspec/specs/contract-store/spec.md#requirement-sto-002-the-oscal-release-is-recorded-as-semantic-versioning-build-metadata
+[STO-004]: openspec/specs/contract-store/spec.md#requirement-sto-004-the-version-is-the-latest-release-or-one-step-above-it
+[STO-029]: openspec/specs/contract-store/spec.md#requirement-sto-029-a-changed-released-name-needs-a-breaking-version-increment

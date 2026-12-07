@@ -57,6 +57,8 @@ directories include the Dafny runtime that they need.
 `scripts/evaluator.ts` runs Dafny translation, Go formatting and language-specific checks. The
 generation uses the Dafny, Go, `goimports`, Python and npm tools from the pinned toolchain. `npm run
 evaluator:check` performs a fresh translation and compares it with the committed directories.
+`scripts/bench-evaluator.ts` needs the same Node, Python and Go tools. Its `--against` mode also needs
+`git` and `tar` and a clone that holds the ref.
 
 ## External data
 
@@ -76,7 +78,7 @@ Released schema and Metaschema files must not change. `check-releases.ts` enforc
 |---|---|
 | `actions/checkout` | Check out the repository and, for release checks, full history |
 | `jdx/mise-action` | Install the pinned toolchain |
-| `actions/upload-artifact` | Pass the spec artifact to the release job |
+| `actions/upload-artifact` | Pass the spec artifact to the release job, and keep the benchmark JSON |
 | `actions/download-artifact` | Read the spec artifact in the release job |
 | `actions/attest` | Create build provenance |
 

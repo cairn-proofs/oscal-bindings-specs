@@ -89,6 +89,16 @@ The large-document check runs each language at 5 MB and 10 MB. It fails above 60
 failures differ from the planted failures. The check reports the time ratio for the reader. The
 ratio is not a limit.
 
+## Benchmark the evaluator
+
+1. Run `npm run evaluator:bench` after a change to the evaluator. This quick tier runs a 1 MB
+   generated document and the corpus documents in all three languages.
+2. Run `npm run evaluator:bench -- --against origin/main` to compare the working tree with a ref.
+   The same comparison runs from the manual `evaluator-bench.yml` workflow.
+3. Use `--tier full` for a release or on demand, and `--profile` for CPU and allocation profiles.
+4. Read `formal/BENCHMARK.md` before you compare ratios. They hold for one machine only. A slow
+   result never fails the benchmark. A wrong result or a program that does not run does.
+
 ## Add a binding operation
 
 1. Use an existing contract requirement when one defines the operation.
@@ -134,7 +144,7 @@ The last command rebuilds from the tag with `git archive` and runs no code from 
 
 ## Local verification
 
-1. Run `mise install` and `npm ci`.
+1. Run `mise install` and `npm ci`. `DEVELOPING.md` has the full setup.
 2. Run `npm run check` for the serial gate.
 3. Run `npm run check:parallel` to match the CI execution model.
 4. Set `SPEC_IDS_BASE=origin/main` to match a pull request base.

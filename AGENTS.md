@@ -1,8 +1,8 @@
 # AGENTS.md
 
 This file tells an agent what this contract store is, how language bindings consume it, and where
-each kind of change goes. [README.md](README.md) and [CONTRIBUTING.md](CONTRIBUTING.md) hold the
-operational details. This file points to them and does not copy them. Use
+each kind of change goes. [README.md](README.md), [CONTRIBUTING.md](CONTRIBUTING.md) and
+[DEVELOPING.md](DEVELOPING.md) hold the operational details. This file points to them and does not copy them. Use
 [.agents/summary/index.md](.agents/summary/index.md) as the task-oriented knowledge base for
 architecture, components, interfaces, data models, workflows and dependencies.
 
@@ -108,7 +108,7 @@ its issue tracker. An OpenSpec change can name a binding issue.
    other binding. Put this step in `## Workflow follow-up` of the change's `tasks.md`, not in a
    tracked task.
 
-The release steps are in [README.md, Release](README.md#release).
+The release steps are in [DEVELOPING.md, Release](DEVELOPING.md#release).
 
 ## Find your way
 
@@ -178,6 +178,9 @@ These rules are not obvious from the file names:
     match ([STO-073]).
 15. The evaluator checks need the Go, `goimports`, Python and Node tools from `mise.toml`. The
     large-document check needs an idle machine because it measures time.
+16. `npm run evaluator:bench` measures runtime and gates nothing. It is not in `npm run check`.
+    Read `formal/BENCHMARK.md` before you compare its ratios. Only a person starts the
+    `evaluator-bench.yml` workflow.
 
 [STO-073]: openspec/specs/contract-store/spec.md#requirement-sto-073-the-contract-store-generates-the-evaluator-from-the-dafny-source-with-a-pinned-toolchain
 [STO-055]: openspec/specs/contract-store/spec.md#requirement-sto-055-the-spec-artifact-holds-the-binding-templates

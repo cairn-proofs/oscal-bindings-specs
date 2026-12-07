@@ -1,0 +1,66 @@
+# Formal verification
+
+The constraint checker in `dafny/` is verified with [Dafny](https://dafny.org). `npm run formal:check` verifies the
+proofs and runs the compiled checker on the corpus. [REPORT.md](REPORT.md) is the full account: design, proof effort,
+mutation tests and measured times.
+
+## The theorem
+
+Each entry point has an `ensures` clause that Dafny proves for every input:
+
+```dafny
+method Check(entries: seq<Spec.Entry>, doc: Spec.Json) returns (out: seq<Spec.Failure>)
+  ensures out == Spec.Failures(entries, doc)
+```
+
+`Spec.Failures` is a short specification written for readers. `Impl.dfy` is the fast implementation (time grows with
+the size of the document, using hash tables and a single traversal). The proof ties the two together. The same holds for
+`CheckCardinality`, `CheckIsUnique`, `CheckIndexes` and `CheckExpect`. `SpecProps.dfy` also proves properties of the
+specification itself, such as "at most one failure for one location" (CNS-017).
+
+## Coverage
+
+For OSCAL 1.2.3 the constraint manifest holds 319 entries:
+
+| Kind | Entries | Verified |
+|---|---|---|
+| `allowed-values` | 194 | yes |
+| `is-unique` | 47 | yes |
+| `index-has-key` | 22 | yes |
+| `index` | 20 | yes |
+| `has-cardinality` | 7 | yes |
+| `expect` | 5 | yes |
+| `matches` | 24 | no |
+
+Element mode (checking one element rather than a whole document) is not covered. Bindings check `matches` entries and
+elements with their own code.
+
+## What the proof does not cover
+
+1. **The prose-to-spec step.** `Spec` is one reading of the requirements CNS-006 to CNS-017. The corpus and an
+   independent TypeScript evaluator test that reading. Neither proves it.
+2. **The parser** (`dafny/Parser.dfy`). It turns query text into the structures that the proof is about. Dafny checks
+   that it terminates and stays in bounds, not that it parses correctly. The corpus runs every query of the manifest
+   through it.
+3. **The Dafny compilers and runtimes**, the verifier and its Z3 build, and the host JSON parsers.
+4. **Resources.** Verification covers termination and run-time errors, not stack depth or memory.
+
+## How it is kept honest
+
+1. `formal:check` fails on `assume`, `{:axiom}`, `{:verify false}` and `{:extern` in `dafny/`.
+2. The compiled checker runs on the whole corpus and must agree on every `id` and location.
+3. `mutants.sh` runs deliberately broken copies against the corpus to show which faults the corpus can detect.
+4. `npm run evaluator:check` fails when `../evaluator/` differs from a fresh translation of `dafny/`. Each translated
+   copy (JavaScript, Python, Go) runs on the corpus and on a large document against a time limit in CI.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `dafny/Spec.dfy`, `SpecProps.dfy` | The specification and proofs about it |
+| `dafny/Impl.dfy`, `Data.dfy` | The implementation, its proofs, and the data structures it uses |
+| `dafny/Parser.dfy` | The query parser. Outside the proved claim |
+| `dafny/Api.dfy` | The five entry points |
+| `harness/` | JavaScript and Python harnesses and directed cases |
+| `build.sh`, `mutants.sh` | Verify and translate; mutation experiments |
+| `BENCHMARK.md` | Runtime benchmark notes |
