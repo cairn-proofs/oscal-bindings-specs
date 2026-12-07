@@ -2,9 +2,10 @@
 
 <p align="center">
   <a href="https://github.com/cairn-proofs/oscal-bindings-specs/actions/workflows/build.yml"><img alt="CI" src="https://github.com/cairn-proofs/oscal-bindings-specs/actions/workflows/build.yml/badge.svg?branch=main" /></a>
-  <a href="https://github.com/cairn-proofs/oscal-bindings-specs/actions/workflows/build.yml?query=branch%3Amain"><img alt="Proofs" src="https://img.shields.io/github/check-runs/cairn-proofs/oscal-bindings-specs/main?nameFilter=dafny-proofs&label=proofs" /></a>
-  <a href="https://github.com/cairn-proofs/oscal-bindings-specs/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/cairn-proofs/oscal-bindings-specs" /></a>
+  <img alt="Proofs" src="https://img.shields.io/github/check-runs/cairn-proofs/oscal-bindings-specs/main?nameFilter=dafny-proofs&label=Proofs" />
+  <a href="https://github.com/cairn-proofs/oscal-bindings-specs/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/cairn-proofs/oscal-bindings-specs?label=Latest+release" /></a>
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/cairn-proofs/oscal-bindings-specs" /></a>
+  <a href="https://github.com/cairn-proofs/oscal-bindings-specs/actions/workflows/verify-release.yml"><img alt="Verified releases" src="https://github.com/cairn-proofs/oscal-bindings-specs/actions/workflows/verify-release.yml/badge.svg?branch=main" /></a>
 </p>
 
 
@@ -18,11 +19,12 @@ every binding must do. It holds no binding itself (see [Known implementations](#
 
 ## Formally verified constraints
 
-Most OSCAL rules fit in a JSON Schema. The rest (allowed values, cardinality, uniqueness, key indexes, `expect` tests)
-live in the Metaschema, and every binding has to enforce them. A bug there silently accepts a bad compliance document
-or rejects a good one, and tests can only show that the inputs you tried come out right.
+Some OSCAL rules fit in its schema. The rest (allowed values, cardinality, uniqueness, key indexes, `expect` tests)
+live only in its source specification (Metaschema), but every binding has to enforce them. A bug silently accepts a
+bad compliance document or rejects a good one, and traditional tests can only show that the inputs you tried come
+out right. That is too low a bar for security compliance.
 
-This repo ships an evaluator for those rules that is **mathematically proved correct**, not only tested. It is written
+This repo ships an evaluator for those rules that is not only tested, but **mathematically proved correct**. It is written
 in [Dafny](https://dafny.org), and the verifier proves that the fast implementation returns exactly the failures that a
 short, readable specification defines, for every possible document. Every binding gets the same checked behavior, and
 none of them has to reimplement and re-test it.
@@ -41,28 +43,26 @@ none of them has to reimplement and re-test it.
 information in a form computers can read: what a system is, which security controls it uses, and how well it meets
 them. Organizations exchange these documents with auditors, agencies, and each other.
 
-The point of OSCAL is interoperability: a document written by one tool must mean the same thing to every other tool.
-A schema alone cannot deliver that. It fixes the shape of a document, but not the names that code uses for each part,
-how the rules that a schema cannot state are enforced, or how errors are reported. Independent libraries in different
-languages will answer these questions differently unless someone decides them once and lets everyone test against the
-decision. OSCAL's goal cannot be reached without that agreement, and this repo is that agreement, written so that a
-machine can check it.
+The point of OSCAL is interoperability: content written by one tool must mean the same thing to every other tool.
+OSCAL's Metaschema spec enables that, but the majority of OSCAL adoption is based on its JSON schema. That schema
+fixes the shape of a document, but leaves hundreds of names, constraints, and errors open to interpretation. So
+independent libraries in different languages make different choices, breaking interoperability between the tools
+that adopt them, before the first document is produced. To close that gap, implementers need to agree on how
+to apply OSCAL's rules in JSON. This repo is that agreement, written so that a machine can check it.
 
-The standard is published as a schema, which is a technical description of what a valid document looks like. A schema
-is not a ready-made tool. Each team that wants to read or write OSCAL in its own programming language has to build a
-library from it, and that causes three problems:
+Without an agreement, OSCAL adopters need to overcome several problems:
 
-1. **The same document gets different answers.** One library accepts a document and another rejects it, or both accept
+1. **The same document produces different results.** One library accepts it and another rejects it, or both accept
    it and read it differently. Two organizations then disagree about whether the same compliance record is correct.
 2. **The same thing gets different names.** Each library invents its own names for the parts of a document. Code and
-   knowledge do not carry from one language to another, and every team learns the standard again from the start.
-3. **Nobody can prove a library is right.** Without a shared yardstick, "this library follows OSCAL" is a claim that
-   the author makes and the user must trust.
+   terminology do not align from one language to another, worsening interoperability between people and agents.
+3. **Nobody can prove conformance.** Without a shared yardstick, "OSCAL compatible" is a claim that anyone
+   can make and nobody can measure.
 
 This repo fixes this by holding the rules once, in a form that does not depend on any programming language:
 
 1. **A written contract** that says what every library must do and how it must report problems.
-2. **One naming list** that gives each part of OSCAL a single name that every library uses.
+2. **One list of names** that gives each part of OSCAL a single name that every library uses.
 3. **A shared set of test documents** with the expected result for each. A library passes when it gives these results.
 4. **A copy of the official NIST schema and Metaschema**, unchanged, so everyone works from the same source.
 5. **A verified constraint evaluator**, so the hardest rules need no reimplementation in each language (see
@@ -87,43 +87,6 @@ rules it follows and anyone can check it (see [Verify a release](#verify-a-relea
 | `scripts/` | The contract store tooling. It is not part of the release archive |
 
 [DEVELOPING.md](DEVELOPING.md#repository-layout) describes each directory in full.
-
-## Use the contract store
-This repo is an [OpenSpec store](https://github.com/Fission-AI/OpenSpec/blob/main/docs/stores-beta/user-guide.md).
-
-1. Clone this repo.
-2. Check out the release tag that you plan against: `git -C <path> checkout v<version>`. Usually this is the release
-   that the binding pins. The pinned archive holds `VERSION`, so the tag is `v` followed by the text of that file.
-3. Register it: `openspec store register <path>`.
-4. In a binding repo, add the contract store to `openspec/config.yaml`:
-
-   ```yaml
-   references:
-     - { id: oscal-bindings-specs, remote: "https://github.com/cairn-proofs/oscal-bindings-specs.git" }
-   ```
-
-A reference is planning context only. Builds and conformance runs use the tagged archive, pinned by its `sha256`.
-
-A reference cannot name a tag. OpenSpec reads only its `id` and `remote`, and it reads the specs from the working tree
-of the clone that is registered on the machine. So the checkout of that clone sets the version that an agent plans
-against. `git -C <path> describe --tags` shows that version. The tag holds the same `openspec/specs/` as the archive
-of that release. Check out a different tag when you have a reason, for example the next release when you plan a pin
-move. After a pin move, check out the new tag.
-
-The archive holds `templates/binding/`: an OpenSpec config, an empty identifier ledger, an empty traceability record
-of format 2, the binding checker, a pre-commit hook, and an agent guide (`AGENTS.md`) that states how a binding relates
-to the contract store. The pin of a binding is in `pin` of its record. The hook reads it there, verifies the pinned
-archive by its `sha256`, and runs the binding checker and `openspec validate --all --strict` on the staged files before
-each commit. So a binding finds a bad identifier, citation, status or record entry before it commits it. To move the
-pin, a binding edits `pin` and runs the install script of the new archive. `templates/binding/README.md` gives the
-install steps.
-
-To get an issue when a newer release is published, a binding calls the reusable workflow
-[`pin-move-check.yml`](.github/workflows/pin-move-check.yml) on a schedule. The workflow reads `pin.sha256` of the
-record through the API and compares it with the `SHA256SUMS` of the latest release, so a pin move does not change the
-call. A binding whose record has no pin (format 1) passes the version in `pinned-version` instead. The workflow opens
-one issue, "Move the spec pin to v<version>", in the binding's tracker. It runs with the binding's own
-`GITHUB_TOKEN` and needs no secret. The header of the workflow file shows the caller.
 
 ## Known implementations
 
@@ -174,6 +137,43 @@ releases, so check 3 fails for them. Checks 1 and 4 pass for every release.
 
 These checks show that the archive matches the tagged commit. They do not show that the tagged commit is free of
 unwanted changes.
+
+## Use the contract store
+This repo is an [OpenSpec store](https://github.com/Fission-AI/OpenSpec/blob/main/docs/stores-beta/user-guide.md).
+
+1. Clone this repo.
+2. Check out the release tag that you plan against: `git -C <path> checkout v<version>`. Usually this is the release
+   that the binding pins. The pinned archive holds `VERSION`, so the tag is `v` followed by the text of that file.
+3. Register it: `openspec store register <path>`.
+4. In a binding repo, add the contract store to `openspec/config.yaml`:
+
+   ```yaml
+   references:
+     - { id: oscal-bindings-specs, remote: "https://github.com/cairn-proofs/oscal-bindings-specs.git" }
+   ```
+
+A reference is planning context only. Builds and conformance runs use the tagged archive, pinned by its `sha256`.
+
+A reference cannot name a tag. OpenSpec reads only its `id` and `remote`, and it reads the specs from the working tree
+of the clone that is registered on the machine. So the checkout of that clone sets the version that an agent plans
+against. `git -C <path> describe --tags` shows that version. The tag holds the same `openspec/specs/` as the archive
+of that release. Check out a different tag when you have a reason, for example the next release when you plan a pin
+move. After a pin move, check out the new tag.
+
+The archive holds `templates/binding/`: an OpenSpec config, an empty identifier ledger, an empty traceability record
+of format 2, the binding checker, a pre-commit hook, and an agent guide (`AGENTS.md`) that states how a binding relates
+to the contract store. The pin of a binding is in `pin` of its record. The hook reads it there, verifies the pinned
+archive by its `sha256`, and runs the binding checker and `openspec validate --all --strict` on the staged files before
+each commit. So a binding finds a bad identifier, citation, status or record entry before it commits it. To move the
+pin, a binding edits `pin` and runs the install script of the new archive. `templates/binding/README.md` gives the
+install steps.
+
+To get an issue when a newer release is published, a binding calls the reusable workflow
+[`pin-move-check.yml`](.github/workflows/pin-move-check.yml) on a schedule. The workflow reads `pin.sha256` of the
+record through the API and compares it with the `SHA256SUMS` of the latest release, so a pin move does not change the
+call. A binding whose record has no pin (format 1) passes the version in `pinned-version` instead. The workflow opens
+one issue, "Move the spec pin to v<version>", in the binding's tracker. It runs with the binding's own
+`GITHUB_TOKEN` and needs no secret. The header of the workflow file shows the caller.
 
 ## Contribute and develop
 
