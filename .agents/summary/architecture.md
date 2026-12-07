@@ -8,7 +8,8 @@ on a binding.
 
 The archive also carries the verified evaluator. Its Dafny source is in `formal/dafny/`. Generation
 produces the JavaScript, Python and Go directories in `evaluator/`. This is the only runtime
-implementation that the store ships.
+implementation that the store ships. It checks six kinds. The `matches` kind and element mode
+stay with the bindings.
 
 ```mermaid
 graph LR
@@ -113,9 +114,11 @@ result before a binding runs it.
    corpus.
 6. **Profile resolution.** `profile-resolver.ts` implements the profile-resolution contract for
    corpus checks. `docs/resolved-catalog-uuid.md` documents the resolved-catalog UUID rule.
-7. **Verified evaluation.** Dafny proves the evaluator equal to its specification. `formal:check`
-   runs the proofs and the JavaScript harness. `evaluator:corpus:check` and `evaluator:large:check`
-   run all three language copies.
+7. **Verified evaluation.** Dafny proves each of the five entry points equal to its specification
+   for six kinds. `formal:check` runs the proofs and the JavaScript harness.
+   `evaluator:corpus:check` and `evaluator:large:check` run all three language copies.
+8. **Runtime benchmark.** `bench-evaluator.ts` measures the three copies. It gates nothing and is
+   not part of `npm run check`.
 
 These reference implementations are tooling. The only binding-facing implementation in the archive
 is `evaluator/`.
@@ -159,3 +162,5 @@ graph TD
 6. `verify-release.yml` rebuilds each release archive from its tag without running code from that
    tag.
 7. Actions and toolchain installs use pinned versions or commit hashes.
+8. `evaluator-bench.yml` runs only by hand. It compares the evaluator of a branch with
+   `origin/main` and gates nothing.

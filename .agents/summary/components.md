@@ -74,10 +74,12 @@ graph TD
         faults[coverage-faults.ts] --> manifestEval
     end
     subgraph verified[Verified evaluator]
+        bench[bench-evaluator.ts]
         formalCheck[formal-check.ts]
         evaluator[evaluator.ts] --> formalCheck
         evaluator --> evalCorpus[check-evaluator-corpus.ts]
         evaluator --> evalLarge[check-evaluator-large.ts]
+        evaluator --> bench
         largeDoc[evaluator-large-document.ts] --> evalLarge
     end
 ```
@@ -157,24 +159,30 @@ functions.
 
 29. **Release verification:** `verify-release.sh`
 
+30. **Evaluator benchmark:** `bench-evaluator.ts`: `evaluator:bench`, `evaluator:bench:self-test`
+
 `scripts/evaluator-corpus/` holds the JavaScript, Python and Go test programs that the evaluator
-checks run. These programs are store tooling and are not shipped.
+checks run. `scripts/evaluator-bench/` holds the programs that the benchmark runs, with Go variants
+that select which entry points and phases compile. These programs are store tooling and are not
+shipped.
 
 ## Formal source and generated evaluator
 
 | Path | Role |
 |---|---|
-| `formal/dafny/Spec.dfy` | Datatypes and the failure specification for both kinds |
+| `formal/dafny/Spec.dfy` | Datatypes and the failure specification for the six verified kinds |
 | `formal/dafny/SpecProps.dfy` | Proven properties, including the one-failure-per-location rule |
 | `formal/dafny/Impl.dfy` | Compiled checker and its proofs |
 | `formal/dafny/Data.dfy` | Mutable buffer and hash table used for linear-time behavior |
 | `formal/dafny/Parser.dfy` | Parser and entry builders. The parser is outside the proof claim |
-| `formal/dafny/Api.dfy` | `Check`, `CheckCardinality` and their theorems |
-| `formal/harness/run.js`, `run.py` | Corpus comparison for both kinds |
+| `formal/dafny/Api.dfy` | `Check`, `CheckCardinality`, `CheckIsUnique`, `CheckIndexes`, `CheckExpect` and their theorems |
+| `formal/harness/run.js`, `run.py` | Corpus comparison for the verified kinds |
 | `formal/harness/extra-cases.json` | Directed cases for rules that the corpus does not isolate |
 | `formal/harness/xcheck-ts.ts` | Cross-check against the manifest evaluator |
 | `formal/build.sh`, `count-lines.py`, `mutants.sh` | Build, counts and mutation experiments |
+| `formal/README.md` | The theorem, verified kinds, proof limits and layout |
 | `formal/REPORT.md` | Design, proof results, runtime measurements and historical notes |
+| `formal/BENCHMARK.md`, `benchmark-baseline.json` | Benchmark commands, method and baseline measurements |
 | `evaluator/javascript/` | Generated evaluator with its Dafny runtime and `bignumber.js` |
 | `evaluator/python/` | Generated Python package with its Dafny runtime |
 | `evaluator/go/` | Generated Go package tree with its Dafny runtime |
@@ -184,6 +192,7 @@ checks run. These programs are store tooling and are not shipped.
 | File | Purpose |
 |---|---|
 | `.github/workflows/build.yml` | Runs check groups, forms the `build` gate and drafts releases |
+| `.github/workflows/evaluator-bench.yml` | Manual comparison of the evaluator with `origin/main`. Gates nothing |
 | `.github/workflows/verify-release.yml` | Checks archives on publish, weekly and by hand |
 | `.github/workflows/pin-move-check.yml` | Reusable scheduled pin check for binding repositories |
 | `.github/CODEOWNERS` | Code-owner review for contract and tooling paths |

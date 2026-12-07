@@ -22,6 +22,7 @@
 | YAML | `openspec/`, corpus inputs | Rules, ledger and corpus inputs |
 | TypeScript | `scripts/*.ts` | Contract store tooling. It is not shipped in the archive |
 | Dafny | `formal/dafny/` | Proved evaluator source and its specification |
+| Benchmark programs | `scripts/evaluator-bench/`, `scripts/evaluator-corpus/` | JavaScript, Python and Go programs that the evaluator checks and the benchmark run. Not shipped |
 | Generated JavaScript | `evaluator/javascript/` and binding `bin/` | Evaluator and checker |
 | Generated Python and Go | `evaluator/python/`, `evaluator/go/` | Evaluator copies |
 | POSIX sh and Bash | Binding files and `verify-release.sh` | Installer, hook and release checks |
@@ -42,6 +43,7 @@ graph TD
     root --> formal[formal/]
     root --> evaluator[evaluator/]
     root --> gh[.github/]
+    root --> rootdocs[README.md, CONTRIBUTING.md and DEVELOPING.md]
 
     openspec --> specs[specs/]
     openspec --> changes[changes/]
@@ -62,7 +64,7 @@ graph TD
 
     formal --> dafny[dafny/]
     formal --> harness[harness/]
-    formal --> report[REPORT.md]
+    formal --> report[README.md, REPORT.md and BENCHMARK.md]
 
     evaluator --> js[javascript/]
     evaluator --> py[python/]
@@ -74,7 +76,9 @@ graph TD
     templates --> guide[AGENTS.md]
 ```
 
-The repository ignores `dist/`, `tmp/`, `node_modules/`, `formal/build/` and `formal/node_modules/`.
+The repository ignores `dist/`, `tmp/`, `node_modules/`, `formal/build/`, `formal/node_modules/`,
+`semantic-review/`, `.agents/reviews` and `.agents/tasks`. Benchmark output goes to
+`tmp/evaluator-bench/`.
 Git tracks `evaluator/` because the archive ships it. Do not edit it directly.
 
 ## Capabilities and identifier prefixes

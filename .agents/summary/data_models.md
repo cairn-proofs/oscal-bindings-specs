@@ -76,7 +76,9 @@ version increment.
 1. `id`, when the constraint has one, `kind`, `module`, `definition`, `level` and `reportable`.
 2. `context.document` and `context.elements`. Element queries use an element type name as their key.
 3. Kind-specific members. `allowed-values` uses `values` and `allow-other`. `has-cardinality` uses
-   `min-occurs` and `max-occurs`. Either cardinality bound can be absent.
+   `min-occurs` and `max-occurs`. Either cardinality bound can be absent. `is-unique`, `index` and
+   `index-has-key` use `key-fields`, a list of `{ target, prefix }` items, and the index kinds add
+   `index-name`. `index` also has `partial`. `expect` has `test`, one query text.
 
 The kinds are `allowed-values`, `matches`, `has-cardinality`, `is-unique`, `index`, `index-has-key`
 and `expect`. A relative query runs on a one-element array that wraps its node. `$[0]` selects that
@@ -114,10 +116,18 @@ resolution, profile resolution and YAML variants. `corpus/1.2.3/README.md` defin
 2. `Spec.Entry` has `id`, `docContext`, `target`, `values` and `allowOther`.
 3. `Spec.CardEntry` has `id`, `docContext`, `target`, `min` and `max`. Each bound is an
    `Option<nat>`.
-4. `Spec.Failure` has an optional identifier and a `location`. A location contains `SKey` and `SIdx`
+4. `Spec.KeyField` has `target` and an optional `prefix`. `Spec.UniqEntry` adds a list of key fields
+   to the entry fields.
+5. `Spec.IndexEntry` and `Spec.HasKeyEntry` add `name` and key fields. `IndexEntry` also has
+   `partial`.
+6. `Spec.ExpectEntry` has `id`, `docContext`, `target` and one `test` query.
+7. `Spec.Failure` has an optional identifier and a `location`. A location contains `SKey` and `SIdx`
    steps.
-5. `Spec.Failures` and `Spec.CardFailures` are the specification functions. The two API theorems
-   state equality with them.
+8. `Spec.Failures`, `Spec.CardFailures`, `Spec.UniqFailures`, `Spec.IndexFailures` and
+   `Spec.ExpectFailures` are the specification functions. The five API theorems state equality with
+   them.
+9. The benchmark writes JSON to `tmp/evaluator-bench/`. `formal/benchmark-baseline.json` holds the
+   committed baseline.
 
 ## `VERSION`
 

@@ -18,10 +18,11 @@ contract for OSCAL bindings. The contract contains capability specs, vendored NI
 Metaschema files. It also contains naming and constraint manifests, a conformance corpus, shared
 rule documents and binding templates. TypeScript tooling in `scripts/` generates and checks the
 derived files. The release archive is the interface that a binding pins. The store also ships one
-runtime implementation: a verified evaluator for the `allowed-values` and `has-cardinality`
-constraint kinds. Dafny source in `formal/dafny/` defines that evaluator. Generation produces
-JavaScript, Python and Go copies in `evaluator/`. The store holds no binding implementation or
-binding state.
+runtime implementation: a verified evaluator for six constraint kinds (`allowed-values`,
+`has-cardinality`, `is-unique`, `index`, `index-has-key` and `expect`) with five entry points. Dafny
+source in `formal/dafny/` defines that evaluator. Generation produces JavaScript, Python and Go
+copies in `evaluator/`. The `matches` kind and element mode stay with the bindings. The store holds
+no binding implementation or binding state.
 
 ## Routing table
 
@@ -84,19 +85,25 @@ graph TD
 ## Primary sources in the repository
 
 1. [AGENTS.md](../../AGENTS.md): agent entry point, directory ownership and repository constraints.
-2. [README.md](../../README.md): purpose, layout, binding use, checks, versioning and release steps.
-3. [CONTRIBUTING.md](../../CONTRIBUTING.md): requirement changes, coverage and binding operations.
-4. `openspec/config.yaml`: normative OpenSpec authoring rules.
-5. `openspec/spec-ids.yaml`: capability prefixes, next identifiers and retired identifiers.
-6. `corpus/1.2.3/README.md`: corpus layout, case fields, operations and input forms.
-7. `manifest/1.2.3/README.md`: manifest files and naming changes.
-8. `templates/binding/README.md` and `templates/binding/AGENTS.md`: binding installation and the
+2. [README.md](../../README.md): purpose, verified constraints, layout, binding use, known
+   implementations and release verification.
+3. [CONTRIBUTING.md](../../CONTRIBUTING.md): requirement changes, version steps and binding
+   operations.
+4. [DEVELOPING.md](../../DEVELOPING.md): setup, repository layout, checks, generated files, the
+   verified evaluator, release and threat model.
+5. `openspec/config.yaml`: normative OpenSpec authoring rules.
+6. `openspec/spec-ids.yaml`: capability prefixes, next identifiers and retired identifiers.
+7. `corpus/1.2.3/README.md`: corpus layout, case fields, operations and input forms.
+8. `manifest/1.2.3/README.md`: manifest files and naming changes.
+9. `templates/binding/README.md` and `templates/binding/AGENTS.md`: binding installation and the
    binding side of the boundary.
-9. `docs/evaluator.md`: evaluator API, language layouts and examples.
-10. `formal/REPORT.md`: Dafny design, verification results, runtime measurements and historical
+10. `docs/evaluator.md`: evaluator API, language layouts and examples.
+11. `formal/README.md`: the theorem, the verified kinds and the limits of the proof.
+12. `formal/REPORT.md`: Dafny design, verification results, runtime measurements and historical
     pilot notes.
-11. Header comments in `scripts/`: script behavior and usage.
-12. Archived `design.md` files in `openspec/changes/archive/`: decisions that scripts cite.
+13. `formal/BENCHMARK.md`: the evaluator runtime benchmark, its commands and its baseline.
+14. Header comments in `scripts/`: script behavior and usage.
+15. Archived `design.md` files in `openspec/changes/archive/`: decisions that scripts cite.
 
 ## Question examples
 

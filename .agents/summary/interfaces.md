@@ -26,26 +26,33 @@ configuration stay out of the archive.
 
 ## Verified evaluator API
 
-A binding copies one language directory without edits. It parses manifest entries into `Spec.Entry`
-or `Spec.CardEntry`, converts a JSON document to `Spec.Json`, and calls the functions in `Api`.
+A binding copies one language directory without edits. It builds entries with the `Parser.Build*`
+functions, converts a JSON document to `Spec.Json`, and calls five functions in `Api`. Each function
+has a theorem that equates its result with a specification function.
 
 ```dafny
 method Check(entries: seq<Spec.Entry>, doc: Spec.Json) returns (out: seq<Spec.Failure>)
   ensures out == Spec.Failures(entries, doc)
-
-method CheckCardinality(entries: seq<Spec.CardEntry>, doc: Spec.Json)
-    returns (out: seq<Spec.Failure>)
-  ensures out == Spec.CardFailures(entries, doc)
 ```
 
-1. `Check` handles `allowed-values` entries.
-2. `CheckCardinality` handles `has-cardinality` entries. Its bounds are `Option<nat>` values.
-3. `Parser.BuildEntry` and `Parser.BuildCardEntry` parse manifest fields into the entry types.
-4. Each failure has an optional identifier and a location. A location is a list of `SKey` and `SIdx`
+| Function | Kinds | Entry builders |
+|---|---|---|
+| `Api.Check` | `allowed-values` | `Parser.BuildEntry` |
+| `Api.CheckCardinality` | `has-cardinality` | `Parser.BuildCardEntry` |
+| `Api.CheckIsUnique` | `is-unique` | `Parser.BuildUniqEntry`, `Parser.BuildKeyField` |
+| `Api.CheckIndexes` | `index` and `index-has-key` together | `Parser.BuildIndexEntry`, `Parser.BuildHasKeyEntry`, `Parser.BuildKeyField` |
+| `Api.CheckExpect` | `expect` | `Parser.BuildExpectEntry` |
+
+1. A builder returns `Ok(entry)` or `Err(message)`.
+2. Each failure has an optional identifier and a location. A location is a list of `SKey` and `SIdx`
    steps.
-5. A binding calls both functions for a document when it uses both kinds. It joins the two failure
-   lists.
-6. The evaluator does not handle other kinds or element mode.
+3. A binding calls the five functions for a document and joins the five failure lists. An
+   `index-has-key` entry reads the index that the `index` entries of its name define. For that
+   reason one function takes both kinds.
+4. A binding calls `Api.CheckIndexes` for a document only, because an element check does not
+   include `index` and `index-has-key` (CNS-018).
+5. The evaluator does not handle the `matches` kind or element mode. The binding checks those with
+   its own code.
 
 | Language | Archive path | Required binding path | Runtime |
 |---|---|---|---|
@@ -111,9 +118,11 @@ uses its own `GITHUB_TOKEN` and pins the workflow by commit SHA.
 3. `SPEC_IDS_BASE`: base ref for vanished scenarios, coverage base rules and name diffs.
 4. `scripts/verify-release.sh v<version>`: verifies a published release in a clone with tags and a
    signed-in `gh`.
-5. `CONTENTS` in `build-archive.ts`: keep a literal array of double-quoted strings that ends with
+5. `npm run evaluator:bench`: runtime benchmark for the three evaluator copies. It gates nothing.
+   Options include `--tier full`, `--against <ref>` and `--profile`. See `formal/BENCHMARK.md`.
+6. `CONTENTS` in `build-archive.ts`: keep a literal array of double-quoted strings that ends with
    `];`.
-6. `Z3_BUILD` in `scripts/formal-check.ts`: names the Z3 build in the pinned Dafny installation.
+7. `Z3_BUILD` in `scripts/formal-check.ts`: names the Z3 build in the pinned Dafny installation.
 
 ## Failure-prone interfaces
 
