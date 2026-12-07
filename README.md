@@ -1,5 +1,11 @@
 # OSCAL bindings specs
 
+[![CI](https://github.com/cairn-proofs/oscal-bindings-specs/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/cairn-proofs/oscal-bindings-specs/actions/workflows/build.yml)
+[![Proofs](https://img.shields.io/github/check-runs/cairn-proofs/oscal-bindings-specs/main?nameFilter=dafny-proofs&label=proofs&style=flat-square)](https://github.com/cairn-proofs/oscal-bindings-specs/actions/workflows/build.yml?query=branch%3Amain)
+[![Latest release](https://img.shields.io/github/v/release/cairn-proofs/oscal-bindings-specs?style=flat-square)](https://github.com/cairn-proofs/oscal-bindings-specs/releases/latest)
+[![License](https://img.shields.io/github/license/cairn-proofs/oscal-bindings-specs?style=flat-square)](LICENSE)
+
+
 The language-neutral contract for OSCAL data bindings: OpenSpec capability specs, the vendored NIST OSCAL JSON Schema
 and Metaschema, the naming manifest, the conformance corpus, and a formally verified constraint evaluator. Each language
 binding implements the contract and passes the corpus.
