@@ -80,7 +80,9 @@ care:
 3. **Vendored sources.** `schemas:verify` and `metaschema:verify` check the `sha256` sums. They name release `1.2.3`,
    so a new OSCAL release needs them changed.
 4. **Manifests.** `names:check` and `constraints:check` fail when a generated manifest differs from the generator
-   output. `exclusions:check` checks the hand-edited exclusion list.
+   output. `constraints:check` also compares the manifest with the Metapath reference evaluator (see
+   [docs/constraint-manifest.md](docs/constraint-manifest.md)). `exclusions:check` checks the hand-edited exclusion
+   list.
 5. **Corpus.** `corpus:check` runs every case with the reference oracles. `coverage:check` fails when a scenario has
    no corpus case, no self-test, and no entry in `openspec/scenario-checks.yaml`. `coverage:faults` runs the corpus
    against faulty copies of the manifest evaluator, and it fails when no case detects a fault.

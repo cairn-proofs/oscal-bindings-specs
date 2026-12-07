@@ -133,7 +133,7 @@ The release steps are in [DEVELOPING.md, Release](DEVELOPING.md#release).
 | `schemas/<release>/` | NIST schema files, byte-for-byte | Never |
 | `metaschema/<release>/` | NIST Metaschema and datatypes XSD, byte-for-byte | Never |
 | `evaluator/` | `javascript/`, `python/`, `go/`. Generated evaluator | No. See note 14 |
-| `docs/` | Rule documents, evaluator guide and resolved-catalog identifier note | Yes |
+| `docs/` | Rule documents, evaluator guide, constraint manifest guide and resolved-catalog identifier note | Yes |
 | `formal/` | Dafny specification, proofs and harnesses | Yes. Read `formal/REPORT.md` first |
 | `templates/binding/bin/check-binding.mjs` | Generated checker | No. See note 7 |
 | `templates/binding/openspec/config.yaml`, `README.md` | Generated files | No. See note 7 |

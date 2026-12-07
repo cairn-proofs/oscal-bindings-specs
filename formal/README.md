@@ -18,9 +18,22 @@ the size of the document, using hash tables and a single traversal). The proof t
 `CheckCardinality`, `CheckIsUnique`, `CheckIndexes` and `CheckExpect`. `SpecProps.dfy` also proves properties of the
 specification itself, such as "at most one failure for one location" (CNS-017).
 
+## Where the entries come from
+
+No person writes the entries that the checker runs. A generator reads the NIST Metaschema, which the repo vendors
+byte-for-byte, and translates each constraint into queries and patterns. The only hand-written input is the exclusion
+list. It names each defective constraint that is left out, with the NIST issue that reports the defect, and each
+constraint that no document can fail, with the reason. If the generator cannot translate a constraint exactly,
+generation fails instead of dropping it.
+
+So the chain from NIST to a verdict has three links. The generator turns the NIST source into the manifest. The proof
+shows that the checker does what its specification says with the manifest. The corpus and an independent Metapath
+evaluator check the first link, because the generator is tested and not proved. [How the manifest is
+produced](../docs/constraint-manifest.md) gives the steps.
+
 ## Coverage
 
-For OSCAL 1.2.3 the constraint manifest holds 319 entries:
+For OSCAL 1.2.3 the constraint manifest holds 319 entries. The proof takes them as given. The kinds:
 
 | Kind | Entries | Verified |
 |---|---|---|

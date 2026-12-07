@@ -1,0 +1,74 @@
+# How the constraint manifest is produced
+
+`manifest/<release>/constraints.json` lists the rules of the OSCAL Metaschema that the JSON Schema cannot state. A
+binding reads the manifest and checks a document against it. It never reads the Metaschema, which uses XML and
+Metapath. This document says where each entry comes from and why a binding can rely on it. [evaluator.md](evaluator.md)
+says how to run the entries.
+
+## The pipeline
+
+A generator in the contract store writes the manifest. Nobody edits it by hand.
+
+| Input | What it gives |
+|---|---|
+| `metaschema/<release>/` | The constraints, each with its kind, level, Metapath expressions and declaring definition |
+| `manifest/<release>/names.json` | The JSON keys and canonical type names that the queries use |
+| `schemas/<release>/oscal_complete_schema.json` | The shape of a valid document, so a query selects only nodes that can exist |
+| `manifest/<release>/constraint-exclusions.json` | The constraints to leave out or to mark as unable to fail |
+
+The generator does these steps:
+
+1. **Select.** It keeps each constraint of level `ERROR` or `CRITICAL`. A constraint with no level has the level
+   `ERROR`. Constraints of lower levels do not decide validity, so they are not in the manifest. It drops each
+   constraint that `excluded` lists.
+2. **Translate the queries.** A Metapath expression becomes RFC 9535 (JSONPath) queries over the JSON keys of OSCAL.
+   Each entry has three groups: the context queries for a whole document, the context queries for each type of element
+   that can hold a context node, and the target queries. A key field of a uniqueness or index entry has its own target
+   queries. An `expect` entry has a test query.
+3. **Translate the patterns.** A pattern of a `matches` constraint, or the pattern of a datatype, becomes an I-Regexp
+   of RFC 9485. Each pattern in the manifest is an I-Regexp.
+4. **Set `reportable`.** An entry is reportable unless no document can fail it. This is the case for an
+   `allowed-values` entry that allows other values, for one that the JSON Schema already enforces, and for an
+   `index-has-key` entry whose index is partial. It is also the case for each constraint of `cannot-fail`, which gives a
+   reason. A reportable entry has an `id`.
+5. **Compile.** Each query must compile under RFC 9535.
+
+If any constraint cannot be translated exactly, the generation fails and writes no manifest. It never skips a
+constraint. A construct that the generator does not support shows up as a failure in the contract store, not as a hole
+in the manifest.
+
+## What is not in the manifest
+
+1. **Constraints of level `WARNING` or lower.**
+2. **Defective constraints.** The `excluded` list names each one with the issue that reports the defect to NIST.
+3. **Constraints that no query can state.** A target that only a `doc()` path selects has no local part, so the
+   generator reports it instead of guessing.
+
+## Why a binding can rely on it
+
+The generator is checked against a second, independent route to the same answer. The contract store holds a Metapath
+reference evaluator that reads the Metaschema directly. On every build it checks the manifest against that evaluator,
+on the conforming corpus documents and on generated documents that together contain each definition, flag and choice
+branch of each model:
+
+1. **Same nodes.** The queries of each entry select the same nodes as the reference evaluator selects for the
+   constraint. A query that selects too many or too few nodes fails the build.
+2. **Same failures.** An RFC 9535 evaluation of the manifest gives the same number of failures for each entry as the
+   reference evaluator gives for its constraint. A pattern that is written wrong shows up here.
+3. **No hand edits.** The build regenerates the manifest and fails when the committed file differs.
+4. **Schema.** The manifest conforms to `manifest/constraints.schema.json`.
+
+The conformance corpus then holds a failing case for each reportable entry, with the expected location of each
+failure.
+
+Some kinds go one step further. The evaluator in `evaluator/` is a Dafny checker that is formally proved to return
+exactly the failures that its specification defines, for the kinds `allowed-values`, `has-cardinality`, `is-unique`,
+`index`, `index-has-key` and `expect`. The proof starts at the manifest: it takes the entries as given. So the chain is:
+the Metaschema, the generator checked against the reference evaluator, then the manifest, then the proved checker. The
+`matches` kind has no proved checker, and a binding checks it with its own code.
+
+## Change the manifest
+
+Edit `constraint-exclusions.json` when a constraint is defective or cannot fail, and give the reason or the NIST
+issue. Then regenerate and commit both files. The commands are in `DEVELOPING.md` in the contract store repository. A
+change to `names.json` or to the Metaschema also changes the manifest, because the queries use the canonical names.

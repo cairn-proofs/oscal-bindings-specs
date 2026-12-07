@@ -98,6 +98,7 @@ graph TD
 9. `templates/binding/README.md` and `templates/binding/AGENTS.md`: binding installation and the
    binding side of the boundary.
 10. `docs/evaluator.md`: evaluator API, language layouts and examples.
+    `docs/constraint-manifest.md`: how the constraint manifest is generated and checked.
 11. `formal/README.md`: the theorem, the verified kinds and the limits of the proof.
 12. `formal/REPORT.md`: Dafny design, verification results, runtime measurements and historical
     pilot notes.
