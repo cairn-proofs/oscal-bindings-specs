@@ -1,9 +1,12 @@
 # OSCAL bindings specs
 
-[![CI](https://github.com/cairn-proofs/oscal-bindings-specs/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/cairn-proofs/oscal-bindings-specs/actions/workflows/build.yml)
-[![Proofs](https://img.shields.io/github/check-runs/cairn-proofs/oscal-bindings-specs/main?nameFilter=dafny-proofs&label=proofs&style=flat-square)](https://github.com/cairn-proofs/oscal-bindings-specs/actions/workflows/build.yml?query=branch%3Amain)
-[![Latest release](https://img.shields.io/github/v/release/cairn-proofs/oscal-bindings-specs?style=flat-square)](https://github.com/cairn-proofs/oscal-bindings-specs/releases/latest)
-[![License](https://img.shields.io/github/license/cairn-proofs/oscal-bindings-specs?style=flat-square)](LICENSE)
+<p align="center">
+  <a href="https://github.com/cairn-proofs/oscal-bindings-specs/actions/workflows/build.yml"><img alt="CI" src="https://github.com/cairn-proofs/oscal-bindings-specs/actions/workflows/build.yml/badge.svg?branch=main" /></a>
+  <a href="https://github.com/cairn-proofs/oscal-bindings-specs/actions/workflows/build.yml?query=branch%3Amain"><img alt="Proofs" src="https://img.shields.io/github/check-runs/cairn-proofs/oscal-bindings-specs/main?nameFilter=dafny-proofs&label=proofs" /></a>
+  <a href="https://github.com/cairn-proofs/oscal-bindings-specs/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/cairn-proofs/oscal-bindings-specs" /></a>
+  <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/cairn-proofs/oscal-bindings-specs" /></a>
+  <a href="https://github.com/cairn-proofs/oscal-bindings-specs/actions/workflows/verify-release.yml"><img alt="Releases verified" src="https://img.shields.io/github/actions/workflow/status/cairn-proofs/oscal-bindings-specs/verify-release.yml?label=releases%20verified" /></a>
+</p>
 
 
 The language-neutral contract for OSCAL data bindings: OpenSpec capability specs, the vendored NIST OSCAL JSON Schema
