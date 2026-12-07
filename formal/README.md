@@ -27,7 +27,7 @@ method Check(entries: seq<Spec.Entry>, doc: Spec.Json) returns (out: seq<Spec.Fa
 
 `Spec.Failures` is a short specification written for readers. `Impl.dfy` is the fast implementation (time grows with
 the size of the document, using hash tables and a single traversal). The proof ties the two together. The same holds for
-`CheckCardinality`, `CheckIsUnique`, `CheckIndexes` and `CheckExpect`. `SpecProps.dfy` also proves properties of the
+`CheckCardinality`, `CheckIsUnique`, `CheckIndexes`, `CheckExpect` and `CheckMatches`. `SpecProps.dfy` also proves properties of the
 specification itself, such as "at most one failure for one location" (CNS-017).
 
 ## Where the entries come from
@@ -55,18 +55,25 @@ For OSCAL 1.2.3 the constraint manifest holds 319 entries. The proof takes them 
 | `index` | 20 | yes |
 | `has-cardinality` | 7 | yes |
 | `expect` | 5 | yes |
-| `matches` | 24 | no |
+| `matches` | 24 | 18 yes, 6 not supported |
 
-Element mode (checking one element rather than a whole document) is not covered. Bindings check `matches` entries and
-elements with their own code.
+The checker accepts a `matches` entry only when its pattern is a sequence of character tests with counts, or one of two
+fixed patterns. It rejects each other pattern. For release 1.2.3, it rejects the patterns of 6 entries: the date
+patterns, the date-time patterns, the IPv4 pattern and the IPv6 pattern.
+[docs/evaluator.md](../docs/evaluator.md#the-matches-entries-that-the-evaluator-does-not-check) names these entries, and
+`formal:check` fails when the rejected entries are not exactly those entries.
+
+Element mode (checking one element rather than a whole document) is not covered. Bindings check the 6 `matches` entries
+and elements with their own code.
 
 ## What the proof does not cover
 
 1. **The prose-to-spec step.** `Spec` is one reading of the requirements CNS-006 to CNS-017. The corpus and an
    independent TypeScript evaluator test that reading. Neither proves it.
-2. **The parser** (`dafny/Parser.dfy`). It turns query text into the structures that the proof is about. Dafny checks
-   that it terminates and stays in bounds, not that it parses correctly. The corpus runs every query of the manifest
-   through it.
+2. **The parser** (`dafny/Parser.dfy`). It turns query text and pattern text into the structures that the proof is
+   about. Dafny checks that it terminates and stays in bounds, not that it parses correctly. The corpus runs every query
+   of the manifest through it. The harnesses compare the parsed form of each supported pattern with an expected form,
+   and run each pattern on values that match and on values that do not match.
 3. **The Dafny compilers and runtimes**, the verifier and its Z3 build, and the host JSON parsers.
 4. **Resources.** Verification covers termination and run-time errors, not stack depth or memory.
 
@@ -84,8 +91,8 @@ elements with their own code.
 |---|---|
 | `dafny/Spec.dfy`, `SpecProps.dfy` | The specification and proofs about it |
 | `dafny/Impl.dfy`, `Data.dfy` | The implementation, its proofs, and the data structures it uses |
-| `dafny/Parser.dfy` | The query parser. Outside the proved claim |
-| `dafny/Api.dfy` | The five entry points |
-| `harness/` | JavaScript and Python harnesses and directed cases |
+| `dafny/Parser.dfy` | The query parser and the pattern parser. Outside the proved claim |
+| `dafny/Api.dfy` | The six entry points |
+| `harness/` | JavaScript and Python harnesses, directed cases and pattern cases |
 | `build.sh`, `mutants.sh` | Verify and translate; mutation experiments |
 | `BENCHMARK.md` | Runtime benchmark notes |

@@ -1,14 +1,25 @@
 // JS harness: loads the manifest and the document-level corpus cases, runs the compiled Dafny checker, and
-// compares the allowed-values, has-cardinality, is-unique, index, index-has-key and expect failures with the expected
-// ones. A failure is a pair of the `id` of its entry and its location as an RFC 9535 Normalized Path (CNS-017,
-// CNS-024). Pairs compare as multisets, over the failures of the five entry points (`Api.Check`,
-// `Api.CheckCardinality`, `Api.CheckIsUnique`, `Api.CheckIndexes` and `Api.CheckExpect`).
+// compares the allowed-values, has-cardinality, is-unique, index, index-has-key, expect and matches failures with the
+// expected ones. A failure is a pair of the `id` of its entry and its location as an RFC 9535 Normalized Path (CNS-017,
+// CNS-024). Pairs compare as multisets, over the failures of the six entry points (`Api.Check`,
+// `Api.CheckCardinality`, `Api.CheckIsUnique`, `Api.CheckIndexes`, `Api.CheckExpect` and `Api.CheckMatches`).
+//
+// The checker supports a subset of the patterns of the `matches` kind. `Parser.BuildMatchesEntry` gives an error for
+// each other pattern. The harness holds no list of the entries that it rejects: it builds each `matches` entry,
+// compares the failures of the entries that build, and reports the identifiers of the others as `matchesRejected`.
+// `scripts/formal-check.ts` compares that list with the list of `docs/evaluator.md`.
 //
 // The parser is not proved, and no failure of release 1.2.3 can show a wrong meaning of the two filter tests that the
 // `index-has-key` entries use (see formal/REPORT.md). So the harness also checks the parsed form of those queries:
 // each query with `match(@['href'], '#(.|\n|\r)*')` must hold the test `StartsWith("#")` on `href`, and each query
-// with `@['party-uuids'][*]` as a test must hold the test `HasItem` on `party-uuids`. The harness exits with 1 and
-// names the entry and the query when a query holds another value.
+// with `@['party-uuids'][*]` as a test must hold the test `HasItem` on `party-uuids`. The `match()` test must have a
+// `!` above it exactly when the query text has `!(match(`. The harness exits with 1 and names the entry and the query
+// when a query holds another value.
+//
+// The pattern parser is not proved. So the harness compares the parsed form of the pattern of each `matches` entry
+// that builds with an expected form (`EXPECTED_PATTERNS`), and it runs the pattern cases of `pattern-cases.json`: for
+// each pattern, an array of JSON values and the expected result of each value. The manifest queries limit the values
+// that an entry can test, so the pattern cases use an entry with the target query `$[0][*]` on the array.
 //
 // The test of the expect entry `oscal-catalog-control-require-statement-when-appropriate` holds two member-child
 // filters. A leaf list cannot show their grouping, so the harness compares the complete parsed filter with the
@@ -57,6 +68,7 @@ function buildKeyField(entryId, kf) {
 function buildEntries(manifest) {
   const entries = [], meta = [], cardEntries = [], cardMeta = [], uniqEntries = [], uniqMeta = [];
   const indexEntries = [], indexMeta = [], hasKeyEntries = [], hasKeyMeta = [], expectEntries = [], expectMeta = [];
+  const matchesEntries = [], matchesMeta = [], matchesRejected = [];
   for (const e of manifest.entries) {
     const context = seqOf(e.context.document.map(S)), target = seqOf(e.target.map(S));
     if (e.kind === "allowed-values") {
@@ -95,11 +107,19 @@ function buildEntries(manifest) {
       if (!r.is_Ok) throw new Error(`entry ${e.id}: ${fromStr(r.dtor_msg)}`);
       expectEntries.push(r.dtor_value);
       expectMeta.push(e);
+    } else if (e.kind === "matches") {
+      // An entry whose pattern is outside the supported set does not build (CNS-010). This is not an error of the
+      // harness: the entry goes to `matchesRejected`, and scripts/formal-check.ts checks that list.
+      const r = Parser.__default.BuildMatchesEntry(optId(e.id), context, target, S(e.pattern));
+      if (r.is_Ok) {
+        matchesEntries.push(r.dtor_value);
+        matchesMeta.push(e);
+      } else matchesRejected.push(e.id);
     }
   }
   return { entries: seqOf(entries), meta, cardEntries: seqOf(cardEntries), cardMeta, uniqEntries: seqOf(uniqEntries), uniqMeta,
     indexEntries: seqOf(indexEntries), indexMeta, hasKeyEntries: seqOf(hasKeyEntries), hasKeyMeta,
-    expectEntries: seqOf(expectEntries), expectMeta };
+    expectEntries: seqOf(expectEntries), expectMeta, matchesEntries: seqOf(matchesEntries), matchesMeta, matchesRejected };
 }
 
 // The filters of a parsed query, one for each `[?...]` selector.
@@ -138,29 +158,28 @@ const EXPECTED_STATEMENT_TEST =
 function checkParsedFilters(manifest) {
   const failures = [];
   const count = { startsWith: 0, hasItem: 0 };
-  const expect = (e, text, name, isForm, label, counter) => {
+  const expect = (e, text, name, isForm, label, counter, negated) => {
     const r = Parser.__default.ParseQuery(S(text));
     if (!r.is_Ok) { failures.push(`entry ${e.id}: query ${text} does not parse: ${fromStr(r.dtor_msg)}`); return; }
-    // The query must hold exactly one test that is not a plain `@['name']`: the expected test, with no `!` above it.
+    // The query must hold exactly one test that is not a plain `@['name']`: the expected test, with the expected `!`.
     const tests = filtersOf(r.dtor_value).flatMap((f) => leavesOf(f)).filter((x) => !x.leaf.dtor_form.is_Present);
     count[counter]++;
-    const ok = tests.length === 1 && !tests[0].negated && fromStr(tests[0].leaf.dtor_name) === name && isForm(tests[0].leaf.dtor_form);
-    if (!ok) failures.push(`entry ${e.id}: query ${text} holds ${tests.map(describeLeaf).join(" and ") || "no such test"}, expected ${label}`);
+    const ok = tests.length === 1 && tests[0].negated === negated && fromStr(tests[0].leaf.dtor_name) === name && isForm(tests[0].leaf.dtor_form);
+    if (!ok) failures.push(`entry ${e.id}: query ${text} holds ${tests.map(describeLeaf).join(" and ") || "no such test"}, expected ${negated ? "!" : ""}${label}`);
   };
-  // Only the entries of the six kinds that the checker runs. The other kind uses `match()` in other forms, and the
-  // checker does not parse it.
-  const handled = new Set(["allowed-values", "has-cardinality", "is-unique", "index", "index-has-key", "expect"]);
-  for (const e of manifest.entries.filter((x) => handled.has(x.kind))) {
+  // The entries of the seven kinds. The target queries of four `matches` entries hold `!(match(...))`: the test must
+  // then have a `!` above it. Each other `match()` test must have none.
+  for (const e of manifest.entries) {
     const texts = [...e.context.document, ...e.target, ...(e["key-fields"] ?? []).flatMap((kf) => kf.target), ...(e.kind === "expect" ? [e.test] : [])];
     for (const text of texts) {
       if (/\bmatch\(/.test(text))
-        expect(e, text, "href", (f) => f.is_StartsWith && fromStr(f.dtor_lit) === "#", 'LExists("href", StartsWith("#"))', "startsWith");
+        expect(e, text, "href", (f) => f.is_StartsWith && fromStr(f.dtor_lit) === "#", 'LExists("href", StartsWith("#"))', "startsWith", /!\s*\(\s*match\(/.test(text));
       if (/@\['party-uuids'\]\[\*\]\]/.test(text))
-        expect(e, text, "party-uuids", (f) => f.is_HasItem, 'LExists("party-uuids", HasItem)', "hasItem");
+        expect(e, text, "party-uuids", (f) => f.is_HasItem, 'LExists("party-uuids", HasItem)', "hasItem", false);
     }
   }
-  if (count.startsWith === 0) failures.push("no query of the six kinds has a match() test");
-  if (count.hasItem === 0) failures.push("no query of the six kinds has a party-uuids test");
+  if (count.startsWith === 0) failures.push("no query of the seven kinds has a match() test");
+  if (count.hasItem === 0) failures.push("no query of the seven kinds has a party-uuids test");
   // The complete parsed filter of the test with two member-child filters.
   const statement = manifest.entries.find((x) => x.kind === "expect" && x.id === STATEMENT_TEST_ID);
   if (statement === undefined) failures.push(`no expect entry ${STATEMENT_TEST_ID}`);
@@ -176,13 +195,76 @@ function checkParsedFilters(manifest) {
   return { failures, count };
 }
 
-// The failures of the five entry points, in one Dafny-free list of `id TAB location` pairs.
+// ---- the parsed patterns of the matches entries ------------------------------------------------------------
+// A parsed pattern as text, with each item, its class ranges, its `negated` flag, `min` and `max`. A character is
+// written as `U+` and its code point in hexadecimal digits, so that a space or a line break is visible.
+const charShape = (c) => "U+" + c.value.toString(16).toUpperCase().padStart(4, "0");
+const classShape = (cls) => {
+  const ranges = [];
+  for (let i = 0; i < cls.dtor_ranges.length; i++) {
+    const r = cls.dtor_ranges[i];
+    ranges.push(r.dtor_lo.value === r.dtor_hi.value ? charShape(r.dtor_lo) : `${charShape(r.dtor_lo)}-${charShape(r.dtor_hi)}`);
+  }
+  return `[${cls.dtor_negated ? "^" : ""}${ranges.join(" ")}]`;
+};
+const patternShape = (p) => {
+  if (p.is_PTrimmedLine) return "PTrimmedLine";
+  if (p.is_PFragment) return "PFragment";
+  const items = [];
+  for (let i = 0; i < p.dtor_items.length; i++) {
+    const it = p.dtor_items[i];
+    items.push(`${classShape(it.dtor_cls)}{${it.dtor_min.toString()},${it.dtor_max.is_Some ? it.dtor_max.dtor_v.toString() : ""}}`);
+  }
+  return `PItems(${items.join(" ")})`;
+};
+// The expected form of each supported pattern of release 1.2.3, in the notation of `patternShape`. `cls` takes the
+// `negated` flag and the ranges: one character, or the two ends of a range. `item` takes a class, `min` and `max`
+// (null for no maximum).
+const cls = (negated, ...ranges) =>
+  `[${negated ? "^" : ""}${ranges.map((r) => Array.from(r).map((c) => charShape({ value: c.codePointAt(0) })).join("-")).join(" ")}]`;
+const item = (c, min, max) => `${c}{${min},${max === null ? "" : max}}`;
+const items = (...its) => `PItems(${its.join(" ")})`;
+const HEX = cls(false, "09", "af", "AF");
+const UUID_HEX = cls(false, "09", "AF", "af");
+const DASH = item(cls(false, "-"), 1, 1);
+const NOT_SPACE = cls(true, " ", "\t", "\n", "\r");
+const EXPECTED_PATTERNS = new Map([
+  ["[0-9a-fA-F]{56}", items(item(HEX, 56, 56))],
+  ["[0-9a-fA-F]{64}", items(item(HEX, 64, 64))],
+  ["[0-9a-fA-F]{96}", items(item(HEX, 96, 96))],
+  ["[0-9a-fA-F]{128}", items(item(HEX, 128, 128))],
+  ["[A-Z]{2}", items(item(cls(false, "AZ"), 2, 2))],
+  ["[+-]?[0-9]+", items(item(cls(false, "+", "-"), 0, 1), item(cls(false, "09"), 1, null))],
+  ["[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[45][0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}",
+    items(item(UUID_HEX, 8, 8), DASH, item(UUID_HEX, 4, 4), DASH, item(cls(false, "4", "5"), 1, 1), item(UUID_HEX, 3, 3), DASH,
+      item(cls(false, "8", "9", "A", "B", "a", "b"), 1, 1), item(UUID_HEX, 3, 3), DASH, item(UUID_HEX, 12, 12))],
+  ["[a-zA-Z][a-zA-Z0-9+\\-.]+:.*[^ \\t\\n\\r]",
+    items(item(cls(false, "az", "AZ"), 1, 1), item(cls(false, "az", "AZ", "09", "+", "-", "."), 1, null), item(cls(false, ":"), 1, 1),
+      item(cls(true, "\n", "\r"), 0, null), item(NOT_SPACE, 1, 1))],
+  ["[^ \\t\\n\\r](.*[^ \\t\\n\\r])?", "PTrimmedLine"],
+  ["(([0-9a-zA-Z._~/?!$&'()*+;=:@-]|,)|%[0-9A-F][0-9A-F])+", "PFragment"],
+]);
+// The check of one pattern text: its parsed form must be the expected form. Returns the message of a failed check,
+// or null.
+function checkParsedPattern(owner, text) {
+  const r = Parser.__default.ParsePattern(S(text));
+  if (!r.is_Ok) return `${owner}: pattern ${text} does not parse: ${fromStr(r.dtor_msg)}`;
+  const expected = EXPECTED_PATTERNS.get(text);
+  if (expected === undefined) return `${owner}: pattern ${text} parses, and the harness has no expected form for it`;
+  const shape = patternShape(r.dtor_value);
+  return shape === expected ? null : `${owner}: pattern ${text} parses to ${shape}, expected ${expected}`;
+}
+// The check of the patterns of the `matches` entries that build. Returns the messages of the failed checks.
+const checkParsedPatterns = (metas) => metas.map((e) => checkParsedPattern(`entry ${e.id}`, e.pattern)).filter((m) => m !== null);
+
+// The failures of the six entry points, in one Dafny-free list of `id TAB location` pairs.
 const checkAll = (doc) => [
   ...failurePairs(Api.__default.Check(entries, doc)),
   ...failurePairs(Api.__default.CheckCardinality(cardEntries, doc)),
   ...failurePairs(Api.__default.CheckIsUnique(uniqEntries, doc)),
   ...failurePairs(Api.__default.CheckIndexes(indexEntries, hasKeyEntries, doc)),
   ...failurePairs(Api.__default.CheckExpect(expectEntries, doc)),
+  ...failurePairs(Api.__default.CheckMatches(matchesEntries, doc)),
 ];
 
 // The RFC 9535 Normalized Path of a Dafny Path (section 2.7): `$`, then ['name'] or [index] for each step. In a
@@ -214,9 +296,13 @@ const failurePairs = (fs_) => {
 // ---- main -------------------------------------------------------------------------------------------------
 const t0 = process.hrtime.bigint();
 const manifest = JSON.parse(fs.readFileSync(MANIFEST, "utf8"));
-const { entries, meta, cardEntries, cardMeta, uniqEntries, uniqMeta, indexEntries, indexMeta, hasKeyEntries, hasKeyMeta, expectEntries, expectMeta } = buildEntries(manifest);
-const kindIds = new Set([...meta, ...cardMeta, ...uniqMeta, ...indexMeta, ...hasKeyMeta, ...expectMeta].map((e) => e.id).filter((x) => x !== null));
+const { entries, meta, cardEntries, cardMeta, uniqEntries, uniqMeta, indexEntries, indexMeta, hasKeyEntries, hasKeyMeta, expectEntries, expectMeta, matchesEntries, matchesMeta, matchesRejected } = buildEntries(manifest);
+// The identifiers of the entries that the checker runs. A `matches` entry that did not build is not in the set, so
+// the harness does not compare its expected failures.
+const allMeta = [...meta, ...cardMeta, ...uniqMeta, ...indexMeta, ...hasKeyMeta, ...expectMeta, ...matchesMeta];
+const kindIds = new Set(allMeta.map((e) => e.id).filter((x) => x !== null));
 const parsedFilters = checkParsedFilters(manifest);
+const parsedPatterns = checkParsedPatterns(matchesMeta);
 const t1 = process.hrtime.bigint();
 
 // One document from a path: print the failures (`id TAB location`) and the time of the check, and stop (task 1.3).
@@ -252,11 +338,24 @@ for (const f of fs.readdirSync(path.join(CORPUS, "documents/valid")).sort()) {
 for (const c of JSON.parse(fs.readFileSync(path.join(__dirname, "extra-cases.json"), "utf8")))
   work.push({ id: "directed/" + c.id, kind: "directed", doc: c.document, expected: c.expected.map((x) => pairOf(x.id, x.location)) });
 
+// The pattern cases (not corpus cases): one entry for each pattern, with the context query `$` and the target query
+// `$[0][*]`, on the array of the values. A value that must not match gives one failure at its position. The entry
+// has the identifier `pattern/` and the identifier of the case.
+for (const c of JSON.parse(fs.readFileSync(path.join(__dirname, "pattern-cases.json"), "utf8"))) {
+  const id = "pattern/" + c.id;
+  const wrong = checkParsedPattern(`pattern case ${c.id}`, c.pattern);
+  if (wrong !== null) parsedPatterns.push(wrong);
+  const r = Parser.__default.BuildMatchesEntry(optId(id), seqOf([S("$")]), seqOf([S("$[0][*]")]), S(c.pattern));
+  if (!r.is_Ok) { parsedPatterns.push(`pattern case ${c.id}: the entry does not build: ${fromStr(r.dtor_msg)}`); continue; }
+  work.push({ id, kind: "pattern", doc: c.values.map((v) => v.value), only: seqOf([r.dtor_value]),
+    expected: c.values.flatMap((v, i) => (v.matches ? [] : [pairOf(id, `$[${i}]`)])) });
+}
+
 const results = [];
 for (const w of work) {
   const doc = w.doc !== undefined ? w.doc : JSON.parse(fs.readFileSync(path.join(CORPUS, w.input), "utf8"));
   const ts = process.hrtime.bigint();
-  const fails = checkAll(toJson(doc));
+  const fails = w.only !== undefined ? failurePairs(Api.__default.CheckMatches(w.only, toJson(doc))) : checkAll(toJson(doc));
   const ms = Number(process.hrtime.bigint() - ts) / 1e6;
   const got = fails.sort();
   const exp = [...w.expected].sort();
@@ -273,7 +372,7 @@ for (const r of results) {
 }
 // Reportable entries that no run exercises (CNS-020 coverage): reportable ids of the manifest seen in expected lists.
 const seenExpected = new Set(results.flatMap((r) => r.exp.map((p) => p.split("\t")[0])));
-const reportable = [...meta, ...cardMeta, ...uniqMeta, ...indexMeta, ...hasKeyMeta, ...expectMeta].filter((e) => e.reportable).map((e) => e.id);
+const reportable = allMeta.filter((e) => e.reportable).map((e) => e.id);
 const uncovered = [...new Set(reportable)].filter((i) => !seenExpected.has(i));
 // Entries share an `id` (for example, one `index` entry and two `index-has-key` entries), so each count is over the
 // positions of the manifest, not over the ids. An entry that is not reportable has no expected failure.
@@ -282,15 +381,19 @@ const uniqExercised = uniqMeta.filter((e) => seenExpected.has(e.id)).length;
 const indexExercised = indexMeta.filter((e) => seenExpected.has(e.id)).length;
 const hasKeyExercised = hasKeyMeta.filter((e) => seenExpected.has(e.id)).length;
 const expectExercised = expectMeta.filter((e) => seenExpected.has(e.id)).length;
+const matchesExercised = matchesMeta.filter((e) => seenExpected.has(e.id)).length;
 
 console.log(JSON.stringify({ language: "js", entries: meta.length, cardinalityEntries: cardMeta.length, cardinalityExercised: cardExercised, uniqueEntries: uniqMeta.length, uniqueExercised: uniqExercised,
   indexEntries: indexMeta.length, indexExercised, indexReportable: indexMeta.filter((e) => e.reportable).length,
   hasKeyEntries: hasKeyMeta.length, hasKeyExercised, hasKeyReportable: hasKeyMeta.filter((e) => e.reportable).length,
   expectEntries: expectMeta.length, expectExercised, expectReportable: expectMeta.filter((e) => e.reportable).length,
+  matchesEntries: matchesMeta.length, matchesExercised, matchesReportable: matchesMeta.filter((e) => e.reportable).length, matchesRejected,
   parsedFilters: { startsWith: parsedFilters.count.startsWith, hasItem: parsedFilters.count.hasItem, failures: parsedFilters.failures.length },
+  parsedPatterns: { checked: matchesMeta.length, failures: parsedPatterns.length },
   summary, uncoveredReportable: uncovered.length, setupMs: Number(t1 - t0) / 1e6, runMs: Number(t2 - t1) / 1e6 }, null, 1));
 for (const r of results) if (!r.ok) console.log("DISAGREE", r.id, "expected", JSON.stringify(r.exp), "got", JSON.stringify(r.got));
 for (const m of parsedFilters.failures) console.log("PARSED-FILTER", m);
+for (const m of parsedPatterns) console.log("PARSED-PATTERN", m);
 const outIdx = process.argv.indexOf("--out");
-if (outIdx > 0) fs.writeFileSync(process.argv[outIdx + 1], JSON.stringify({ summary, results }, null, 1));
-process.exit(results.every((r) => r.ok) && parsedFilters.failures.length === 0 ? 0 : 1);
+if (outIdx > 0) fs.writeFileSync(process.argv[outIdx + 1], JSON.stringify({ summary, matchesRejected, results }, null, 1));
+process.exit(results.every((r) => r.ok) && parsedFilters.failures.length === 0 && parsedPatterns.length === 0 ? 0 : 1);

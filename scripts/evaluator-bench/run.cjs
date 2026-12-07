@@ -1,7 +1,7 @@
 // Benchmark program of the JavaScript evaluator. It is store tooling and is not in the archive.
 // scripts/bench-evaluator.ts starts a few processes of this program for each document. A process loads its input once.
 // Usage: node --expose-gc run.cjs LIB MANIFEST DOC --mode MODE [--entry ENTRY] [--samples N] [--repeats N]
-//          [--phases require|optional|off] [--unique on|off] [--indexes on|off] [--expect on|off] [--entries E,E] [--expected FILE] [--inputs FILE] [--out DIR]
+//          [--phases require|optional|off] [--unique on|off] [--indexes on|off] [--expect on|off] [--matches on|off] [--entries E,E] [--expected FILE] [--inputs FILE] [--out DIR]
 //          [--name NAME] [--top N]
 //   LIB       the index.js of a copy of evaluator/javascript/
 //   MANIFEST  manifest/<release>/constraints.json
@@ -10,16 +10,18 @@
 //   --unique    `off` leaves out the is-unique entries and Api.CheckIsUnique, for an evaluator that lacks them. Default: on
 //   --indexes   `off` leaves out the index and index-has-key entries and Api.CheckIndexes, for an evaluator that lacks them. Default: on
 //   --expect    `off` leaves out the expect entries and Api.CheckExpect, for an evaluator that lacks them. Default: on
-//   --entries   the entry points that mode time samples. Default: check,cardinality,unique,indexes,expect,all (without the entry points that
-//               --unique off, --indexes off or --expect off leave out, and without all when one of them is off)
-//   --expected  JSON { check: [...], cardinality: [...], unique: [...], indexes: [...], expect: [...] }: the expected failures of DOC as "id TAB location", sorted
-//   --inputs    JSON [{ id, input, expected: { check, cardinality, unique, indexes, expect } }]: the documents of mode corpus
+//   --matches   `off` leaves out the matches entries and Api.CheckMatches, for an evaluator that lacks them. Default: on
+//   --entries   the entry points that mode time samples. Default: check,cardinality,unique,indexes,expect,matches,all (without the entry points that
+//               --unique off, --indexes off, --expect off or --matches off leave out, and without all when one of them is off)
+//   --expected  JSON { check: [...], cardinality: [...], unique: [...], indexes: [...], expect: [...], matches: [...] }: the expected failures of DOC as "id TAB location", sorted
+//   --inputs    JSON [{ id, input, expected: { check, cardinality, unique, indexes, expect, matches } }]: the documents of mode corpus
+// A matches entry whose pattern Parser.BuildMatchesEntry rejects is left out. The expected failures hold no failure of such an entry.
 // The JSON parsing, the manifest parsing, the entry construction and the conversion of the documents to Dafny values
 // happen before any timed region. Each mode but `memory` first runs Api.Check, Api.CheckCardinality, Api.CheckIsUnique,
-// Api.CheckIndexes and Api.CheckExpect once on each document and compares the failures with the expected ones. A wrong result prints
+// Api.CheckIndexes, Api.CheckExpect and Api.CheckMatches once on each document and compares the failures with the expected ones. A wrong result prints
 // { error: "wrong-result", details } and exits with 4, and no time is printed. The timed region holds the calls of `Api.Check`,
-// `Api.CheckCardinality`, `Api.CheckIsUnique`, `Api.CheckIndexes` and `Api.CheckExpect` (modes time and corpus), or each internal step (phases of mode time).
-// Mode corpus times the loop that runs all five calls on each document, `--repeats` times, and gives the time of the loop
+// `Api.CheckCardinality`, `Api.CheckIsUnique`, `Api.CheckIndexes`, `Api.CheckExpect` and `Api.CheckMatches` (modes time and corpus), or each internal step (phases of mode time).
+// Mode corpus times the loop that runs all six calls on each document, `--repeats` times, and gives the time of the loop
 // and of each document for each repeat.
 // When an internal step that the phases need is missing, mode `time` with `--phases require` prints
 // { error: "missing-step", step } and exits with 3. With `--phases optional` it skips the phases and says which step.
@@ -43,7 +45,8 @@ const phasesMode = flag("phases", "require");
 const useUnique = flag("unique", "on") !== "off";
 const useIndexes = flag("indexes", "on") !== "off";
 const useExpect = flag("expect", "on") !== "off";
-const timedEntries = flag("entries", ["check", "cardinality", ...(useUnique ? ["unique"] : []), ...(useIndexes ? ["indexes"] : []), ...(useExpect ? ["expect"] : []), ...(useUnique && useIndexes && useExpect ? ["all"] : [])].join(",")).split(",");
+const useMatches = flag("matches", "on") !== "off";
+const timedEntries = flag("entries", ["check", "cardinality", ...(useUnique ? ["unique"] : []), ...(useIndexes ? ["indexes"] : []), ...(useExpect ? ["expect"] : []), ...(useMatches ? ["matches"] : []), ...(useUnique && useIndexes && useExpect && useMatches ? ["all"] : [])].join(",")).split(",");
 const expectedFile = flag("expected");
 const inputsFile = flag("inputs");
 const outDir = flag("out");
@@ -51,7 +54,7 @@ const outName = flag("name", "profile");
 const top = Number(flag("top", "10"));
 const { _dafny, Spec, Impl, Parser, Api } = require(path.resolve(lib));
 
-const ENTRIES = ["check", "cardinality", "unique", "indexes", "expect", "all"];
+const ENTRIES = ["check", "cardinality", "unique", "indexes", "expect", "matches", "all"];
 const S = (str) => _dafny.Seq.UnicodeFromString(str);
 // Push one by one: spreading a large array into `Seq.of(...)` overflows the stack for a large document.
 const seqOf = (arr) => {
@@ -105,12 +108,19 @@ const uniqEntries = [];
 const indexEntries = [];
 const hasKeyEntries = [];
 const expectEntries = [];
+const matchesEntries = [];
 for (const e of JSON.parse(fs.readFileSync(manifestFile, "utf8")).entries) {
-  const wanted = e.kind === "allowed-values" || e.kind === "has-cardinality" || (useUnique && e.kind === "is-unique") || (useIndexes && (e.kind === "index" || e.kind === "index-has-key")) || (useExpect && e.kind === "expect");
+  const wanted = e.kind === "allowed-values" || e.kind === "has-cardinality" || (useUnique && e.kind === "is-unique") || (useIndexes && (e.kind === "index" || e.kind === "index-has-key")) || (useExpect && e.kind === "expect") || (useMatches && e.kind === "matches");
   if (!wanted) continue;
   const id = e.id === null ? Spec.Option.create_None() : Spec.Option.create_Some(S(e.id));
   const context = seqOf(e.context.document.map(S));
   const target = seqOf(e.target.map(S));
+  if (e.kind === "matches") {
+    // The builder gives an error for a pattern outside the supported set. The entry is then left out.
+    const m = Parser.__default.BuildMatchesEntry(id, context, target, S(e.pattern));
+    if (m.is_Ok) matchesEntries.push(m.dtor_value);
+    continue;
+  }
   const keyFields = () => seqOf(e["key-fields"].map((kf) => keyField(e, kf)));
   // The name of an index or index-has-key entry is its `index-name`. The checker reads the flag `partial` from the index entries only.
   const r = e.kind === "allowed-values"
@@ -133,6 +143,7 @@ const uniqSeq = seqOf(uniqEntries);
 const indexSeq = seqOf(indexEntries);
 const hasKeySeq = seqOf(hasKeyEntries);
 const expectSeq = seqOf(expectEntries);
+const matchesSeq = seqOf(matchesEntries);
 
 const now = () => process.hrtime.bigint();
 const msSince = (start) => Number(process.hrtime.bigint() - start) / 1e6;
@@ -141,8 +152,8 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
 
 /**
  * The calls of one entry point, in the order Api.Check, Api.CheckCardinality, Api.CheckIsUnique, Api.CheckIndexes,
- * Api.CheckExpect. The entry point `all` runs the five calls, or the calls that `--unique off`, `--indexes off` and
- * `--expect off` leave in.
+ * Api.CheckExpect, Api.CheckMatches. The entry point `all` runs the six calls, or the calls that `--unique off`,
+ * `--indexes off`, `--expect off` and `--matches off` leave in.
  */
 const call = (d, which) => {
   const lists = [];
@@ -151,6 +162,7 @@ const call = (d, which) => {
   if (which === "unique" || (which === "all" && useUnique)) lists.push(Api.__default.CheckIsUnique(uniqSeq, d));
   if (which === "indexes" || (which === "all" && useIndexes)) lists.push(Api.__default.CheckIndexes(indexSeq, hasKeySeq, d));
   if (which === "expect" || (which === "all" && useExpect)) lists.push(Api.__default.CheckExpect(expectSeq, d));
+  if (which === "matches" || (which === "all" && useMatches)) lists.push(Api.__default.CheckMatches(matchesSeq, d));
   return lists;
 };
 const count = (lists) => lists.reduce((n, l) => n + l.length, 0);
@@ -174,12 +186,14 @@ function verify(label, d, want) {
   const unique = useUnique ? rest.shift() : undefined;
   const indexes = useIndexes ? rest.shift() : undefined;
   const expect = useExpect ? rest.shift() : undefined;
+  const matches = useMatches ? rest.shift() : undefined;
   const lines = [...differences(`${label}: allowed-values`, pairsOf(check), want.check), ...differences(`${label}: has-cardinality`, pairsOf(cardinality), want.cardinality)];
   if (unique !== undefined) lines.push(...differences(`${label}: is-unique`, pairsOf(unique), want.unique));
   if (indexes !== undefined) lines.push(...differences(`${label}: index and index-has-key`, pairsOf(indexes), want.indexes));
   if (expect !== undefined) lines.push(...differences(`${label}: expect`, pairsOf(expect), want.expect));
-  const counts = { check: check.length, cardinality: cardinality.length, unique: unique === undefined ? 0 : unique.length, indexes: indexes === undefined ? 0 : indexes.length, expect: expect === undefined ? 0 : expect.length };
-  return { lines, counts: { ...counts, all: counts.check + counts.cardinality + counts.unique + counts.indexes + counts.expect } };
+  if (matches !== undefined) lines.push(...differences(`${label}: matches`, pairsOf(matches), want.matches));
+  const counts = { check: check.length, cardinality: cardinality.length, unique: unique === undefined ? 0 : unique.length, indexes: indexes === undefined ? 0 : indexes.length, expect: expect === undefined ? 0 : expect.length, matches: matches === undefined ? 0 : matches.length };
+  return { lines, counts: { ...counts, all: counts.check + counts.cardinality + counts.unique + counts.indexes + counts.expect + counts.matches } };
 }
 
 function wrongResult(details) {
@@ -212,10 +226,12 @@ const UNIQUE_STEPS = [["Api", Api, "CheckIsUnique"], ["Impl", Impl, "UniqEntryFa
 const INDEXES_STEPS = [["Api", Api, "CheckIndexes"], ["Impl", Impl, "ProcessAllNamesI"], ["Spec", Spec, "IndexAsEntry"], ["Spec", Spec, "HasKeyAsEntry"]];
 // The steps of Api.CheckExpect. An evaluator without the expect kind lacks them, so `--expect off` does not look for them.
 const EXPECT_STEPS = [["Api", Api, "CheckExpect"], ["Impl", Impl, "ExpectEntryFailuresI"], ["Spec", Spec, "ExpectAsEntry"]];
+// The steps of Api.CheckMatches. An evaluator without the matches kind lacks them, so `--matches off` does not look for them.
+const MATCHES_STEPS = [["Api", Api, "CheckMatches"], ["Impl", Impl, "MatchesEntryFailuresI"], ["Spec", Spec, "MatchesAsEntry"]];
 
 /** The first internal step that the evaluator does not define, as `Module.Name`, or null. */
 function missingStep() {
-  for (const [moduleName, module, name] of [...STEPS, ...(useUnique ? UNIQUE_STEPS : []), ...(useIndexes ? INDEXES_STEPS : []), ...(useExpect ? EXPECT_STEPS : [])]) {
+  for (const [moduleName, module, name] of [...STEPS, ...(useUnique ? UNIQUE_STEPS : []), ...(useIndexes ? INDEXES_STEPS : []), ...(useExpect ? EXPECT_STEPS : []), ...(useMatches ? MATCHES_STEPS : [])]) {
     if (typeof module.__default[name] !== "function") return `${moduleName}.${name}`;
   }
   return null;
@@ -243,8 +259,9 @@ class ListBuf {
  * step: the same index build on the entries mapped by Spec.UniqAsEntry, then Impl.UniqEntryFailuresI. `Api.CheckIndexes`, step
  * by step: the same index build on the entries mapped by Spec.IndexAsEntry and Spec.HasKeyAsEntry, then Impl.ProcessAllNamesI,
  * which builds the index of each name and gives the failures of each entry. `Api.CheckExpect`, step by step: the same index
- * build on the entries mapped by Spec.ExpectAsEntry, then Impl.ExpectEntryFailuresI. `lap(name)` is called after each step. It
- * gives the number of failures.
+ * build on the entries mapped by Spec.ExpectAsEntry, then Impl.ExpectEntryFailuresI. `Api.CheckMatches`, step by step: the
+ * same index build on the entries mapped by Spec.MatchesAsEntry, then Impl.MatchesEntryFailuresI. `lap(name)` is called after
+ * each step. It gives the number of failures.
  */
 function steps(d, which, lap) {
   if (which === "check") {
@@ -271,6 +288,17 @@ function steps(d, which, lap) {
     for (let i = 0; i < ires.length; i++) n += ires[i].length;
     for (let i = 0; i < hres.length; i++) n += hres[i].length;
     lap("indexes-names");
+    return n;
+  }
+  if (which === "matches") {
+    const mappedMatches = [];
+    for (let i = 0; i < matchesSeq.length; i++) mappedMatches.push(Spec.__default.MatchesAsEntry(matchesSeq[i]));
+    const idx = Impl.__default.BuildQIndexI(seqOf(mappedMatches), d);
+    lap("matches-index");
+    const ob = new ListBuf();
+    for (let i = 0; i < matchesSeq.length; i++) ob.AppendSeq(Impl.__default.MatchesEntryFailuresI(matchesSeq[i], d, idx));
+    const n = ob.ToSeq().length;
+    lap("matches-failures");
     return n;
   }
   if (which === "expect") {
@@ -356,6 +384,7 @@ function timeMode() {
       if (useUnique) reply.phases.unique = phasesOf(d, "unique", verified.counts.unique);
       if (useIndexes) reply.phases.indexes = phasesOf(d, "indexes", verified.counts.indexes);
       if (useExpect) reply.phases.expect = phasesOf(d, "expect", verified.counts.expect);
+      if (useMatches) reply.phases.matches = phasesOf(d, "matches", verified.counts.matches);
     }
     else reply.phasesSkipped = missing;
   }
@@ -374,7 +403,7 @@ function corpusMode() {
   const inputs = readJson(inputsFile);
   const docs = inputs.map((i) => toJson(readJson(i.input)));
   const lines = [];
-  const counts = { check: 0, cardinality: 0, unique: 0, indexes: 0, expect: 0, all: 0 };
+  const counts = { check: 0, cardinality: 0, unique: 0, indexes: 0, expect: 0, matches: 0, all: 0 };
   docs.forEach((d, i) => {
     const v = verify(inputs[i].id, d, inputs[i].expected);
     lines.push(...v.lines);

@@ -9,24 +9,29 @@
  *     For EVERY list of allowed-values entries and EVERY JSON document, the failures that `Check` returns
  *     are exactly `Spec.Failures(entries, doc)`: the failures that Spec.dfy defines.
  *
- * `CheckCardinality`, `CheckIsUnique`, `CheckIndexes` and `CheckExpect` have the same theorem for
- * has-cardinality, is-unique, index and index-has-key, and expect entries, with `Spec.CardFailures`,
- * `Spec.UniqFailures`, `Spec.IndexFailures` and `Spec.ExpectFailures`. Each kind except `index` and
+ * `CheckCardinality`, `CheckIsUnique`, `CheckIndexes`, `CheckExpect` and `CheckMatches` have the same theorem
+ * for has-cardinality, is-unique, index and index-has-key, expect, and matches entries, with
+ * `Spec.CardFailures`, `Spec.UniqFailures`, `Spec.IndexFailures`, `Spec.ExpectFailures` and
+ * `Spec.MatchesFailures`. Each kind except `index` and
  * `index-has-key` has its own entry point and its own entry type. Those two kinds share one entry point,
- * because an `index-has-key` entry reads the index of the `index` entries of its name. The five groups of kinds
+ * because an `index-has-key` entry reads the index of the `index` entries of its name. The six groups of kinds
  * do not interact (CNS-008).
  *
  * Dafny proves this before it compiles anything. `Impl.CheckAllowedValues`, `Impl.CheckHasCardinality`,
- * `Impl.CheckIsUnique`, `Impl.CheckIndexes` and `Impl.CheckExpectI` carry the same promises, and Impl.dfy holds
- * the proofs.
+ * `Impl.CheckIsUnique`, `Impl.CheckIndexes`, `Impl.CheckExpectI` and `Impl.CheckMatchesI` carry the same
+ * promises, and Impl.dfy holds the proofs.
  *
  * What the theorem does NOT cover (see REPORT.md, "Trusted base"):
  *   1. Parser.dfy, which turns manifest text into `Spec.Entry`, `Spec.CardEntry`, `Spec.KeyField`,
- *      `Spec.UniqEntry`, `Spec.IndexEntry`, `Spec.HasKeyEntry` and `Spec.ExpectEntry` values. It is not proved.
+ *      `Spec.UniqEntry`, `Spec.IndexEntry`, `Spec.HasKeyEntry`, `Spec.ExpectEntry` and `Spec.MatchesEntry`
+ *      values. It is not proved.
  *      In particular, it gives the form `match(@['name'], 'lit(.|\n|\r)*')` the meaning "the member `name` is a
  *      string that starts with `lit`", and it rejects each other use of `match()`. It gives the form
  *      `@['name'][?filter]` the meaning "the member `name` has a child that passes the filter". The harnesses
  *      check the parsed filter of the expect test that uses this form (REPORT.md).
+ *      It gives the pattern text of a `matches` entry a `Spec.Pattern`: a class sequence, or one of two fixed
+ *      patterns for two exact texts. It rejects each other pattern. The theorem of `CheckMatches` starts from
+ *      the `Spec.Pattern`, not from the text. The harnesses check the parsed form of each supported pattern.
  *   2. The harness code that turns parsed JSON into `Spec.Json` values.
  *   3. The Dafny compilers to JavaScript and Python, and their runtimes.
  *   4. Whether Spec.dfy says what the prose means. That is checked by review, by the corpus, and by the
@@ -77,6 +82,14 @@ module Api {
     ensures out == Spec.ExpectFailures(entries, doc)
   {
     out := Impl.CheckExpectI(entries, doc);
+  }
+
+  // The same, for matches entries: the failures are exactly `Spec.MatchesFailures(entries, doc)`. The pattern of
+  // an entry is a `Spec.Pattern`. `Parser.BuildMatchesEntry` gives an error for a pattern text that has none.
+  method CheckMatches(entries: seq<Spec.MatchesEntry>, doc: Spec.Json) returns (out: seq<Spec.Failure>)
+    ensures out == Spec.MatchesFailures(entries, doc)
+  {
+    out := Impl.CheckMatchesI(entries, doc);
   }
 
   method Main() {}

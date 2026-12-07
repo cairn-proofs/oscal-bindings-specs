@@ -588,9 +588,251 @@ class default__:
                 d_3_tg_ = source1_.value
                 return Result_Ok(Spec.UniqEntry_UniqEntry(id_, d_1_dc_, d_3_tg_, keyFields))
 
+    @staticmethod
+    def EscapedChar(c):
+        if (c) == (_dafny.CodePoint('n')):
+            return Spec.Option_Some(_dafny.CodePoint('\n'))
+        elif (c) == (_dafny.CodePoint('r')):
+            return Spec.Option_Some(_dafny.CodePoint('\r'))
+        elif (c) == (_dafny.CodePoint('t')):
+            return Spec.Option_Some(_dafny.CodePoint('\t'))
+        elif ((((((((((((((c) == (_dafny.CodePoint('('))) or ((c) == (_dafny.CodePoint(')')))) or ((c) == (_dafny.CodePoint('*')))) or ((c) == (_dafny.CodePoint('+')))) or ((c) == (_dafny.CodePoint('-')))) or ((c) == (_dafny.CodePoint('.')))) or ((c) == (_dafny.CodePoint('?')))) or ((c) == (_dafny.CodePoint('[')))) or ((c) == (_dafny.CodePoint('\\')))) or ((c) == (_dafny.CodePoint(']')))) or ((c) == (_dafny.CodePoint('^')))) or ((c) == (_dafny.CodePoint('{')))) or ((c) == (_dafny.CodePoint('|')))) or ((c) == (_dafny.CodePoint('}'))):
+            return Spec.Option_Some(c)
+        elif True:
+            return Spec.Option_None()
+
+    @staticmethod
+    def OneChar(c):
+        return Spec.CharClass_CharClass(False, _dafny.SeqWithoutIsStrInference([Spec.Range_Range(c, c)]))
+
+    @staticmethod
+    def ParseClassChar(s, i):
+        if (i) >= (len(s)):
+            return PR_PErr(_dafny.SeqWithoutIsStrInference(map(_dafny.CodePoint, "unterminated class expression")))
+        elif ((s)[i]) == (_dafny.CodePoint('\\')):
+            if ((i) + (1)) >= (len(s)):
+                return PR_PErr(_dafny.SeqWithoutIsStrInference(map(_dafny.CodePoint, "unterminated escape")))
+            elif True:
+                source0_ = default__.EscapedChar((s)[(i) + (1)])
+                if True:
+                    if source0_.is_Some:
+                        d_0_c_ = source0_.v
+                        return PR_POk(d_0_c_, (i) + (2))
+                if True:
+                    return PR_PErr(_dafny.SeqWithoutIsStrInference(map(_dafny.CodePoint, "unsupported escape")))
+        elif ((((s)[i]) == (_dafny.CodePoint('['))) or (((s)[i]) == (_dafny.CodePoint(']')))) or (((s)[i]) == (_dafny.CodePoint('-'))):
+            return PR_PErr(_dafny.SeqWithoutIsStrInference(map(_dafny.CodePoint, "unexpected character in a class expression")))
+        elif True:
+            return PR_POk((s)[i], (i) + (1))
+
+    @staticmethod
+    def ClassMembers(s, i, acc):
+        while True:
+            with _dafny.label():
+                if (i) >= (len(s)):
+                    return PR_PErr(_dafny.SeqWithoutIsStrInference(map(_dafny.CodePoint, "unterminated class expression")))
+                elif ((s)[i]) == (_dafny.CodePoint(']')):
+                    if (len(acc)) == (0):
+                        return PR_PErr(_dafny.SeqWithoutIsStrInference(map(_dafny.CodePoint, "empty class expression")))
+                    elif True:
+                        return PR_POk(acc, (i) + (1))
+                elif ((s)[i]) == (_dafny.CodePoint('-')):
+                    if (((i) + (1)) < (len(s))) and (((s)[(i) + (1)]) == (_dafny.CodePoint(']'))):
+                        return PR_POk((acc) + (_dafny.SeqWithoutIsStrInference([Spec.Range_Range(_dafny.CodePoint('-'), _dafny.CodePoint('-'))])), (i) + (2))
+                    elif True:
+                        return PR_PErr(_dafny.SeqWithoutIsStrInference(map(_dafny.CodePoint, "unexpected - in a class expression")))
+                elif True:
+                    source0_ = default__.ParseClassChar(s, i)
+                    if True:
+                        if source0_.is_PErr:
+                            d_0_m_ = source0_.msg
+                            return PR_PErr(d_0_m_)
+                    if True:
+                        d_1_lo_ = source0_.v
+                        d_2_j_ = source0_.next_
+                        if ((((d_2_j_) + (1)) < (len(s))) and (((s)[d_2_j_]) == (_dafny.CodePoint('-')))) and (((s)[(d_2_j_) + (1)]) != (_dafny.CodePoint(']'))):
+                            source1_ = default__.ParseClassChar(s, (d_2_j_) + (1))
+                            if True:
+                                if source1_.is_PErr:
+                                    d_3_m_ = source1_.msg
+                                    return PR_PErr(d_3_m_)
+                            if True:
+                                d_4_hi_ = source1_.v
+                                d_5_k_ = source1_.next_
+                                if (d_4_hi_) < (d_1_lo_):
+                                    return PR_PErr(_dafny.SeqWithoutIsStrInference(map(_dafny.CodePoint, "range with its ends out of order")))
+                                elif True:
+                                    in0_ = s
+                                    in1_ = d_5_k_
+                                    in2_ = (acc) + (_dafny.SeqWithoutIsStrInference([Spec.Range_Range(d_1_lo_, d_4_hi_)]))
+                                    s = in0_
+                                    i = in1_
+                                    acc = in2_
+                                    raise _dafny.TailCall()
+                        elif True:
+                            in3_ = s
+                            in4_ = d_2_j_
+                            in5_ = (acc) + (_dafny.SeqWithoutIsStrInference([Spec.Range_Range(d_1_lo_, d_1_lo_)]))
+                            s = in3_
+                            i = in4_
+                            acc = in5_
+                            raise _dafny.TailCall()
+                break
+
+    @staticmethod
+    def ParseClass(s, i):
+        d_0_negated_ = (((i) + (1)) < (len(s))) and (((s)[(i) + (1)]) == (_dafny.CodePoint('^')))
+        d_1_j_ = ((i) + (2) if d_0_negated_ else (i) + (1))
+        d_2_dash_ = ((d_1_j_) < (len(s))) and (((s)[d_1_j_]) == (_dafny.CodePoint('-')))
+        source0_ = default__.ClassMembers(s, ((d_1_j_) + (1) if d_2_dash_ else d_1_j_), (_dafny.SeqWithoutIsStrInference([Spec.Range_Range(_dafny.CodePoint('-'), _dafny.CodePoint('-'))]) if d_2_dash_ else _dafny.SeqWithoutIsStrInference([])))
+        if True:
+            if source0_.is_PErr:
+                d_3_m_ = source0_.msg
+                return PR_PErr(d_3_m_)
+        if True:
+            d_4_ranges_ = source0_.v
+            d_5_k_ = source0_.next_
+            return PR_POk(Spec.CharClass_CharClass(d_0_negated_, d_4_ranges_), d_5_k_)
+
+    @staticmethod
+    def ParseCharTest(s, i):
+        if (i) >= (len(s)):
+            return PR_PErr(_dafny.SeqWithoutIsStrInference(map(_dafny.CodePoint, "expected a character test")))
+        elif ((s)[i]) == (_dafny.CodePoint('[')):
+            return default__.ParseClass(s, i)
+        elif ((s)[i]) == (_dafny.CodePoint('.')):
+            return PR_POk(Spec.default__.Dot, (i) + (1))
+        elif ((s)[i]) == (_dafny.CodePoint('\\')):
+            if ((i) + (1)) >= (len(s)):
+                return PR_PErr(_dafny.SeqWithoutIsStrInference(map(_dafny.CodePoint, "unterminated escape")))
+            elif True:
+                source0_ = default__.EscapedChar((s)[(i) + (1)])
+                if True:
+                    if source0_.is_Some:
+                        d_0_c_ = source0_.v
+                        return PR_POk(default__.OneChar(d_0_c_), (i) + (2))
+                if True:
+                    return PR_PErr(_dafny.SeqWithoutIsStrInference(map(_dafny.CodePoint, "unsupported escape")))
+        elif default__.NormalChar((s)[i]):
+            return PR_POk(default__.OneChar((s)[i]), (i) + (1))
+        elif True:
+            return PR_PErr(_dafny.SeqWithoutIsStrInference(map(_dafny.CodePoint, "groups and alternation are not supported")))
+
+    @staticmethod
+    def ParseCount(s, i):
+        if ((i) < (len(s))) and (((s)[i]) == (_dafny.CodePoint('?'))):
+            return PR_POk((0, Spec.Option_Some(1)), (i) + (1))
+        elif ((i) < (len(s))) and (((s)[i]) == (_dafny.CodePoint('*'))):
+            return PR_POk((0, Spec.Option_None()), (i) + (1))
+        elif ((i) < (len(s))) and (((s)[i]) == (_dafny.CodePoint('+'))):
+            return PR_POk((1, Spec.Option_None()), (i) + (1))
+        elif ((i) < (len(s))) and (((s)[i]) == (_dafny.CodePoint('{'))):
+            let_tmp_rhs0_ = default__.Digits(s, (i) + (1), 0)
+            d_0_n_ = let_tmp_rhs0_[0]
+            d_1_j_ = let_tmp_rhs0_[1]
+            if (d_1_j_) == ((i) + (1)):
+                return PR_PErr(_dafny.SeqWithoutIsStrInference(map(_dafny.CodePoint, "expected a number in a count")))
+            elif ((d_1_j_) < (len(s))) and (((s)[d_1_j_]) == (_dafny.CodePoint('}'))):
+                return PR_POk((d_0_n_, Spec.Option_Some(d_0_n_)), (d_1_j_) + (1))
+            elif ((d_1_j_) < (len(s))) and (((s)[d_1_j_]) == (_dafny.CodePoint(','))):
+                let_tmp_rhs1_ = default__.Digits(s, (d_1_j_) + (1), 0)
+                d_2_m_ = let_tmp_rhs1_[0]
+                d_3_k_ = let_tmp_rhs1_[1]
+                if not(((d_3_k_) < (len(s))) and (((s)[d_3_k_]) == (_dafny.CodePoint('}')))):
+                    return PR_PErr(_dafny.SeqWithoutIsStrInference(map(_dafny.CodePoint, "expected } after a count")))
+                elif (d_3_k_) == ((d_1_j_) + (1)):
+                    return PR_POk((d_0_n_, Spec.Option_None()), (d_3_k_) + (1))
+                elif (d_2_m_) < (d_0_n_):
+                    return PR_PErr(_dafny.SeqWithoutIsStrInference(map(_dafny.CodePoint, "count with its maximum below its minimum")))
+                elif True:
+                    return PR_POk((d_0_n_, Spec.Option_Some(d_2_m_)), (d_3_k_) + (1))
+            elif True:
+                return PR_PErr(_dafny.SeqWithoutIsStrInference(map(_dafny.CodePoint, "expected } after a count")))
+        elif True:
+            return PR_POk((1, Spec.Option_Some(1)), i)
+
+    @staticmethod
+    def ParseItems(s, i, acc):
+        while True:
+            with _dafny.label():
+                if (i) == (len(s)):
+                    return Result_Ok(acc)
+                elif True:
+                    source0_ = default__.ParseCharTest(s, i)
+                    if True:
+                        if source0_.is_PErr:
+                            d_0_m_ = source0_.msg
+                            return Result_Err(d_0_m_)
+                    if True:
+                        d_1_cls_ = source0_.v
+                        d_2_j_ = source0_.next_
+                        source1_ = default__.ParseCount(s, d_2_j_)
+                        if True:
+                            if source1_.is_PErr:
+                                d_3_m_ = source1_.msg
+                                return Result_Err(d_3_m_)
+                        if True:
+                            d_4_count_ = source1_.v
+                            d_5_k_ = source1_.next_
+                            in0_ = s
+                            in1_ = d_5_k_
+                            in2_ = (acc) + (_dafny.SeqWithoutIsStrInference([Spec.Item_Item(d_1_cls_, (d_4_count_)[0], (d_4_count_)[1])]))
+                            s = in0_
+                            i = in1_
+                            acc = in2_
+                            raise _dafny.TailCall()
+                break
+
+    @staticmethod
+    def ParsePattern(text):
+        if (text) == (default__.TrimmedLineText):
+            return Result_Ok(Spec.Pattern_PTrimmedLine())
+        elif (text) == (default__.FragmentText):
+            return Result_Ok(Spec.Pattern_PFragment())
+        elif True:
+            source0_ = default__.ParseItems(text, 0, _dafny.SeqWithoutIsStrInference([]))
+            if True:
+                if source0_.is_Err:
+                    d_0_m_ = source0_.msg
+                    return Result_Err((((_dafny.SeqWithoutIsStrInference(map(_dafny.CodePoint, "in pattern "))) + (text)) + (_dafny.SeqWithoutIsStrInference(map(_dafny.CodePoint, ": ")))) + (d_0_m_))
+            if True:
+                d_1_items_ = source0_.value
+                return Result_Ok(Spec.Pattern_PItems(d_1_items_))
+
+    @staticmethod
+    def BuildMatchesEntry(id_, docContext, target, pattern):
+        source0_ = default__.ParseAll(docContext)
+        if True:
+            if source0_.is_Err:
+                d_0_m_ = source0_.msg
+                return Result_Err(d_0_m_)
+        if True:
+            d_1_dc_ = source0_.value
+            source1_ = default__.ParseAll(target)
+            if True:
+                if source1_.is_Err:
+                    d_2_m_ = source1_.msg
+                    return Result_Err(d_2_m_)
+            if True:
+                d_3_tg_ = source1_.value
+                source2_ = default__.ParsePattern(pattern)
+                if True:
+                    if source2_.is_Err:
+                        d_4_m_ = source2_.msg
+                        return Result_Err(d_4_m_)
+                if True:
+                    d_5_p_ = source2_.value
+                    return Result_Ok(Spec.MatchesEntry_MatchesEntry(id_, d_1_dc_, d_3_tg_, d_5_p_))
+
     @_dafny.classproperty
     def PatternTail(instance):
         return _dafny.SeqWithoutIsStrInference(map(_dafny.CodePoint, "(.|\\n|\\r)*"))
+    @_dafny.classproperty
+    def TrimmedLineText(instance):
+        return _dafny.SeqWithoutIsStrInference(map(_dafny.CodePoint, "[^ \\t\\n\\r](.*[^ \\t\\n\\r])?"))
+    @_dafny.classproperty
+    def FragmentText(instance):
+        return _dafny.SeqWithoutIsStrInference(map(_dafny.CodePoint, "(([0-9a-zA-Z._~/?!$&'()*+;=:@-]|,)|%[0-9A-F][0-9A-F])+"))
 
 class Result:
     @classmethod

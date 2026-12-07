@@ -4,10 +4,11 @@
 // run-nounique.go (the calls of Api.CheckIsUnique or a stub), run-phases-unique.go or run-phases-nounique.go (the
 // phases of is-unique or a stub), run-indexes.go or run-noindexes.go (the calls of Api.CheckIndexes or a stub) and
 // run-phases-indexes.go or run-phases-noindexes.go (the phases of index or a stub), run-expect.go or run-noexpect.go
-// (the calls of Api.CheckExpect or a stub) and run-phases-expect.go or run-phases-noexpect.go (the phases of expect or a
-// stub). Build tags select them. The module holds a copy of evaluator/go/ at internal/evaluator. The runner builds it once and starts a few processes for each document. A
+// (the calls of Api.CheckExpect or a stub), run-phases-expect.go or run-phases-noexpect.go (the phases of expect or a
+// stub), run-matches.go or run-nomatches.go (the calls of Api.CheckMatches or a stub) and run-phases-matches.go or
+// run-phases-nomatches.go (the phases of matches or a stub). Build tags select them. The module holds a copy of evaluator/go/ at internal/evaluator. The runner builds it once and starts a few processes for each document. A
 // process loads its input once.
-// Usage: bench --mode MODE [--entry ENTRY] [--samples N] [--repeats N] [--phases require|optional|off] [--unique on|off] [--indexes on|off] [--expect on|off]
+// Usage: bench --mode MODE [--entry ENTRY] [--samples N] [--repeats N] [--phases require|optional|off] [--unique on|off] [--indexes on|off] [--expect on|off] [--matches on|off]
 //
 //	[--entries E,E] [--expected FILE] [--inputs FILE] [--out DIR] [--name NAME] MANIFEST DOC
 //
@@ -17,17 +18,20 @@
 //	--unique    `off` leaves out the is-unique entries and Api.CheckIsUnique, for an evaluator that lacks them. Default: on
 //	--indexes   `off` leaves out the index and index-has-key entries and Api.CheckIndexes, for an evaluator that lacks them. Default: on
 //	--expect    `off` leaves out the expect entries and Api.CheckExpect, for an evaluator that lacks them. Default: on
-//	--entries   the entry points that mode time samples. Default: check,cardinality,unique,indexes,expect,all (without the entry points that
-//	            --unique off, --indexes off or --expect off leave out, and without all when one of them is off)
-//	--expected  JSON { check: [...], cardinality: [...], unique: [...], indexes: [...], expect: [...] }: the expected failures of DOC as "id TAB location", sorted
-//	--inputs    JSON [{ id, input, expected: { check, cardinality, unique, indexes, expect } }]: the documents of mode corpus
+//	--matches   `off` leaves out the matches entries and Api.CheckMatches, for an evaluator that lacks them. Default: on
+//	--entries   the entry points that mode time samples. Default: check,cardinality,unique,indexes,expect,matches,all (without the entry points that
+//	            --unique off, --indexes off, --expect off or --matches off leave out, and without all when one of them is off)
+//	--expected  JSON { check: [...], cardinality: [...], unique: [...], indexes: [...], expect: [...], matches: [...] }: the expected failures of DOC as "id TAB location", sorted
+//	--inputs    JSON [{ id, input, expected: { check, cardinality, unique, indexes, expect, matches } }]: the documents of mode corpus
+//
+// A matches entry whose pattern Parser.BuildMatchesEntry rejects is left out. The expected failures hold no failure of such an entry.
 //
 // The JSON parsing, the manifest parsing, the entry construction and the conversion of the documents to Dafny values
-// happen before any timed region. Each mode but `memory` first runs Api.Check, Api.CheckCardinality, Api.CheckIsUnique, Api.CheckIndexes and
-// Api.CheckExpect once on each document and compares the failures with the expected ones. A wrong result prints { error: "wrong-result",
+// happen before any timed region. Each mode but `memory` first runs Api.Check, Api.CheckCardinality, Api.CheckIsUnique, Api.CheckIndexes,
+// Api.CheckExpect and Api.CheckMatches once on each document and compares the failures with the expected ones. A wrong result prints { error: "wrong-result",
 // details } and exits with 4, and no time is printed. The timed region holds the calls of `Api.Check`,
-// `Api.CheckCardinality`, `Api.CheckIsUnique`, `Api.CheckIndexes` and `Api.CheckExpect` (modes time and corpus), or each internal step
-// (phases of mode time). Mode corpus times the loop that runs all five calls on each document, `--repeats` times, and gives the time of the loop
+// `Api.CheckCardinality`, `Api.CheckIsUnique`, `Api.CheckIndexes`, `Api.CheckExpect` and `Api.CheckMatches` (modes time and corpus), or each internal step
+// (phases of mode time). Mode corpus times the loop that runs all six calls on each document, `--repeats` times, and gives the time of the loop
 // and of each document for each repeat.
 // A renamed internal step is a compile error of run-phases.go. The runner reads the sources before it builds, names the
 // step, and builds with run-nophases.go when the phases are optional. The profile modes write pprof files. The runner
@@ -180,6 +184,7 @@ type entryJSON struct {
 	IndexName  string                      `json:"index-name"`
 	Partial    bool                        `json:"partial"`
 	Test       string                      `json:"test"`
+	Pattern    string                      `json:"pattern"`
 	KeyFields  []struct {
 		Target []string `json:"target"`
 		Prefix *string  `json:"prefix"`
@@ -205,19 +210,21 @@ func pairsOf(list _dafny.Sequence) []string {
 }
 
 var (
-	entrySeq, cardSeq, uniqSeq, indexSeq, hasKeySeq, expectSeq _dafny.Sequence
-	entries                                                    = []string{"check", "cardinality", "unique", "indexes", "expect", "all"}
+	entrySeq, cardSeq, uniqSeq, indexSeq, hasKeySeq, expectSeq, matchesSeq _dafny.Sequence
+	entries                                                                = []string{"check", "cardinality", "unique", "indexes", "expect", "matches", "all"}
 	// useUnique is false with `--unique off`: the is-unique entries and Api.CheckIsUnique are left out.
 	useUnique = uniqueAvailable
 	// useIndexes is false with `--indexes off`: the index and index-has-key entries and Api.CheckIndexes are left out.
 	useIndexes = indexesAvailable
 	// useExpect is false with `--expect off`: the expect entries and Api.CheckExpect are left out.
 	useExpect = expectAvailable
+	// useMatches is false with `--matches off`: the matches entries and Api.CheckMatches are left out.
+	useMatches = matchesAvailable
 )
 
 // call runs the calls of one entry point, in the order Api.Check, Api.CheckCardinality, Api.CheckIsUnique,
-// Api.CheckIndexes, Api.CheckExpect. The entry point `all` runs the five calls, or the calls that `--unique off`, `--indexes off` and
-// `--expect off` leave in.
+// Api.CheckIndexes, Api.CheckExpect, Api.CheckMatches. The entry point `all` runs the six calls, or the calls that
+// `--unique off`, `--indexes off`, `--expect off` and `--matches off` leave in.
 func call(d spec.Json, which string) []_dafny.Sequence {
 	var lists []_dafny.Sequence
 	if which == "check" || which == "all" {
@@ -234,6 +241,9 @@ func call(d spec.Json, which string) []_dafny.Sequence {
 	}
 	if which == "expect" || (which == "all" && useExpect) {
 		lists = append(lists, checkExpect(expectSeq, d))
+	}
+	if which == "matches" || (which == "all" && useMatches) {
+		lists = append(lists, checkMatches(matchesSeq, d))
 	}
 	return lists
 }
@@ -254,6 +264,7 @@ type expected struct {
 	Unique      []string `json:"unique"`
 	Indexes     []string `json:"indexes"`
 	Expect      []string `json:"expect"`
+	Matches     []string `json:"matches"`
 }
 
 type corpusInput struct {
@@ -309,7 +320,7 @@ type counts map[string]int
 func verify(label string, d spec.Json, want expected) (counts, []string) {
 	lists := call(d, "all")
 	lines := append(differences(label+": allowed-values", pairsOf(lists[0]), want.Check), differences(label+": has-cardinality", pairsOf(lists[1]), want.Cardinality)...)
-	c := counts{"check": int(lists[0].Cardinality()), "cardinality": int(lists[1].Cardinality()), "unique": 0, "indexes": 0, "expect": 0}
+	c := counts{"check": int(lists[0].Cardinality()), "cardinality": int(lists[1].Cardinality()), "unique": 0, "indexes": 0, "expect": 0, "matches": 0}
 	next := 2
 	if useUnique {
 		lines = append(lines, differences(label+": is-unique", pairsOf(lists[next]), want.Unique)...)
@@ -324,8 +335,13 @@ func verify(label string, d spec.Json, want expected) (counts, []string) {
 	if useExpect {
 		lines = append(lines, differences(label+": expect", pairsOf(lists[next]), want.Expect)...)
 		c["expect"] = int(lists[next].Cardinality())
+		next++
 	}
-	c["all"] = c["check"] + c["cardinality"] + c["unique"] + c["indexes"] + c["expect"]
+	if useMatches {
+		lines = append(lines, differences(label+": matches", pairsOf(lists[next]), want.Matches)...)
+		c["matches"] = int(lists[next].Cardinality())
+	}
+	c["all"] = c["check"] + c["cardinality"] + c["unique"] + c["indexes"] + c["expect"] + c["matches"]
 	return c, lines
 }
 
@@ -480,6 +496,9 @@ func timeMode(o options, manifestDoc string) {
 			if useExpect {
 				phases["expect"] = phasesOf(d, "expect", c["expect"])
 			}
+			if useMatches {
+				phases["matches"] = phasesOf(d, "matches", c["matches"])
+			}
 			reply["phases"] = phases
 		} else {
 			reply["phasesSkipped"] = "the program is built without the phase timings"
@@ -502,7 +521,7 @@ func corpusMode(o options) {
 	readJSON(o.inputsFile, &inputs)
 	docs := make([]spec.Json, len(inputs))
 	var lines []string
-	total := counts{"check": 0, "cardinality": 0, "unique": 0, "indexes": 0, "expect": 0, "all": 0}
+	total := counts{"check": 0, "cardinality": 0, "unique": 0, "indexes": 0, "expect": 0, "matches": 0, "all": 0}
 	for i, in := range inputs {
 		docs[i] = loadDocument(in.Input)
 		c, more := verify(in.ID, docs[i], in.Expected)
@@ -631,6 +650,9 @@ func main() {
 		case "--expect":
 			i++
 			useExpect = args[i] != "off"
+		case "--matches":
+			i++
+			useMatches = args[i] != "off"
 		case "--entries":
 			i++
 			o.timed = strings.Split(args[i], ",")
@@ -653,7 +675,7 @@ func main() {
 		}
 	}
 	if len(positional) != 2 {
-		fmt.Fprintln(os.Stderr, "usage: bench --mode MODE [--entry ENTRY] [--samples N] [--repeats N] [--phases P] [--unique on|off] [--indexes on|off] [--expect on|off] [--expected FILE] [--inputs FILE] [--out DIR] [--name NAME] MANIFEST DOC")
+		fmt.Fprintln(os.Stderr, "usage: bench --mode MODE [--entry ENTRY] [--samples N] [--repeats N] [--phases P] [--unique on|off] [--indexes on|off] [--expect on|off] [--matches on|off] [--expected FILE] [--inputs FILE] [--out DIR] [--name NAME] MANIFEST DOC")
 		os.Exit(2)
 	}
 	if useUnique && !uniqueAvailable {
@@ -664,6 +686,9 @@ func main() {
 	}
 	if useExpect && !expectAvailable {
 		die(fmt.Errorf("this program was built without Api.CheckExpect; run it with --expect off"))
+	}
+	if useMatches && !matchesAvailable {
+		die(fmt.Errorf("this program was built without Api.CheckMatches; run it with --matches off"))
 	}
 	if o.timed == nil {
 		o.timed = []string{"check", "cardinality"}
@@ -676,22 +701,32 @@ func main() {
 		if useExpect {
 			o.timed = append(o.timed, "expect")
 		}
-		if useUnique && useIndexes && useExpect {
+		if useMatches {
+			o.timed = append(o.timed, "matches")
+		}
+		if useUnique && useIndexes && useExpect && useMatches {
 			o.timed = append(o.timed, "all")
 		}
 	}
 	var manifest struct{ Entries []entryJSON }
 	readJSON(positional[0], &manifest)
 
-	var allowed, cardinality, uniques, indexList, hasKeys, expects []interface{}
+	var allowed, cardinality, uniques, indexList, hasKeys, expects, matchesList []interface{}
 	for _, e := range manifest.Entries {
-		wanted := e.Kind == "allowed-values" || e.Kind == "has-cardinality" || (useUnique && e.Kind == "is-unique") || (useIndexes && (e.Kind == "index" || e.Kind == "index-has-key")) || (useExpect && e.Kind == "expect")
+		wanted := e.Kind == "allowed-values" || e.Kind == "has-cardinality" || (useUnique && e.Kind == "is-unique") || (useIndexes && (e.Kind == "index" || e.Kind == "index-has-key")) || (useExpect && e.Kind == "expect") || (useMatches && e.Kind == "matches")
 		if !wanted {
 			continue
 		}
 		id := spec.Companion_Option_.Create_None_()
 		if e.ID != nil {
 			id = spec.Companion_Option_.Create_Some_(str(*e.ID))
+		}
+		if e.Kind == "matches" {
+			// The builder gives an error for a pattern outside the supported set. The entry is then left out.
+			if m, isOk := buildMatches(id, e).Get_().(parser.Result_Ok); isOk {
+				matchesList = append(matchesList, m.Value)
+			}
+			continue
 		}
 		var r parser.Result
 		if e.Kind == "allowed-values" {
@@ -732,6 +767,7 @@ func main() {
 	indexSeq = _dafny.SeqOf(indexList...)
 	hasKeySeq = _dafny.SeqOf(hasKeys...)
 	expectSeq = _dafny.SeqOf(expects...)
+	matchesSeq = _dafny.SeqOf(matchesList...)
 
 	switch o.mode {
 	case "time":

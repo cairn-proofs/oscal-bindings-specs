@@ -3,9 +3,11 @@
 //   LIB       the index.js of a copy of evaluator/javascript/
 //   MANIFEST  manifest/<release>/constraints.json
 //   WORK      a JSON list of { id, input }, where input is the path of a JSON document
+// It prints one JSON line first, { rejected: [id] }: the identifiers of the `matches` entries that
+// `Parser.BuildMatchesEntry` rejects. The program holds no list of these entries. It runs the other entries.
 // For each work item it prints one JSON line, { id, failures: [{ id, location }], ms }. The failures are those of
-// `Api.Check`, `Api.CheckCardinality`, `Api.CheckIsUnique`, `Api.CheckIndexes` and `Api.CheckExpect`, in one list. ms is
-// the time of the five calls together, in milliseconds.
+// `Api.Check`, `Api.CheckCardinality`, `Api.CheckIsUnique`, `Api.CheckIndexes`, `Api.CheckExpect` and
+// `Api.CheckMatches`, in one list. ms is the time of the six calls together, in milliseconds.
 // The location is an RFC 9535 Normalized Path. A failure of an entry without an identifier has the identifier "<null-id>".
 "use strict";
 const fs = require("fs");
@@ -57,12 +59,21 @@ const uniqEntries = [];
 const indexEntries = [];
 const hasKeyEntries = [];
 const expectEntries = [];
-const KINDS = new Set(["allowed-values", "has-cardinality", "is-unique", "index", "index-has-key", "expect"]);
+const matchesEntries = [];
+const rejected = [];
+const KINDS = new Set(["allowed-values", "has-cardinality", "is-unique", "index", "index-has-key", "expect", "matches"]);
 for (const e of JSON.parse(fs.readFileSync(manifestFile, "utf8")).entries) {
   if (!KINDS.has(e.kind)) continue;
   const id = e.id === null ? Spec.Option.create_None() : Spec.Option.create_Some(S(e.id));
   const context = seqOf(e.context.document.map(S));
   const target = seqOf(e.target.map(S));
+  if (e.kind === "matches") {
+    // The builder gives an error for a pattern outside the supported set. The entry is then reported, not run.
+    const m = Parser.__default.BuildMatchesEntry(id, context, target, S(e.pattern));
+    if (m.is_Ok) matchesEntries.push(m.dtor_value);
+    else rejected.push(e.id === null ? "<null-id>" : e.id);
+    continue;
+  }
   const kfs = () => seqOf(e["key-fields"].map((kf) => keyField(e, kf)));
   // The name of an `index` or `index-has-key` entry is its `index-name`. The checker reads the flag `partial` from the
   // `index` entries only, because the flag of the index decides (CNS-015).
@@ -87,11 +98,13 @@ const uniqSeq = seqOf(uniqEntries);
 const indexSeq = seqOf(indexEntries);
 const hasKeySeq = seqOf(hasKeyEntries);
 const expectSeq = seqOf(expectEntries);
+const matchesSeq = seqOf(matchesEntries);
+console.log(JSON.stringify({ rejected }));
 
 for (const w of JSON.parse(fs.readFileSync(workFile, "utf8"))) {
   const doc = toJson(JSON.parse(fs.readFileSync(w.input, "utf8")));
   const start = process.hrtime.bigint();
-  const fails = [Api.__default.Check(entrySeq, doc), Api.__default.CheckCardinality(cardSeq, doc), Api.__default.CheckIsUnique(uniqSeq, doc), Api.__default.CheckIndexes(indexSeq, hasKeySeq, doc), Api.__default.CheckExpect(expectSeq, doc)];
+  const fails = [Api.__default.Check(entrySeq, doc), Api.__default.CheckCardinality(cardSeq, doc), Api.__default.CheckIsUnique(uniqSeq, doc), Api.__default.CheckIndexes(indexSeq, hasKeySeq, doc), Api.__default.CheckExpect(expectSeq, doc), Api.__default.CheckMatches(matchesSeq, doc)];
   const ms = Number(process.hrtime.bigint() - start) / 1e6;
   const failures = [];
   for (const list of fails) {

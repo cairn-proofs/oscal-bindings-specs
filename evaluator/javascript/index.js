@@ -1219,6 +1219,27 @@ let Spec = (function() {
     static ExpectAsEntry(e) {
       return Spec.Entry.create_Entry((e).dtor_id, (e).dtor_docContext, (e).dtor_target, _dafny.Seq.of(), true);
     };
+    static MatchesAsEntry(e) {
+      return Spec.Entry.create_Entry((e).dtor_id, (e).dtor_docContext, (e).dtor_target, _dafny.Seq.of(), true);
+    };
+    static get NotSpace() {
+      return Spec.CharClass.create_CharClass(true, _dafny.Seq.of(Spec.Range.create_Range(new _dafny.CodePoint(' '.codePointAt(0)), new _dafny.CodePoint(' '.codePointAt(0))), Spec.Range.create_Range(new _dafny.CodePoint('\t'.codePointAt(0)), new _dafny.CodePoint('\t'.codePointAt(0))), Spec.Range.create_Range(new _dafny.CodePoint('\n'.codePointAt(0)), new _dafny.CodePoint('\n'.codePointAt(0))), Spec.Range.create_Range(new _dafny.CodePoint('\r'.codePointAt(0)), new _dafny.CodePoint('\r'.codePointAt(0)))));
+    };
+    static get Dot() {
+      return Spec.CharClass.create_CharClass(true, _dafny.Seq.of(Spec.Range.create_Range(new _dafny.CodePoint('\n'.codePointAt(0)), new _dafny.CodePoint('\n'.codePointAt(0))), Spec.Range.create_Range(new _dafny.CodePoint('\r'.codePointAt(0)), new _dafny.CodePoint('\r'.codePointAt(0)))));
+    };
+    static get TrimmedShort() {
+      return _dafny.Seq.of(Spec.Item.create_Item(Spec.__default.NotSpace, _dafny.ONE, Spec.Option.create_Some(_dafny.ONE)));
+    };
+    static get TrimmedLong() {
+      return _dafny.Seq.of(Spec.Item.create_Item(Spec.__default.NotSpace, _dafny.ONE, Spec.Option.create_Some(_dafny.ONE)), Spec.Item.create_Item(Spec.__default.Dot, _dafny.ZERO, Spec.Option.create_None()), Spec.Item.create_Item(Spec.__default.NotSpace, _dafny.ONE, Spec.Option.create_Some(_dafny.ONE)));
+    };
+    static get FragmentChar() {
+      return Spec.CharClass.create_CharClass(false, _dafny.Seq.of(Spec.Range.create_Range(new _dafny.CodePoint('0'.codePointAt(0)), new _dafny.CodePoint('9'.codePointAt(0))), Spec.Range.create_Range(new _dafny.CodePoint('a'.codePointAt(0)), new _dafny.CodePoint('z'.codePointAt(0))), Spec.Range.create_Range(new _dafny.CodePoint('A'.codePointAt(0)), new _dafny.CodePoint('Z'.codePointAt(0))), Spec.Range.create_Range(new _dafny.CodePoint('.'.codePointAt(0)), new _dafny.CodePoint('.'.codePointAt(0))), Spec.Range.create_Range(new _dafny.CodePoint('_'.codePointAt(0)), new _dafny.CodePoint('_'.codePointAt(0))), Spec.Range.create_Range(new _dafny.CodePoint('~'.codePointAt(0)), new _dafny.CodePoint('~'.codePointAt(0))), Spec.Range.create_Range(new _dafny.CodePoint('/'.codePointAt(0)), new _dafny.CodePoint('/'.codePointAt(0))), Spec.Range.create_Range(new _dafny.CodePoint('?'.codePointAt(0)), new _dafny.CodePoint('?'.codePointAt(0))), Spec.Range.create_Range(new _dafny.CodePoint('!'.codePointAt(0)), new _dafny.CodePoint('!'.codePointAt(0))), Spec.Range.create_Range(new _dafny.CodePoint('$'.codePointAt(0)), new _dafny.CodePoint('$'.codePointAt(0))), Spec.Range.create_Range(new _dafny.CodePoint('&'.codePointAt(0)), new _dafny.CodePoint('&'.codePointAt(0))), Spec.Range.create_Range(new _dafny.CodePoint('\''.codePointAt(0)), new _dafny.CodePoint('\''.codePointAt(0))), Spec.Range.create_Range(new _dafny.CodePoint('('.codePointAt(0)), new _dafny.CodePoint('('.codePointAt(0))), Spec.Range.create_Range(new _dafny.CodePoint(')'.codePointAt(0)), new _dafny.CodePoint(')'.codePointAt(0))), Spec.Range.create_Range(new _dafny.CodePoint('*'.codePointAt(0)), new _dafny.CodePoint('*'.codePointAt(0))), Spec.Range.create_Range(new _dafny.CodePoint('+'.codePointAt(0)), new _dafny.CodePoint('+'.codePointAt(0))), Spec.Range.create_Range(new _dafny.CodePoint(';'.codePointAt(0)), new _dafny.CodePoint(';'.codePointAt(0))), Spec.Range.create_Range(new _dafny.CodePoint('='.codePointAt(0)), new _dafny.CodePoint('='.codePointAt(0))), Spec.Range.create_Range(new _dafny.CodePoint(':'.codePointAt(0)), new _dafny.CodePoint(':'.codePointAt(0))), Spec.Range.create_Range(new _dafny.CodePoint('@'.codePointAt(0)), new _dafny.CodePoint('@'.codePointAt(0))), Spec.Range.create_Range(new _dafny.CodePoint(','.codePointAt(0)), new _dafny.CodePoint(','.codePointAt(0))), Spec.Range.create_Range(new _dafny.CodePoint('-'.codePointAt(0)), new _dafny.CodePoint('-'.codePointAt(0)))));
+    };
+    static get UpperHex() {
+      return Spec.CharClass.create_CharClass(false, _dafny.Seq.of(Spec.Range.create_Range(new _dafny.CodePoint('0'.codePointAt(0)), new _dafny.CodePoint('9'.codePointAt(0))), Spec.Range.create_Range(new _dafny.CodePoint('A'.codePointAt(0)), new _dafny.CodePoint('F'.codePointAt(0)))));
+    };
   };
 
   $module.Option = class Option {
@@ -2260,6 +2281,233 @@ let Spec = (function() {
       return class {
         static get Default() {
           return ExpectEntry.Default();
+        }
+      };
+    }
+  }
+
+  $module.Range = class Range {
+    constructor(tag) {
+      this.$tag = tag;
+    }
+    static create_Range(lo, hi) {
+      let $dt = new Range(0);
+      $dt.lo = lo;
+      $dt.hi = hi;
+      return $dt;
+    }
+    get is_Range() { return this.$tag === 0; }
+    get dtor_lo() { return this.lo; }
+    get dtor_hi() { return this.hi; }
+    toString() {
+      if (this.$tag === 0) {
+        return "Spec.Range.Range" + "(" + _dafny.toString(this.lo) + ", " + _dafny.toString(this.hi) + ")";
+      } else  {
+        return "<unexpected>";
+      }
+    }
+    equals(other) {
+      if (this === other) {
+        return true;
+      } else if (this.$tag === 0) {
+        return other.$tag === 0 && _dafny.areEqual(this.lo, other.lo) && _dafny.areEqual(this.hi, other.hi);
+      } else  {
+        return false; // unexpected
+      }
+    }
+    static Default() {
+      return Spec.Range.create_Range(new _dafny.CodePoint('D'.codePointAt(0)), new _dafny.CodePoint('D'.codePointAt(0)));
+    }
+    static Rtd() {
+      return class {
+        static get Default() {
+          return Range.Default();
+        }
+      };
+    }
+  }
+
+  $module.CharClass = class CharClass {
+    constructor(tag) {
+      this.$tag = tag;
+    }
+    static create_CharClass(negated, ranges) {
+      let $dt = new CharClass(0);
+      $dt.negated = negated;
+      $dt.ranges = ranges;
+      return $dt;
+    }
+    get is_CharClass() { return this.$tag === 0; }
+    get dtor_negated() { return this.negated; }
+    get dtor_ranges() { return this.ranges; }
+    toString() {
+      if (this.$tag === 0) {
+        return "Spec.CharClass.CharClass" + "(" + _dafny.toString(this.negated) + ", " + _dafny.toString(this.ranges) + ")";
+      } else  {
+        return "<unexpected>";
+      }
+    }
+    equals(other) {
+      if (this === other) {
+        return true;
+      } else if (this.$tag === 0) {
+        return other.$tag === 0 && this.negated === other.negated && _dafny.areEqual(this.ranges, other.ranges);
+      } else  {
+        return false; // unexpected
+      }
+    }
+    static Default() {
+      return Spec.CharClass.create_CharClass(false, _dafny.Seq.of());
+    }
+    static Rtd() {
+      return class {
+        static get Default() {
+          return CharClass.Default();
+        }
+      };
+    }
+  }
+
+  $module.Item = class Item {
+    constructor(tag) {
+      this.$tag = tag;
+    }
+    static create_Item(cls, min, max) {
+      let $dt = new Item(0);
+      $dt.cls = cls;
+      $dt.min = min;
+      $dt.max = max;
+      return $dt;
+    }
+    get is_Item() { return this.$tag === 0; }
+    get dtor_cls() { return this.cls; }
+    get dtor_min() { return this.min; }
+    get dtor_max() { return this.max; }
+    toString() {
+      if (this.$tag === 0) {
+        return "Spec.Item.Item" + "(" + _dafny.toString(this.cls) + ", " + _dafny.toString(this.min) + ", " + _dafny.toString(this.max) + ")";
+      } else  {
+        return "<unexpected>";
+      }
+    }
+    equals(other) {
+      if (this === other) {
+        return true;
+      } else if (this.$tag === 0) {
+        return other.$tag === 0 && _dafny.areEqual(this.cls, other.cls) && _dafny.areEqual(this.min, other.min) && _dafny.areEqual(this.max, other.max);
+      } else  {
+        return false; // unexpected
+      }
+    }
+    static Default() {
+      return Spec.Item.create_Item(Spec.CharClass.Default(), _dafny.ZERO, Spec.Option.Default());
+    }
+    static Rtd() {
+      return class {
+        static get Default() {
+          return Item.Default();
+        }
+      };
+    }
+  }
+
+  $module.Pattern = class Pattern {
+    constructor(tag) {
+      this.$tag = tag;
+    }
+    static create_PItems(items) {
+      let $dt = new Pattern(0);
+      $dt.items = items;
+      return $dt;
+    }
+    static create_PTrimmedLine() {
+      let $dt = new Pattern(1);
+      return $dt;
+    }
+    static create_PFragment() {
+      let $dt = new Pattern(2);
+      return $dt;
+    }
+    get is_PItems() { return this.$tag === 0; }
+    get is_PTrimmedLine() { return this.$tag === 1; }
+    get is_PFragment() { return this.$tag === 2; }
+    get dtor_items() { return this.items; }
+    toString() {
+      if (this.$tag === 0) {
+        return "Spec.Pattern.PItems" + "(" + _dafny.toString(this.items) + ")";
+      } else if (this.$tag === 1) {
+        return "Spec.Pattern.PTrimmedLine";
+      } else if (this.$tag === 2) {
+        return "Spec.Pattern.PFragment";
+      } else  {
+        return "<unexpected>";
+      }
+    }
+    equals(other) {
+      if (this === other) {
+        return true;
+      } else if (this.$tag === 0) {
+        return other.$tag === 0 && _dafny.areEqual(this.items, other.items);
+      } else if (this.$tag === 1) {
+        return other.$tag === 1;
+      } else if (this.$tag === 2) {
+        return other.$tag === 2;
+      } else  {
+        return false; // unexpected
+      }
+    }
+    static Default() {
+      return Spec.Pattern.create_PItems(_dafny.Seq.of());
+    }
+    static Rtd() {
+      return class {
+        static get Default() {
+          return Pattern.Default();
+        }
+      };
+    }
+  }
+
+  $module.MatchesEntry = class MatchesEntry {
+    constructor(tag) {
+      this.$tag = tag;
+    }
+    static create_MatchesEntry(id, docContext, target, pattern) {
+      let $dt = new MatchesEntry(0);
+      $dt.id = id;
+      $dt.docContext = docContext;
+      $dt.target = target;
+      $dt.pattern = pattern;
+      return $dt;
+    }
+    get is_MatchesEntry() { return this.$tag === 0; }
+    get dtor_id() { return this.id; }
+    get dtor_docContext() { return this.docContext; }
+    get dtor_target() { return this.target; }
+    get dtor_pattern() { return this.pattern; }
+    toString() {
+      if (this.$tag === 0) {
+        return "Spec.MatchesEntry.MatchesEntry" + "(" + _dafny.toString(this.id) + ", " + _dafny.toString(this.docContext) + ", " + _dafny.toString(this.target) + ", " + _dafny.toString(this.pattern) + ")";
+      } else  {
+        return "<unexpected>";
+      }
+    }
+    equals(other) {
+      if (this === other) {
+        return true;
+      } else if (this.$tag === 0) {
+        return other.$tag === 0 && _dafny.areEqual(this.id, other.id) && _dafny.areEqual(this.docContext, other.docContext) && _dafny.areEqual(this.target, other.target) && _dafny.areEqual(this.pattern, other.pattern);
+      } else  {
+        return false; // unexpected
+      }
+    }
+    static Default() {
+      return Spec.MatchesEntry.create_MatchesEntry(Spec.Option.Default(), _dafny.Seq.of(), _dafny.Seq.of(), Spec.Pattern.Default());
+    }
+    static Rtd() {
+      return class {
+        static get Default() {
+          return MatchesEntry.Default();
         }
       };
     }
@@ -4532,6 +4780,199 @@ let Impl = (function() {
       out = _out2;
       return out;
     }
+    static InClassI(cls, c) {
+      let r = false;
+      let _0_rs;
+      _0_rs = (cls).dtor_ranges;
+      let _1_i;
+      _1_i = _dafny.ZERO;
+      while ((_1_i).isLessThan(new BigNumber((_0_rs).length))) {
+        if (((((_0_rs)[_1_i]).dtor_lo).isLessThanOrEqual(c)) && ((c).isLessThanOrEqual(((_0_rs)[_1_i]).dtor_hi))) {
+          r = !((cls).dtor_negated);
+          return r;
+        }
+        _1_i = (_1_i).plus(_dafny.ONE);
+      }
+      r = (cls).dtor_negated;
+      return r;
+      return r;
+    }
+    static ItemsMatchI(items, ii, s, pos) {
+      let r = false;
+      if ((ii).isEqualTo(new BigNumber((items).length))) {
+        r = (pos).isEqualTo(new BigNumber((s).length));
+        return r;
+      }
+      let _0_it;
+      _0_it = (items)[ii];
+      let _1_run;
+      _1_run = _dafny.ZERO;
+      L0: {
+        while ((((pos).plus(_1_run)).isLessThan(new BigNumber((s).length))) && ((((_0_it).dtor_max).is_None) || ((_1_run).isLessThan(((_0_it).dtor_max).dtor_v)))) {
+          C0: {
+            let _2_c;
+            let _out0;
+            _out0 = Impl.__default.InClassI((_0_it).dtor_cls, (s)[(pos).plus(_1_run)]);
+            _2_c = _out0;
+            if (!(_2_c)) {
+              break L0;
+            }
+            _1_run = (_1_run).plus(_dafny.ONE);
+          }
+        }
+      }
+      if ((_1_run).isLessThan((_0_it).dtor_min)) {
+        r = false;
+        return r;
+      }
+      let _3_k;
+      _3_k = (_0_it).dtor_min;
+      while ((_3_k).isLessThanOrEqualTo(_1_run)) {
+        let _4_sub;
+        let _out1;
+        _out1 = Impl.__default.ItemsMatchI(items, (ii).plus(_dafny.ONE), s, (pos).plus(_3_k));
+        _4_sub = _out1;
+        if (_4_sub) {
+          r = true;
+          return r;
+        }
+        _3_k = (_3_k).plus(_dafny.ONE);
+      }
+      r = false;
+      return r;
+      return r;
+    }
+    static FragmentI(s) {
+      let r = false;
+      if ((new BigNumber((s).length)).isEqualTo(_dafny.ZERO)) {
+        r = false;
+        return r;
+      }
+      let _0_fragmentChar;
+      _0_fragmentChar = Spec.__default.FragmentChar;
+      let _1_upperHex;
+      _1_upperHex = Spec.__default.UpperHex;
+      let _2_i;
+      _2_i = _dafny.ZERO;
+      while ((_2_i).isLessThan(new BigNumber((s).length))) {
+        let _3_a;
+        let _out0;
+        _out0 = Impl.__default.InClassI(_0_fragmentChar, (s)[_2_i]);
+        _3_a = _out0;
+        if (_3_a) {
+          _2_i = (_2_i).plus(_dafny.ONE);
+        } else if ((((_2_i).plus(new BigNumber(2))).isLessThan(new BigNumber((s).length))) && (_dafny.areEqual((s)[_2_i], new _dafny.CodePoint('%'.codePointAt(0))))) {
+          let _4_h1;
+          let _out1;
+          _out1 = Impl.__default.InClassI(_1_upperHex, (s)[(_2_i).plus(_dafny.ONE)]);
+          _4_h1 = _out1;
+          let _5_h2;
+          let _out2;
+          _out2 = Impl.__default.InClassI(_1_upperHex, (s)[(_2_i).plus(new BigNumber(2))]);
+          _5_h2 = _out2;
+          if ((_4_h1) && (_5_h2)) {
+            _2_i = (_2_i).plus(new BigNumber(3));
+          } else {
+            r = false;
+            return r;
+          }
+        } else {
+          r = false;
+          return r;
+        }
+      }
+      r = true;
+      return r;
+      return r;
+    }
+    static ValueMatchesI(p, t) {
+      let r = false;
+      if (!(((t).dtor_val).is_JStr)) {
+        r = false;
+        return r;
+      }
+      let _0_s;
+      _0_s = ((t).dtor_val).dtor_s;
+      if ((p).is_PItems) {
+        let _out0;
+        _out0 = Impl.__default.ItemsMatchI((p).dtor_items, _dafny.ZERO, _0_s, _dafny.ZERO);
+        r = _out0;
+      } else if ((p).is_PTrimmedLine) {
+        let _out1;
+        _out1 = Impl.__default.ItemsMatchI(Spec.__default.TrimmedShort, _dafny.ZERO, _0_s, _dafny.ZERO);
+        r = _out1;
+        if (!(r)) {
+          let _out2;
+          _out2 = Impl.__default.ItemsMatchI(Spec.__default.TrimmedLong, _dafny.ZERO, _0_s, _dafny.ZERO);
+          r = _out2;
+        }
+      } else {
+        let _out3;
+        _out3 = Impl.__default.FragmentI(_0_s);
+        r = _out3;
+      }
+      return r;
+    }
+    static MatchesEntryFailuresI(e, doc, idx) {
+      let out = _dafny.Seq.of();
+      let _0_cs;
+      let _out0;
+      _out0 = Impl.__default.ContextNodesI(Spec.__default.MatchesAsEntry(e), doc, idx);
+      _0_cs = _out0;
+      let _1_ts;
+      let _out1;
+      _out1 = Impl.__default.TargetsFromI(Spec.__default.MatchesAsEntry(e), doc, _0_cs);
+      _1_ts = _out1;
+      let _2_b;
+      let _nw0 = new Data.Buf();
+      _nw0.__ctor(Spec.Failure.create_Failure(Spec.Option.create_None(), _dafny.Seq.of()));
+      _2_b = _nw0;
+      let _3_i;
+      _3_i = _dafny.ZERO;
+      while ((_3_i).isLessThan(new BigNumber((_1_ts).length))) {
+        let _4_ok;
+        let _out2;
+        _out2 = Impl.__default.ValueMatchesI((e).dtor_pattern, (_1_ts)[_3_i]);
+        _4_ok = _out2;
+        if (!(_4_ok)) {
+          (_2_b).Push(Spec.Failure.create_Failure((e).dtor_id, ((_1_ts)[_3_i]).dtor_path));
+        }
+        _3_i = (_3_i).plus(_dafny.ONE);
+      }
+      let _out3;
+      _out3 = (_2_b).ToSeq();
+      out = _out3;
+      return out;
+    }
+    static CheckMatchesI(es, doc) {
+      let out = _dafny.Seq.of();
+      let _0_mapped;
+      _0_mapped = _dafny.Seq.Create(new BigNumber((es).length), ((_1_es) => function (_2_i) {
+        return Spec.__default.MatchesAsEntry((_1_es)[_2_i]);
+      })(es));
+      let _3_idx;
+      let _out0;
+      _out0 = Impl.__default.BuildQIndexI(_0_mapped, doc);
+      _3_idx = _out0;
+      let _4_ob;
+      let _nw0 = new Data.Buf();
+      _nw0.__ctor(Spec.Failure.create_Failure(Spec.Option.create_None(), _dafny.Seq.of()));
+      _4_ob = _nw0;
+      let _5_i;
+      _5_i = _dafny.ZERO;
+      while ((_5_i).isLessThan(new BigNumber((es).length))) {
+        let _6_f;
+        let _out1;
+        _out1 = Impl.__default.MatchesEntryFailuresI((es)[_5_i], doc, _3_idx);
+        _6_f = _out1;
+        (_4_ob).AppendSeq(_6_f);
+        _5_i = (_5_i).plus(_dafny.ONE);
+      }
+      let _out2;
+      _out2 = (_4_ob).ToSeq();
+      out = _out2;
+      return out;
+    }
     static get dummy() {
       return Spec.Node.create_Node(_dafny.Seq.of(), Spec.Json.create_JNull());
     };
@@ -5349,8 +5790,286 @@ let Parser = (function() {
         }
       }
     };
+    static EscapedChar(c) {
+      if (_dafny.areEqual(c, new _dafny.CodePoint('n'.codePointAt(0)))) {
+        return Spec.Option.create_Some(new _dafny.CodePoint('\n'.codePointAt(0)));
+      } else if (_dafny.areEqual(c, new _dafny.CodePoint('r'.codePointAt(0)))) {
+        return Spec.Option.create_Some(new _dafny.CodePoint('\r'.codePointAt(0)));
+      } else if (_dafny.areEqual(c, new _dafny.CodePoint('t'.codePointAt(0)))) {
+        return Spec.Option.create_Some(new _dafny.CodePoint('\t'.codePointAt(0)));
+      } else if ((((((((((((((_dafny.areEqual(c, new _dafny.CodePoint('('.codePointAt(0)))) || (_dafny.areEqual(c, new _dafny.CodePoint(')'.codePointAt(0))))) || (_dafny.areEqual(c, new _dafny.CodePoint('*'.codePointAt(0))))) || (_dafny.areEqual(c, new _dafny.CodePoint('+'.codePointAt(0))))) || (_dafny.areEqual(c, new _dafny.CodePoint('-'.codePointAt(0))))) || (_dafny.areEqual(c, new _dafny.CodePoint('.'.codePointAt(0))))) || (_dafny.areEqual(c, new _dafny.CodePoint('?'.codePointAt(0))))) || (_dafny.areEqual(c, new _dafny.CodePoint('['.codePointAt(0))))) || (_dafny.areEqual(c, new _dafny.CodePoint('\\'.codePointAt(0))))) || (_dafny.areEqual(c, new _dafny.CodePoint(']'.codePointAt(0))))) || (_dafny.areEqual(c, new _dafny.CodePoint('^'.codePointAt(0))))) || (_dafny.areEqual(c, new _dafny.CodePoint('{'.codePointAt(0))))) || (_dafny.areEqual(c, new _dafny.CodePoint('|'.codePointAt(0))))) || (_dafny.areEqual(c, new _dafny.CodePoint('}'.codePointAt(0))))) {
+        return Spec.Option.create_Some(c);
+      } else {
+        return Spec.Option.create_None();
+      }
+    };
+    static OneChar(c) {
+      return Spec.CharClass.create_CharClass(false, _dafny.Seq.of(Spec.Range.create_Range(c, c)));
+    };
+    static ParseClassChar(s, i) {
+      if ((new BigNumber((s).length)).isLessThanOrEqualTo(i)) {
+        return Parser.PR.create_PErr(_dafny.Seq.UnicodeFromString("unterminated class expression"));
+      } else if (_dafny.areEqual((s)[i], new _dafny.CodePoint('\\'.codePointAt(0)))) {
+        if ((new BigNumber((s).length)).isLessThanOrEqualTo((i).plus(_dafny.ONE))) {
+          return Parser.PR.create_PErr(_dafny.Seq.UnicodeFromString("unterminated escape"));
+        } else {
+          let _source0 = Parser.__default.EscapedChar((s)[(i).plus(_dafny.ONE)]);
+          {
+            if (_source0.is_Some) {
+              let _0_c = (_source0).v;
+              return Parser.PR.create_POk(_0_c, (i).plus(new BigNumber(2)));
+            }
+          }
+          {
+            return Parser.PR.create_PErr(_dafny.Seq.UnicodeFromString("unsupported escape"));
+          }
+        }
+      } else if (((_dafny.areEqual((s)[i], new _dafny.CodePoint('['.codePointAt(0)))) || (_dafny.areEqual((s)[i], new _dafny.CodePoint(']'.codePointAt(0))))) || (_dafny.areEqual((s)[i], new _dafny.CodePoint('-'.codePointAt(0))))) {
+        return Parser.PR.create_PErr(_dafny.Seq.UnicodeFromString("unexpected character in a class expression"));
+      } else {
+        return Parser.PR.create_POk((s)[i], (i).plus(_dafny.ONE));
+      }
+    };
+    static ClassMembers(s, i, acc) {
+      TAIL_CALL_START: while (true) {
+        if ((new BigNumber((s).length)).isLessThanOrEqualTo(i)) {
+          return Parser.PR.create_PErr(_dafny.Seq.UnicodeFromString("unterminated class expression"));
+        } else if (_dafny.areEqual((s)[i], new _dafny.CodePoint(']'.codePointAt(0)))) {
+          if ((new BigNumber((acc).length)).isEqualTo(_dafny.ZERO)) {
+            return Parser.PR.create_PErr(_dafny.Seq.UnicodeFromString("empty class expression"));
+          } else {
+            return Parser.PR.create_POk(acc, (i).plus(_dafny.ONE));
+          }
+        } else if (_dafny.areEqual((s)[i], new _dafny.CodePoint('-'.codePointAt(0)))) {
+          if ((((i).plus(_dafny.ONE)).isLessThan(new BigNumber((s).length))) && (_dafny.areEqual((s)[(i).plus(_dafny.ONE)], new _dafny.CodePoint(']'.codePointAt(0))))) {
+            return Parser.PR.create_POk(_dafny.Seq.Concat(acc, _dafny.Seq.of(Spec.Range.create_Range(new _dafny.CodePoint('-'.codePointAt(0)), new _dafny.CodePoint('-'.codePointAt(0))))), (i).plus(new BigNumber(2)));
+          } else {
+            return Parser.PR.create_PErr(_dafny.Seq.UnicodeFromString("unexpected - in a class expression"));
+          }
+        } else {
+          let _source0 = Parser.__default.ParseClassChar(s, i);
+          {
+            if (_source0.is_PErr) {
+              let _0_m = (_source0).msg;
+              return Parser.PR.create_PErr(_0_m);
+            }
+          }
+          {
+            let _1_lo = (_source0).v;
+            let _2_j = (_source0).next;
+            if (((((_2_j).plus(_dafny.ONE)).isLessThan(new BigNumber((s).length))) && (_dafny.areEqual((s)[_2_j], new _dafny.CodePoint('-'.codePointAt(0))))) && (!_dafny.areEqual((s)[(_2_j).plus(_dafny.ONE)], new _dafny.CodePoint(']'.codePointAt(0))))) {
+              let _source1 = Parser.__default.ParseClassChar(s, (_2_j).plus(_dafny.ONE));
+              {
+                if (_source1.is_PErr) {
+                  let _3_m = (_source1).msg;
+                  return Parser.PR.create_PErr(_3_m);
+                }
+              }
+              {
+                let _4_hi = (_source1).v;
+                let _5_k = (_source1).next;
+                if ((_4_hi).isLessThan(_1_lo)) {
+                  return Parser.PR.create_PErr(_dafny.Seq.UnicodeFromString("range with its ends out of order"));
+                } else {
+                  let _in0 = s;
+                  let _in1 = _5_k;
+                  let _in2 = _dafny.Seq.Concat(acc, _dafny.Seq.of(Spec.Range.create_Range(_1_lo, _4_hi)));
+                  s = _in0;
+                  i = _in1;
+                  acc = _in2;
+                  continue TAIL_CALL_START;
+                }
+              }
+            } else {
+              let _in3 = s;
+              let _in4 = _2_j;
+              let _in5 = _dafny.Seq.Concat(acc, _dafny.Seq.of(Spec.Range.create_Range(_1_lo, _1_lo)));
+              s = _in3;
+              i = _in4;
+              acc = _in5;
+              continue TAIL_CALL_START;
+            }
+          }
+        }
+      }
+    };
+    static ParseClass(s, i) {
+      let _0_negated = (((i).plus(_dafny.ONE)).isLessThan(new BigNumber((s).length))) && (_dafny.areEqual((s)[(i).plus(_dafny.ONE)], new _dafny.CodePoint('^'.codePointAt(0))));
+      let _1_j = ((_0_negated) ? ((i).plus(new BigNumber(2))) : ((i).plus(_dafny.ONE)));
+      let _2_dash = ((_1_j).isLessThan(new BigNumber((s).length))) && (_dafny.areEqual((s)[_1_j], new _dafny.CodePoint('-'.codePointAt(0))));
+      let _source0 = Parser.__default.ClassMembers(s, ((_2_dash) ? ((_1_j).plus(_dafny.ONE)) : (_1_j)), ((_2_dash) ? (_dafny.Seq.of(Spec.Range.create_Range(new _dafny.CodePoint('-'.codePointAt(0)), new _dafny.CodePoint('-'.codePointAt(0))))) : (_dafny.Seq.of())));
+      {
+        if (_source0.is_PErr) {
+          let _3_m = (_source0).msg;
+          return Parser.PR.create_PErr(_3_m);
+        }
+      }
+      {
+        let _4_ranges = (_source0).v;
+        let _5_k = (_source0).next;
+        return Parser.PR.create_POk(Spec.CharClass.create_CharClass(_0_negated, _4_ranges), _5_k);
+      }
+    };
+    static ParseCharTest(s, i) {
+      if ((new BigNumber((s).length)).isLessThanOrEqualTo(i)) {
+        return Parser.PR.create_PErr(_dafny.Seq.UnicodeFromString("expected a character test"));
+      } else if (_dafny.areEqual((s)[i], new _dafny.CodePoint('['.codePointAt(0)))) {
+        return Parser.__default.ParseClass(s, i);
+      } else if (_dafny.areEqual((s)[i], new _dafny.CodePoint('.'.codePointAt(0)))) {
+        return Parser.PR.create_POk(Spec.__default.Dot, (i).plus(_dafny.ONE));
+      } else if (_dafny.areEqual((s)[i], new _dafny.CodePoint('\\'.codePointAt(0)))) {
+        if ((new BigNumber((s).length)).isLessThanOrEqualTo((i).plus(_dafny.ONE))) {
+          return Parser.PR.create_PErr(_dafny.Seq.UnicodeFromString("unterminated escape"));
+        } else {
+          let _source0 = Parser.__default.EscapedChar((s)[(i).plus(_dafny.ONE)]);
+          {
+            if (_source0.is_Some) {
+              let _0_c = (_source0).v;
+              return Parser.PR.create_POk(Parser.__default.OneChar(_0_c), (i).plus(new BigNumber(2)));
+            }
+          }
+          {
+            return Parser.PR.create_PErr(_dafny.Seq.UnicodeFromString("unsupported escape"));
+          }
+        }
+      } else if (Parser.__default.NormalChar((s)[i])) {
+        return Parser.PR.create_POk(Parser.__default.OneChar((s)[i]), (i).plus(_dafny.ONE));
+      } else {
+        return Parser.PR.create_PErr(_dafny.Seq.UnicodeFromString("groups and alternation are not supported"));
+      }
+    };
+    static ParseCount(s, i) {
+      if (((i).isLessThan(new BigNumber((s).length))) && (_dafny.areEqual((s)[i], new _dafny.CodePoint('?'.codePointAt(0))))) {
+        return Parser.PR.create_POk(_dafny.Tuple.of(_dafny.ZERO, Spec.Option.create_Some(_dafny.ONE)), (i).plus(_dafny.ONE));
+      } else if (((i).isLessThan(new BigNumber((s).length))) && (_dafny.areEqual((s)[i], new _dafny.CodePoint('*'.codePointAt(0))))) {
+        return Parser.PR.create_POk(_dafny.Tuple.of(_dafny.ZERO, Spec.Option.create_None()), (i).plus(_dafny.ONE));
+      } else if (((i).isLessThan(new BigNumber((s).length))) && (_dafny.areEqual((s)[i], new _dafny.CodePoint('+'.codePointAt(0))))) {
+        return Parser.PR.create_POk(_dafny.Tuple.of(_dafny.ONE, Spec.Option.create_None()), (i).plus(_dafny.ONE));
+      } else if (((i).isLessThan(new BigNumber((s).length))) && (_dafny.areEqual((s)[i], new _dafny.CodePoint('{'.codePointAt(0))))) {
+        let _let_tmp_rhs0 = Parser.__default.Digits(s, (i).plus(_dafny.ONE), _dafny.ZERO);
+        let _0_n = (_let_tmp_rhs0)[0];
+        let _1_j = (_let_tmp_rhs0)[1];
+        if ((_1_j).isEqualTo((i).plus(_dafny.ONE))) {
+          return Parser.PR.create_PErr(_dafny.Seq.UnicodeFromString("expected a number in a count"));
+        } else if (((_1_j).isLessThan(new BigNumber((s).length))) && (_dafny.areEqual((s)[_1_j], new _dafny.CodePoint('}'.codePointAt(0))))) {
+          return Parser.PR.create_POk(_dafny.Tuple.of(_0_n, Spec.Option.create_Some(_0_n)), (_1_j).plus(_dafny.ONE));
+        } else if (((_1_j).isLessThan(new BigNumber((s).length))) && (_dafny.areEqual((s)[_1_j], new _dafny.CodePoint(','.codePointAt(0))))) {
+          let _let_tmp_rhs1 = Parser.__default.Digits(s, (_1_j).plus(_dafny.ONE), _dafny.ZERO);
+          let _2_m = (_let_tmp_rhs1)[0];
+          let _3_k = (_let_tmp_rhs1)[1];
+          if (!(((_3_k).isLessThan(new BigNumber((s).length))) && (_dafny.areEqual((s)[_3_k], new _dafny.CodePoint('}'.codePointAt(0)))))) {
+            return Parser.PR.create_PErr(_dafny.Seq.UnicodeFromString("expected } after a count"));
+          } else if ((_3_k).isEqualTo((_1_j).plus(_dafny.ONE))) {
+            return Parser.PR.create_POk(_dafny.Tuple.of(_0_n, Spec.Option.create_None()), (_3_k).plus(_dafny.ONE));
+          } else if ((_2_m).isLessThan(_0_n)) {
+            return Parser.PR.create_PErr(_dafny.Seq.UnicodeFromString("count with its maximum below its minimum"));
+          } else {
+            return Parser.PR.create_POk(_dafny.Tuple.of(_0_n, Spec.Option.create_Some(_2_m)), (_3_k).plus(_dafny.ONE));
+          }
+        } else {
+          return Parser.PR.create_PErr(_dafny.Seq.UnicodeFromString("expected } after a count"));
+        }
+      } else {
+        return Parser.PR.create_POk(_dafny.Tuple.of(_dafny.ONE, Spec.Option.create_Some(_dafny.ONE)), i);
+      }
+    };
+    static ParseItems(s, i, acc) {
+      TAIL_CALL_START: while (true) {
+        if ((i).isEqualTo(new BigNumber((s).length))) {
+          return Parser.Result.create_Ok(acc);
+        } else {
+          let _source0 = Parser.__default.ParseCharTest(s, i);
+          {
+            if (_source0.is_PErr) {
+              let _0_m = (_source0).msg;
+              return Parser.Result.create_Err(_0_m);
+            }
+          }
+          {
+            let _1_cls = (_source0).v;
+            let _2_j = (_source0).next;
+            let _source1 = Parser.__default.ParseCount(s, _2_j);
+            {
+              if (_source1.is_PErr) {
+                let _3_m = (_source1).msg;
+                return Parser.Result.create_Err(_3_m);
+              }
+            }
+            {
+              let _4_count = (_source1).v;
+              let _5_k = (_source1).next;
+              let _in0 = s;
+              let _in1 = _5_k;
+              let _in2 = _dafny.Seq.Concat(acc, _dafny.Seq.of(Spec.Item.create_Item(_1_cls, (_4_count)[0], (_4_count)[1])));
+              s = _in0;
+              i = _in1;
+              acc = _in2;
+              continue TAIL_CALL_START;
+            }
+          }
+        }
+      }
+    };
+    static ParsePattern(text) {
+      if (_dafny.areEqual(text, Parser.__default.TrimmedLineText)) {
+        return Parser.Result.create_Ok(Spec.Pattern.create_PTrimmedLine());
+      } else if (_dafny.areEqual(text, Parser.__default.FragmentText)) {
+        return Parser.Result.create_Ok(Spec.Pattern.create_PFragment());
+      } else {
+        let _source0 = Parser.__default.ParseItems(text, _dafny.ZERO, _dafny.Seq.of());
+        {
+          if (_source0.is_Err) {
+            let _0_m = (_source0).msg;
+            return Parser.Result.create_Err(_dafny.Seq.Concat(_dafny.Seq.Concat(_dafny.Seq.Concat(_dafny.Seq.UnicodeFromString("in pattern "), text), _dafny.Seq.UnicodeFromString(": ")), _0_m));
+          }
+        }
+        {
+          let _1_items = (_source0).value;
+          return Parser.Result.create_Ok(Spec.Pattern.create_PItems(_1_items));
+        }
+      }
+    };
+    static BuildMatchesEntry(id, docContext, target, pattern) {
+      let _source0 = Parser.__default.ParseAll(docContext);
+      {
+        if (_source0.is_Err) {
+          let _0_m = (_source0).msg;
+          return Parser.Result.create_Err(_0_m);
+        }
+      }
+      {
+        let _1_dc = (_source0).value;
+        let _source1 = Parser.__default.ParseAll(target);
+        {
+          if (_source1.is_Err) {
+            let _2_m = (_source1).msg;
+            return Parser.Result.create_Err(_2_m);
+          }
+        }
+        {
+          let _3_tg = (_source1).value;
+          let _source2 = Parser.__default.ParsePattern(pattern);
+          {
+            if (_source2.is_Err) {
+              let _4_m = (_source2).msg;
+              return Parser.Result.create_Err(_4_m);
+            }
+          }
+          {
+            let _5_p = (_source2).value;
+            return Parser.Result.create_Ok(Spec.MatchesEntry.create_MatchesEntry(id, _1_dc, _3_tg, _5_p));
+          }
+        }
+      }
+    };
     static get PatternTail() {
       return _dafny.Seq.UnicodeFromString("(.|\\n|\\r)*");
+    };
+    static get TrimmedLineText() {
+      return _dafny.Seq.UnicodeFromString("[^ \\t\\n\\r](.*[^ \\t\\n\\r])?");
+    };
+    static get FragmentText() {
+      return _dafny.Seq.UnicodeFromString("(([0-9a-zA-Z._~/?!$&'()*+;=:@-]|,)|%[0-9A-F][0-9A-F])+");
     };
   };
 
@@ -5499,6 +6218,13 @@ let Api = (function() {
       let out = _dafny.Seq.of();
       let _out0;
       _out0 = Impl.__default.CheckExpectI(entries, doc);
+      out = _out0;
+      return out;
+    }
+    static CheckMatches(entries, doc) {
+      let out = _dafny.Seq.of();
+      let _out0;
+      _out0 = Impl.__default.CheckMatchesI(entries, doc);
       out = _out0;
       return out;
     }

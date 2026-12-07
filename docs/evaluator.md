@@ -1,9 +1,10 @@
 # The verified constraint evaluator
 
 The spec artifact holds one evaluator for the `allowed-values`, `has-cardinality`, `is-unique`,
-`index`, `index-has-key` and `expect` kinds. It is the translation of a Dafny checker. Dafny proves
+`index`, `index-has-key`, `expect` and `matches` kinds. For the `matches` kind, it checks the
+entries with a supported pattern only. It is the translation of a Dafny checker. Dafny proves
 that the checker gives the failures that the Dafny specification defines. A binding copies one
-directory of the archive and calls five functions. The binding needs no Dafny.
+directory of the archive and calls six functions. The binding needs no Dafny.
 
 ## What the evaluator does
 
@@ -15,10 +16,14 @@ checks the entries of these kinds:
 3. `is-unique`, with the function `Api.CheckIsUnique`.
 4. `index` and `index-has-key`, together, with the function `Api.CheckIndexes`.
 5. `expect`, with the function `Api.CheckExpect`.
+6. `matches`, with the function `Api.CheckMatches`, for each entry with a supported pattern. The
+   section [Supported patterns](#supported-patterns) gives these patterns. The section
+   [The `matches` entries that the evaluator does not
+   check](#the-matches-entries-that-the-evaluator-does-not-check) names the other entries.
 
 It gives the failures of the document for those entries, as the requirements of the
-`constraint-validation` capability define them. A binding calls the five functions on the same
-document and joins the five lists of failures. An `index-has-key` entry reads the index that the
+`constraint-validation` capability define them. A binding calls the six functions on the same
+document and joins the six lists of failures. An `index-has-key` entry reads the index that the
 `index` entries of its name define, so one function takes the entries of both kinds. The other
 kinds do not interact, so the order of the calls does not change the failures. A binding calls
 `Api.CheckIndexes` for a document only, because the check of an element does not include these
@@ -27,8 +32,8 @@ binding checks those with its own code.
 
 ## The API
 
-The functions are `Api.Check`, `Api.CheckCardinality`, `Api.CheckIsUnique`, `Api.CheckIndexes` and
-`Api.CheckExpect`. Their Dafny signatures are:
+The functions are `Api.Check`, `Api.CheckCardinality`, `Api.CheckIsUnique`, `Api.CheckIndexes`,
+`Api.CheckExpect` and `Api.CheckMatches`. Their Dafny signatures are:
 
 ```dafny
 method Check(entries: seq<Spec.Entry>, doc: Spec.Json) returns (out: seq<Spec.Failure>)
@@ -43,13 +48,16 @@ method CheckIndexes(ixs: seq<Spec.IndexEntry>, hks: seq<Spec.HasKeyEntry>, doc: 
   ensures out == Spec.IndexFailures(ixs, hks, doc)
 method CheckExpect(entries: seq<Spec.ExpectEntry>, doc: Spec.Json) returns (out: seq<Spec.Failure>)
   ensures out == Spec.ExpectFailures(entries, doc)
+method CheckMatches(entries: seq<Spec.MatchesEntry>, doc: Spec.Json) returns (out: seq<Spec.Failure>)
+  ensures out == Spec.MatchesFailures(entries, doc)
 ```
 
 Each `ensures` line is a theorem that Dafny proves. For each list of entries and each document,
 `Check` returns exactly the failures of `Spec.Failures`, `CheckCardinality` returns exactly the
 failures of `Spec.CardFailures`, `CheckIsUnique` returns exactly the failures of
-`Spec.UniqFailures`, `CheckIndexes` returns exactly the failures of `Spec.IndexFailures`, and
-`CheckExpect` returns exactly the failures of `Spec.ExpectFailures`. A
+`Spec.UniqFailures`, `CheckIndexes` returns exactly the failures of `Spec.IndexFailures`,
+`CheckExpect` returns exactly the failures of `Spec.ExpectFailures`, and `CheckMatches` returns
+exactly the failures of `Spec.MatchesFailures`. A
 `has-cardinality` entry fails at its context node when the number of its target nodes is below
 `min-occurs` or above `max-occurs`. An `is-unique` entry fails at a target node when an earlier
 target node of the same context node has the same key. The first of the nodes with the same key
@@ -66,6 +74,10 @@ An `expect` entry runs its test query on an array that holds only one target nod
 that target node when the test selects no node of the array. A target node that two context nodes
 select gives one failure. The test query uses the filter forms that the parser accepts. For each
 other form, `Parser.BuildExpectEntry` returns `Err(message)`.
+
+A `matches` entry fails at a target node when the node does not hold a string that the pattern
+matches in full. A target node that holds a number, a boolean, `null`, an array or an object gives
+one failure. A target node that two context nodes select gives one failure.
 
 The values are Dafny datatypes:
 
@@ -105,13 +117,66 @@ The values are Dafny datatypes:
    `Parser.BuildExpectEntry(id, docContext, target, test)` returns. `id`, `docContext` and `target`
    are as for `Parser.BuildEntry`. `test` is the member `test` of the manifest entry, one query
    text. The call returns `Ok(entry)` or `Err(message)`, and the message names the test query.
-9. `Spec.Failure` has an `id` (a `Spec.Option` of the identifier of the entry) and a `location`.
-   The `location` is the list of steps from the root. A step is `SKey(k)` for a member name or
-   `SIdx(i)` for an array index.
-10. A Dafny string is a list of Unicode scalar values. The generation uses `--unicode-char=true`.
+9. `Spec.MatchesEntry` is the value that
+   `Parser.BuildMatchesEntry(id, docContext, target, pattern)` returns. `id`, `docContext` and
+   `target` are as for `Parser.BuildEntry`. `pattern` is the member `pattern` of the manifest
+   entry, one text. The call returns `Ok(entry)` or `Err(message)`. It returns `Err(message)` for a
+   pattern that is not a supported pattern, and the message names the pattern.
+10. `Spec.Failure` has an `id` (a `Spec.Option` of the identifier of the entry) and a `location`.
+    The `location` is the list of steps from the root. A step is `SKey(k)` for a member name or
+    `SIdx(i)` for an array index.
+11. A Dafny string is a list of Unicode scalar values. The generation uses `--unicode-char=true`.
 
-The binding builds the entries of the six kinds once, from the manifest, and then calls `Check`,
-`CheckCardinality`, `CheckIsUnique`, `CheckIndexes` and `CheckExpect` for each document.
+The binding builds the entries of the seven kinds once, from the manifest, and then calls `Check`,
+`CheckCardinality`, `CheckIsUnique`, `CheckIndexes`, `CheckExpect` and `CheckMatches` for each
+document. The binding does not give `CheckMatches` an entry for which the builder returns `Err`.
+
+## Supported patterns
+
+`Parser.BuildMatchesEntry` accepts three forms of pattern. It returns `Err(message)` for each other
+pattern text.
+
+1. A class sequence. This is a sequence of items. An item is one character test and an optional
+   count. The pattern text has no group and no alternation. A string matches when it divides into
+   one part for each item, in order. The part of an item holds only characters that pass its test,
+   and the number of its characters is in the limits of its count. Each division is permitted, so
+   the result does not depend on a greedy or a lazy reading of a count.
+2. The text `[^ \t\n\r](.*[^ \t\n\r])?`, and no other text with a group. A string matches when it
+   is one character that is not a space, a tab, a line feed or a carriage return. A string also
+   matches when it starts and ends with such a character and holds no line feed and no carriage
+   return between them.
+3. The pattern text of the entry `oscal-metadata-link-resource-fragment-datatype`, and no other
+   text with an alternation. A string matches when it divides into one token or more. A token is
+   one character of `[0-9a-zA-Z._~/?!$&'()*+;=:@,-]`, or `%` and two characters of `[0-9A-F]`.
+
+A character test of a class sequence is one of these:
+
+1. A normal character. Only that character passes.
+2. A single-character escape of RFC 9485: `\` and one of `( ) * + - . ? [ \ ] ^ n r t { | }`.
+3. `.`. Each character but line feed and carriage return passes.
+4. A class expression `[...]` or `[^...]`. A member is a character, a single-character escape or a
+   range of two of them. A `-` directly after the start or directly before `]` is a character.
+
+A count is one of `?`, `*`, `+`, `{n}`, `{n,}` and `{n,m}`. An item with no count needs one
+character. A text with `(`, `|` or a category escape such as `\p{L}` is not a class sequence.
+
+A character is one Unicode scalar value. The manifest of release 1.2.3 holds 18 `matches` entries
+with a supported pattern.
+
+## The `matches` entries that the evaluator does not check
+
+`Parser.BuildMatchesEntry` returns `Err(message)` for a `matches` entry whose pattern is not a
+supported pattern. The evaluator does not check such an entry. A binding checks it with its own
+code. The manifest of release 1.2.3 holds six such entries. They have these five identifiers:
+
+1. `oscal-component-release-date-value-datatype`, on two definitions: a date pattern.
+2. `oscal-component-prop-isa-date-value-datatype`: a date-time pattern.
+3. `oscal-back-matter-resource-prop-published-datatype`: a date-time pattern with a time zone.
+4. `oscal-component-prop-ipv4address-value-datatype`: the IPv4 pattern.
+5. `oscal-component-prop-ipv6address-value-datatype`: the IPv6 pattern.
+
+The contract store checks fail when the entries that the checker or a shipped evaluator rejects are
+not exactly these entries (STO-077).
 
 ## Layout and path of each language
 
@@ -155,15 +220,16 @@ that this table gives. A copy changes no file.
 
 ## Examples
 
-Each example reads a manifest file and a document file. It builds the entries of the six kinds,
-and it calls `Check`, `CheckCardinality`, `CheckIsUnique`, `CheckIndexes` and `CheckExpect`. It
+Each example reads a manifest file and a document file. It builds the entries of the seven kinds,
+and it calls `Check`, `CheckCardinality`, `CheckIsUnique`, `CheckIndexes`, `CheckExpect` and
+`CheckMatches`. It skips a `matches` entry for which the builder returns `Err`. It
 prints the identifier and the location of each failure.
 The location is the list of steps joined with `/`. A binding that reports the RFC 9535 Normalized
 Path of a location writes that conversion itself.
 
 The commands run in the root of a scratch project. `$STORE` is a checkout of the contract store.
 The document `corpus/1.2.3/documents/invalid/nested-control-part-name.json` gives two failures.
-The end of this section gives the output for this document and for five other documents.
+The end of this section gives the output for this document and for six other documents.
 
 ### JavaScript
 
@@ -201,12 +267,18 @@ const keyField = (kf) => {
   if (!r.is_Ok) throw new Error(text(r.dtor_msg));
   return r.dtor_value;
 };
-const lists = { "allowed-values": [], "has-cardinality": [], "is-unique": [], index: [], "index-has-key": [], expect: [] };
+const lists = { "allowed-values": [], "has-cardinality": [], "is-unique": [], index: [], "index-has-key": [], expect: [], matches: [] };
 for (const e of JSON.parse(fs.readFileSync(manifestFile, "utf8")).entries) {
   if (!Object.hasOwn(lists, e.kind)) continue;
   const id = e.id === null ? Spec.Option.create_None() : Spec.Option.create_Some(str(e.id));
   const context = seq(e.context.document.map(str));
   const target = seq(e.target.map(str));
+  if (e.kind === "matches") {
+    // The builder returns Err for a pattern that is not supported. Check such an entry with your code.
+    const m = Parser.__default.BuildMatchesEntry(id, context, target, str(e.pattern));
+    if (m.is_Ok) lists.matches.push(m.dtor_value);
+    continue;
+  }
   // The name of an `index` entry or an `index-has-key` entry is its `index-name`. Only an `index`
   // entry gets the member `partial`, because the flag of the index decides.
   const r = e.kind === "allowed-values"
@@ -232,6 +304,7 @@ const failures = [
   ...Api.__default.CheckIsUnique(seq(lists["is-unique"]), document),
   ...Api.__default.CheckIndexes(seq(lists.index), seq(lists["index-has-key"]), document),
   ...Api.__default.CheckExpect(seq(lists.expect), document),
+  ...Api.__default.CheckMatches(seq(lists.matches), document),
 ];
 for (const f of failures) {
   const id = f.dtor_id.is_Some ? text(f.dtor_id.dtor_v) : "<no id>";
@@ -297,7 +370,8 @@ def key_field(kf):
         raise RuntimeError("".join(r.msg))
     return r.value
 manifest_file, document_file = sys.argv[1:3]
-lists = {"allowed-values": [], "has-cardinality": [], "is-unique": [], "index": [], "index-has-key": [], "expect": []}
+lists = {"allowed-values": [], "has-cardinality": [], "is-unique": [], "index": [], "index-has-key": [], "expect": [],
+         "matches": []}
 with open(manifest_file, encoding="utf-8") as f:
     manifest = json.load(f)
 for e in manifest["entries"]:
@@ -306,6 +380,12 @@ for e in manifest["entries"]:
     id_ = Spec.Option_None() if e["id"] is None else Spec.Option_Some(string(e["id"]))
     context = seq(map(string, e["context"]["document"]))
     target = seq(map(string, e["target"]))
+    if e["kind"] == "matches":
+        # The builder returns Err for a pattern that is not supported. Check such an entry with your code.
+        m = Parser.default__.BuildMatchesEntry(id_, context, target, string(e["pattern"]))
+        if m.is_Ok:
+            lists["matches"].append(m.value)
+        continue
     # The name of an `index` entry or an `index-has-key` entry is its `index-name`. Only an `index`
     # entry gets the member `partial`, because the flag of the index decides.
     if e["kind"] == "allowed-values":
@@ -334,7 +414,8 @@ failures = [*Api.default__.Check(seq(lists["allowed-values"]), document),
             *Api.default__.CheckCardinality(seq(lists["has-cardinality"]), document),
             *Api.default__.CheckIsUnique(seq(lists["is-unique"]), document),
             *Api.default__.CheckIndexes(seq(lists["index"]), seq(lists["index-has-key"]), document),
-            *Api.default__.CheckExpect(seq(lists["expect"]), document)]
+            *Api.default__.CheckExpect(seq(lists["expect"]), document),
+            *Api.default__.CheckMatches(seq(lists["matches"]), document)]
 for failure in failures:
     steps = ["".join(s.k) if s.is_SKey else str(s.i) for s in failure.location]
     print("".join(failure.id_.v) if failure.id_.is_Some else "<no id>", "/".join(steps))
@@ -460,6 +541,7 @@ func main() {
 			IndexName  string   `json:"index-name"`
 			Partial    bool     `json:"partial"`
 			Test       string   `json:"test"`
+			Pattern    string   `json:"pattern"`
 			KeyFields  []struct {
 				Target []string `json:"target"`
 				Prefix *string  `json:"prefix"`
@@ -467,16 +549,26 @@ func main() {
 		} `json:"entries"`
 	}
 	read(os.Args[1], &manifest)
-	var entries, cardEntries, uniqEntries, indexEntries, hasKeyEntries, expectEntries []interface{}
+	var entries, cardEntries, uniqEntries, indexEntries, hasKeyEntries, expectEntries, matchesEntries []interface{}
 	for _, e := range manifest.Entries {
 		switch e.Kind {
-		case "allowed-values", "has-cardinality", "is-unique", "index", "index-has-key", "expect":
+		case "allowed-values", "has-cardinality", "is-unique", "index", "index-has-key", "expect", "matches":
 		default:
 			continue
 		}
 		id := Spec.Companion_Option_.Create_None_()
 		if e.ID != nil {
 			id = Spec.Companion_Option_.Create_Some_(str(*e.ID))
+		}
+		if e.Kind == "matches" {
+			// The builder returns Err for a pattern that is not supported. Check such an entry with
+			// your code.
+			m := Parser.Companion_Default___.BuildMatchesEntry(
+				id, strs(e.Context.Document), strs(e.Target), str(e.Pattern))
+			if m.Is_Ok() {
+				matchesEntries = append(matchesEntries, m.Dtor_value())
+			}
+			continue
 		}
 		var r Parser.Result
 		if e.Kind == "allowed-values" {
@@ -540,6 +632,7 @@ func main() {
 		Api.Companion_Default___.CheckIsUnique(_dafny.SeqOf(uniqEntries...), doc),
 		Api.Companion_Default___.CheckIndexes(_dafny.SeqOf(indexEntries...), _dafny.SeqOf(hasKeyEntries...), doc),
 		Api.Companion_Default___.CheckExpect(_dafny.SeqOf(expectEntries...), doc),
+		Api.Companion_Default___.CheckMatches(_dafny.SeqOf(matchesEntries...), doc),
 	} {
 		for i := uint32(0); i < failures.Cardinality(); i++ {
 			f := failures.Select(i).(Spec.Failure)
@@ -616,14 +709,19 @@ oscal-catalog-groups-controls-parts catalog/groups/0/parts/0
 ```text
 oscal-catalog-control-require-statement-when-appropriate catalog/controls/0
 ```
+7. `constraints/oscal-check-hash-length-SHA2-3-224.json` gives the failure of a `matches` entry.
+   The hash has the algorithm `SHA-224`, and its value does not have 56 hexadecimal digits:
+```text
+oscal-check-hash-length-SHA2-3-224 assessment-plan/back-matter/resources/0/rlinks/0/hashes/0/value
+```
 
 ## What the proof does not cover
 
 Dafny proves that `Api.Check` gives the failures of `Spec.Failures`, that `Api.CheckCardinality`
 gives the failures of `Spec.CardFailures`, that `Api.CheckIsUnique` gives the failures of
-`Spec.UniqFailures`, that `Api.CheckIndexes` gives the failures of `Spec.IndexFailures`, and that
-`Api.CheckExpect` gives the failures of `Spec.ExpectFailures`. The proof does not cover these
-parts:
+`Spec.UniqFailures`, that `Api.CheckIndexes` gives the failures of `Spec.IndexFailures`, that
+`Api.CheckExpect` gives the failures of `Spec.ExpectFailures`, and that `Api.CheckMatches` gives the
+failures of `Spec.MatchesFailures`. The proof does not cover these parts:
 
 1. The adapters of the binding. The adapter converts the JSON type of the binding to `Spec.Json`
    and reads the failures back. A host JSON parser can lose a number lexeme, reorder members or
@@ -638,12 +736,18 @@ parts:
    `@['name'][?filter]` as the test "the member has a child that passes the filter". The checks of
    the contract store compare the parsed form of the queries of release 1.2.3 with these three
    tests.
-3. The edits to the translation. The generation changes the import paths, cuts the code that runs
+3. The pattern parser (`Parser.ParsePattern`), which is a part of `Parser.dfy`. No proof relates a
+   pattern text to the `Spec.Pattern` that it gives. The parser gives each of the two fixed
+   patterns of [Supported patterns](#supported-patterns) for one exact text. The checks of the
+   contract store compare the parsed form of each supported pattern of release 1.2.3 with an
+   expected form. They also run each supported pattern on values that match and on values that do
+   not match.
+4. The edits to the translation. The generation changes the import paths, cuts the code that runs
    `Main`, copies `bignumber.js`, replaces each spread of a sequence in the JavaScript output with a
    loop, and removes the code that `go vet` reports.
-4. The Dafny compilers and the runtimes, the depth of the stack and the memory. A deep document
+5. The Dafny compilers and the runtimes, the depth of the stack and the memory. A deep document
    can raise `RecursionError` in the Python evaluator.
-5. The meaning of `Spec.dfy`. Review, the corpus and the properties in `SpecProps.dfy` check that
+6. The meaning of `Spec.dfy`. Review, the corpus and the properties in `SpecProps.dfy` check that
    the specification says what the requirements say.
 
 ## Pinned toolchain

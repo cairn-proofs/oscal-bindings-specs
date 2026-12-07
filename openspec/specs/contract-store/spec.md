@@ -1453,7 +1453,7 @@ each JSON `round-trip` case. They SHALL fail when:
 
 1. Dafny rejects a proof.
 2. a Dafny file holds `assume`, `{:axiom}`, `{:verify false}` or an `{:extern` attribute.
-3. the failures of a case for the kinds that `docs/evaluator.md` lists differ from the expected
+3. the failures of a case for the entries that `docs/evaluator.md` lists differ from the expected
    ones in identifier or location.
 
 #### Scenario: STO-070.01 A Dafny file with an assume statement
@@ -1502,11 +1502,17 @@ each JSON `round-trip` case. They SHALL fail when:
   the checker gives no failure for that entry
 - **THEN** the contract store checks fail and name the case
 
+#### Scenario: STO-070.09 A matches failure that the checker does not give
+
+- **WHEN** a case expects a `matches` failure of a listed entry for a value that the pattern does
+  not match in full, and the checker gives no failure for that entry
+- **THEN** the contract store checks fail and name the case
+
 ### Requirement: STO-072 The spec artifact holds the verified constraint evaluator for each language
 
 The spec artifact SHALL hold `evaluator/<language>/` for each of `javascript`, `python` and `go`. A
 directory SHALL hold the translation of the Dafny checker into that language, with the runtime that
-it needs and no other dependency. The checker gives the failures of the entries of the kinds that
+it needs and no other dependency. The checker gives the failures of the entries that
 `docs/evaluator.md` lists, as [CNS-017] states. A copy of a directory SHALL work, with no edit, at
 the path that `docs/evaluator.md` gives for the language.
 
@@ -1560,7 +1566,7 @@ new generation, is missing from it, or is not in it.
 
 The contract store checks SHALL run each `evaluator/<language>/` on each `parse` case of the corpus
 that has a JSON document and `expected-constraints`, and on each valid JSON document. The checks
-cover the entries of the kinds that `docs/evaluator.md` lists. They MUST fail when the failures of
+cover the entries that `docs/evaluator.md` lists. They MUST fail when the failures of
 these entries for a case differ from the expected ones in identifier or location. They MUST fail on
 any failure for a valid document. They MUST fail when a runner skips an input.
 
@@ -1607,6 +1613,34 @@ any failure for a valid document. They MUST fail when a runner skips an input.
 
 - **WHEN** an evaluator gives no failure for an `expect` entry that a case expects
 - **THEN** the contract store checks fail and name the case and the language
+
+#### Scenario: STO-074.09 An evaluator that omits a matches failure
+
+- **WHEN** an evaluator gives no failure for a listed `matches` entry that a case expects
+- **THEN** the contract store checks fail and name the case and the language
+
+### Requirement: STO-077 The contract store checks the matches entries that the evaluator rejects
+
+`docs/evaluator.md` SHALL name each `matches` entry of the manifest whose pattern the verified
+checker does not accept. The contract store checks SHALL fail when the `matches` entries that the
+checker or a shipped evaluator rejects are not exactly the entries that the document names.
+
+#### Scenario: STO-077.01 The checker rejects an entry that the document does not name
+
+- **WHEN** the checker rejects the pattern of a `matches` entry that `docs/evaluator.md` does not
+  name
+- **THEN** the contract store checks fail and name the entry
+
+#### Scenario: STO-077.02 The document names an entry that the checker accepts
+
+- **WHEN** `docs/evaluator.md` names a `matches` entry whose pattern the checker accepts
+- **THEN** the contract store checks fail and name the entry
+
+#### Scenario: STO-077.03 A shipped evaluator rejects an entry that the document does not name
+
+- **WHEN** the evaluator of one language rejects the pattern of a `matches` entry that
+  `docs/evaluator.md` does not name
+- **THEN** the contract store checks fail and name the entry and the language
 
 ### Requirement: STO-075 Each shipped evaluator checks a large document within a time limit
 

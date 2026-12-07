@@ -22,9 +22,9 @@ func newBuf() *data.Buf {
 	return buf
 }
 
-// steps runs `Api.Check`, `Api.CheckCardinality`, `Api.CheckIsUnique`, `Api.CheckIndexes` or `Api.CheckExpect` step by
-// step: the steps of Impl.CheckAllowedValues and Impl.CheckHasCardinality, uniqueSteps for is-unique, indexesSteps for
-// index and expectSteps for expect. lap(name) is called after each step. It gives the number of failures.
+// steps runs `Api.Check`, `Api.CheckCardinality`, `Api.CheckIsUnique`, `Api.CheckIndexes`, `Api.CheckExpect` or
+// `Api.CheckMatches` step by step: the steps of Impl.CheckAllowedValues and Impl.CheckHasCardinality, uniqueSteps for
+// is-unique, indexesSteps for index, expectSteps for expect and matchesSteps for matches. lap(name) is called after each step. It gives the number of failures.
 func steps(d spec.Json, which string, lap func(string)) int {
 	if which == "unique" {
 		return uniqueSteps(d, lap)
@@ -34,6 +34,9 @@ func steps(d spec.Json, which string, lap func(string)) int {
 	}
 	if which == "expect" {
 		return expectSteps(d, lap)
+	}
+	if which == "matches" {
+		return matchesSteps(d, lap)
 	}
 	if which == "check" {
 		idx := impl.Companion_Default___.BuildQIndexI(entrySeq, d)

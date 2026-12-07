@@ -1,25 +1,28 @@
 /*
  * ===========================================================================================================
  * Formal specification of the `allowed-values`, `has-cardinality`, `is-unique`, `index`,
- * `index-has-key` and `expect` constraint kinds of the OSCAL manifest
+ * `index-has-key`, `expect` and `matches` constraint kinds of the OSCAL manifest
  * ===========================================================================================================
  *
  * WHAT THIS FILE IS
  *
  * This file states, in a precise language, which failures a document gives for the `allowed-values`,
- * `has-cardinality`, `is-unique`, `index`, `index-has-key` and `expect` entries of
+ * `has-cardinality`, `is-unique`, `index`, `index-has-key`, `expect` and `matches` entries of
  * `manifest/<release>/constraints.json`. It is the same rule that
- * the prose of `openspec/specs/constraint-validation/spec.md` states (CNS-006, CNS-007, CNS-008, CNS-011,
- * CNS-012, CNS-013, CNS-014, CNS-015, CNS-016, CNS-017, CNS-024, CNS-025, CNS-026), with the query
- * language of RFC 9535 (JSONPath).
+ * the prose of `openspec/specs/constraint-validation/spec.md` states (CNS-006, CNS-007, CNS-008, CNS-010,
+ * CNS-011, CNS-012, CNS-013, CNS-014, CNS-015, CNS-016, CNS-017, CNS-024, CNS-025, CNS-026), with the query
+ * language of RFC 9535 (JSONPath). For the `matches` kind, the file defines the patterns of section 13 only,
+ * not each pattern of I-Regexp (RFC 9485).
  *
  * The file computes nothing at run time, except `AsEntry` (section 9), `UniqAsEntry` and `KeyFieldAsEntry`
- * (section 10), `IndexAsEntry` and `HasKeyAsEntry` (section 11), and `ExpectAsEntry` (section 12). It only
+ * (section 10), `IndexAsEntry` and `HasKeyAsEntry` (section 11), `ExpectAsEntry` (section 12), and
+ * `MatchesAsEntry` and the constants of the two fixed patterns (section 13). It only
  * defines things, and states the
- * lemmas that `PathLess` is a strict total order (section 10). `Impl.dfy` holds a program that computes the
- * failures, and Dafny proves
+ * lemmas that `PathLess` is a strict total order (section 10) and the lemma `ItemsMatchSplit` (section 13).
+ * `Impl.dfy` holds a program that computes the failures, and Dafny proves
  * that the program gives exactly the failures that this file defines (see `Api.Check`, `Api.CheckCardinality`,
- * `Api.CheckIsUnique`, `Api.CheckIndexes` and `Api.CheckExpect` in `Api.dfy`). `SpecProps.dfy` proves the
+ * `Api.CheckIsUnique`, `Api.CheckIndexes`, `Api.CheckExpect` and `Api.CheckMatches` in `Api.dfy`).
+ * `SpecProps.dfy` proves the
  * properties that the
  * prose requires of this definition.
  *
@@ -75,16 +78,20 @@
  *                                           `IndexFailures`.
  *  12. Expect (CNS-016, CNS-017).            When a target node fails an `expect` entry, and the final
  *                                           answer `ExpectFailures`.
+ *  13. Matches (CNS-010, CNS-017).           The supported patterns, when a pattern matches a string, when a
+ *                                           target node fails a `matches` entry, and the final answer
+ *                                           `MatchesFailures`.
  *
  * WHAT IS LEFT OUT
  *
  * Only the part of RFC 9535 that the manifest's `allowed-values`, `has-cardinality`, `is-unique`, `index`,
- * `index-has-key` and `expect` entries use is defined: one
+ * `index-has-key`, `expect` and `matches` entries use is defined: one
  * selector per segment; selectors `['k']`, `[*]`, `[n]` and `[?filter]`; filters with `!`, `||`, `&&`, `@['k']`,
  * `==`, the existence test `@['k'][*]`, the member-child test `@['k'][?filter]`, and
  * `match(@['k'], 'lit(.|\n|\r)*')`, which means "the member `k` is a
  * string that starts with `lit`". There is no other form of `match()`, and there are no functions, no slices,
- * no negative indexes and no `<`. REPORT.md
+ * no negative indexes and no `<`. The pattern of a `matches` entry is a class sequence or one of two fixed
+ * patterns (section 13). There are no groups and no alternation in a class sequence. REPORT.md
  * lists the rest of the limits.
  */
 module Spec {
@@ -1147,5 +1154,195 @@ module Spec {
   // ---------------------------------------------------------------------------------------------------------
   ghost function ExpectFailures(es: seq<ExpectEntry>, doc: Json): seq<Failure> {
     ExpectFailuresUpTo(es, doc, |es|)
+  }
+
+  // =========================================================================================================
+  // 13. MATCHES (CNS-010, CNS-017)
+  // =========================================================================================================
+  //
+  // A `matches` entry has the same context and target queries as an allowed-values entry, and it has a pattern.
+  // A target node passes when it holds a string that the pattern matches in full (CNS-010). Each other target
+  // node gives one failure at its location. Each target location occurs once in `Targets`, so a target that two
+  // context nodes select gives at most one failure (CNS-017).
+  //
+  // This file defines three forms of pattern, and no other form. `Parser.ParsePattern` gives each pattern text
+  // one of these forms, or an error. The parser is not part of what is proved.
+  //
+  // Example: the pattern text `[0-9a-fA-F]{64}` becomes
+  //
+  //     PItems([ Item(CharClass(false, [Range('0', '9'), Range('a', 'f'), Range('A', 'F')]), 64, Some(64)) ])
+  //
+  // A string matches it when it has 64 characters and each character is a hexadecimal digit.
+
+  // A range of characters, from `lo` to `hi`. The two ends are in the range. A `char` is a Unicode code point,
+  // so `<=` on two characters compares code points. One character `c` is the range from `c` to `c`.
+  datatype Range = Range(lo: char, hi: char)
+
+  // A character test. A character is in a class with `negated` false when one range holds it. A character is in
+  // a class with `negated` true when no range holds it.
+  datatype CharClass = CharClass(negated: bool, ranges: seq<Range>)
+
+  // One item of a class sequence: a character test with a minimum count and an optional maximum count. An absent
+  // maximum gives no upper limit.
+  datatype Item = Item(cls: CharClass, min: nat, max: Option<nat>)
+
+  // A pattern:
+  //   PItems(items)   a class sequence: a string that divides into one part for each item, in order
+  //   PTrimmedLine    the pattern text `[^ \t\n\r](.*[^ \t\n\r])?`
+  //   PFragment       the pattern text `(([0-9a-zA-Z._~/?!$&'()*+;=:@-]|,)|%[0-9A-F][0-9A-F])+`
+  datatype Pattern = PItems(items: seq<Item>) | PTrimmedLine | PFragment
+
+  // Whether one range of a list holds the character.
+  ghost predicate InRanges(rs: seq<Range>, c: char) {
+    exists i :: 0 <= i < |rs| && rs[i].lo <= c <= rs[i].hi
+  }
+
+  // Whether a character is in a class.
+  ghost predicate InClass(cls: CharClass, c: char) {
+    InRanges(cls.ranges, c) != cls.negated
+  }
+
+  // Whether each character of a string is in a class.
+  ghost predicate AllInClass(cls: CharClass, s: string) {
+    forall i :: 0 <= i < |s| ==> InClass(cls, s[i])
+  }
+
+  // Whether an item permits a part of k characters.
+  ghost predicate CountOk(it: Item, k: nat) {
+    it.min <= k && (it.max.None? || k <= it.max.v)
+  }
+
+  // Whether a string matches a class sequence in full (CNS-010): the string divides into one part for each item,
+  // in order. The part of an item holds only characters of its class, and the item permits its length. No item
+  // and the empty string match.
+  //
+  // The definition permits each division (`exists k`). Thus it does not depend on a greedy or a lazy reading of
+  // a count.
+  //
+  // Example: for the two items `[+-]?` and `[0-9]+`, the string "-12" divides into "-" and "12", so it matches.
+  // The string "-" has the divisions "-", "" and "", "-". The second item does not permit the empty part, and
+  // "-" is not a digit. No division passes, so "-" does not match.
+  ghost predicate ItemsMatch(items: seq<Item>, s: string) decreases |items| {
+    if |items| == 0 then |s| == 0
+    else exists k: nat :: k <= |s| && CountOk(items[0], k) && AllInClass(items[0].cls, s[..k])
+                          && ItemsMatch(items[1..], s[k..])
+  }
+
+  // Whether the first k characters of a string are a part that the first item permits, and the rest of the
+  // string matches the other items. This is the condition of `ItemsMatch` for one division, with a name.
+  ghost predicate SplitOk(items: seq<Item>, s: string, k: nat) requires |items| > 0 {
+    k <= |s| && CountOk(items[0], k) && AllInClass(items[0].cls, s[..k]) && ItemsMatch(items[1..], s[k..])
+  }
+
+  // `ItemsMatch` for one item or more, stated with `SplitOk`, as a lemma (not compiled). Impl.dfy and
+  // SpecProps.dfy use this form.
+  lemma ItemsMatchSplit(items: seq<Item>, s: string)
+    requires |items| > 0
+    ensures ItemsMatch(items, s) <==> exists k: nat :: SplitOk(items, s, k)
+  {
+    if ItemsMatch(items, s) {
+      var k: nat :| k <= |s| && CountOk(items[0], k) && AllInClass(items[0].cls, s[..k])
+                    && ItemsMatch(items[1..], s[k..]);
+      assert SplitOk(items, s, k);
+    }
+    if exists k: nat :: SplitOk(items, s, k) {
+      var k: nat :| SplitOk(items, s, k);
+      assert k <= |s| && CountOk(items[0], k) && AllInClass(items[0].cls, s[..k])
+             && ItemsMatch(items[1..], s[k..]);
+    }
+  }
+
+  // The classes and the item sequences of `PTrimmedLine`. `NotSpace` is the class `[^ \t\n\r]`. `Dot` is the
+  // class of `.` in I-Regexp (RFC 9485): each character except line feed and carriage return. The pattern text
+  // has an optional group, so it has two alternatives: `[^ \t\n\r]` alone, and `[^ \t\n\r].*[^ \t\n\r]`. The
+  // constants below are values that a program reads: the checker gives the two item sequences to its matcher.
+  const NotSpace: CharClass := CharClass(true, [Range(' ', ' '), Range('\t', '\t'), Range('\n', '\n'), Range('\r', '\r')])
+  const Dot: CharClass := CharClass(true, [Range('\n', '\n'), Range('\r', '\r')])
+  const TrimmedShort: seq<Item> := [Item(NotSpace, 1, Some(1))]
+  const TrimmedLong: seq<Item> := [Item(NotSpace, 1, Some(1)), Item(Dot, 0, None), Item(NotSpace, 1, Some(1))]
+
+  // Whether a string matches `PTrimmedLine`: it matches one of the two alternatives.
+  ghost predicate TrimmedLineMatch(s: string) {
+    ItemsMatch(TrimmedShort, s) || ItemsMatch(TrimmedLong, s)
+  }
+
+  // The classes of `PFragment`. `FragmentChar` is the class `[0-9a-zA-Z._~/?!$&'()*+;=:@,-]`: the class of the
+  // pattern text, and the comma of its second alternative. `UpperHex` is the class `[0-9A-F]`.
+  const FragmentChar: CharClass := CharClass(false, [
+    Range('0', '9'), Range('a', 'z'), Range('A', 'Z'), Range('.', '.'), Range('_', '_'), Range('~', '~'),
+    Range('/', '/'), Range('?', '?'), Range('!', '!'), Range('$', '$'), Range('&', '&'), Range('\'', '\''),
+    Range('(', '('), Range(')', ')'), Range('*', '*'), Range('+', '+'), Range(';', ';'), Range('=', '='),
+    Range(':', ':'), Range('@', '@'), Range(',', ','), Range('-', '-')])
+  const UpperHex: CharClass := CharClass(false, [Range('0', '9'), Range('A', 'F')])
+
+  // Whether a string divides into tokens, with no character left. A token is one character of `FragmentChar`,
+  // or `%` and two characters of `UpperHex`. The empty string divides into no token.
+  ghost predicate FragmentTokens(s: string) decreases |s| {
+    |s| == 0
+    || (InClass(FragmentChar, s[0]) && FragmentTokens(s[1..]))
+    || (|s| >= 3 && s[0] == '%' && InClass(UpperHex, s[1]) && InClass(UpperHex, s[2]) && FragmentTokens(s[3..]))
+  }
+
+  // Whether a string matches `PFragment`: it divides into one token or more.
+  ghost predicate FragmentMatch(s: string) {
+    |s| > 0 && FragmentTokens(s)
+  }
+
+  // Whether a pattern matches a string in full (CNS-010).
+  ghost predicate PatternMatches(p: Pattern, s: string) {
+    match p
+    case PItems(items) => ItemsMatch(items, s)
+    case PTrimmedLine => TrimmedLineMatch(s)
+    case PFragment => FragmentMatch(s)
+  }
+
+  // One `matches` entry of the manifest, with only the fields that decide failures: `id`, `docContext` and
+  // `target` are as in `Entry`, and `pattern` is the parsed pattern.
+  datatype MatchesEntry = MatchesEntry(id: Option<string>, docContext: seq<Query>, target: seq<Query>,
+                                       pattern: Pattern)
+
+  // The `Entry` that has the queries of a `MatchesEntry`, as `AsEntry` does for a `CardEntry`. Like `AsEntry`,
+  // it is a function that a program runs.
+  function MatchesAsEntry(e: MatchesEntry): Entry {
+    Entry(e.id, e.docContext, e.target, [], true)
+  }
+
+  // Whether a target node passes: it holds a string, and the pattern matches that string in full (CNS-010). A
+  // node that holds a number, a boolean, null, an array or an object does not pass.
+  ghost predicate ValueMatches(p: Pattern, t: Node) {
+    t.val.JStr? && PatternMatches(p, t.val.s)
+  }
+
+  // One failure for the target node when it does not pass; otherwise none (CNS-010).
+  ghost function MatchesTargetFailure(e: MatchesEntry, t: Node): seq<Failure> {
+    if ValueMatches(e.pattern, t) then [] else [Failure(e.id, t.path)]
+  }
+
+  // The failures of the target nodes of a list, in order.
+  ghost function MatchesTargetFailures(e: MatchesEntry, ts: seq<Node>): seq<Failure> decreases |ts| {
+    if |ts| == 0 then []
+    else MatchesTargetFailures(e, ts[..|ts| - 1]) + MatchesTargetFailure(e, ts[|ts| - 1])
+  }
+
+  // All failures of one entry. `Targets` gives each target location once, so a target that two context nodes
+  // select gives at most one failure (CNS-017).
+  ghost function MatchesEntryFailures(e: MatchesEntry, doc: Json): seq<Failure> {
+    MatchesTargetFailures(e, Targets(MatchesAsEntry(e), doc))
+  }
+
+  // The failures of the first k entries: entry 0's failures, then entry 1's, and so on.
+  ghost function MatchesFailuresUpTo(es: seq<MatchesEntry>, doc: Json, k: nat): seq<Failure>
+    requires k <= |es| decreases k
+  {
+    if k == 0 then [] else MatchesFailuresUpTo(es, doc, k - 1) + MatchesEntryFailures(es[k - 1], doc)
+  }
+
+  // ---------------------------------------------------------------------------------------------------------
+  // THE ANSWER. All failures that the `matches` entries `es` give for the document `doc`, in entry order and
+  // then in target order. This is the value that `Api.CheckMatches` is proved to return. The other kinds do
+  // not interact with `matches`, so their failures are separate lists.
+  // ---------------------------------------------------------------------------------------------------------
+  ghost function MatchesFailures(es: seq<MatchesEntry>, doc: Json): seq<Failure> {
+    MatchesFailuresUpTo(es, doc, |es|)
   }
 }

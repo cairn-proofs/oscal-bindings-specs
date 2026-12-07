@@ -1966,6 +1966,185 @@ class default__:
         out = out2_
         return out
 
+    @staticmethod
+    def InClassI(cls, c):
+        r: bool = False
+        d_0_rs_: _dafny.Seq
+        d_0_rs_ = (cls).ranges
+        d_1_i_: int
+        d_1_i_ = 0
+        while (d_1_i_) < (len(d_0_rs_)):
+            if ((((d_0_rs_)[d_1_i_]).lo) <= (c)) and ((c) <= (((d_0_rs_)[d_1_i_]).hi)):
+                r = not((cls).negated)
+                return r
+            d_1_i_ = (d_1_i_) + (1)
+        r = (cls).negated
+        return r
+        return r
+
+    @staticmethod
+    def ItemsMatchI(items, ii, s, pos):
+        r: bool = False
+        if (ii) == (len(items)):
+            r = (pos) == (len(s))
+            return r
+        d_0_it_: Spec.Item
+        d_0_it_ = (items)[ii]
+        d_1_run_: int
+        d_1_run_ = 0
+        with _dafny.label("0"):
+            while (((pos) + (d_1_run_)) < (len(s))) and ((((d_0_it_).max_).is_None) or ((d_1_run_) < (((d_0_it_).max_).v))):
+                with _dafny.c_label("0"):
+                    d_2_c_: bool
+                    out0_: bool
+                    out0_ = default__.InClassI((d_0_it_).cls, (s)[(pos) + (d_1_run_)])
+                    d_2_c_ = out0_
+                    if not(d_2_c_):
+                        raise _dafny.Break("0")
+                    d_1_run_ = (d_1_run_) + (1)
+                    pass
+            pass
+        if (d_1_run_) < ((d_0_it_).min_):
+            r = False
+            return r
+        d_3_k_: int
+        d_3_k_ = (d_0_it_).min_
+        while (d_3_k_) <= (d_1_run_):
+            d_4_sub_: bool
+            out1_: bool
+            out1_ = default__.ItemsMatchI(items, (ii) + (1), s, (pos) + (d_3_k_))
+            d_4_sub_ = out1_
+            if d_4_sub_:
+                r = True
+                return r
+            d_3_k_ = (d_3_k_) + (1)
+        r = False
+        return r
+        return r
+
+    @staticmethod
+    def FragmentI(s):
+        r: bool = False
+        if (len(s)) == (0):
+            r = False
+            return r
+        d_0_fragmentChar_: Spec.CharClass
+        d_0_fragmentChar_ = Spec.default__.FragmentChar
+        d_1_upperHex_: Spec.CharClass
+        d_1_upperHex_ = Spec.default__.UpperHex
+        d_2_i_: int
+        d_2_i_ = 0
+        while (d_2_i_) < (len(s)):
+            d_3_a_: bool
+            out0_: bool
+            out0_ = default__.InClassI(d_0_fragmentChar_, (s)[d_2_i_])
+            d_3_a_ = out0_
+            if d_3_a_:
+                d_2_i_ = (d_2_i_) + (1)
+            elif (((d_2_i_) + (2)) < (len(s))) and (((s)[d_2_i_]) == (_dafny.CodePoint('%'))):
+                d_4_h1_: bool
+                out1_: bool
+                out1_ = default__.InClassI(d_1_upperHex_, (s)[(d_2_i_) + (1)])
+                d_4_h1_ = out1_
+                d_5_h2_: bool
+                out2_: bool
+                out2_ = default__.InClassI(d_1_upperHex_, (s)[(d_2_i_) + (2)])
+                d_5_h2_ = out2_
+                if (d_4_h1_) and (d_5_h2_):
+                    d_2_i_ = (d_2_i_) + (3)
+                elif True:
+                    r = False
+                    return r
+            elif True:
+                r = False
+                return r
+        r = True
+        return r
+        return r
+
+    @staticmethod
+    def ValueMatchesI(p, t):
+        r: bool = False
+        if not(((t).val).is_JStr):
+            r = False
+            return r
+        d_0_s_: _dafny.Seq
+        d_0_s_ = ((t).val).s
+        if (p).is_PItems:
+            out0_: bool
+            out0_ = default__.ItemsMatchI((p).items, 0, d_0_s_, 0)
+            r = out0_
+        elif (p).is_PTrimmedLine:
+            out1_: bool
+            out1_ = default__.ItemsMatchI(Spec.default__.TrimmedShort, 0, d_0_s_, 0)
+            r = out1_
+            if not(r):
+                out2_: bool
+                out2_ = default__.ItemsMatchI(Spec.default__.TrimmedLong, 0, d_0_s_, 0)
+                r = out2_
+        elif True:
+            out3_: bool
+            out3_ = default__.FragmentI(d_0_s_)
+            r = out3_
+        return r
+
+    @staticmethod
+    def MatchesEntryFailuresI(e, doc, idx):
+        out: _dafny.Seq = _dafny.Seq({})
+        d_0_cs_: _dafny.Seq
+        out0_: _dafny.Seq
+        out0_ = default__.ContextNodesI(Spec.default__.MatchesAsEntry(e), doc, idx)
+        d_0_cs_ = out0_
+        d_1_ts_: _dafny.Seq
+        out1_: _dafny.Seq
+        out1_ = default__.TargetsFromI(Spec.default__.MatchesAsEntry(e), doc, d_0_cs_)
+        d_1_ts_ = out1_
+        d_2_b_: Data.Buf
+        nw0_ = Data.Buf()
+        nw0_.ctor__(Spec.Failure_Failure(Spec.Option_None(), _dafny.SeqWithoutIsStrInference([])))
+        d_2_b_ = nw0_
+        d_3_i_: int
+        d_3_i_ = 0
+        while (d_3_i_) < (len(d_1_ts_)):
+            d_4_ok_: bool
+            out2_: bool
+            out2_ = default__.ValueMatchesI((e).pattern, (d_1_ts_)[d_3_i_])
+            d_4_ok_ = out2_
+            if not(d_4_ok_):
+                (d_2_b_).Push(Spec.Failure_Failure((e).id_, ((d_1_ts_)[d_3_i_]).path))
+            d_3_i_ = (d_3_i_) + (1)
+        out3_: _dafny.Seq
+        out3_ = (d_2_b_).ToSeq()
+        out = out3_
+        return out
+
+    @staticmethod
+    def CheckMatchesI(es, doc):
+        out: _dafny.Seq = _dafny.Seq({})
+        d_0_mapped_: _dafny.Seq
+        d_0_mapped_ = _dafny.SeqWithoutIsStrInference([Spec.default__.MatchesAsEntry((es)[d_1_i_]) for d_1_i_ in range(len(es))])
+        d_2_idx_: QIndex
+        out0_: QIndex
+        out0_ = default__.BuildQIndexI(d_0_mapped_, doc)
+        d_2_idx_ = out0_
+        d_3_ob_: Data.Buf
+        nw0_ = Data.Buf()
+        nw0_.ctor__(Spec.Failure_Failure(Spec.Option_None(), _dafny.SeqWithoutIsStrInference([])))
+        d_3_ob_ = nw0_
+        d_4_i_: int
+        d_4_i_ = 0
+        while (d_4_i_) < (len(es)):
+            d_5_f_: _dafny.Seq
+            out1_: _dafny.Seq
+            out1_ = default__.MatchesEntryFailuresI((es)[d_4_i_], doc, d_2_idx_)
+            d_5_f_ = out1_
+            (d_3_ob_).AppendSeq(d_5_f_)
+            d_4_i_ = (d_4_i_) + (1)
+        out2_: _dafny.Seq
+        out2_ = (d_3_ob_).ToSeq()
+        out = out2_
+        return out
+
     @_dafny.classproperty
     def dummy(instance):
         return Spec.Node_Node(_dafny.SeqWithoutIsStrInference([]), Spec.Json_JNull())

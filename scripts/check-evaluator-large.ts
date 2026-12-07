@@ -2,8 +2,8 @@
  * Checks that each shipped evaluator gives the planted failures of a large document within a time limit (STO-075). The
  * document is the one of scripts/evaluator-large-document.ts. The check builds it at 5 MB and at 10 MB, runs the test
  * program of each language on each size, and reports the two times. The time is the time of `Api.Check`,
- * `Api.CheckCardinality`, `Api.CheckIsUnique`, `Api.CheckIndexes` and `Api.CheckExpect` together (five calls). The
- * test programs are in scripts/evaluator-corpus/. They are store tooling and are not in the archive.
+ * `Api.CheckCardinality`, `Api.CheckIsUnique`, `Api.CheckIndexes`, `Api.CheckExpect` and `Api.CheckMatches` together
+ * (six calls). The test programs are in scripts/evaluator-corpus/. They are store tooling and are not in the archive.
  *
  * The check fails when the time of a run is more than 60 seconds, when the failures differ from the planted ones, or
  * when a program does not run. The failure names the language and the size. The ratio of the two times is for the
@@ -19,7 +19,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { EVALUATOR_DIR, LANGUAGES, type Language, type Runner } from "./evaluator.js";
-import { compare, realLanguageRunner, type Input, type LanguageRunner } from "./check-evaluator-corpus.js";
+import { compare, realLanguageRunner, type Answer, type Input, type LanguageRunner } from "./check-evaluator-corpus.js";
 import { largeDocument } from "./evaluator-large-document.js";
 
 /** The limit of STO-075, in milliseconds. */
@@ -51,7 +51,7 @@ export function checkLanguage(language: string, sized: Sized[], run: LanguageRun
     const label = `${language}: ${mb} MB`;
     let answers;
     try {
-      answers = run([input]);
+      answers = run([input]).answers;
     } catch (error) {
       failures.push(`${label}: ${(error as Error).message}`);
       continue;
@@ -111,6 +111,8 @@ export function checkAll(root: string, languages: readonly Language[] = LANGUAGE
 // ---- the self-test ----------------------------------------------------------------------------------------
 
 const toAnswer = (i: Input) => ({ id: i.id, failures: i.expected.map((p) => ({ id: p.split("\t")[0], location: p.split("\t")[1] })) });
+/** The output of a fixture evaluator. This check does not read the rejected entries. */
+const output = (answers: Answer[]) => ({ answers, rejected: [] });
 
 /** A fixture evaluator that gives the planted failures after a sleep. It reports the time that it slept. */
 const sleeper =
@@ -119,11 +121,11 @@ const sleeper =
     const start = process.hrtime.bigint();
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, sleepMs);
     const ms = Number(process.hrtime.bigint() - start) / 1e6;
-    return inputs.map((i) => ({ ...toAnswer(i), ms }));
+    return output(inputs.map((i) => ({ ...toAnswer(i), ms })));
   };
 
 /** A fixture evaluator that misses the first planted failure. */
-const misser: LanguageRunner = (inputs) => inputs.map((i) => ({ ...toAnswer(i), failures: toAnswer(i).failures.slice(1), ms: 1 }));
+const misser: LanguageRunner = (inputs) => output(inputs.map((i) => ({ ...toAnswer(i), failures: toAnswer(i).failures.slice(1), ms: 1 })));
 
 function selfTest(): number {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "evaluator-large-test-"));
@@ -140,7 +142,7 @@ function selfTest(): number {
       return (r.failures.length === 0 && r.times.length === 2 && r.times.every((t) => t.ms >= 20)) || text(r.failures);
     }],
     ["STO-075.01: an evaluator that gives no time fails", () => {
-      const r = checkLanguage("go", sized, (inputs) => inputs.map(toAnswer));
+      const r = checkLanguage("go", sized, (inputs) => output(inputs.map(toAnswer)));
       return (r.failures.length === 2 && r.failures.every((l) => l.startsWith("go: ") && l.endsWith("the program gave no time"))) || text(r.failures);
     }],
     ["STO-075.02: an evaluator that misses a planted failure fails and names the language and the size", () => {
@@ -148,7 +150,7 @@ function selfTest(): number {
       return (r.failures.length === 2 && r.failures.every((l) => /^javascript: [12] MB: large-[12]mb: expected /.test(l))) || text(r.failures);
     }],
     ["STO-075.02: an evaluator that gives a failure that is not planted fails", () => {
-      const extra: LanguageRunner = (inputs) => inputs.map((i) => ({ ...toAnswer(i), failures: [...toAnswer(i).failures, { id: "x", location: "$" }], ms: 1 }));
+      const extra: LanguageRunner = (inputs) => output(inputs.map((i) => ({ ...toAnswer(i), failures: [...toAnswer(i).failures, { id: "x", location: "$" }], ms: 1 })));
       const r = checkLanguage("go", sized, extra);
       return (r.failures.length === 2 && r.failures.every((l) => l.startsWith("go: "))) || text(r.failures);
     }],

@@ -6679,6 +6679,16 @@
     },
     {
       "capability": "contract-store",
+      "id": "STO-070.09",
+      "self-test": [
+        {
+          "script": "scripts/formal-check.ts",
+          "test": "STO-070.09: a matches failure that the checker does not give fails the harness and names the case"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
       "id": "STO-072.01",
       "self-test": [
         {
@@ -6857,6 +6867,20 @@
     },
     {
       "capability": "contract-store",
+      "id": "STO-074.09",
+      "self-test": [
+        {
+          "script": "scripts/check-evaluator-corpus.ts",
+          "test": "STO-074.09: an evaluator that omits a matches failure fails and names the case"
+        },
+        {
+          "script": "scripts/check-evaluator-corpus.ts",
+          "test": "STO-074.09: the set expects no failure of a matches entry that the evaluator does not check"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
       "id": "STO-075.01",
       "self-test": [
         {
@@ -6938,6 +6962,44 @@
         {
           "script": "scripts/templates.ts",
           "test": "STO-076.05 a path outside the repository fails and names the path"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-077.01",
+      "self-test": [
+        {
+          "script": "scripts/formal-check.ts",
+          "test": "STO-077.01: a checker that rejects the pattern of a hash entry fails the check and names the entry"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-077.02",
+      "self-test": [
+        {
+          "script": "scripts/formal-check.ts",
+          "test": "STO-077.02: a checker that rejects no pattern fails the check and names an entry of the list"
+        },
+        {
+          "script": "scripts/formal-check.ts",
+          "test": "STO-077.02: a document that lacks one of the five identifiers fails the check and names the entry"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-077.03",
+      "self-test": [
+        {
+          "script": "scripts/check-evaluator-corpus.ts",
+          "test": "STO-077.03: an evaluator of one language that rejects the hash pattern fails and names the entry and the language"
+        },
+        {
+          "script": "scripts/check-evaluator-corpus.ts",
+          "test": "STO-077.03: an evaluator that accepts the pattern of an entry that the document names fails and names the entry"
         }
       ]
     },

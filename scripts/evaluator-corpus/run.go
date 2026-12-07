@@ -6,9 +6,11 @@
 //	MANIFEST  manifest/<release>/constraints.json
 //	WORK      a JSON list of { id, input }, where input is the path of a JSON document
 //
+// It prints one JSON line first, { rejected: [id] }: the identifiers of the `matches` entries that
+// `Parser.BuildMatchesEntry` rejects. The program holds no list of these entries. It runs the other entries.
 // For each work item it prints one JSON line, { id, failures: [{ id, location }], ms }. The failures are those of
-// `Api.Check`, `Api.CheckCardinality`, `Api.CheckIsUnique`, `Api.CheckIndexes` and `Api.CheckExpect`, in one list. ms is
-// the time of the five calls together, in milliseconds.
+// `Api.Check`, `Api.CheckCardinality`, `Api.CheckIsUnique`, `Api.CheckIndexes`, `Api.CheckExpect` and
+// `Api.CheckMatches`, in one list. ms is the time of the six calls together, in milliseconds.
 // The location is an RFC 9535 Normalized Path. A failure of an entry without an identifier has the identifier "<null-id>".
 package main
 
@@ -155,6 +157,7 @@ type entryJSON struct {
 	MaxOccurs  *int64                      `json:"max-occurs"`
 	IndexName  string                      `json:"index-name"`
 	Test       string                      `json:"test"`
+	Pattern    string                      `json:"pattern"`
 	Partial    bool                        `json:"partial"`
 	KeyFields  []struct {
 		Target []string `json:"target"`
@@ -183,14 +186,27 @@ func main() {
 	var work []struct{ ID, Input string }
 	read(os.Args[2], &work)
 
-	var entries, cardEntries, uniqEntries, indexEntries, hasKeyEntries, expectEntries []interface{}
+	var entries, cardEntries, uniqEntries, indexEntries, hasKeyEntries, expectEntries, matchesEntries []interface{}
+	rejected := []string{}
 	for _, e := range manifest.Entries {
-		if e.Kind != "allowed-values" && e.Kind != "has-cardinality" && e.Kind != "is-unique" && e.Kind != "index" && e.Kind != "index-has-key" && e.Kind != "expect" {
+		if e.Kind != "allowed-values" && e.Kind != "has-cardinality" && e.Kind != "is-unique" && e.Kind != "index" && e.Kind != "index-has-key" && e.Kind != "expect" && e.Kind != "matches" {
 			continue
 		}
 		id := spec.Companion_Option_.Create_None_()
 		if e.ID != nil {
 			id = spec.Companion_Option_.Create_Some_(str(*e.ID))
+		}
+		if e.Kind == "matches" {
+			// The builder gives an error for a pattern outside the supported set. The entry is then reported, not run.
+			m := parser.Companion_Default___.BuildMatchesEntry(id, strs(e.Context.Document), strs(e.Target), str(e.Pattern))
+			if mOk, isOk := m.Get_().(parser.Result_Ok); isOk {
+				matchesEntries = append(matchesEntries, mOk.Value)
+			} else if e.ID != nil {
+				rejected = append(rejected, *e.ID)
+			} else {
+				rejected = append(rejected, "<null-id>")
+			}
+			continue
 		}
 		var r parser.Result
 		if e.Kind == "allowed-values" {
@@ -246,8 +262,15 @@ func main() {
 	indexSeq := _dafny.SeqOf(indexEntries...)
 	hasKeySeq := _dafny.SeqOf(hasKeyEntries...)
 	expectSeq := _dafny.SeqOf(expectEntries...)
+	matchesSeq := _dafny.SeqOf(matchesEntries...)
 
 	out := json.NewEncoder(os.Stdout)
+	if err := out.Encode(struct {
+		Rejected []string `json:"rejected"`
+	}{rejected}); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 	for _, w := range work {
 		text, err := os.ReadFile(w.Input)
 		if err != nil {
@@ -268,7 +291,7 @@ func main() {
 		}
 		res := result{ID: w.ID, Failures: []failure{}}
 		start := time.Now()
-		fails := []_dafny.Sequence{api.Companion_Default___.Check(entrySeq, doc), api.Companion_Default___.CheckCardinality(cardSeq, doc), api.Companion_Default___.CheckIsUnique(uniqSeq, doc), api.Companion_Default___.CheckIndexes(indexSeq, hasKeySeq, doc), api.Companion_Default___.CheckExpect(expectSeq, doc)}
+		fails := []_dafny.Sequence{api.Companion_Default___.Check(entrySeq, doc), api.Companion_Default___.CheckCardinality(cardSeq, doc), api.Companion_Default___.CheckIsUnique(uniqSeq, doc), api.Companion_Default___.CheckIndexes(indexSeq, hasKeySeq, doc), api.Companion_Default___.CheckExpect(expectSeq, doc), api.Companion_Default___.CheckMatches(matchesSeq, doc)}
 		res.Ms = float64(time.Since(start)) / float64(time.Millisecond)
 		for _, list := range fails {
 			for it := _dafny.Iterate(list); ; {

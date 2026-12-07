@@ -41,8 +41,10 @@ bindings:
    `formal/dafny/`.
 
 The evaluator checks the `allowed-values`, `has-cardinality`, `is-unique`, `index`,
-`index-has-key` and `expect` kinds, with five entry points. It is available in JavaScript, Python
-and Go. Do not edit `evaluator/` by hand. Run `npm run evaluator:write` after a change to
+`index-has-key`, `expect` and `matches` kinds, with six entry points. For the `matches` kind, it
+checks the entries with a supported pattern only. `docs/evaluator.md` names the other `matches`
+entries, and `UNSUPPORTED_MATCHES` in `scripts/formal-check.ts` must hold the same identifiers
+([STO-077]). It is available in JavaScript, Python and Go. Do not edit `evaluator/` by hand. Run `npm run evaluator:write` after a change to
 `formal/dafny/`.
 
 The TypeScript in `scripts/` is contract store tooling. It is not part of the release archive.
@@ -182,6 +184,7 @@ These rules are not obvious from the file names:
     Read `formal/BENCHMARK.md` before you compare its ratios. Only a person starts the
     `evaluator-bench.yml` workflow.
 
+[STO-077]: openspec/specs/contract-store/spec.md#requirement-sto-077-the-contract-store-checks-the-matches-entries-that-the-evaluator-rejects
 [STO-073]: openspec/specs/contract-store/spec.md#requirement-sto-073-the-contract-store-generates-the-evaluator-from-the-dafny-source-with-a-pinned-toolchain
 [STO-055]: openspec/specs/contract-store/spec.md#requirement-sto-055-the-spec-artifact-holds-the-binding-templates
 [STO-005]: openspec/specs/contract-store/spec.md#requirement-sto-005-the-valid-corpus-uses-each-listed-key-pair

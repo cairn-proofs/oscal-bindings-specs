@@ -1,9 +1,13 @@
 # Benchmark of the generated evaluators
 
 This document belongs to issue #187. It describes `scripts/bench-evaluator.ts`, which measures the
-runtime of the generated JavaScript, Python and Go copies of `evaluator/` (`Api.Check`,
-`Api.CheckCardinality` and `Api.CheckIsUnique`). Dafny proof time and verification time are out of
-scope.
+runtime of the generated JavaScript, Python and Go copies of `evaluator/`: the six entry points
+`Api.Check`, `Api.CheckCardinality`, `Api.CheckIsUnique`, `Api.CheckIndexes`, `Api.CheckExpect` and
+`Api.CheckMatches`. Dafny proof time and verification time are out of scope.
+
+The benchmark now times six calls. Some measured values in this document are older, and come from
+a benchmark with two or three calls. Each section that holds measured values states the benchmark
+and the machine that gave them. Section 7.3 holds the only values of the six-call benchmark.
 
 The benchmark is store tooling. It is not part of `npm run check`, it does not run Dafny, it has no
 time limit and it gates nothing. A benchmark reports measurements. It never fails because a
@@ -21,6 +25,10 @@ archive. This document and the baseline are in `formal/`, so they are not in the
 | `npm run evaluator:bench -- --profile` | CPU and allocation profiles. Never a baseline. | about 35 s |
 | `npm run evaluator:bench -- --interference` | The interference test of section 6. | about 1.5 minutes |
 | `npm run evaluator:bench:self-test` | The self-test of the benchmark. | about 6 s |
+
+The times of this table are those of the three-call benchmark on the baseline machine of section 7.
+The six-call benchmark takes longer. On the machine of section 7.3, the quick tier takes about 2
+minutes, and the self-test takes about 23 s.
 
 The quick tier is the default. Each run writes its JSON to `tmp/evaluator-bench/` (`--output FILE`
 changes it). `tmp/` is ignored by git.
@@ -57,19 +65,22 @@ For each language and each generated document there is one process, which loads 
 manifest once and converts them to Dafny values once. Then it:
 
 1. **Verifies.** It runs `Api.Check`, `Api.CheckCardinality`, `Api.CheckIsUnique`,
-   `Api.CheckIndexes` and `Api.CheckExpect` once and compares the failures with the expected ones,
-   as pairs of identifier and location. The expected failures are split by the kind of the manifest
-   entry: allowed-values, has-cardinality, is-unique, index and index-has-key (together), and
-   expect. A difference in any of the five stops the benchmark of that language and document.
+   `Api.CheckIndexes`, `Api.CheckExpect` and `Api.CheckMatches` once and compares the failures with
+   the expected ones, as pairs of identifier and location. The expected failures are split by the
+   kind of the manifest entry: allowed-values, has-cardinality, is-unique, index and index-has-key
+   (together), expect, and matches. The programs leave out a `matches` entry that the builder
+   rejects, and the expected failures hold no failure of the entries of `UNSUPPORTED_MATCHES`. A
+   difference in any of the six stops the benchmark of that language and document.
    The output names the language, the document, the kind and the difference, and reports no time for
-   it. The time of this first run of all five calls is kept in the JSON as `coldRunMs`. It is the
+   it. The time of this first run of all six calls is kept in the JSON as `coldRunMs`. It is the
    time that a fresh process needs for its first call.
-2. **Times six entry points**, `--samples` times each, in turn: `Api.Check` (allowed-values,
+2. **Times seven entry points**, `--samples` times each, in turn: `Api.Check` (allowed-values,
    key `check`), `Api.CheckCardinality` (has-cardinality, key `cardinality`), `Api.CheckIsUnique`
    (is-unique, key `unique`), `Api.CheckIndexes` (index and index-has-key, key `indexes`),
-   `Api.CheckExpect` (expect, key `expect`), and the five calls together as a run of its own
-   (`combined`, key `all`), not as the sum of the five others. A timed call that gives another number of failures
-   than the verified run stops the benchmark.
+   `Api.CheckExpect` (expect, key `expect`), `Api.CheckMatches` (matches, key `matches`), and the
+   six calls together as a run of its own (`combined`, key `all`), not as the sum of the six
+   others. A timed call that gives another number of failures than the verified run stops the
+   benchmark.
 3. **Times the phases once**, after the samples. A phase is a generated internal step that the
    program calls directly: for `Api.Check` the index build (`BuildQIndexI`), the target evaluation
    (`TargetsAllI`), the table build (`BuildTableI`) and the failures of the entries
@@ -79,7 +90,9 @@ manifest once and converts them to Dafny values once. Then it:
    `unique-index`) and the failures (`UniqEntryFailuresI`, `unique-failures`); for `Api.CheckIndexes`
    the index build (`indexes-index`) and `ProcessAllNamesI` (`indexes-names`); for `Api.CheckExpect`
    the index build (`BuildQIndexI` on the entries that `ExpectAsEntry` maps, `expect-index`) and the
-   failures (`ExpectEntryFailuresI`, `expect-failures`). The sum of the phases
+   failures (`ExpectEntryFailuresI`, `expect-failures`); for `Api.CheckMatches` the index build
+   (`BuildQIndexI` on the entries that `MatchesAsEntry` maps, `matches-index`) and the failures
+   (`MatchesEntryFailuresI`, `matches-failures`). The sum of the phases
    is close to the median of the entry point and not equal to it. A missing or renamed step stops
    the language with an error that names it, for example
    `python: the internal step Impl.BuildTableI is missing`.
@@ -88,13 +101,14 @@ manifest once and converts them to Dafny values once. Then it:
 One more fresh process for each language, document and entry point reports the memory (section 3.2).
 
 The corpus documents run in one process for each language. It verifies every document, then times a
-loop that runs all five calls on each document, `--repeats` times. The row of the table is the
+loop that runs all six calls on each document, `--repeats` times. The row of the table is the
 time of the loop. The JSON holds the time of each document: the median over the repeats.
 
 ### 2.1 The timed region
 
-The time holds the calls of `Api.Check`, `Api.CheckCardinality`, `Api.CheckIsUnique`, `Api.CheckIndexes` and/or `Api.CheckExpect` on a
-document that is already converted to Dafny values, with the manifest entries already built. These
+The time holds the calls of `Api.Check`, `Api.CheckCardinality`, `Api.CheckIsUnique`,
+`Api.CheckIndexes`, `Api.CheckExpect` and/or `Api.CheckMatches` on a document that is already
+converted to Dafny values, with the manifest entries already built. These
 are outside it: reading and parsing the JSON document, parsing the manifest, building the entries,
 converting the document to Dafny values, comparing the failures with the expected ones, and starting
 the process. The output and the JSON state this boundary (`timedRegion`).
@@ -118,8 +132,8 @@ The summary statistic is the median.
 
 1. A `*` after the first sample marks a first sample that differs from the median of the other
    samples by more than 20% (`FIRST_SAMPLE_GAP`). It needs at least 3 samples. The first run of all
-   five calls is the verification, so the warm-up is already done, and a flag points at a noisy run or a real
-   slow start. The ratio is in the JSON (`firstSample`).
+   six calls is the verification, so the warm-up is already done, and a flag points at a noisy run
+   or a real slow start. The ratio is in the JSON (`firstSample`).
 2. The corpus row has the entry point "combined" and the input `corpus (263 documents, whole loop)`.
    Its samples are the repeats of the loop.
 3. The phase table gives each phase in ms, the sum, and the median of the entry point.
@@ -128,10 +142,10 @@ The summary statistic is the median.
    and efficiency cores on macOS), the concurrency, and the load average at the start and at the end
    of the run. A load average that is high or that changes during the run says that the run is noisy.
 
-The JSON (`schema` 5, `kind` `benchmark`) holds the same data: the tier, the options, the
+The JSON (`schema` 6, `kind` `benchmark`) holds the same data: the tier, the options, the
 environment, the concurrency (`jobs`, `loadAverageStart`, `loadAverageEnd`, `seconds`), the inputs
 with their size in bytes, and for each result the language, the input, the entry point (`check`,
-`cardinality`, `unique`, `indexes`, `expect` or `all`), all samples,
+`cardinality`, `unique`, `indexes`, `expect`, `matches` or `all`), all samples,
 the median, the minimum, the maximum, the first-sample ratio, the memory, the phases and, for the
 corpus, `perDocumentMedianMs`. It also holds the problems.
 
@@ -159,13 +173,14 @@ pairs). It prints the ratio current / reference for each language, entry point a
 4. If the evaluator of REF lacks an internal step that the phases use, the phase comparison of that
    language is skipped with a note, and the totals are still compared. The current tree must have
    every step.
-5. If the evaluator of REF has no `Api.CheckIsUnique` (the evaluator of `origin/main` has none
-   until the is-unique kind is merged), the reference side cannot run the is-unique entry point.
-   The run then leaves is-unique out on both sides, so that the sides stay equal. It compares
-   allowed-values and has-cardinality only: there is no `is-unique` row, no `combined` row and no
-   corpus loop, because those rows now hold the third call. The output says so in a `note:` line
-   for each language. Phases of the is-unique entry point are not compared either. Totals and
-   phases of the two other entry points are compared as before.
+5. The evaluator of REF can lack `Api.CheckIsUnique`, `Api.CheckIndexes`, `Api.CheckExpect` or
+   `Api.CheckMatches`. For example, the evaluator of `origin/main` has no `Api.CheckMatches` until
+   the `matches` kind is merged. The reference side cannot run an entry point that it lacks. The
+   run then leaves that entry point out on both sides, so that the sides stay equal. It has no row
+   and no phases of that entry point, no `combined` row and no corpus loop, because the combined
+   call and the loop hold a call that the reference lacks. The output says so in a `note:` line for
+   each language and each missing entry point. Totals and phases of the other entry points are
+   compared as before.
 6. It gates nothing. It exits with 0 unless a result is wrong or a program does not run. Absolute
    times are not compared across machines. Compare only the ratio of one run.
 
@@ -199,9 +214,10 @@ under the same concurrency, so a ratio is less affected, but a serial run is the
 
 ## 7. Measured values on the baseline machine
 
-The tables of this section come from runs of the two-call benchmark (schema 2, before the
+The tables of sections 7.1 and 7.2 come from runs of the two-call benchmark (schema 2, before the
 is-unique entry point). Their `combined` column times `Api.Check` and `Api.CheckCardinality`, so it
-does not compare with the `combined` rows of a schema-3 run, which add `Api.CheckIsUnique`.
+does not compare with the `combined` rows of a later run, which hold more calls. Section 7.3 holds
+one run of the six-call benchmark (schema 6), on another machine.
 
 Baseline machine: Apple M4 Max (12 performance and 4 efficiency cores), 64 GB, macOS (Darwin
 25.6.0), Node v26.13.0, Python 3.14.8, Go 1.27.4. Other sessions ran on it during every measurement;
@@ -257,11 +273,63 @@ more below about 8%, cannot be told from noise on this machine at this load. The
 for the spread marks single measurements. A change that has to be shown below these bounds needs
 more rounds (`--rounds 4`), more samples (`--samples 5`) and a quiet machine.
 
+### 7.3 Quick tier of the six-call benchmark, on another machine
+
+One `npm run evaluator:bench` of the six-call benchmark (schema 6), with the evaluator that holds
+`Api.CheckMatches`. The run took 122 s. The working tree held the change that adds the `matches`
+kind, so the JSON says `dirty: true`, and the run is not a baseline.
+
+Machine: Intel Core Ultra 7 165H (22 logical cores), 16 GB, Linux 6.18 in WSL2 (x64), Node
+v26.13.0, Python 3.14.8, Go 1.27.4. The load average was 0.97 at the start and 1.12 at the end. Do
+not compare these times with the times of the baseline machine.
+
+Median of 3 samples (ms) on the generated document of 1.07 MB, and the corpus loop (263 documents,
+six calls on each, median of 3 repeats):
+
+| Language | allowed-values | has-cardinality | is-unique | index and index-has-key | expect | matches | combined | Corpus loop |
+|---|---|---|---|---|---|---|---|---|
+| JavaScript | 1121 | 81.2 | 105.5 | 921.9 | 179.0 | 108.7 | 2449 | 3099 |
+| Python | 1805 | 112.7 | 154.2 | 1413 | 275.1 | 156.9 | 3939 | 5048 |
+| Go | 307.3 | 17.9 | 26.2 | 254.6 | 38.9 | 25.2 | 673.0 | 1071 |
+
+One row has a `*`: the first sample of the Python `expect` entry point. Peak RSS of the combined
+call: JavaScript 205 MB, Python 192 MB, Go 73 MB.
+
+The allowed-values call and the index call together take 83% (JavaScript), 82% (Python) and 83%
+(Go) of the combined call. The matches call takes 4% in each language.
+
+Phases (ms, once). Each index phase is `BuildQIndexI` on the entries of the entry point:
+
+| Language | `index` | `targets` | `table` | `failures` | `indexes-index` | `indexes-names` |
+|---|---|---|---|---|---|---|
+| JavaScript | 98.1 | 827.7 | 110.8 | 84.6 | 72.2 | 826.5 |
+| Python | 124.5 | 1326 | 104.1 | 118.1 | 101.0 | 1510 |
+| Go | 19.8 | 238.7 | 31.0 | 26.1 | 16.8 | 244.5 |
+
+| Language | `card-index` | `card-failures` | `unique-index` | `unique-failures` | `expect-index` | `expect-failures` | `matches-index` | `matches-failures` |
+|---|---|---|---|---|---|---|---|---|
+| JavaScript | 82.9 | 4.1 | 82.2 | 25.6 | 85.7 | 78.8 | 71.6 | 24.1 |
+| Python | 97.0 | 13.1 | 103.0 | 53.6 | 104.9 | 127.1 | 113.1 | 51.2 |
+| Go | 16.7 | 0.8 | 17.8 | 5.7 | 20.3 | 26.1 | 20.2 | 8.0 |
+
+The index build is most of the has-cardinality, is-unique and matches calls in all three
+languages. The pattern tests themselves (`matches-failures`) take 24, 51 and 8 ms for the document.
+`ProcessAllNamesI` (`indexes-names`) is nearly all of the index call.
+
 ## 8. Baseline of the full tier
 
 `formal/benchmark-baseline.json` is the JSON of one full tier run (schema 3). It is documentation of
 one machine. It is not a limit, and no check reads it. Do not compare its absolute times with a run
 on another machine; compare ratios of a `--against` run.
+
+The baseline is older than the benchmark. It comes from the three-call benchmark, before the entry
+points of index, expect and matches. The benchmark now writes schema 6, with seven entry points. A
+full tier run of today has rows that the baseline lacks, and its `combined` rows and its corpus loop
+time six calls. They do not compare with the `combined` rows and the corpus loop of the baseline.
+The rows of `check`, `cardinality` and `unique` time the same calls as before, but the generated
+document has more members now (STO-075), so these rows do not compare exactly either. No baseline
+of the six-call benchmark exists. To make one, run the command below from a clean checkout of a
+commit that holds the `matches` kind, and replace the file and the tables of this section.
 
 Command:
 
@@ -318,10 +386,11 @@ the figures as one sample of one machine.
 
 ## 9. Profile mode
 
-`npm run evaluator:bench -- --profile` writes a CPU profile and an allocation profile of all five calls
-for each language, on the largest generated document of the selected sizes (1 MB by default, 10 MB
-with `--tier full`). It prints the top rows by self time and by allocated bytes for each language
-(`--top N`, default 10), and writes the raw files under `tmp/evaluator-bench/profiles/` (`--profile-dir`).
+`npm run evaluator:bench -- --profile` writes a CPU profile and an allocation profile of all six
+calls for each language, on the largest generated document of the selected sizes (1 MB by default,
+10 MB with `--tier full`). It prints the top rows by self time and by allocated bytes for each
+language (`--top N`, default 10), and writes the raw files under `tmp/evaluator-bench/profiles/`
+(`--profile-dir`).
 
 | Language | CPU | Allocations |
 |---|---|---|
@@ -336,14 +405,17 @@ profile process verifies the result first, so a wrong result writes no profile.
 
 1. The programs in `scripts/evaluator-bench/` call the generated internal steps by name. A change of
    the generated code that renames a step fails the benchmark with the name of the step. Change the
-   lists `STEPS`, `UNIQUE_STEPS`, `INDEXES_STEPS` and `EXPECT_STEPS` in `scripts/bench-evaluator.ts`
-   and the three programs together.
+   lists `STEPS`, `UNIQUE_STEPS`, `INDEXES_STEPS`, `EXPECT_STEPS` and `MATCHES_STEPS` in
+   `scripts/bench-evaluator.ts` and the three programs together.
    The Go program keeps its is-unique calls in `run-unique.go` and `run-phases-unique.go`, with
    stubs in `run-nounique.go` and `run-phases-nounique.go`, so that it still builds against an
-   evaluator without `Api.CheckIsUnique` (`--against`). The calls and phases of index and expect
-   follow the same pattern: `run-indexes.go`, `run-phases-indexes.go` and their `-noindexes` stubs,
-   and `run-expect.go`, `run-phases-expect.go` and their `-noexpect` stubs.
+   evaluator without `Api.CheckIsUnique` (`--against`). The calls and phases of index, expect and
+   matches follow the same pattern: `run-indexes.go`, `run-phases-indexes.go` and their `-noindexes`
+   stubs, `run-expect.go`, `run-phases-expect.go` and their `-noexpect` stubs, and `run-matches.go`,
+   `run-phases-matches.go` and their `-nomatches` stubs.
 2. A rule change needs a case in `npm run evaluator:bench:self-test`. The self-test is not part of
    `npm run check`.
 3. The committed `formal/benchmark-baseline.json` is documentation of one machine. Do not compare
    its absolute times with a run on another machine.
+4. A change that adds an entry point raises `schema`, and makes the baseline older than the
+   benchmark. Section 8 must then say which calls the baseline holds.

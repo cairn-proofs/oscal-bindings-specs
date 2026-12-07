@@ -1,19 +1,23 @@
 /**
- * Checks the Dafny specification and checker of formal/ (STO-070). The check runs four steps in this order:
+ * Checks the Dafny specification and checker of formal/ (STO-070, STO-077). The check runs six steps in this order:
  *
  * 1. The scan: a Dafny file of formal/dafny/ must not hold `assume`, `{:axiom}`, `{:verify false}` or an `{:extern`
  *    attribute. The scan ignores comments and string literals. It needs no toolchain and runs on every machine.
- * 2. The tool test: the check fails when the `dafny` command is not on the PATH.
- * 3. `formal/build.sh`: verifies every Dafny file and translates the checker. `Z3` holds the Z3 build of the Dafny
+ * 2. The document test: the section of docs/evaluator.md that names the `matches` entries that the evaluator does not
+ *    check must name exactly the identifiers of UNSUPPORTED_MATCHES. It needs no toolchain.
+ * 3. The tool test: the check fails when the `dafny` command is not on the PATH.
+ * 4. `formal/build.sh`: verifies every Dafny file and translates the checker. `Z3` holds the Z3 build of the Dafny
  *    install that Z3_BUILD names.
- * 4. `formal/harness/run.js`: runs the compiled checker on the corpus, and exits with 1 when an `allowed-values`, a
- *    `has-cardinality`, an `is-unique`, an `index`, an `index-has-key` or an `expect` failure differs from the
- *    expected one.
+ * 5. `formal/harness/run.js`: runs the compiled checker on the corpus, and exits with 1 when an `allowed-values`, a
+ *    `has-cardinality`, an `is-unique`, an `index`, an `index-has-key`, an `expect` or a `matches` failure differs
+ *    from the expected one. The harness compares the `matches` failures of the entries that the checker builds.
+ * 6. The rejected entries: the `matches` entries that the checker does not build must be exactly the entries of
+ *    UNSUPPORTED_MATCHES. The harness reports them and holds no list.
  *
  * The Dafny version is in mise.toml. The Z3 builds come with the Dafny release.
  *
- *   npm run formal:check       run the four steps
- *   npm run formal:self-test   run the scenarios of STO-070 with no Dafny
+ *   npm run formal:check       run the six steps
+ *   npm run formal:self-test   run the scenarios of STO-070 and STO-077 with no Dafny
  */
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -28,6 +32,68 @@ export const DAFNY_DIR = "formal/dafny";
 export const BUILD_SCRIPT = "formal/build.sh";
 export const HARNESS = "formal/harness/run.js";
 export const MANIFEST = "manifest/1.2.3/constraints.json";
+export const EVALUATOR_DOC = "docs/evaluator.md";
+
+/**
+ * The identifiers of the `matches` entries of release 1.2.3 whose pattern the verified checker does not accept: the
+ * date patterns, the date-time patterns, the IPv4 pattern and the IPv6 pattern. The manifest holds six such entries,
+ * because the first identifier occurs on two definitions. No other file holds this list as code. This file compares
+ * it with the entries that the checker rejects and with docs/evaluator.md, and scripts/check-evaluator-corpus.ts
+ * compares it with the entries that each shipped evaluator rejects (STO-077).
+ */
+export const UNSUPPORTED_MATCHES: readonly string[] = [
+  "oscal-component-release-date-value-datatype",
+  "oscal-component-prop-isa-date-value-datatype",
+  "oscal-back-matter-resource-prop-published-datatype",
+  "oscal-component-prop-ipv4address-value-datatype",
+  "oscal-component-prop-ipv6address-value-datatype",
+];
+
+/** The heading of the section of docs/evaluator.md that names the entries of UNSUPPORTED_MATCHES. */
+export const UNSUPPORTED_HEADING = "## The `matches` entries that the evaluator does not check";
+
+/**
+ * The identifiers that the section UNSUPPORTED_HEADING of docs/evaluator.md names: each text in backticks that
+ * starts with `oscal-`. Undefined when the document has no such section.
+ */
+export function documentedUnsupported(text: string): string[] | undefined {
+  const lines = text.split("\n");
+  const start = lines.indexOf(UNSUPPORTED_HEADING);
+  if (start < 0) return undefined;
+  const rest = lines.slice(start + 1);
+  const end = rest.findIndex((l) => /^##? /.test(l));
+  const section = (end < 0 ? rest : rest.slice(0, end)).join("\n");
+  return [...new Set([...section.matchAll(/`(oscal-[A-Za-z0-9-]+)`/g)].map((m) => m[1]))];
+}
+
+/**
+ * The differences between the identifiers that a source gives and UNSUPPORTED_MATCHES, one message for each
+ * identifier. `extra` and `missing` give the text of a message from an identifier.
+ */
+export function compareUnsupported(found: Iterable<string>, extra: (id: string) => string, missing: (id: string) => string): string[] {
+  const have = new Set(found);
+  return [...[...have].filter((id) => !UNSUPPORTED_MATCHES.includes(id)).map(extra), ...UNSUPPORTED_MATCHES.filter((id) => !have.has(id)).map(missing)];
+}
+
+/** The messages of the document test: docs/evaluator.md against UNSUPPORTED_MATCHES. */
+export function checkDocumented(text: string | undefined): string[] {
+  const named = text === undefined ? undefined : documentedUnsupported(text);
+  if (named === undefined) return [`formal: ${EVALUATOR_DOC} has no section "${UNSUPPORTED_HEADING}".`];
+  return compareUnsupported(
+    named,
+    (id) => `formal: ${EVALUATOR_DOC} names the matches entry ${id}, and UNSUPPORTED_MATCHES in scripts/formal-check.ts does not hold it. The checker accepts the pattern of each entry that is not in that list.`,
+    (id) => `formal: ${EVALUATOR_DOC} does not name the matches entry ${id}, and the checker rejects its pattern (UNSUPPORTED_MATCHES in scripts/formal-check.ts).`,
+  );
+}
+
+/** The messages of the rejected entries of one evaluator: the identifiers that its builder rejects against UNSUPPORTED_MATCHES. */
+export function checkRejected(rejected: Iterable<string>, who: string): string[] {
+  return compareUnsupported(
+    rejected,
+    (id) => `formal: ${who} rejects the pattern of the matches entry ${id}, and ${EVALUATOR_DOC} does not name it.`,
+    (id) => `formal: ${EVALUATOR_DOC} names the matches entry ${id}, and ${who} accepts its pattern.`,
+  );
+}
 
 const INSTALL_HINT = "Install the tools with `mise install` (Dafny is pinned in mise.toml).";
 
@@ -133,6 +199,10 @@ export interface Host {
   /** The install directory of Dafny, or undefined when there is none. */
   dafnyHome(): string | undefined;
   exists(file: string): boolean;
+  /** The text of a file, or undefined when there is none. */
+  readText(file: string): string | undefined;
+  /** The path of the file that the harness writes its results to (`--out`). */
+  resultsFile(): string;
   /** Runs a command, shows its output, and gives its exit code. */
   run(command: string, args: string[], env: Record<string, string>): number;
 }
@@ -142,7 +212,18 @@ export interface Outcome {
   lines: string[];
 }
 
-/** The four steps of the check, in order, on a host. */
+/** The identifiers that the harness reports as rejected in its results file. Undefined when the file does not hold them. */
+function rejectedOf(text: string | undefined): string[] | undefined {
+  if (text === undefined) return undefined;
+  try {
+    const rejected = (JSON.parse(text) as { matchesRejected?: unknown }).matchesRejected;
+    return Array.isArray(rejected) && rejected.every((x) => typeof x === "string") ? rejected : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The six steps of the check, in order, on a host. */
 export function formalCheck(host: Host): Outcome {
   const lines: string[] = [];
   const fail = (...more: string[]): Outcome => ({ code: 1, lines: [...lines, ...more] });
@@ -150,6 +231,10 @@ export function formalCheck(host: Host): Outcome {
   const found = scanFiles(host.dafnyFiles());
   if (found.length) return fail(...found);
   lines.push(`formal: scan ok (${host.dafnyFiles().length} Dafny files)`);
+
+  const undocumented = checkDocumented(host.readText(EVALUATOR_DOC));
+  if (undocumented.length) return fail(...undocumented);
+  lines.push(`formal: ${EVALUATOR_DOC} names the ${UNSUPPORTED_MATCHES.length} identifiers of the matches entries that the checker does not accept`);
 
   if (!host.hasCommand("dafny")) return fail(`formal: the dafny command is not on the PATH. ${INSTALL_HINT}`);
 
@@ -161,8 +246,15 @@ export function formalCheck(host: Host): Outcome {
 
   if (host.run("bash", [BUILD_SCRIPT], { Z3: z3 }) !== 0) return fail(`formal: ${BUILD_SCRIPT} failed. Dafny rejects a proof, or a translation failed.`);
   lines.push("formal: Dafny verified every file");
-  if (host.run(process.execPath, [HARNESS], {}) !== 0) return fail(`formal: ${HARNESS} failed. The checker disagrees with the corpus on an allowed-values, a has-cardinality, an is-unique, an index, an index-has-key or an expect failure.`);
-  lines.push("formal: the checker agrees with the corpus on the allowed-values, has-cardinality, is-unique, index, index-has-key and expect failures");
+  const results = host.resultsFile();
+  const harnessCode = host.run(process.execPath, [HARNESS, "--out", results], {});
+  // The rejected entries come first, because a rejected entry that the list does not hold explains a failed harness.
+  const rejected = rejectedOf(host.readText(results));
+  const wrong = rejected === undefined ? [`formal: ${HARNESS} did not report the matches entries that the checker rejects.`] : checkRejected(rejected, "the checker");
+  if (harnessCode !== 0) return fail(...(rejected === undefined ? [] : wrong), `formal: ${HARNESS} failed. The checker disagrees with the corpus on an allowed-values, a has-cardinality, an is-unique, an index, an index-has-key, an expect or a matches failure, or the parser gives a query or a pattern another form than the expected one.`);
+  if (wrong.length) return fail(...wrong);
+  lines.push("formal: the checker agrees with the corpus on the allowed-values, has-cardinality, is-unique, index, index-has-key, expect and matches failures");
+  lines.push(`formal: the checker rejects the patterns of exactly the matches entries that ${EVALUATOR_DOC} names`);
   return { code: 0, lines };
 }
 
@@ -208,6 +300,8 @@ const realHost: Host = {
   hasCommand: (name) => onPath(name),
   dafnyHome: realDafnyHome,
   exists: (file) => fs.existsSync(file),
+  readText: (file) => (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : undefined),
+  resultsFile: () => path.join(os.tmpdir(), `formal-check-results-${process.pid}.json`),
   run: (command, args, env) => spawnSync(command, args, { stdio: "inherit", env: { ...process.env, ...env } }).status ?? 1,
 };
 
@@ -217,12 +311,16 @@ const realHost: Host = {
  * A module with the shape of the compiled checker that `run.js` loads (FORMAL_JS_LIB). It answers from a recorded list.
  * Each entry point gives only the recorded pairs of its own kind, selected by the identifiers of the manifest.
  * `Check` runs before `CheckCardinality`, `CheckCardinality` before `CheckIsUnique`, `CheckIsUnique` before
- * `CheckIndexes`, and `CheckIndexes` before `CheckExpect`, for each document. `CheckIndexes` gives the failures of
- * the `index` and `index-has-key` entries. `CheckExpect` gives the failures of the `expect` entries, and it counts
- * the documents, because the harness calls it last. The parser of the stub reads the two filter tests of the
- * `index-has-key` entries (`match()` and `@['name'][*]`) as the harness expects, and it gives the test of the entry
- * `oscal-catalog-control-require-statement-when-appropriate` the expected tree with two `HasChild` filters, so that
- * the check of the parsed tests passes. The environment sets the faults:
+ * `CheckIndexes`, `CheckIndexes` before `CheckExpect`, and `CheckExpect` before `CheckMatches`, for each document.
+ * `CheckIndexes` gives the failures of the `index` and `index-has-key` entries. `CheckExpect` gives the failures of
+ * the `expect` entries. `CheckMatches` gives the failures of the `matches` entries and of the pattern cases, and it
+ * counts the documents, because the harness calls it last, and because it is the only call of a pattern case. The
+ * parser of the stub reads the two filter tests of the `index-has-key` entries (`match()` and `@['name'][*]`) as the
+ * harness expects, with a `!` above a `match()` test that the query text has in `!(match(`. It gives the test of the
+ * entry `oscal-catalog-control-require-statement-when-appropriate` the expected tree with two `HasChild` filters, so
+ * that the check of the parsed tests passes. `BuildMatchesEntry` and `ParsePattern` accept the ten supported patterns
+ * of release 1.2.3, which the stub reads from the manifest by the identifier of an entry, and they give each one the
+ * form that the harness expects. They reject each other pattern. The environment sets the faults:
  * STUB_EXACT=1 gives no allowed-values fault, and without it `Check` moves its first failure to `$['moved']`.
  * STUB_CARD_TARGET=1 moves the first has-cardinality failure from its context node to a target node of it.
  * STUB_UNIQ_FIRST=1 moves the is-unique failure of the second responsible role of a step to the first one.
@@ -232,6 +330,10 @@ const realHost: Host = {
  * STUB_EXPECT_DROP=1 drops the `expect` failure of the case `parse/constraint/oscal-catalog-control-require-statement-when-appropriate`.
  * STUB_HASCHILD_FLAT=1 makes the parser give the first member-child filter of that test no `&&` group: it reads the
  * `&&` as `||`.
+ * STUB_MATCHES_DROP=1 drops the `matches` failure of the case `parse/constraint/oscal-check-hash-length-SHA2-3-224`.
+ * STUB_MATCHES_REJECT_HASH=1 makes the builder reject the pattern of `oscal-check-hash-length-SHA2-3-224`.
+ * STUB_MATCHES_ACCEPT_ALL=1 makes the builder accept each pattern.
+ * STUB_MATCH_NOT_NEGATED=1 makes the parser give the target query of `oscal-diagram-datatype-uri` no `!`.
  */
 const STUB = `"use strict";
 const fs = require("fs");
@@ -239,19 +341,22 @@ const text = (s) => ({ toVerbatimString: () => s });
 const unescape = (s) => s.replace(/\\\\(u[0-9a-f]{4}|.)/g, (_, c) => ({ b: "\\b", f: "\\f", n: "\\n", r: "\\r", t: "\\t" })[c] ?? (c[0] === "u" ? String.fromCharCode(parseInt(c.slice(1), 16)) : c));
 const results = process.env.STUB_RECORDED ? JSON.parse(fs.readFileSync(process.env.STUB_RECORDED, "utf8")).results : [];
 const recorded = results.map((r) => r.exp);
-const kindIds = (kind) => new Set(JSON.parse(fs.readFileSync("${MANIFEST}", "utf8")).entries.filter((e) => e.kind === kind).map((e) => e.id));
+const manifestEntries = JSON.parse(fs.readFileSync("${MANIFEST}", "utf8")).entries;
+const kindIds = (kind) => new Set(manifestEntries.filter((e) => e.kind === kind).map((e) => e.id));
 const avIds = kindIds("allowed-values");
 const cardIds = kindIds("has-cardinality");
 const uniqIds = kindIds("is-unique");
 const indexIds = kindIds("index");
 const hasKeyIds = kindIds("index-has-key");
 const expectIds = kindIds("expect");
+const matchesIds = kindIds("matches");
 let shifted = process.env.STUB_EXACT === "1";
 let cardMoved = process.env.STUB_CARD_TARGET !== "1";
 let uniqMoved = process.env.STUB_UNIQ_FIRST !== "1";
 let indexMoved = process.env.STUB_INDEX_FIRST !== "1";
 let hasKeyDropped = process.env.STUB_HASKEY_DROP !== "1";
 let expectDropped = process.env.STUB_EXPECT_DROP !== "1";
+let matchesDropped = process.env.STUB_MATCHES_DROP !== "1";
 let call = 0;
 // The parsed form that the harness expects for a query with a filter test of the two new forms.
 const test = (name, form) => [{ dtor_sel: { is_SelFilter: true, dtor_f: { is_LExists: true, dtor_name: text(name), dtor_form: { is_Present: false, is_HasItem: false, is_StartsWith: false, dtor_lit: text(""), ...form } } } }];
@@ -266,19 +371,51 @@ const statementTest = () => {
   const props = or(or(or(first(eq("name", "status"), eq("value", "withdrawn")), eq("value", "Withdrawn")), eq("value", "reserved")), eq("value", "superseded"));
   return [{ dtor_sel: { is_SelFilter: true, dtor_f: or(child("props", props), child("parts", eq("name", "statement"))) } }];
 };
+// A match() test with a ! above it, for a query text that has !(match( .
+const negate = (query) => [{ dtor_sel: { is_SelFilter: true, dtor_f: { is_LNot: true, dtor_e: query[0].dtor_sel.dtor_f } } }];
 const parseQuery = (q) => {
   if (/@\\['props'\\]\\[\\?/.test(q)) return statementTest();
-  if (/\\bmatch\\(/.test(q)) return process.env.STUB_MATCH_PRESENT === "1" ? test("href", { is_Present: true }) : test("href", { is_StartsWith: true, dtor_lit: text("#") });
+  if (/\\bmatch\\(/.test(q)) {
+    const plain = process.env.STUB_MATCH_PRESENT === "1" ? test("href", { is_Present: true }) : test("href", { is_StartsWith: true, dtor_lit: text("#") });
+    const keep = process.env.STUB_MATCH_NOT_NEGATED === "1" && q.includes("'diagram'");
+    return /!\\s*\\(\\s*match\\(/.test(q) && !keep ? negate(plain) : plain;
+  }
   if (/@\\['party-uuids'\\]\\[\\*\\]\\]/.test(q)) return test("party-uuids", { is_HasItem: true });
   return [];
 };
+// The parsed form that the harness expects for each supported pattern. The stub reads the pattern texts from the
+// manifest, by the identifier of one entry with the pattern.
+const patternOf = (id) => manifestEntries.find((e) => e.kind === "matches" && e.id === id).pattern;
+const point = (c) => ({ value: c.codePointAt(0) });
+const cls = (negated, ...ranges) => ({ dtor_negated: negated, dtor_ranges: ranges.map((r) => ({ dtor_lo: point(r), dtor_hi: point(Array.from(r).pop()) })) });
+const count = (n) => ({ toString: () => String(n) });
+const item = (c, min, max) => ({ dtor_cls: c, dtor_min: count(min), dtor_max: max === null ? { is_Some: false } : { is_Some: true, dtor_v: count(max) } });
+const items = (...its) => ({ is_PItems: true, dtor_items: its });
+const HEX = cls(false, "09", "af", "AF");
+const UUID_HEX = cls(false, "09", "AF", "af");
+const DASH = item(cls(false, "-"), 1, 1);
+const HASH_224 = patternOf("oscal-check-hash-length-SHA2-3-224");
+const patternForms = new Map([
+  [HASH_224, items(item(HEX, 56, 56))],
+  [patternOf("oscal-check-hash-length-SHA2-3-256"), items(item(HEX, 64, 64))],
+  [patternOf("oscal-check-hash-length-SHA2-3-384"), items(item(HEX, 96, 96))],
+  [patternOf("oscal-check-hash-length-SHA2-3-512"), items(item(HEX, 128, 128))],
+  [patternOf("oscal-metadata-location-address-country-regex"), items(item(cls(false, "AZ"), 2, 2))],
+  [patternOf("oscal-risk-priority-datatype"), items(item(cls(false, "+", "-"), 0, 1), item(cls(false, "09"), 1, null))],
+  [patternOf("oscal-component-inherited-uuid-value-datatype"), items(item(UUID_HEX, 8, 8), DASH, item(UUID_HEX, 4, 4), DASH, item(cls(false, "4", "5"), 1, 1), item(UUID_HEX, 3, 3), DASH, item(cls(false, "8", "9", "A", "B", "a", "b"), 1, 1), item(UUID_HEX, 3, 3), DASH, item(UUID_HEX, 12, 12))],
+  [patternOf("oscal-component-prop-uri-value-datatype"), items(item(cls(false, "az", "AZ"), 1, 1), item(cls(false, "az", "AZ", "09", "+", "-", "."), 1, null), item(cls(false, ":"), 1, 1), item(cls(true, "\\n", "\\r"), 0, null), item(cls(true, " ", "\\t", "\\n", "\\r"), 1, 1))],
+  [patternOf("oscal-metadata-link-reference-href-datatype-uri-reference"), { is_PTrimmedLine: true }],
+  [patternOf("oscal-metadata-link-resource-fragment-datatype"), { is_PFragment: true }],
+]);
+const accepts = (pattern) => process.env.STUB_MATCHES_ACCEPT_ALL === "1" || (patternForms.has(pattern) && !(process.env.STUB_MATCHES_REJECT_HASH === "1" && pattern === HASH_224));
+const rejection = { is_Ok: false, dtor_msg: text("the stub rejects the pattern") };
 const path = (loc) => [...loc.matchAll(/\\[(?:'((?:[^'\\\\]|\\\\.)*)'|(\\d+))\\]/g)].map((m) => (m[1] !== undefined ? { is_SKey: true, dtor_k: text(unescape(m[1])) } : { is_SKey: false, dtor_i: { toString: () => m[2] } }));
 const failure = (pair) => { const [id, loc] = pair.split("\\t"); return { dtor_id: { is_Some: true, dtor_v: text(id) }, dtor_location: path(loc) }; };
 const idOf = (pair) => pair.split("\\t")[0];
 module.exports = {
   _dafny: { Seq: { UnicodeFromString: (s) => s, of: (...a) => a }, ZERO: { plus: () => ({}) } },
   Spec: { Json: new Proxy({}, { get: () => () => ({}) }), Member: { create_Member: () => ({}) }, Option: { create_None: () => ({}), create_Some: () => ({}) } },
-  Parser: { __default: { BuildEntry: () => ({ is_Ok: true, dtor_value: {} }), BuildCardEntry: () => ({ is_Ok: true, dtor_value: {} }), BuildKeyField: () => ({ is_Ok: true, dtor_value: {} }), BuildUniqEntry: () => ({ is_Ok: true, dtor_value: {} }), BuildIndexEntry: () => ({ is_Ok: true, dtor_value: {} }), BuildHasKeyEntry: () => ({ is_Ok: true, dtor_value: {} }), BuildExpectEntry: () => ({ is_Ok: true, dtor_value: {} }), ParseQuery: (q) => ({ is_Ok: true, dtor_value: parseQuery(q) }) } },
+  Parser: { __default: { BuildEntry: () => ({ is_Ok: true, dtor_value: {} }), BuildCardEntry: () => ({ is_Ok: true, dtor_value: {} }), BuildKeyField: () => ({ is_Ok: true, dtor_value: {} }), BuildUniqEntry: () => ({ is_Ok: true, dtor_value: {} }), BuildIndexEntry: () => ({ is_Ok: true, dtor_value: {} }), BuildHasKeyEntry: () => ({ is_Ok: true, dtor_value: {} }), BuildExpectEntry: () => ({ is_Ok: true, dtor_value: {} }), BuildMatchesEntry: (id, context, target, pattern) => (accepts(pattern) ? { is_Ok: true, dtor_value: {} } : rejection), ParsePattern: (pattern) => (patternForms.has(pattern) ? { is_Ok: true, dtor_value: patternForms.get(pattern) } : rejection), ParseQuery: (q) => ({ is_Ok: true, dtor_value: parseQuery(q) }) } },
   Api: { __default: {
     Check: () => {
       const pairs = (recorded[call] ?? []).filter((p) => avIds.has(idOf(p)));
@@ -307,8 +444,14 @@ module.exports = {
     CheckExpect: () => {
       let pairs = (recorded[call] ?? []).filter((p) => expectIds.has(idOf(p)));
       const caseId = results[call]?.id;
-      call++;
       if (!expectDropped && caseId === "parse/constraint/oscal-catalog-control-require-statement-when-appropriate") { pairs = pairs.filter((p) => idOf(p) !== "oscal-catalog-control-require-statement-when-appropriate"); expectDropped = true; }
+      return pairs.map(failure);
+    },
+    CheckMatches: () => {
+      let pairs = (recorded[call] ?? []).filter((p) => matchesIds.has(idOf(p)) || idOf(p).startsWith("pattern/"));
+      const caseId = results[call]?.id;
+      call++;
+      if (!matchesDropped && caseId === "parse/constraint/oscal-check-hash-length-SHA2-3-224") { pairs = pairs.filter((p) => idOf(p) !== "oscal-check-hash-length-SHA2-3-224"); matchesDropped = true; }
       return pairs.map(failure);
     },
   } },
@@ -329,20 +472,39 @@ function runHarness(dir: string, extra: Record<string, string>, outFile?: string
 function selfTest(): number {
   const dafny = (name: string, text: string): DafnyFile => ({ path: `${DAFNY_DIR}/${name}`, text });
   const clean = [dafny("A.dfy", "include \"B.dfy\"\nlemma L() ensures true {}\n"), dafny("B.dfy", "// assume nothing\nmethod M() {}\n")];
-  const fakeHost = (over: Partial<Host> & { files?: DafnyFile[] } = {}) => {
+  const harnessDir = fs.mkdtempSync(path.join(os.tmpdir(), "formal-check-"));
+  const evaluatorDoc = fs.readFileSync(EVALUATOR_DOC, "utf8");
+  const fakeHost = (over: Partial<Host> & { files?: DafnyFile[]; doc?: string } = {}) => {
     const calls: string[] = [];
     const host: Host = {
       dafnyFiles: () => over.files ?? clean,
       hasCommand: (n) => n === "dafny",
       dafnyHome: () => "/opt/dafny",
       exists: () => true,
+      // The harness of this host writes no file, so the results hold the expected list.
+      readText: (file) => (file === EVALUATOR_DOC ? (over.doc ?? evaluatorDoc) : JSON.stringify({ matchesRejected: UNSUPPORTED_MATCHES })),
+      resultsFile: () => path.join(harnessDir, "results.json"),
       run: (command, args) => (calls.push(`${path.basename(command)} ${args.join(" ")}`), 0),
       ...over,
     };
     return { host, calls };
   };
   const text = (o: Outcome) => o.lines.join("\n");
-  const harnessDir = fs.mkdtempSync(path.join(os.tmpdir(), "formal-check-"));
+  // The check on a host whose harness is `run.js` on the stub module, with the faults of `env`. The build step passes.
+  const checkOnStub = (name: string, env: Record<string, string>): Outcome | string => {
+    const recorded = path.join(harnessDir, `recorded-${name}.json`);
+    runHarness(harnessDir, {}, recorded);
+    const results = path.join(harnessDir, `results-${name}.json`);
+    const run = (faults: Record<string, string>) =>
+      formalCheck(fakeHost({
+        readText: (file) => (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : undefined),
+        resultsFile: () => results,
+        run: (command, args) => (command === "bash" ? 0 : runHarness(harnessDir, { STUB_RECORDED: recorded, STUB_EXACT: "1", ...faults }, args[args.indexOf("--out") + 1]).code),
+      }).host);
+    const control = run({});
+    if (control.code !== 0) return `the control run did not pass: ${text(control).slice(-300)}`;
+    return run(env);
+  };
 
   const cases: Array<[string, () => boolean | string]> = [
     ["STO-070.01: an assume statement in code fails and names the file and the line", () => {
@@ -446,6 +608,62 @@ function selfTest(): number {
       const dropped = runHarness(harnessDir, { STUB_RECORDED: recorded, STUB_EXACT: "1", STUB_EXPECT_DROP: "1" });
       const ok = dropped.code === 1 && /DISAGREE parse\/constraint\/oscal-catalog-control-require-statement-when-appropriate expected \["oscal-catalog-control-require-statement-when-appropriate\\t.*"\] got \[\]/.test(dropped.out) && !dropped.out.includes("$['moved']");
       return ok || `code ${dropped.code}: ${dropped.out.slice(-300)}`;
+    }],
+    ["STO-070.09: a matches failure that the checker does not give fails the harness and names the case", () => {
+      const recorded = path.join(harnessDir, "recorded-matches.json");
+      runHarness(harnessDir, {}, recorded);
+      const exact = runHarness(harnessDir, { STUB_RECORDED: recorded, STUB_EXACT: "1" });
+      if (exact.code !== 0) return `the control run did not pass: ${exact.out.slice(-300)}`;
+      const dropped = runHarness(harnessDir, { STUB_RECORDED: recorded, STUB_EXACT: "1", STUB_MATCHES_DROP: "1" });
+      const ok = dropped.code === 1 && /DISAGREE parse\/constraint\/oscal-check-hash-length-SHA2-3-224 expected \["oscal-check-hash-length-SHA2-3-224\\t.*"\] got \[\]/.test(dropped.out) && !dropped.out.includes("$['moved']");
+      return ok || `code ${dropped.code}: ${dropped.out.slice(-300)}`;
+    }],
+    ["STO-077.01: a checker that rejects the pattern of a hash entry fails the check and names the entry", () => {
+      const out = checkOnStub("reject-hash", { STUB_MATCHES_REJECT_HASH: "1" });
+      if (typeof out === "string") return out;
+      const ok = out.code === 1 && text(out).includes(`the checker rejects the pattern of the matches entry oscal-check-hash-length-SHA2-3-224, and ${EVALUATOR_DOC} does not name it`);
+      return ok || text(out).slice(-400);
+    }],
+    ["STO-077.02: a checker that rejects no pattern fails the check and names an entry of the list", () => {
+      const out = checkOnStub("accept-all", { STUB_MATCHES_ACCEPT_ALL: "1" });
+      if (typeof out === "string") return out;
+      const ok = out.code === 1 && UNSUPPORTED_MATCHES.every((id) => text(out).includes(`${EVALUATOR_DOC} names the matches entry ${id}, and the checker accepts its pattern`));
+      return ok || text(out).slice(-400);
+    }],
+    ["STO-077.02: a document that lacks one of the five identifiers fails the check and names the entry", () => {
+      const id = UNSUPPORTED_MATCHES[3];
+      const doc = evaluatorDoc.split("\n").filter((l) => !l.includes(`\`${id}\``)).join("\n");
+      if (doc === evaluatorDoc) return `${EVALUATOR_DOC} does not name ${id}`;
+      const { host, calls } = fakeHost({ doc });
+      const out = formalCheck(host);
+      const ok = out.code === 1 && text(out).includes(`does not name the matches entry ${id}`) && calls.length === 0;
+      return ok || text(out);
+    }],
+    ["a document that names another matches entry fails the check and names the entry", () => {
+      const doc = evaluatorDoc.replace(UNSUPPORTED_HEADING, `${UNSUPPORTED_HEADING}\n\n1. \`oscal-risk-priority-datatype\``);
+      const out = formalCheck(fakeHost({ doc }).host);
+      return (out.code === 1 && text(out).includes("names the matches entry oscal-risk-priority-datatype")) || text(out);
+    }],
+    ["a document without the section fails the check", () => {
+      const out = formalCheck(fakeHost({ doc: evaluatorDoc.replace(UNSUPPORTED_HEADING, "## Another heading") }).host);
+      return (out.code === 1 && text(out).includes("has no section")) || text(out);
+    }],
+    ["the identifiers of the section end at the next heading", () => {
+      const named = documentedUnsupported(`# T\n\n${UNSUPPORTED_HEADING}\n\n1. \`oscal-a\` and \`other\`\n2. \`oscal-b\`\n\n## Next\n\n\`oscal-c\`\n`);
+      return JSON.stringify(named) === JSON.stringify(["oscal-a", "oscal-b"]) || JSON.stringify(named);
+    }],
+    ["a harness that reports no rejected entries fails the check", () => {
+      const out = formalCheck(fakeHost({ readText: (file) => (file === EVALUATOR_DOC ? evaluatorDoc : undefined) }).host);
+      return (out.code === 1 && text(out).includes("did not report the matches entries")) || text(out);
+    }],
+    ["a parser that gives a negated match() target of a matches entry no ! fails the harness and names the entry", () => {
+      const recorded = path.join(harnessDir, "recorded-not-negated.json");
+      runHarness(harnessDir, {}, recorded);
+      const exact = runHarness(harnessDir, { STUB_RECORDED: recorded, STUB_EXACT: "1" });
+      if (exact.code !== 0) return `the control run did not pass: ${exact.out.slice(-300)}`;
+      const wrong = runHarness(harnessDir, { STUB_RECORDED: recorded, STUB_EXACT: "1", STUB_MATCH_NOT_NEGATED: "1" });
+      const ok = wrong.code === 1 && /PARSED-FILTER entry oscal-diagram-datatype-uri: query .*match\(.* holds LExists\("href", StartsWith\("#"\)\), expected !LExists\("href", StartsWith\("#"\)\)/.test(wrong.out) && !/PARSED-FILTER entry (?!oscal-diagram-datatype-uri:)/.test(wrong.out);
+      return ok || `code ${wrong.code}: ${wrong.out.slice(-300)}`;
     }],
     ["a parser that gives the member-child filters a wrong grouping fails the harness and names the entry", () => {
       const recorded = path.join(harnessDir, "recorded-haschild.json");
