@@ -85,6 +85,9 @@ flowchart TD
 4. Run `npm run evaluator:check`, `npm run evaluator:self-test`, `npm run evaluator:corpus:check`
    and `npm run evaluator:large:check`.
 5. Update `docs/evaluator.md`, `formal/REPORT.md`, the affected specs and the generated indexes.
+   A change to the supported `matches` patterns also changes `UNSUPPORTED_MATCHES` in
+   `scripts/formal-check.ts` and the section of `docs/evaluator.md` that names the rejected entries.
+   The checks fail when the three lists differ (STO-077).
 6. Run `npm run evaluator:corpus:check` again after a naming or constraint input change.
 
 The large-document check runs each language at 5 MB and 10 MB. It fails above 60 seconds or when
@@ -94,7 +97,7 @@ ratio is not a limit.
 ## Benchmark the evaluator
 
 1. Run `npm run evaluator:bench` after a change to the evaluator. This quick tier runs a 1 MB
-   generated document and the corpus documents in all three languages.
+   generated document and the corpus documents in all three languages, with the six entry points.
 2. Run `npm run evaluator:bench -- --against origin/main` to compare the working tree with a ref.
    The same comparison runs from the manual `evaluator-bench.yml` workflow.
 3. Use `--tier full` for a release or on demand, and `--profile` for CPU and allocation profiles.

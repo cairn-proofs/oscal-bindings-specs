@@ -18,10 +18,11 @@ contract for OSCAL bindings. The contract contains capability specs, vendored NI
 Metaschema files. It also contains naming and constraint manifests, a conformance corpus, shared
 rule documents and binding templates. TypeScript tooling in `scripts/` generates and checks the
 derived files. The release archive is the interface that a binding pins. The store also ships one
-runtime implementation: a verified evaluator for six constraint kinds (`allowed-values`,
-`has-cardinality`, `is-unique`, `index`, `index-has-key` and `expect`) with five entry points. Dafny
+runtime implementation: a verified evaluator for seven constraint kinds (`allowed-values`,
+`has-cardinality`, `is-unique`, `index`, `index-has-key`, `expect` and `matches`) with six entry
+points. For `matches`, it checks the entries with a supported pattern only. Dafny
 source in `formal/dafny/` defines that evaluator. Generation produces JavaScript, Python and Go
-copies in `evaluator/`. The `matches` kind and element mode stay with the bindings. The store holds
+copies in `evaluator/`. The other `matches` entries and element mode stay with the bindings. The store holds
 no binding implementation or binding state.
 
 ## Routing table

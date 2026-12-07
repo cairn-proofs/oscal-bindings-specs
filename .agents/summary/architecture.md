@@ -8,8 +8,9 @@ on a binding.
 
 The archive also carries the verified evaluator. Its Dafny source is in `formal/dafny/`. Generation
 produces the JavaScript, Python and Go directories in `evaluator/`. This is the only runtime
-implementation that the store ships. It checks six kinds. The `matches` kind and element mode
-stay with the bindings.
+implementation that the store ships. It checks seven kinds, with six entry points. For the
+`matches` kind it checks only the entries with a supported pattern. Six entries of release 1.2.3 and
+element mode stay with the bindings.
 
 ```mermaid
 graph LR
@@ -114,8 +115,11 @@ result before a binding runs it.
    corpus.
 6. **Profile resolution.** `profile-resolver.ts` implements the profile-resolution contract for
    corpus checks. `docs/resolved-catalog-uuid.md` documents the resolved-catalog UUID rule.
-7. **Verified evaluation.** Dafny proves each of the five entry points equal to its specification
-   for six kinds. `formal:check` runs the proofs and the JavaScript harness.
+7. **Verified evaluation.** Dafny proves each of the six entry points equal to its specification
+   for seven kinds. The `matches` proof covers the supported patterns only. The pattern parser is
+   outside the proof claim. `formal:check` runs the proofs and the JavaScript harness, and it
+   compares the rejected `matches` entries with `UNSUPPORTED_MATCHES` and `docs/evaluator.md`
+   (STO-077).
    `evaluator:corpus:check` and `evaluator:large:check` run all three language copies.
 8. **Runtime benchmark.** `bench-evaluator.ts` measures the three copies. It gates nothing and is
    not part of `npm run check`.
