@@ -134,8 +134,13 @@ it before you edit a `.dfy` file. [docs/evaluator.md](docs/evaluator.md) states 
 1. Merge the pull request that sets the new version in `VERSION`. See
    [CONTRIBUTING.md, Version](CONTRIBUTING.md#version).
 2. Push the tag `v<VERSION>` on that commit of `main`, for example `v0.1.0+oscal.1.2.3`.
-3. CI runs `npm run check:parallel`, builds the archive with `npm run archive`, and attaches the archive and
-   `SHA256SUMS` to a draft GitHub release. CI fails when the tag is not on `main` or does not match `VERSION`.
+3. The archive is built once, by the push run for that commit on `main`, after the checks pass. That run is a release
+   candidate when `VERSION` has no tag yet, or its tag is on that commit. The run attests the build provenance and keeps
+   the archive as the `spec-artifact` for 90 days. The tag run runs no check and no build. It downloads the
+   `spec-artifact` of the push run, verifies its provenance, signs a release promotion attestation under the tag, and
+   attaches those same files to a draft GitHub release. It fails when the tag is not on `main`, does not match
+   `VERSION`, or has no passing push run with an artifact. If the push run has not finished, re-run the failed job
+   after it passes. If the artifact has expired, merge a new commit.
 4. Review the draft and publish it. Record the archive `sha256` in the release notes.
 5. Each binding that calls `pin-move-check.yml` gets its pin-move issue on its next scheduled run. Open the issue by
    hand for a binding that does not call it.

@@ -1,7 +1,10 @@
 name: CI
-# Runs on each pull request update, on each push to main, on each `v*` tag, and by hand. A `v*` tag also builds the
-# spec artifact and attaches it to a draft GitHub release. A person reviews and publishes the draft. Nothing rebuilds
-# after that: the published archive is the one CI built and hashed here.
+# Runs on each pull request update, on each push to main, on each `v*` tag, and by hand.
+#
+# The spec artifact is built once, on the push to main, after the checks pass. That run attests its build provenance.
+# A `v*` tag runs no check and no build: it takes the artifact of the push run for the tagged commit, verifies the
+# provenance, signs a release promotion attestation under the tag, and attaches the same bytes to a draft GitHub
+# release. A person reviews and publishes the draft. Nothing rebuilds at any point.
 on:
   push:
     branches: ["main"]
@@ -18,30 +21,17 @@ permissions:
   contents: read
 jobs:
   contract-checks:
+    # A tag runs no check: the push run for the tagged commit ran them.
+    if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
     runs-on: ubuntu-latest
     # A bound on every step, including the names generator and the git-based release checks.
     timeout-minutes: 15
     steps:
-      # Full history: the identifier checker reads the main specs at the base ref, and the tag check reads main.
+      # Full history: the identifier checker reads the main specs at the base ref, and the release checks read main.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      # Releases come only from main, and the tag must name the version in VERSION. Runs before the expensive steps.
-      - name: Check release tag
-        if: startsWith(github.ref, 'refs/tags/v')
-        env:
-          TAG: ${{ github.ref_name }}
-        run: |
-          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
-            echo "::error::Tag $TAG points at $GITHUB_SHA, which is not on main. Tag a commit on main."
-            exit 1
-          fi
-          version="$(cat VERSION)"
-          if [ "$TAG" != "v$version" ]; then
-            echo "::error::Tag $TAG does not match VERSION $version (expected v$version)."
-            exit 1
-          fi
       # Node and the OpenSpec CLI from mise.toml, installed from mise.lock and its .mise/locks sidecar (the action
       # adds --locked when a lockfile is present). mise itself is pinned. The action is pinned by commit.
       - name: Install toolchain (mise)
@@ -52,25 +42,14 @@ jobs:
       - name: Install dependencies
         run: npm ci
       # On a pull request, a scenario identifier on the target branch must not vanish. On a push, the base is the
-      # commit before the push. A tag push has no such commit, so it checks against itself.
+      # commit before the push.
       - name: Check
         env:
-          SPEC_IDS_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || (startsWith(github.ref, 'refs/tags/') && 'HEAD') || github.event.before || 'HEAD' }}
+          SPEC_IDS_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before || 'HEAD' }}
         run: npm run check:parallel -- --group contract-checks
-      - name: Build the spec artifact
-        if: startsWith(github.ref, 'refs/tags/v')
-        env:
-          TAG: ${{ github.ref_name }}
-        run: npm run archive -- "$TAG"
-      - name: Keep the spec artifact
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
-        with:
-          name: spec-artifact
-          path: dist/
-          if-no-files-found: error
   # The two slowest groups of steps run as jobs of their own, on their own runners. `contract-checks` runs the other steps.
   dafny-proofs:
+    if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
     runs-on: ubuntu-latest
     # The Dafny proofs (npm run formal:check). They need no git history.
     timeout-minutes: 15
@@ -87,6 +66,7 @@ jobs:
       - name: Check
         run: npm run check:parallel -- --group dafny-proofs
   evaluator-time-limit:
+    if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
     runs-on: ubuntu-latest
     # The large-document time check of STO-075. It measures time against a limit, so it runs on a runner that no other step shares.
     timeout-minutes: 15
@@ -107,7 +87,7 @@ jobs:
   # `if: always()` is needed: a job whose `needs` failed is skipped, and a skipped required check does not block a merge.
   build:
     needs: [contract-checks, dafny-proofs, evaluator-time-limit]
-    if: always()
+    if: ${{ always() && !startsWith(github.ref, 'refs/tags/v') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -119,12 +99,60 @@ jobs:
           for result in $RESULTS; do
             [ "$result" = success ] || { echo "::error::A job of the check did not pass."; exit 1; }
           done
-  draft-release:
+  # Builds the spec artifact once, on the push to main, for a commit that can be released: one whose version has no tag,
+  # or whose tag already points at this commit. It runs after `build`, so the checks of this commit have passed. It
+  # runs npm code, so it holds no signing permission. The artifact is kept 90 days, the longest the repository allows.
+  package:
     needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      candidate: ${{ steps.candidate.outputs.candidate }}
+    steps:
+      # Full history brings the release tags.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Find out whether this commit can be released
+        id: candidate
+        run: |
+          version="$(cat VERSION)"
+          tagged="$(git rev-parse --quiet --verify "refs/tags/v$version^{commit}" || true)"
+          if [ -z "$tagged" ] || [ "$tagged" = "$GITHUB_SHA" ]; then
+            echo "candidate=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "candidate=false" >> "$GITHUB_OUTPUT"
+            echo "Version $version is already released at $tagged. No artifact."
+          fi
+      - name: Install toolchain (mise)
+        if: steps.candidate.outputs.candidate == 'true'
+        uses: jdx/mise-action@9b200bcecbfd6303e69a4a261b2e09e3757440a7  # v5.2.0
+        with:
+          version: 2026.9.15
+      - name: Install dependencies
+        if: steps.candidate.outputs.candidate == 'true'
+        run: npm ci
+      - name: Build the spec artifact
+        if: steps.candidate.outputs.candidate == 'true'
+        run: npm run archive -- "$GITHUB_SHA"
+      - name: Keep the spec artifact
+        if: steps.candidate.outputs.candidate == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: spec-artifact
+          path: dist/
+          retention-days: 90
+          if-no-files-found: error
+  # SLSA build provenance for the archive and SHA256SUMS, signed through public Sigstore and logged in its
+  # transparency log. Signed here, not in `package`, so that no npm code runs in a job that can mint the OIDC token.
+  attest:
+    needs: package
+    if: ${{ needs.package.outputs.candidate == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
-      contents: write  # create the release and upload its assets
       id-token: write  # request the Sigstore signing certificate for the provenance
       attestations: write  # store the provenance attestation
     steps:
@@ -133,18 +161,92 @@ jobs:
         with:
           name: spec-artifact
           path: dist/
-      # SLSA build provenance for the archive and SHA256SUMS, signed through public Sigstore and logged in its
-      # transparency log. Signed here, not in the build job, so that no npm code runs in a job that can mint the OIDC
-      # token. Verify with `gh attestation verify` (see README.md).
       - name: Attest build provenance
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6  # v4.2.2
         with:
           subject-path: dist/*
+  # A `v*` tag releases the artifact that the push run for the tagged commit built and attested. This job runs no
+  # check, no build and no npm code. It signs only after it verifies that provenance, so a consumer who verifies the
+  # promotion attestation under the tag also gets the build provenance. If the push run has not finished, re-run this
+  # job after it passes.
+  promote:
+    if: ${{ startsWith(github.ref, 'refs/tags/v') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write  # create the release and upload its assets
+      actions: read  # find the push run and download its artifact
+      id-token: write  # request the Sigstore signing certificate for the promotion
+      attestations: write  # store the promotion attestation
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # Releases come only from main, and the tag must name the version in VERSION.
+      - name: Check release tag
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::Tag $TAG points at $GITHUB_SHA, which is not on main. Tag a commit on main."
+            exit 1
+          fi
+          version="$(cat VERSION)"
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error::Tag $TAG does not match VERSION $version (expected v$version)."
+            exit 1
+          fi
+      - name: Download the artifact of the push run for this commit
+        run: |
+          run_id="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$GITHUB_SHA&branch=main&event=push&status=success" \
+            --jq '[.workflow_runs[] | select(.name == "CI")] | sort_by(.created_at) | last | .id // empty')"
+          if [ -z "$run_id" ]; then
+            echo "::error::No passing CI run of $GITHUB_SHA on main. Wait for the run of the merge to pass, then re-run this job."
+            exit 1
+          fi
+          echo "BUILD_RUN_ID=$run_id" >> "$GITHUB_ENV"
+          if ! gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name spec-artifact --dir dist; then
+            echo "::error::Run $run_id has no spec-artifact. It expired or the commit was not a release candidate."
+            exit 1
+          fi
+      # The files must be exactly the two that a release holds, and the build provenance must name this commit on main.
+      - name: Verify the artifact
+        run: |
+          archive="oscal-bindings-specs-$(cat VERSION).tar.gz"
+          found="$(find dist -mindepth 1 -printf '%P\n' | LC_ALL=C sort | paste -sd' ' -)"
+          expected="$(printf '%s\n' SHA256SUMS "$archive" | LC_ALL=C sort | paste -sd' ' -)"
+          if [ "$found" != "$expected" ]; then
+            echo "::error::The artifact holds [$found], expected [$expected]."
+            exit 1
+          fi
+          sum="$(sha256sum "dist/$archive" | cut -d' ' -f1)"
+          if [ "$(cat dist/SHA256SUMS)" != "$sum  $archive" ]; then
+            echo "::error::SHA256SUMS does not name $archive with its sha256 $sum."
+            exit 1
+          fi
+          for f in "$archive" SHA256SUMS; do
+            gh attestation verify "dist/$f" --repo "$GITHUB_REPOSITORY" \
+              --cert-identity "https://github.com/$GITHUB_REPOSITORY/.github/workflows/build.yml@refs/heads/main" \
+              --source-ref refs/heads/main \
+              --source-digest "$GITHUB_SHA" \
+              --deny-self-hosted-runners
+          done
+          jq -n --arg tag "$TAG" --arg commit "$GITHUB_SHA" --arg name "$archive" --arg sha256 "$sum" \
+            --arg run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN_ID" \
+            '{tag: $tag, commit: $commit, archive: {name: $name, sha256: $sha256}, buildRun: $run}' > promotion.json
+          cat promotion.json
+      # A statement that this run promoted these verified bytes under this tag. It is not build provenance: the build
+      # happened in the push run, and `promotion.json` names that run.
+      - name: Attest the release promotion
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6  # v4.2.2
+        with:
+          subject-path: dist/*
+          predicate-type: https://github.com/cairn-proofs/oscal-bindings-specs/attestation/release-promotion/v1
+          predicate-path: promotion.json
       # Draft only: a person reviews and publishes. --verify-tag refuses to create the tag if it is missing.
       - name: Create a draft release with the artifact attached
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
         run: |
           sum="$(cat dist/SHA256SUMS)"
           printf 'Spec artifact `%s`.\n\nPin the archive by its sha256:\n\n```\n%s\n```\n' "${TAG#v}" "$sum" > notes.md

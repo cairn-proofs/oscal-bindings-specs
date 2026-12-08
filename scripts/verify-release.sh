@@ -2,16 +2,19 @@
 #
 # Checks each published spec artifact release against its tag. For each release:
 #
-# 1. The release has exactly the two assets the CI tag build attaches: <name>.tar.gz and SHA256SUMS.
+# 1. The release has exactly the two assets the CI promotion attaches: <name>.tar.gz and SHA256SUMS.
 # 2. The archive, gunzipped, has the same sha256 as `git archive --format=tar` of the tag, built with the prefix and
 #    paths that scripts/build-archive.ts held at that tag. It compares the uncompressed tar because gzip output can
 #    differ across git versions.
 # 3. SHA256SUMS is exactly one line, and that line names the archive with its sha256.
 # 4. The GitHub release attestation of each asset verifies (`gh release verify-asset`). Only the releases in
 #    MUTABLE_RELEASES, published before immutable releases were on, skip this check, with a warning.
-# 5. The SLSA build provenance of each asset verifies (`gh attestation verify`): signed by build.yml at the tag, for
-#    the tag's commit, on a GitHub-hosted runner. Only the releases in UNATTESTED_RELEASES, built before build.yml
-#    attested its output, skip this check, with a warning.
+# 5. The release promotion attestation of each asset verifies (`gh attestation verify`): signed by build.yml at the
+#    tag, for the tag's commit, on a GitHub-hosted runner, and its predicate names this tag, this commit, and this
+#    archive with its sha256. The promotion job signs only after it verifies the build provenance that the push run
+#    for the commit made, so this one check covers both. A release in TAG_BUILT_RELEASES was built and attested by the
+#    tag run itself: the check is the SLSA build provenance signed at the tag. A release in UNATTESTED_RELEASES, built
+#    before build.yml attested its output, skips this check, with a warning.
 #
 # It detects a release archive that differs from its tag, whoever produced it. It does not detect a change that is
 # already in the tagged commit, or a tag that was moved on the remote together with its release.
@@ -26,6 +29,11 @@ set -euo pipefail
 REPO="${GITHUB_REPOSITORY:-cairn-proofs/oscal-bindings-specs}"
 # Published before the repository turned on immutable releases. They have no release attestation.
 MUTABLE_RELEASES=("v0.1.0+oscal.1.2.3" "v0.2.0+oscal.1.2.3")
+# Built and attested by the tag run, before the build moved to the push run for the commit. Their provenance is SLSA
+# build provenance signed at the tag.
+TAG_BUILT_RELEASES=(
+    "v0.8.0+oscal.1.2.3" "v0.9.0+oscal.1.2.3" "v0.10.0+oscal.1.2.3" "v0.11.0+oscal.1.2.3"
+)
 # Built before build.yml attested its output. They have no build provenance.
 UNATTESTED_RELEASES=(
     "v0.1.0+oscal.1.2.3" "v0.2.0+oscal.1.2.3" "v0.3.0+oscal.1.2.3" "v0.4.0+oscal.1.2.3"
@@ -57,7 +65,7 @@ in_list() {
 }
 
 verify() {
-    local tag="$1" dir version name archive paths rebuilt published listed expected assets immutable commit
+    local tag="$1" dir version name archive paths rebuilt published listed expected assets immutable commit got want
     if ! git rev-parse --verify --quiet "refs/tags/$tag^{commit}" >/dev/null; then
         fail "$tag" "the clone has no such tag"
         return
@@ -116,11 +124,11 @@ verify() {
         done
     fi
 
-    # 5. The build provenance.
+    # 5. The attestation made for the release.
+    commit="$(git rev-parse "refs/tags/$tag^{commit}")"
     if in_list "$tag" "${UNATTESTED_RELEASES[@]}"; then
         echo "::warning::$tag: built before build.yml attested its output; the provenance check is skipped"
-    else
-        commit="$(git rev-parse "refs/tags/$tag^{commit}")"
+    elif in_list "$tag" "${TAG_BUILT_RELEASES[@]}"; then
         for f in "$archive" SHA256SUMS; do
             if ! gh attestation verify "$dir/$f" --repo "$REPO" \
                 --cert-identity "https://github.com/$REPO/.github/workflows/build.yml@refs/tags/$tag" \
@@ -128,6 +136,23 @@ verify() {
                 --source-digest "$commit" \
                 --deny-self-hosted-runners >/dev/null; then
                 fail "$tag" "the build provenance does not verify $f"
+            fi
+        done
+    else
+        want="$(printf '%s\t%s\t%s\t%s' "$tag" "$commit" "$archive" "$(sha256 <"$dir/$archive")")"
+        for f in "$archive" SHA256SUMS; do
+            # One line per distinct predicate. A repeated promotion of the same bytes gives the same line.
+            if ! got="$(gh attestation verify "$dir/$f" --repo "$REPO" \
+                --cert-identity "https://github.com/$REPO/.github/workflows/build.yml@refs/tags/$tag" \
+                --source-ref "refs/tags/$tag" \
+                --source-digest "$commit" \
+                --predicate-type "https://github.com/$REPO/attestation/release-promotion/v1" \
+                --deny-self-hosted-runners \
+                --format json \
+                --jq '[.[].verificationResult.statement.predicate | [.tag, .commit, .archive.name, .archive.sha256] | @tsv] | unique | .[]')"; then
+                fail "$tag" "the release promotion attestation does not verify $f"
+            elif [ "$got" != "$want" ]; then
+                fail "$tag" "the promotion predicate for $f is [$got], expected [$want]"
             fi
         done
     fi

@@ -113,13 +113,19 @@ downloaded. In the commands below, `<version>` is the release version, for examp
    shasum -a 256 -c SHA256SUMS
    ```
 
-2. This repo's CI built the archive from the tag (SLSA build provenance, logged in the public Sigstore transparency
-   log):
+2. This repo's CI released the archive under the tag, and the archive is the one that CI built and attested from the
+   tagged commit on `main` (a signed attestation, logged in the public Sigstore transparency log). The release job
+   signs only after it verifies the build provenance of the archive for that commit:
 
    ```
    gh attestation verify oscal-bindings-specs-<version>.tar.gz --repo cairn-proofs/oscal-bindings-specs \
-     --cert-identity "https://github.com/cairn-proofs/oscal-bindings-specs/.github/workflows/build.yml@refs/tags/v<version>"
+     --cert-identity "https://github.com/cairn-proofs/oscal-bindings-specs/.github/workflows/build.yml@refs/tags/v<version>" \
+     --predicate-type "https://github.com/cairn-proofs/oscal-bindings-specs/attestation/release-promotion/v1"
    ```
+
+   The predicate names the tag, the commit, the archive with its sha256, and the CI run that built it. This applies to
+   releases after `v0.11.0+oscal.1.2.3`. Earlier releases carry SLSA build provenance signed at the tag instead, so
+   leave out `--predicate-type`.
 
 3. The archive is the asset published in the release (GitHub release attestation):
 
