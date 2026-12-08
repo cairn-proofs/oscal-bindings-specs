@@ -4751,6 +4751,26 @@
       ]
     },
     {
+      "capability": "binding-surface",
+      "id": "SRF-021.01",
+      "self-test": [
+        {
+          "script": "scripts/requirements.ts",
+          "test": "SRF-021.01: Record with an https URL is valid"
+        }
+      ]
+    },
+    {
+      "capability": "binding-surface",
+      "id": "SRF-021.02",
+      "self-test": [
+        {
+          "script": "scripts/requirements.ts",
+          "test": "SRF-021.02: Record with a file path is invalid"
+        }
+      ]
+    },
+    {
       "by-design": "A reviewer decides the kind of each change, and no store script can observe the decision.",
       "capability": "contract-store",
       "id": "STO-001.01"
@@ -6413,56 +6433,6 @@
     },
     {
       "capability": "contract-store",
-      "id": "STO-065.01",
-      "self-test": [
-        {
-          "script": "scripts/templates.ts",
-          "test": "STO-065.01 a pin move edits the record only, and no other file holds the old pin"
-        }
-      ]
-    },
-    {
-      "capability": "contract-store",
-      "id": "STO-065.02",
-      "self-test": [
-        {
-          "script": "scripts/templates.ts",
-          "test": "STO-065.02 a first install writes a record that holds the pin"
-        }
-      ]
-    },
-    {
-      "capability": "contract-store",
-      "id": "STO-065.03",
-      "self-test": [
-        {
-          "script": "scripts/templates.ts",
-          "test": "STO-065.03 the install script refreshes the badge after a pin move"
-        }
-      ]
-    },
-    {
-      "capability": "contract-store",
-      "id": "STO-065.04",
-      "self-test": [
-        {
-          "script": "scripts/templates.ts",
-          "test": "STO-065.04 the install script moves a record of format 1 to format 2, and keeps its operations"
-        }
-      ]
-    },
-    {
-      "capability": "contract-store",
-      "id": "STO-065.05",
-      "self-test": [
-        {
-          "script": "scripts/templates.ts",
-          "test": "STO-065.05 the install script stores the archive path relative to the root, and fails for an archive outside the repository"
-        }
-      ]
-    },
-    {
-      "capability": "contract-store",
       "id": "STO-066.01",
       "self-test": [
         {
@@ -7000,6 +6970,126 @@
         {
           "script": "scripts/check-evaluator-corpus.ts",
           "test": "STO-077.03: an evaluator that accepts the pattern of an entry that the document names fails and names the entry"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-078.01",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-078.01 the hook reads an archive outside the repository, and runs the binding checker of the archive"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-078.02",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-078.02 the hook fails with no archive file, and its message holds the URL of the staged record and OSCAL_SPECS_ARCHIVE"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-078.03",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-078.03 --archive has precedence over OSCAL_SPECS_ARCHIVE"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-078.04",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-078.04 a pin move edits pin.sha256 only, and no other file holds the old pin"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-079.01",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-079.01 an archive with another hash than pin.sha256 fails and changes no file"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-079.02",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-079.02 a first install with another hash fails and changes no file"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-079.03",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-079.03 --sha256 fails when the record holds a pin, and no file changes"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-080.01",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-080.01 a first install writes a record that holds the pin"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-080.02",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-080.02 the install script refreshes the badge after a pin move"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-080.03",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-080.03 the install script moves a record of format 1 to format 2, and keeps its operations"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-080.04",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-080.04 the install script writes the release asset URL of the archive version"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-080.05",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-080.05 a pin move rewrites the release asset URL"
         }
       ]
     },

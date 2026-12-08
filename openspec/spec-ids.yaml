@@ -45,7 +45,7 @@ prefixes:
     implemented-by: binding
   SRF:
     capability: binding-surface
-    next: 21
+    next: 22
     implemented-by: binding
   GEN:
     capability: generated-models
@@ -53,7 +53,7 @@ prefixes:
     implemented-by: binding
   STO:
     capability: contract-store
-    next: 78
+    next: 81
     implemented-by: contract-store
   YML:
     capability: yaml-documents
@@ -490,3 +490,9 @@ retired:
     reason: >-
       Each machine that runs the contract store checks needs the pinned tools, so a missing Dafny toolchain needs no
       rule of its own.
+  - id: STO-065
+    reason: >-
+      `pin.archive` is a release asset URL, and the caller gives the path of the archive file. STO-078 holds the rules
+      for the file that the scripts read, STO-079 the rules for the hash check, and STO-080 the rules for what the
+      install script writes.
+    replaced_by: STO-078

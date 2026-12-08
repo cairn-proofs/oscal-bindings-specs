@@ -186,7 +186,7 @@ function selfTest(): number {
   const make = (operations: unknown[], extra: Record<string, unknown> = {}, requirements: Record<string, unknown> = statuses()) => {
     const record: Record<string, unknown> = {
       format: 2,
-      pin: { archive: "vendor/specs.tar.gz", sha256: "a".repeat(64) },
+      pin: { archive: "https://github.com/cairn-proofs/oscal-bindings-specs/releases/download/v0.11.0%2Boscal.1.2.3/oscal-bindings-specs-0.11.0%2Boscal.1.2.3.tar.gz", sha256: "a".repeat(64) },
       operations,
       requirements,
       ...extra,

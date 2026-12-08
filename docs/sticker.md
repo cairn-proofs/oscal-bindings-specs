@@ -38,7 +38,8 @@ binding checker fails when the committed text is not the text that the other mem
 4. To state a corpus result, run the corpus, and write the identifiers of the failed cases and of the expected
    failures to a JSON file with the arrays `failed` and `expected`. Run the binding checker with `--write --results
    <file>`. It writes `corpus` and `badge`.
-5. To move the pin, edit `archive` and `sha256` in `pin`, and run the install script of the new spec artifact. The script
+5. To move the pin, edit `sha256` in `pin`, and run the install script of the new spec artifact with `--archive <file>`
+   or with `OSCAL_SPECS_ARCHIVE` set to the file. The script writes the `pin.archive` URL of the release asset, and
    refreshes `badge`.
 
 The badge shows data that a third-party service, [Shields](https://shields.io), reads from the public repository of the

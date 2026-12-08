@@ -3,30 +3,35 @@
 # of the spec artifact that the binding pins. Run it in the root directory of the binding, at the first install and
 # on each pin move:
 #
-#   first install:  sh install.sh --archive <spec artifact .tar.gz> --sha256 <hex> [--record <path>] [--hooks-dir <dir>]
-#   pin move:       sh install.sh [--record <path>] [--hooks-dir <dir>]
+#   first install:   sh install.sh --archive <spec artifact .tar.gz> --sha256 <hex> [--record <path>] [--hooks-dir <dir>]
+#   pin move:        sh install.sh --archive <spec artifact .tar.gz> [--record <path>] [--hooks-dir <dir>]
 #   format 1 record: sh install.sh --archive <spec artifact .tar.gz> --sha256 <hex> [--record <path>] [--hooks-dir <dir>]
 #
-# 1. It reads the pin from the record. When the record does not exist, it takes --archive and --sha256, and writes
-#    a record with that pin. When the record exists, it takes no --archive and no --sha256: edit `pin` in the record.
-#    A record of format 1 has no pin. The script takes --archive and --sha256 for it, and moves it to format 2: it
-#    keeps `operations`, and adds the pin, an empty `requirements` and `badge`. The archive is in the repository,
-#    because the record is committed. The record holds its path relative to the root of the repository.
+# The archive file can be at any path. --archive gives it. When there is no --archive, the script reads the path from
+# the environment variable OSCAL_SPECS_ARCHIVE. --archive has precedence. No record member holds the path.
+#
+# 1. It reads the pin from the record. When the record does not exist, it takes --sha256, and writes a record with
+#    that pin. When the record exists, it takes no --sha256: edit `pin.sha256` in the record. A record of format 1
+#    has no pin. The script takes --sha256 for it, and moves it to format 2: it keeps `operations`, and adds the pin,
+#    an empty `requirements` and `badge`.
 # 2. It verifies the archive by its sha256. On a different hash, it fails and changes no file.
 # 3. It writes openspec/config.yaml, and <hooks-dir>/pre-commit with the path of the record.
 # 4. It writes openspec/spec-ids.yaml only when it does not exist.
 # 5. It writes AGENTS.md from the template, and keeps the section "Binding notes" of an existing AGENTS.md. An
 #    existing AGENTS.md without that section goes into the section.
 # 6. It sets core.hooksPath to <hooks-dir> when core.hooksPath is not set. It does not change another value.
-# 7. It runs the binding checker of the archive with --write, so that `badge` holds VERSION of the archive.
+# 7. It writes `pin.archive` on each run: the URL of the release asset for VERSION of the archive. It does not
+#    download the archive.
+# 8. It runs the binding checker of the archive with --write, so that `badge` holds VERSION of the archive.
 #
 # The default record is openspec/traceability.json, and the default hooks directory is .githooks.
 
 set -eu
 
 usage() {
-  echo "usage: sh install.sh [--archive <spec artifact .tar.gz> --sha256 <hex>] [--record <path>] [--hooks-dir <dir>]" >&2
-  echo "       --archive and --sha256 are for the first install, and for a record of format 1, which has no pin." >&2
+  echo "usage: sh install.sh [--archive <spec artifact .tar.gz>] [--sha256 <hex>] [--record <path>] [--hooks-dir <dir>]" >&2
+  echo "       The archive is the file of --archive, or the file that OSCAL_SPECS_ARCHIVE names. --archive has precedence." >&2
+  echo "       --sha256 is for the first install, and for a record of format 1, which has no pin." >&2
   exit 2
 }
 fail() {
@@ -34,7 +39,7 @@ fail() {
   exit 1
 }
 
-archive=""
+archive=${OSCAL_SPECS_ARCHIVE:-}
 sha256=""
 record="openspec/traceability.json"
 hooks_dir=".githooks"
@@ -52,7 +57,7 @@ command -v node >/dev/null 2>&1 || fail "node is not on the PATH."
 top=$(git rev-parse --show-toplevel 2>/dev/null) || fail "run it in a git repository."
 [ "$(pwd -P)" = "$(cd "$top" && pwd -P)" ] || fail "run it in the root directory of the repository, $top."
 
-# The pin is in the record. The arguments give the pin only when the record does not exist, or has format 1.
+# The pin is in the record. --sha256 gives the hash only when the record does not exist, or has format 1.
 # record_kind prints "pin" for a record with a pin, "format1" for a record of format 1, and fails for another file.
 record_kind() {
   node -e '
@@ -69,35 +74,21 @@ if [ -e "$record" ]; then
   kind=$(record_kind "$record") || fail "the record $record is not a traceability record of format 1 or 2. Fix it, or remove it for a first install."
 fi
 if [ -e "$record" ] && [ "$kind" = "format1" ]; then
-  [ -n "$archive" ] && [ -n "$sha256" ] || fail "the record $record has format 1, so it has no pin. Run the script once with --archive and --sha256 to move it to format 2."
+  [ -n "$sha256" ] || fail "the record $record has format 1, so it has no pin. Run the script once with --archive and --sha256 to move it to format 2."
   migrate=1
 elif [ -e "$record" ]; then
-  [ -z "$archive" ] && [ -z "$sha256" ] || fail "the record $record exists, so it holds the pin. Edit pin in the record, and run the script without --archive and --sha256."
-  pin_field() {
-    node -e '
-      const pin = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).pin;
-      const value = pin && pin[process.argv[2]];
-      if (typeof value !== "string" || value === "") process.exit(1);
-      process.stdout.write(value);
-    ' "$record" "$1"
-  }
-  archive=$(pin_field archive) || fail "the record $record has no pin.archive."
-  sha256=$(pin_field sha256) || fail "the record $record has no pin.sha256."
+  [ -z "$sha256" ] || fail "the record $record exists, so it holds the pin. Edit pin.sha256 in the record, and run the script without --sha256."
+  sha256=$(node -e '
+    const pin = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).pin;
+    const value = pin && pin.sha256;
+    if (typeof value !== "string" || value === "") process.exit(1);
+    process.stdout.write(value);
+  ' "$record") || fail "the record $record has no pin.sha256."
 else
-  [ -n "$archive" ] && [ -n "$sha256" ] || usage
+  [ -n "$sha256" ] || usage
 fi
+[ -n "$archive" ] || fail "there is no archive file. Give --archive <file>, or set OSCAL_SPECS_ARCHIVE to the file."
 [ -f "$archive" ] || fail "the archive $archive does not exist."
-
-# A pin from the arguments goes into the committed record, so it names a file in the repository by a relative path.
-# Another clone and the CI then find the archive at the same path.
-if [ -z "${kind:-}" ] || [ -n "$migrate" ]; then
-  top_p=$(cd "$top" && pwd -P)
-  archive_dir=$(cd "$(dirname "$archive")" && pwd -P)
-  case $archive_dir/ in
-    "$top_p"/*) archive="${archive_dir#"$top_p"}/$(basename "$archive")"; archive=${archive#/} ;;
-    *) fail "the archive $archive is outside the repository. The record is committed, so put the archive in the repository, for example in vendor/, and run the script again." ;;
-  esac
-fi
 
 # 1. Verify the archive before any file changes.
 if command -v sha256sum >/dev/null 2>&1; then
@@ -121,6 +112,9 @@ for f in openspec/config.yaml openspec/spec-ids.yaml openspec/traceability.json 
 done
 [ -f "${1%/}/VERSION" ] || fail "the archive $archive has no VERSION. No file changed."
 version=$(tr -d '[:space:]' < "${1%/}/VERSION")
+# The URL of the release asset for this version. The tag and the file name hold the version with each + written as %2B.
+version_url=$(printf '%s' "$version" | sed 's/+/%2B/g')
+archive_url="https://github.com/cairn-proofs/oscal-bindings-specs/releases/download/v$version_url/oscal-bindings-specs-$version_url.tar.gz"
 
 # 2. The template config and the hook.
 mkdir -p openspec "$hooks_dir"
@@ -142,20 +136,30 @@ else
   echo "wrote openspec/spec-ids.yaml"
 fi
 # The record goes to a file in the work directory first, so a failure leaves no partial record.
-if [ -e "$record" ] && [ -z "$migrate" ]; then
-  echo "kept $record"
-else
-  mkdir -p "$(dirname "$record")"
-  node -e '
-    const fs = require("fs");
-    const [template, archive, sha256, old] = process.argv.slice(1);
-    const record = JSON.parse(fs.readFileSync(template, "utf8"));
+# A new record, or a record of format 1, gets the pin. The pin.archive member of each record gets the URL of the archive.
+mkdir -p "$(dirname "$record")"
+node -e '
+  const fs = require("fs");
+  const [template, file, archive, sha256, migrate, exists] = process.argv.slice(1);
+  let record;
+  if (exists === "" || migrate !== "") {
+    record = JSON.parse(fs.readFileSync(template, "utf8"));
     record.pin = { archive, sha256 };
-    if (old !== "") record.operations = JSON.parse(fs.readFileSync(old, "utf8")).operations ?? [];
-    process.stdout.write(JSON.stringify(record, null, 2) + "\n");
-  ' "$src/openspec/traceability.json" "$archive" "$sha256" "${migrate:+$record}" > "$work/record.json"
+    if (migrate !== "") record.operations = JSON.parse(fs.readFileSync(file, "utf8")).operations ?? [];
+  } else {
+    record = JSON.parse(fs.readFileSync(file, "utf8"));
+    if (record.pin.archive === archive) process.exit(3);
+    record.pin = { ...record.pin, archive };
+  }
+  process.stdout.write(JSON.stringify(record, null, 2) + "\n");
+' "$src/openspec/traceability.json" "$record" "$archive_url" "$sha256" "$migrate" "${kind:+exists}" > "$work/record.json" && status=0 || status=$?
+if [ "$status" -eq 3 ]; then
+  echo "kept $record"
+elif [ "$status" -ne 0 ]; then
+  fail "the script cannot write the record $record."
+else
   cp "$work/record.json" "$record"
-  if [ -n "$migrate" ]; then echo "moved $record to format 2"; else echo "wrote $record"; fi
+  if [ -n "$migrate" ]; then echo "moved $record to format 2"; elif [ -n "${kind:-}" ]; then echo "wrote pin.archive in $record"; else echo "wrote $record"; fi
 fi
 
 # 4. The agent guide, with the section "Binding notes" of the binding.
@@ -191,13 +195,14 @@ node "$store/templates/binding/bin/check-binding.mjs" --contract-store "$store" 
   echo "The binding checker reported failures. Fix them before the first commit."
 
 echo
-# The command that refreshes badge after the statuses change: this script, with the same record and hooks directory.
-again="sh install.sh"
+# The command that refreshes badge after the statuses change: this script, with the same archive, record and hooks directory.
+again="sh install.sh --archive <file>"
 [ "$record" = "openspec/traceability.json" ] || again="$again --record $record"
 [ "$hooks_dir" = ".githooks" ] || again="$again --hooks-dir $hooks_dir"
 echo "Next: add the prefixes of the binding to openspec/spec-ids.yaml, give a status to each requirement in $record,"
 echo "and fill the section \"Binding notes\" of AGENTS.md. A status changes the implemented share, so then run the"
 echo "script again to refresh badge, and commit: $again"
+echo "The script reads the archive from OSCAL_SPECS_ARCHIVE when there is no --archive."
 echo "The hook runs the binding checker before each commit."
 echo "To plan against this release, check out its tag in the contract store clone that OpenSpec reads:"
 echo "  git -C <clone> checkout v$version"

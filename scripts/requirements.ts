@@ -198,7 +198,7 @@ function recordSchemaSelfTest(): number {
   const sha = "a".repeat(64);
   const base = {
     format: RECORD_FORMAT,
-    pin: { archive: "vendor/specs.tar.gz", sha256: sha },
+    pin: { archive: "https://github.com/cairn-proofs/oscal-bindings-specs/releases/download/v0.11.0%2Boscal.1.2.3/oscal-bindings-specs-0.11.0%2Boscal.1.2.3.tar.gz", sha256: sha },
     requirements: { "PRS-001": "implemented", "PRS-003": "not-implemented" },
     badge: "0.11.0+oscal.1.2.3 | 50% implemented",
   };
@@ -221,7 +221,9 @@ function recordSchemaSelfTest(): number {
     ["a corpus result without expected is invalid", { ...example, corpus: { cases: 370, failed: [] } }, false],
     ["record without requirements is invalid", without("requirements"), false],
     ["record without a badge is invalid", without("badge"), false],
-    ["pin without a sha256 is invalid", { ...example, pin: { archive: "x" } }, false],
+    ["SRF-021.01: Record with an https URL is valid", example, true],
+    ["SRF-021.02: Record with a file path is invalid", { ...example, pin: { ...base.pin, archive: "vendor/specs.tar.gz" } }, false],
+    ["pin without a sha256 is invalid", { ...example, pin: { archive: base.pin.archive } }, false],
     ["pin with a version is invalid, because VERSION of the pinned archive holds it", { ...example, pin: { ...base.pin, version: "0.11.0+oscal.1.2.3" } }, false],
     ["pin with a short sha256 is invalid", { ...example, pin: { ...base.pin, sha256: "abc" } }, false],
     ["status other than the two is invalid", { ...example, requirements: { "PRS-001": "partial" } }, false],
