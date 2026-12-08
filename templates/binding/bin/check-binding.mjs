@@ -15106,7 +15106,7 @@ function selfTest2() {
   const make = (operations, extra = {}, requirements = statuses()) => {
     const record2 = {
       format: 2,
-      pin: { archive: "vendor/specs.tar.gz", sha256: "a".repeat(64) },
+      pin: { archive: "https://github.com/cairn-proofs/oscal-bindings-specs/releases/download/v0.11.0%2Boscal.1.2.3/oscal-bindings-specs-0.11.0%2Boscal.1.2.3.tar.gz", sha256: "a".repeat(64) },
       operations,
       requirements,
       ...extra

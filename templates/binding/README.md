@@ -12,28 +12,32 @@ spec artifact of the OSCAL bindings contract store that the binding pins.
 3. `openspec/traceability.json`: a traceability record of format 2 with no operation and no status.
 4. `bin/check-binding.mjs`: the binding checker. It runs with Node.js 22 or later and git, and needs no installed
    package.
-5. `hooks/pre-commit`: a POSIX shell git hook. It reads the pin from the staged record, verifies the pinned archive
-   by its sha256, extracts it, and runs the checker of the archive and `openspec validate --all --strict` on the staged
-   files.
+5. `hooks/pre-commit`: a POSIX shell git hook. It reads `pin.sha256` from the staged record, and reads the archive
+   file from the path in `OSCAL_SPECS_ARCHIVE`. It verifies the file by its sha256, extracts it, and runs the checker
+   of the archive and `openspec validate --all --strict` on the staged files.
 6. `AGENTS.md`: the agent guide of a binding. It states how the binding relates to the contract store, and where each kind
    of change goes.
 7. `bin/install.sh`: installs these files in a binding repository.
 
 ## Install
 
-Keep the pinned spec artifact, the `.tar.gz` file, at a path in the binding repository. Extract
-`templates/binding/bin/install.sh` from it. At the first install, run the script in the root directory of the binding:
+Keep the pinned spec artifact, the `.tar.gz` file, at any path. The path can be inside or outside the binding
+repository. Extract `templates/binding/bin/install.sh` from it. At the first install, run the script in the root
+directory of the binding:
 
 ```sh
 sh install.sh --archive <spec artifact .tar.gz> --sha256 <hex> [--record <path>] [--hooks-dir <dir>]
 ```
 
+The script reads the archive file from `--archive`. When there is no `--archive`, it reads the path from the
+environment variable `OSCAL_SPECS_ARCHIVE`. `--archive` has precedence. The script does not download the archive.
+
 1. It verifies the archive by its sha256. On another hash, it fails and changes no file.
-2. It writes the record with `pin`: the archive path and the sha256. The record is committed, so the archive is in
-   the repository, for example in `vendor/`, and the record holds its path relative to the root. The default record
-   is `openspec/traceability.json`. When the record exists, the script keeps it, and takes no `--archive` and no
-   `--sha256`. A record of format 1 has no pin: the script takes `--archive` and `--sha256` for it, and moves
-   it to format 2 with the same operations.
+2. It writes the record with `pin`: the `sha256`, and the `archive` URL of the release asset that holds the archive.
+   The script writes the URL on each run, from `VERSION` of the archive. The record holds no file path, so each clone
+   reads the same record. The default record is `openspec/traceability.json`. When the record exists, the script keeps
+   its other members, and takes no `--sha256`. A record of format 1 has no pin: the script takes `--archive` and
+   `--sha256` for it, and moves it to format 2 with the same operations.
 3. It writes `openspec/config.yaml`, and `<hooks-dir>/pre-commit` with the record path. The default hooks
    directory is `.githooks`.
 4. It writes `openspec/spec-ids.yaml` only when it does not exist.
@@ -42,24 +46,30 @@ sh install.sh --archive <spec artifact .tar.gz> --sha256 <hex> [--record <path>]
 6. It sets `core.hooksPath` to the hooks directory when `core.hooksPath` is not set.
 7. It runs the binding checker of the archive with `--write`, so that `badge` holds `VERSION` of the archive.
 
+The pre-commit hook reads the archive file from `OSCAL_SPECS_ARCHIVE` and has no default path. Set the variable in
+the environment of each person and each CI job that commits. The hook fails when the variable is not set or names no
+file. Its message holds the `pin.archive` URL, which is the release asset to download.
+
 After the first install, add the prefixes of the binding to the ledger. A prefix of the contract store is not allowed
 (SRF-010). Give each requirement in the requirement index of the archive a status in the record. Add the facts of the
 binding to the section "Binding notes" of `AGENTS.md`. A status changes the implemented share of `badge`, so run
-the install script again, with no `--archive` and no `--sha256`, before you commit. On each pin move, add the
-entries of the binding to `openspec/config.yaml` again.
+the install script again, with `--archive <file>` or `OSCAL_SPECS_ARCHIVE` and with no `--sha256`, before you
+commit. On each pin move, add the entries of the binding to `openspec/config.yaml` again.
 
 ## Move the pin
 
 The pin is in `pin` of the record, and in no other file. The workflow `pin-move-check.yml` compares
 `pin.sha256` with the hashes that each release publishes. To move the pin:
 
-1. Replace `archive` and `sha256` in `pin` with the values of the new spec artifact. The badge takes the
-   version from `VERSION` of that archive, so the record holds no version.
+1. Replace `sha256` in `pin` with the hash of the new spec artifact. The badge takes the version from `VERSION`
+   of that archive, so the record holds no version.
 2. Extract `templates/binding/bin/install.sh` from the new archive, and run it in the root directory of the binding
-   with no `--archive` and no `--sha256`. Give it the same `--record` and `--hooks-dir` as the first install.
-   The script does not store them. The checker names each new requirement that has no status.
-3. Give a status to each new requirement in the record, and run the install script again, so that `badge` counts
-   the new statuses.
+   with `--archive <new file>`, or with `OSCAL_SPECS_ARCHIVE` set to the new file, and with no `--sha256`. Give it
+   the same `--record` and `--hooks-dir` as the first install. The script does not store them. It writes the new
+   `pin.archive` URL. The checker names each new requirement that has no status.
+   Set `OSCAL_SPECS_ARCHIVE` to the new file for the hook.
+3. Give a status to each new requirement in the record, and run the install script again with the same archive
+   file, so that `badge` counts the new statuses.
 
 A binding with a record of format 1 has no `pin`. Run the install script of the new archive once with `--archive`
 and `--sha256`. It moves the record to format 2 and keeps its operations. Then follow step 3. If the binding
