@@ -45,11 +45,12 @@ information in a form computers can read: what a system is, which security contr
 them. Organizations exchange these documents with auditors, agencies, and each other.
 
 The point of OSCAL is interoperability: content written by one tool must mean the same thing to every other tool.
-OSCAL's Metaschema spec enables that, but the majority of OSCAL adoption is based on its JSON schema. That schema
-fixes the shape of a document, but leaves hundreds of names, constraints, and errors open to interpretation. So
-independent libraries in different languages make different choices, breaking interoperability between the tools
-that adopt them, before the first document is produced. To close that gap, implementers need to agree on how
-to apply OSCAL's rules in JSON. This repo is that agreement, written so that a machine can check it.
+OSCAL's Metaschema spec enables that, but in practice, OSCAL tools use JSON and YAML, and much of it validates
+against the JSON Schema alone. That schema fixes the shape of a document but leaves hundreds of names, constraints
+and errors open to interpretation. So independent libraries in different languages make different choices, breaking
+interoperability between the tools that adopt them, before the first document is produced. To close that gap,
+implementers need to agree on how to apply OSCAL's rules in JSON. This repo is that agreement, written so that a
+machine can check it.
 
 Without an agreement, OSCAL adopters need to overcome several problems:
 

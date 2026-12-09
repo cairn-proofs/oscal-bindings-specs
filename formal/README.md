@@ -6,7 +6,7 @@ and rejects it if any case can go wrong. The technique is used where a hidden bu
 [seL4 microkernel](https://sel4.systems/Verification/), the [CompCert C compiler](https://compcert.org) and the
 [Cedar authorization engine][cedar] at AWS, which was built with [Dafny](https://dafny.org), the tool used here. 
 It matters for OSCAL because every library must enforce the same constraints, and a bug that silently
-accepts a bad compliance document or rejects a good one, leads to bad outcomes: burned trust, at best. 
+accepts a bad compliance document or rejects a good one leads to bad outcomes: burned trust, at best. 
 Here the proof covers every possible document, and every binding gets the same checked behavior.
 
 [fver]: https://en.wikipedia.org/wiki/Formal_verification
