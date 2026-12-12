@@ -1569,6 +1569,14 @@
     {
       "capability": "profile-resolution",
       "corpus": [
+        "resolve-profile/basic",
+        "resolve-profile/chain-target-fails-manifest"
+      ],
+      "id": "PRR-003.03"
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
         "resolve-profile/cycle-chain"
       ],
       "id": "PRR-004.01",
@@ -2838,6 +2846,20 @@
           "test": "PRR-050.01: a prop is not in the scope"
         }
       ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/set-added-param"
+      ],
+      "id": "PRR-051.01"
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/set-then-remove"
+      ],
+      "id": "PRR-051.02"
     },
     {
       "capability": "document-parsing",
