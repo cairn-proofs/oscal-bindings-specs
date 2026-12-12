@@ -178,14 +178,14 @@ else
   starts=$1 ends=$2 at_start=$3 at_end=$4 at_notes=$5
   if [ "$starts" -eq 1 ] && [ "$ends" -eq 1 ] && [ "$at_start" -lt "$at_end" ]; then
     { awk -v n="$at_start" 'NR < n' AGENTS.md; cat "$src/AGENTS.md"; awk -v n="$at_end" 'NR > n' AGENTS.md; } > "$work/AGENTS.md"
-  elif [ "$starts" -eq 0 ] && [ "$ends" -eq 0 ] && [ "$at_notes" -gt 0 ]; then
+  elif [ "$starts" -ne 0 ] || [ "$ends" -ne 0 ]; then
+    fail "AGENTS.md holds $starts start lines and $ends end lines of the contract store block. Make it hold one start line above one end line, or no marker line. No file changed."
+  elif [ "$at_notes" -gt 0 ]; then
     { cat "$src/AGENTS.md"; echo; tail -n "+$at_notes" AGENTS.md; } > "$work/AGENTS.md"
     agents_note="replaced the text of AGENTS.md above the line \"$notes\" with the contract store block"
-  elif [ "$starts" -eq 0 ] && [ "$ends" -eq 0 ]; then
+  else
     { cat AGENTS.md; [ -z "$(tail -c 1 AGENTS.md)" ] || echo; echo; cat "$src/AGENTS.md"; } > "$work/AGENTS.md"
     agents_note="added the contract store block at the end of AGENTS.md"
-  else
-    fail "AGENTS.md holds $starts start lines and $ends end lines of the contract store block. Make it hold one start line above one end line, or no marker line. No file changed."
   fi
 fi
 # The positional parameters hold the top directory of the archive again.

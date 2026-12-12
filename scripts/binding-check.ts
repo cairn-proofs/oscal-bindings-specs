@@ -117,7 +117,13 @@ export function referenceIds(text: string): string[] {
   try {
     const references = (YAML.parse(text) as { references?: unknown } | null)?.references;
     if (!Array.isArray(references)) return [];
-    return references.flatMap((entry) => (entry !== null && typeof entry === "object" && typeof (entry as { id?: unknown }).id === "string" ? [(entry as { id: string }).id] : []));
+    const ids: string[] = [];
+    for (const entry of references) {
+      if (entry === null || typeof entry !== "object") continue;
+      const id = (entry as { id?: unknown }).id;
+      if (typeof id === "string") ids.push(id);
+    }
+    return ids;
   } catch {
     return [];
   }
@@ -181,7 +187,6 @@ export function main(argv: string[], cwd: string): number {
   const pinned = storeSpecs(storeFiles, failures);
   if (pinned) {
     const files = readRepository(cwd, [LEDGER]);
-    // The ledger is the signal that the binding uses OpenSpec: without it, the identifier checks have nothing to read.
     if (fs.existsSync(path.join(cwd, LEDGER))) failures.push(...checkSpecIds(files, readBase(cwd, process.env.SPEC_IDS_BASE || "HEAD"), pinned));
 
     const recordPath = option("--record") ?? RECORD;

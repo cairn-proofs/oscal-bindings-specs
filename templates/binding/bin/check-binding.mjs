@@ -15363,7 +15363,13 @@ function referenceIds(text) {
   try {
     const references = import_yaml2.default.parse(text)?.references;
     if (!Array.isArray(references)) return [];
-    return references.flatMap((entry) => entry !== null && typeof entry === "object" && typeof entry.id === "string" ? [entry.id] : []);
+    const ids = [];
+    for (const entry of references) {
+      if (entry === null || typeof entry !== "object") continue;
+      const id = entry.id;
+      if (typeof id === "string") ids.push(id);
+    }
+    return ids;
   } catch {
     return [];
   }
