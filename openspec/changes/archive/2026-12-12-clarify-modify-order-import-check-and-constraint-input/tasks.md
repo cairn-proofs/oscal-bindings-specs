@@ -39,7 +39,7 @@
 
 - [x] 3.1 Set `VERSION` to `0.13.0+oscal.1.2.3`, a minor increment. Verify that
   `npm run version:check` and `npm run releases:check` pass.
-- [ ] 3.2 Run `npm run check` with the pinned `openspec` binary, on an idle machine, because one
+- [x] 3.2 Run `npm run check` with the pinned `openspec` binary, on an idle machine, because one
   check measures time. It must pass.
 
 ## Workflow follow-up
