@@ -1569,6 +1569,14 @@
     {
       "capability": "profile-resolution",
       "corpus": [
+        "resolve-profile/basic",
+        "resolve-profile/chain-target-fails-manifest"
+      ],
+      "id": "PRR-003.03"
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
         "resolve-profile/cycle-chain"
       ],
       "id": "PRR-004.01",
@@ -2001,6 +2009,13 @@
           "test": "PRR-018.03: two params with one id"
         }
       ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/set-added-param"
+      ],
+      "id": "PRR-018.04"
     },
     {
       "capability": "profile-resolution",

@@ -4909,6 +4909,7 @@
       "requirements": [
         "PRR-001.01",
         "PRR-003.01",
+        "PRR-003.03",
         "PRR-026.01",
         "PRR-028.01",
         "PRR-035.01"
@@ -4961,6 +4962,29 @@
       ],
       "requirements": [
         "PRR-003.02"
+      ]
+    },
+    {
+      "id": "resolve-profile/chain-target-fails-manifest",
+      "operation": "resolve-profile",
+      "input": "documents/resolution/rp-profile-chain.json",
+      "base-uri": "https://example.org/p/profile.json",
+      "resolver": {
+        "https://example.org/rp-profile-chain-b.json": {
+          "input": "documents/resolution/rp-profile-chain-fails-manifest.json"
+        },
+        "https://example.org/rp-basic.json": {
+          "input": "documents/resolution/rp-basic.json"
+        }
+      },
+      "timestamp": "2026-01-02T00:00:00Z",
+      "expected": "expected/resolve-profile-chain-target-fails-manifest.json",
+      "expected-requests": [
+        "https://example.org/rp-profile-chain-b.json",
+        "https://example.org/rp-basic.json"
+      ],
+      "requirements": [
+        "PRR-003.03"
       ]
     },
     {
@@ -5784,6 +5808,25 @@
       "requirements": [
         "PRR-018.03",
         "PRR-045.01"
+      ]
+    },
+    {
+      "id": "resolve-profile/set-added-param",
+      "operation": "resolve-profile",
+      "input": "documents/resolution/rp-profile-set-added-param.json",
+      "base-uri": "https://example.org/p/profile.json",
+      "resolver": {
+        "https://example.org/rp-modify.json": {
+          "input": "documents/resolution/rp-modify.json"
+        }
+      },
+      "timestamp": "2026-01-02T00:00:00Z",
+      "expected": "expected/resolve-profile-set-added-param.json",
+      "expected-requests": [
+        "https://example.org/rp-modify.json"
+      ],
+      "requirements": [
+        "PRR-018.04"
       ]
     },
     {
