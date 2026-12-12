@@ -12,8 +12,8 @@ the same input.
    comment finds that no such node can reach the entries, because the entries give a result only for a
    document that conforms to the schema. [CNS-017] does not state that condition.
 2. [Issue #207](https://github.com/cairn-proofs/oscal-bindings-specs/issues/207): the contract does
-   not state whether a `set-parameter` can change a param that an `alter` adds. The two orders give
-   two different catalogs, and [PRR-018.02] makes the difference silent.
+   not state the order of the `set-parameters` and the `alters`. The two orders give different
+   catalogs, and [PRR-018.02] makes the difference silent.
 3. [Issue #215](https://github.com/cairn-proofs/oscal-bindings-specs/issues/215): [PRR-003] resolves
    each import as [REF-010] states, so a binding checks each target against the constraint
    manifest. The corpus README checks each target against the schema only. In 90 of the 102
@@ -27,11 +27,11 @@ Each change follows the decision comment of its issue.
    other text of [CNS-017] gets shorter words, with no change of intent, so that the requirement
    stays at 500 characters or less. [CNS-008] and [CNS-012] do not change. The change adds no
    corpus case (decision of issue #203).
-2. [PRR-018] states that a `set-parameter` finds its target among the params as they exist before
-   the `alters` apply. A param that an `alter` adds is not a target. The new scenario
-   [PRR-018.04] shows the example of issue #207. [PRR-039] does not change.
-3. A new `resolve-profile` corpus case holds an `alter` that adds a param and a `set-parameter`
-   with the same `param-id`. The expected catalog holds the param of the `add` with no change.
+2. The new requirement [PRR-051] states that the `set-parameters` apply before the `alters`. So a
+   `set-parameter` does not change a param that an `alter` adds, and a `remove` acts on the params
+   as the `set-parameters` leave them. [PRR-018] and [PRR-039] do not change.
+3. Two new `resolve-profile` corpus cases check the order. In one, an `alter` adds a param that a
+   `set-parameter` names. In the other, an `alter` removes a prop that a `set-parameter` adds.
 4. [PRR-003] states that the operation checks each import target against the schema only. It also
    states that a target that fails the constraint manifest is not an error. The other text of [PRR-003]
    gets shorter words, with no change of intent, so that it stays at 500 characters or less.
@@ -54,19 +54,19 @@ None.
 ### Modified Capabilities
 
 1. `constraint-validation`: [CNS-017] states the schema condition of the entries.
-2. `profile-resolution`: [PRR-018] states the params that a `set-parameter` can target, with the
-   new scenario [PRR-018.04]. [PRR-003] states the check of an import target, with the new scenario
+2. `profile-resolution`: the new requirement [PRR-051], with the scenarios [PRR-051.01] and
+   [PRR-051.02]. [PRR-003] states the check of an import target, with the new scenario
    [PRR-003.03].
 
 ## Impact
 
 1. `openspec/specs/constraint-validation/spec.md` and `openspec/specs/profile-resolution/spec.md`:
    the three requirements, at the sync.
-2. `corpus/1.2.3/`: two new profile inputs in `documents/resolution/`, two new cases in
+2. `corpus/1.2.3/`: three new profile inputs in `documents/resolution/`, three new cases in
    `cases.json`, their generated expected catalogs in `expected/`, and the scenario `PRR-003.03` in the
    `requirements` of `resolve-profile/basic`.
 3. `openspec/requirements.json` and `openspec/coverage.json`: regenerated.
-4. `openspec/spec-ids.yaml`: no change. The change adds no requirement and retires no identifier.
+4. `openspec/spec-ids.yaml`: the next `PRR` number is 52.
 5. `VERSION`: `0.13.0+oscal.1.2.3`.
 6. Bindings: no change of behavior. The TypeScript and Python bindings already apply the
    `set-parameters` before the `alters`, and already check `resolve-profile` targets against the
@@ -78,8 +78,10 @@ None.
 [PRR-003]: ../../specs/profile-resolution/spec.md#requirement-prr-003-each-import-resolves-as-ref-010-states
 [PRR-003.03]: specs/profile-resolution/spec.md#requirement-prr-003-each-import-resolves-as-ref-010-states
 [PRR-018]: ../../specs/profile-resolution/spec.md#requirement-prr-018-set-parameter-finds-its-target
+[PRR-051]: specs/profile-resolution/spec.md#requirement-prr-051-set-parameters-apply-before-alters
+[PRR-051.01]: specs/profile-resolution/spec.md#scenario-prr-05101-a-param-that-an-alter-adds
+[PRR-051.02]: specs/profile-resolution/spec.md#scenario-prr-05102-a-remove-of-a-prop-that-a-set-parameter-adds
 [PRR-018.02]: ../../specs/profile-resolution/spec.md#scenario-prr-01802-no-param-with-the-id
-[PRR-018.04]: specs/profile-resolution/spec.md#requirement-prr-018-set-parameter-finds-its-target
 [PRR-039]: ../../specs/profile-resolution/spec.md#requirement-prr-039-the-order-of-alters
 [REF-009]: ../../specs/reference-resolution/spec.md#requirement-ref-009-the-first-byte-selects-json-or-yaml
 [REF-010]: ../../specs/reference-resolution/spec.md#requirement-ref-010-resolve-an-import-reference

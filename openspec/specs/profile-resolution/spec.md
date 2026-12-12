@@ -522,9 +522,8 @@ order is the target.
 ### Requirement: PRR-018 set-parameter finds its target
 
 A `set-parameter` SHALL find the param whose `id` equals its `param-id` among the loose params and
-the params of the included controls and groups. It SHALL use these params as they exist before the
-`alters` apply, so a param that an `alter` adds is not a target. When no param matches, the
-operation SHALL continue.
+the params of the included controls and groups. When no param matches, the operation SHALL
+continue.
 
 Source: NIST `param-setting`.
 
@@ -543,13 +542,6 @@ Source: NIST `param-setting`.
 - **WHEN** two included controls each hold a param with the `id` `p1`, and a `set-parameter` has
   the `param-id` `p1`
 - **THEN** the operation applies the `set-parameter` to the param of the first control only
-
-#### Scenario: PRR-018.04 A param that an alter adds
-
-- **WHEN** the control `c1` holds no param `p1`, an `alter` adds to `c1` the param `p1` with the
-  `label` `added`, and a `set-parameter` has the `param-id` `p1` and the `values` `v`
-- **THEN** the result holds the param `p1` with the `label` `added` and no `values`, and the
-  operation reports no error
 
 ### Requirement: PRR-019 set-parameter changes the target
 
@@ -769,6 +761,25 @@ apply each `remove` before each `add`.
 
 - **WHEN** one `alter` removes a `part` with the `id` `p1`, and adds a `part` with the `id` `p1`
 - **THEN** the result holds the `part` of the `add`
+
+### Requirement: PRR-051 set-parameters apply before alters
+
+The operation SHALL apply all `set-parameters` before the `alters`.
+
+Source: NIST `param-setting` and `remove-directive`.
+
+#### Scenario: PRR-051.01 A param that an alter adds
+
+- **WHEN** the control `c1` holds no param `p1`, an `alter` adds to `c1` the param `p1` with the
+  `label` `added`, and a `set-parameter` has the `param-id` `p1` and the `values` `v`
+- **THEN** the result holds the param `p1` with the `label` `added` and no `values`, and the
+  operation reports no error
+
+#### Scenario: PRR-051.02 A remove of a prop that a set-parameter adds
+
+- **WHEN** a `set-parameter` adds the prop `foo` to a param of the control `ac-1`, and an `alter`
+  of `ac-1` holds a `remove` with the `by-name` `foo`
+- **THEN** the param of the result does not hold the prop `foo`
 
 ### Requirement: PRR-026 The uuid of the result
 

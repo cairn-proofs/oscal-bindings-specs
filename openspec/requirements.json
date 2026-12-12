@@ -552,6 +552,11 @@
       "title": "The objects that pruning covers"
     },
     {
+      "id": "PRR-051",
+      "capability": "profile-resolution",
+      "title": "set-parameters apply before alters"
+    },
+    {
       "id": "PRS-001",
       "capability": "document-parsing",
       "title": "Parse an OSCAL document from text or bytes"

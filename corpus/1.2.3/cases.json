@@ -5826,7 +5826,26 @@
         "https://example.org/rp-modify.json"
       ],
       "requirements": [
-        "PRR-018.04"
+        "PRR-051.01"
+      ]
+    },
+    {
+      "id": "resolve-profile/set-then-remove",
+      "operation": "resolve-profile",
+      "input": "documents/resolution/rp-profile-set-then-remove.json",
+      "base-uri": "https://example.org/p/profile.json",
+      "resolver": {
+        "https://example.org/rp-modify.json": {
+          "input": "documents/resolution/rp-modify.json"
+        }
+      },
+      "timestamp": "2026-01-02T00:00:00Z",
+      "expected": "expected/resolve-profile-set-then-remove.json",
+      "expected-requests": [
+        "https://example.org/rp-modify.json"
+      ],
+      "requirements": [
+        "PRR-051.02"
       ]
     },
     {

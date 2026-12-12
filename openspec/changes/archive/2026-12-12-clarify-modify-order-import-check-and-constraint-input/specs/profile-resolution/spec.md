@@ -25,34 +25,23 @@ Source: NIST `req-circular-resolve` and `req-resolve-profile`.
 - **WHEN** the target of an import conforms to the schema, and it fails the constraint manifest
 - **THEN** the operation returns the resolved catalog, and it reports no error
 
-### Requirement: PRR-018 set-parameter finds its target
+## ADDED Requirements
 
-A `set-parameter` SHALL find the param whose `id` equals its `param-id` among the loose params and
-the params of the included controls and groups. It SHALL use these params as they exist before the
-`alters` apply, so a param that an `alter` adds is not a target. When no param matches, the
-operation SHALL continue.
+### Requirement: PRR-051 set-parameters apply before alters
 
-Source: NIST `param-setting`.
+The operation SHALL apply all `set-parameters` before the `alters`.
 
-#### Scenario: PRR-018.01 A param of a control
+Source: NIST `param-setting` and `remove-directive`.
 
-- **WHEN** `param-id` is `ac-1_prm_1`, and the control `ac-1` holds that param
-- **THEN** the operation applies the `set-parameter` to that param
-
-#### Scenario: PRR-018.02 No param with the id
-
-- **WHEN** no param has the `param-id` of a `set-parameter`
-- **THEN** the operation continues, and it reports no error
-
-#### Scenario: PRR-018.03 Two params with one id
-
-- **WHEN** two included controls each hold a param with the `id` `p1`, and a `set-parameter` has
-  the `param-id` `p1`
-- **THEN** the operation applies the `set-parameter` to the param of the first control only
-
-#### Scenario: PRR-018.04 A param that an alter adds
+#### Scenario: PRR-051.01 A param that an alter adds
 
 - **WHEN** the control `c1` holds no param `p1`, an `alter` adds to `c1` the param `p1` with the
   `label` `added`, and a `set-parameter` has the `param-id` `p1` and the `values` `v`
 - **THEN** the result holds the param `p1` with the `label` `added` and no `values`, and the
   operation reports no error
+
+#### Scenario: PRR-051.02 A remove of a prop that a set-parameter adds
+
+- **WHEN** a `set-parameter` adds the prop `foo` to a param of the control `ac-1`, and an `alter`
+  of `ac-1` holds a `remove` with the `by-name` `foo`
+- **THEN** the param of the result does not hold the prop `foo`

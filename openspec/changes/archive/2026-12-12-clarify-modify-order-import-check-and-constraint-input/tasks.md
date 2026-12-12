@@ -3,19 +3,19 @@
 ## 1. Specs
 
 - [x] 1.1 Sync the delta specs into the main specs by hand. In
-  `openspec/specs/constraint-validation/spec.md`, replace the description of `CNS-017` with the
-  text of the delta. In `openspec/specs/profile-resolution/spec.md`, replace the descriptions of
-  `PRR-003` and `PRR-018` with the text of the delta. Add the scenario `PRR-003.03` after
-  `PRR-003.02`, and the scenario `PRR-018.04` after `PRR-018.03`. Do not change
-  `openspec/spec-ids.yaml`. Run `npm run requirements:write`. Verify that `npm run spec-ids`,
-  `npm run requirements:check` and `npm run validate` pass.
+  `openspec/specs/constraint-validation/spec.md`, replace the description of `CNS-017` with the text
+  of the delta. In `openspec/specs/profile-resolution/spec.md`, replace the descriptions of
+  `PRR-003` with the text of the delta, and add the requirement `PRR-051` after `PRR-039`. Add the
+  scenario `PRR-003.03` after `PRR-003.02`. Set the next `PRR` number of `openspec/spec-ids.yaml` to
+  52. Run `npm run requirements:write`. Verify that `npm run spec-ids`, `npm run requirements:check`
+  and `npm run validate` pass.
 
 ## 2. Corpus
 
 - [x] 2.1 Add `corpus/1.2.3/documents/resolution/rp-profile-set-added-param.json`, as decision 4 of
   [design.md](design.md#decisions) states. Add the case `resolve-profile/set-added-param` to
   `corpus/1.2.3/cases.json`, after `resolve-profile/set-first`, with the `requirements`
-  `["PRR-018.04"]`. Run `npm run corpus:write`. Verify that
+  `["PRR-051.01"]`. Run `npm run corpus:write`. Verify that
   `corpus/1.2.3/expected/resolve-profile-set-added-param.json` holds `p2` in `ac-1` with the
   `label` `added` and no `values`, and that `npm run corpus:check` passes.
 - [x] 2.2 Confirm that `corpus/1.2.3/documents/resolution/rp-basic.json` fails the entry
@@ -33,7 +33,10 @@
   and that `npm run corpus:check` passes. Reason for the case: the user amended the #215 decision
   after review.
 - [x] 2.4 Run `npm run coverage:write`. Verify that `openspec/coverage.json` gives a check for
-  `PRR-003.03` and `PRR-018.04`, and that `npm run coverage:check` passes.
+  `PRR-003.03`, `PRR-051.01` and `PRR-051.02`, and that `npm run coverage:check` passes.
+- [x] 2.5 Add `corpus/1.2.3/documents/resolution/rp-profile-set-then-remove.json` and the case
+  `resolve-profile/set-then-remove` with the `requirements` `["PRR-051.02"]`, as decision 4 of
+  [design.md](design.md#decisions) states. Verify that the expected catalog holds no prop `foo`.
 
 ## 3. Version and checks
 

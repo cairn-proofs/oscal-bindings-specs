@@ -9,7 +9,7 @@ See [proposal.md](proposal.md#why) and [issue
 [issue #215](https://github.com/cairn-proofs/oscal-bindings-specs/issues/215) fix the result of
 each point. This design records how the store states those results.
 
-1. The change is a contract clarification. It changes spec text, two corpus cases, the list of
+1. The change is a contract clarification. It changes spec text, three corpus cases, the list of
    scenarios of one existing corpus case, generated indexes and `VERSION`. It changes no script, no
    template, no Dafny source and no evaluator.
 2. The reference resolver `scripts/profile-resolver.ts` already gives both results of
@@ -20,8 +20,8 @@ each point. This design records how the store states those results.
    description of more than 500 characters. Before this change, [CNS-017] has 488 characters and
    [PRR-003] has 467, with its `Source` line.
 4. `scripts/check-corpus.ts` fails when a case cites a scenario that no heading of the main specs
-   holds. So the main specs must hold `PRR-003.03` and `PRR-018.04` before a corpus case cites
-   them.
+   holds. So the main specs must hold `PRR-003.03`, `PRR-051.01` and `PRR-051.02` before a corpus
+   case cites them.
 
 ## Goals / Non-Goals
 
@@ -29,7 +29,7 @@ each point. This design records how the store states those results.
 
 1. Each of the three requirements states the result of its decision comment, and stays at 500
    characters or less.
-2. The corpus detects a binding that lets a `set-parameter` change a param that an `alter` adds.
+2. The corpus detects a binding that applies the `alters` before the `set-parameters`.
 3. Each new scenario has a check that `coverage:check` counts.
 
 **Non-Goals:**
@@ -54,23 +54,23 @@ each point. This design records how the store states those results.
    of [CNS-024] of the target node, or of the context node. It keeps the limit of one failure for
    one location, or for one location and one key. The alternative, a new requirement for the
    sentence, contradicts the decision comment.
-3. **[PRR-018] states the params that a `set-parameter` can target.** It finds its target among
-   the params as they exist before the `alters` apply. A param that an `alter` adds is not a
-   target. [PRR-039] does not change. Source: the decision comment of issue #207. The rule is a
-   result, not a step order, so a binding can apply the two members in any order that gives this
-   result. The requirement grows to 346 characters with its `Source` line, so no other text changes.
-4. **The new case `resolve-profile/set-added-param` checks [PRR-018.04].** Its input
-   `documents/resolution/rp-profile-set-added-param.json` imports
-   `https://example.org/rp-modify.json` with `include-all`. Its `modify` holds one
-   `set-parameter` with the `param-id` `p2` and the `values` `["v"]`, and one `alter` for the
-   control `ac-1` that adds `params: [{ "id": "p2", "label": "added" }]`. The target is the
-   existing `rp-modify.json`, which has no param `p2`. The case copies the other fields of
-   `resolve-profile/set-missing`, and its `requirements` is `["PRR-018.04"]`. The profile `uuid` is
-   `00000000-0000-4000-8000-0000000010cf`, which no corpus document uses. `npm run corpus:write`
-   writes `expected/resolve-profile-set-added-param.json` from the reference resolver. The expected
-   catalog holds `p2` in `ac-1` with the `label` `added` and no `values`. The scenario uses the
-   identifiers of the issue example (`c1`, `p1`). The case uses `ac-1` and `p2`, because
-   `rp-modify.json` already holds a param `p1`.
+3. **[PRR-051] states the order of the two members of `modify`.** The `set-parameters` apply
+   before the `alters`. Source: the second decision comment of issue #207, which replaces the
+   first. The first limited the params that a `set-parameter` can target, and it left open whether
+   a `remove` acts on the content that a `set-parameter` adds. [PRR-018] and [PRR-039] do not
+   change. The NIST specification states no order. Its `remove-directive` requires that a matching
+   object is removed from the output, and this order gives that result. The NIST XSLT resolver is
+   not a precedent for the `remove`: its `param` template applies no `alter`
+   ([usnistgov/OSCAL#1859](https://github.com/usnistgov/OSCAL/issues/1859)), so it removes no
+   param and no content of a param. It does agree for a param that an `alter` adds.
+4. **Two new cases check [PRR-051].** Both import `https://example.org/rp-modify.json` with
+   `include-all`, and both copy the other fields of `resolve-profile/set-missing`.
+   `resolve-profile/set-added-param` checks [PRR-051.01]. Its `modify` holds one `set-parameter`
+   with the `param-id` `p2` and the `values` `["v"]`, and one `alter` for `ac-1` that adds
+   `params: [{ "id": "p2", "label": "added" }]`. `rp-modify.json` has no param `p2`.
+   `resolve-profile/set-then-remove` checks [PRR-051.02]. Its `set-parameter` adds to
+   `ac-1_prm_1` a prop with the `name` `foo`, and its `alter` for `ac-1` removes `by-name` `foo`.
+   `npm run corpus:write` writes the two expected catalogs from the reference resolver.
 5. **[PRR-003] states the schema-only check of each target.** Source: the decision comment of
    issue #215. "Each target" covers each profile that an import resolves, at each level of the
    chain. Decision 7 adds a case with a profile target that fails the manifest. The reason is that the operation resolves a profile target with the same rule. [REF-009]
@@ -105,14 +105,13 @@ each point. This design records how the store states those results.
    case expects the resolved catalog.
 8. **The main specs are synced by hand before the corpus edits.** Source: context item 4. The
    change is then archived with `openspec archive --skip-specs`, as the previous change did. The
-   change adds no requirement and retires no identifier, so `openspec/spec-ids.yaml` does not
-   change.
+   change adds [PRR-051], so the next `PRR` number of `openspec/spec-ids.yaml` is 52.
 9. **`VERSION` becomes `0.13.0+oscal.1.2.3`.** Source: [STO-001.04] makes a change that adds a
    corpus case or newly specified behavior, and changes no existing contract, an addition. This
-   change adds a corpus case and states results in [PRR-003], [PRR-018] and [CNS-017]. The
-   decision comments say the change is not a break and that no binding changes, and they do not set
-   the increment. The latest release is `v0.12.0+oscal.1.2.3`, so `releases:check` accepts the
-   minor step.
+   change adds corpus cases and states results in [PRR-003], [PRR-051] and [CNS-017]. The decision
+   comments say the change is not a break and that no binding changes, and they do not set the
+   increment. The latest release is `v0.12.0+oscal.1.2.3`, so `releases:check` accepts the minor
+   step.
 
 ## Error handling and validation
 
@@ -132,8 +131,9 @@ failure of the implementation:
 
 ## Testability
 
-1. [PRR-018.04]: the new corpus case. The corpus check runs the reference resolver on it, with
-   each value of the YAML flag. Each binding runs it through its conformance runner.
+1. [PRR-051.01] and [PRR-051.02]: one new corpus case each. The corpus check runs the reference
+   resolver on it, with each value of the YAML flag. Each binding runs it through its conformance
+   runner.
 2. [PRR-003.03]: the existing case `resolve-profile/basic` (catalog target) and the new case
    `resolve-profile/chain-target-fails-manifest` (profile target in a chain). A binding that checks
    a target against the constraint manifest reports a parse error and fails the case.
@@ -142,8 +142,8 @@ failure of the implementation:
 
 ## Risks / Trade-offs
 
-1. [A binding that applies the `alters` first now fails the new case] → This is the purpose of the
-   case. The TypeScript and Python bindings apply the `set-parameters` first, so neither changes.
+1. [A binding that applies the `alters` first now fails the new cases] → This is the purpose of the
+   cases. The TypeScript and Python bindings apply the `set-parameters` first, so neither changes.
 2. [A later fixture edit makes `rp-basic.json` meet the constraint manifest] → [PRR-003.03] then
    loses its meaning without a failed check. Task 2.2 confirms the failure with the reference
    evaluator, and the new case and the other cases whose target fails the manifest keep the rule in
@@ -162,8 +162,10 @@ No binding changes. After the release, each binding gets the usual pin-move issu
 [CNS-024]: ../../specs/constraint-validation/spec.md#requirement-cns-024-the-location-of-a-node-says-when-two-selections-are-the-same-node
 [PRR-003]: specs/profile-resolution/spec.md#requirement-prr-003-each-import-resolves-as-ref-010-states
 [PRR-003.03]: specs/profile-resolution/spec.md#scenario-prr-00303-a-target-that-fails-the-constraint-manifest
-[PRR-018]: specs/profile-resolution/spec.md#requirement-prr-018-set-parameter-finds-its-target
-[PRR-018.04]: specs/profile-resolution/spec.md#scenario-prr-01804-a-param-that-an-alter-adds
+[PRR-018]: ../../specs/profile-resolution/spec.md#requirement-prr-018-set-parameter-finds-its-target
+[PRR-051]: specs/profile-resolution/spec.md#requirement-prr-051-set-parameters-apply-before-alters
+[PRR-051.01]: specs/profile-resolution/spec.md#scenario-prr-05101-a-param-that-an-alter-adds
+[PRR-051.02]: specs/profile-resolution/spec.md#scenario-prr-05102-a-remove-of-a-prop-that-a-set-parameter-adds
 [PRR-039]: ../../specs/profile-resolution/spec.md#requirement-prr-039-the-order-of-alters
 [REF-004]: ../../specs/reference-resolution/spec.md#requirement-ref-004-each-import-reference-allows-document-types
 [REF-009]: ../../specs/reference-resolution/spec.md#requirement-ref-009-the-first-byte-selects-json-or-yaml

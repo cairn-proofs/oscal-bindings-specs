@@ -2013,13 +2013,6 @@
     {
       "capability": "profile-resolution",
       "corpus": [
-        "resolve-profile/set-added-param"
-      ],
-      "id": "PRR-018.04"
-    },
-    {
-      "capability": "profile-resolution",
-      "corpus": [
         "resolve-profile/replace-values"
       ],
       "id": "PRR-019.01",
@@ -2853,6 +2846,20 @@
           "test": "PRR-050.01: a prop is not in the scope"
         }
       ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/set-added-param"
+      ],
+      "id": "PRR-051.01"
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/set-then-remove"
+      ],
+      "id": "PRR-051.02"
     },
     {
       "capability": "document-parsing",
