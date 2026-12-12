@@ -1,18 +1,16 @@
 /**
  * Generates and checks the generated files of the binding templates in templates/binding/ (openspec/specs/
- * binding-surface, STO-055 and STO-058):
+ * binding-surface, STO-055):
  *
  * 1. `bin/check-binding.mjs`: the bundle of scripts/binding-check.ts, with its packages inside it.
- * 2. `openspec/config.yaml`: the contract store openspec/config.yaml, with the edits of EDITS and the entries of ADDED_RULES
- *    and REFERENCE.
- * 3. `README.md`: the install steps, and the packages of the bundle with their licenses, from the esbuild metafile.
+ * 2. `README.md`: the install steps, and the packages of the bundle with their licenses, from the esbuild metafile.
  *
  * The other files of templates/binding/ are hand-written. The check also fails when the agent guide `AGENTS.md` cites
  * a contract store identifier that is neither live nor retired (STO-055.05).
  *
  *   npm run templates:write       regenerate the generated files
  *   npm run templates:check       generate in memory and compare with the committed files
- *   npm run templates:self-test   run the scenarios of the generator, the bundle and the hook
+ *   npm run templates:self-test   run the scenarios of the generator, the bundle, the install script and the hook
  */
 import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -20,7 +18,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { build } from "esbuild";
-import YAML, { isScalar, visit } from "yaml";
+import YAML from "yaml";
 
 import { type StoreSpecs, storeSpecs } from "./check-spec-ids.js";
 import { canonical, CITATION, isRetired, LEDGER, render } from "./spec-ids.js";
@@ -28,102 +26,10 @@ import { proseLines, readRepository, withoutCode } from "./spec-markdown.js";
 
 export const DIR = "templates/binding";
 export const BUNDLE = `${DIR}/bin/check-binding.mjs`;
-export const CONFIG = `${DIR}/openspec/config.yaml`;
 export const README = `${DIR}/README.md`;
 export const HOOK = `${DIR}/hooks/pre-commit`;
 export const GUIDE = `${DIR}/AGENTS.md`;
-const STORE_CONFIG = "openspec/config.yaml";
 const ENTRY = "scripts/binding-check.ts";
-
-/** The contract-store-specific texts of the contract store config, and their replacements for a binding. */
-export const EDITS: Array<{ find: string; replace: string }> = [
-  {
-    find: "`npm run spec-ids` checks the identifier rules on the main specs.",
-    replace: "The binding checker checks the identifier rules on the main specs.",
-  },
-  {
-    find: "`npm run spec-ids` checks the citations on the main specs.",
-    replace: "The binding checker checks the citations on the main specs.",
-  },
-  { find: "Then run `npm run spec-ids`.", replace: "Then run the binding checker." },
-  { find: ", as CONTRIBUTING.md describes", replace: "" },
-];
-
-/**
- * The entries of the contract store config that the contract store marks as its own (STO-058). Each text identifies one
- * entry of rules.specs or of the archive guidance. The template config does not hold a marked entry.
- */
-export const OWN_ENTRIES = ["A new capability sets `implemented-by`"];
-
-/** The rules.specs entries that only a binding has: the prefix rule (SRF-010), the citation rule (STO-056), and the contract rule. */
-export const ADDED_RULES = [
-  "A prefix in `openspec/spec-ids.yaml` is never a prefix in the ledger `openspec/spec-ids.yaml` of the pinned spec " +
-    "artifact of the contract store (SRF-010). The binding checker fails for such a prefix.",
-  "A spec can cite a requirement or a scenario that a binding implements, such as `[PRS-001]` or `[PRS-001.01]`. The " +
-    "citation resolves in the pinned spec artifact of the contract store. The binding checker fails for a citation with a " +
-    "contract store prefix that names no live or retired identifier of a capability that a binding implements.",
-  "Specs MUST NOT change behavior defined by the contract in the upstream store `oscal-bindings-specs`.",
-];
-
-/** The OpenSpec reference to the contract store, as README.md of the contract store shows it. */
-export const REFERENCE = { id: "oscal-bindings-specs", remote: "https://github.com/cairn-proofs/oscal-bindings-specs.git" };
-
-const CONFIG_HEADER = `# Generated from openspec/config.yaml of the OSCAL bindings contract store (oscal-bindings-specs).
-# Copy it into openspec/config.yaml of a binding from the spec artifact that the binding pins. On each pin move,
-# copy it again and add the entries of the binding again. The binding checker of the same spec artifact enforces the
-# identifier rules.
-`;
-
-/** The template config for the contract store config text `storeConfig`, or failures. */
-export function generateConfig(storeConfig: string): { output?: string; failures: string[] } {
-  const failures: string[] = [];
-  const doc = YAML.parseDocument(storeConfig);
-  const used = new Set<string>();
-  visit(doc, {
-    Scalar(_key, node) {
-      if (typeof node.value !== "string") return;
-      let value = node.value;
-      for (const edit of EDITS) {
-        if (value.includes(edit.find)) {
-          value = value.split(edit.find).join(edit.replace);
-          used.add(edit.find);
-        }
-      }
-      node.value = value;
-    },
-  });
-  for (const edit of EDITS) {
-    if (!used.has(edit.find)) failures.push(`[template-edit] ${STORE_CONFIG} has no text "${edit.find}". Review EDITS in scripts/templates.ts.`);
-  }
-  // An entry that the contract store marks as its own stays out of the template (STO-058).
-  const marked = new Set<string>();
-  for (const path of [["rules", "specs"], ["operations", "archive", "guidance"]]) {
-    const seq = doc.getIn(path, true);
-    if (!YAML.isSeq(seq)) continue;
-    seq.items = seq.items.filter((item) => {
-      const mark = isScalar(item) && typeof item.value === "string" ? OWN_ENTRIES.find((m) => (item.value as string).includes(m)) : undefined;
-      if (mark !== undefined) marked.add(mark);
-      return mark === undefined;
-    });
-  }
-  for (const mark of OWN_ENTRIES) {
-    if (!marked.has(mark)) failures.push(`[template-edit] ${STORE_CONFIG} has no entry with the text "${mark}". Review OWN_ENTRIES in scripts/templates.ts.`);
-  }
-  const specs = doc.getIn(["rules", "specs"], true);
-  if (!YAML.isSeq(specs)) {
-    failures.push(`[template-edit] ${STORE_CONFIG} has no rules.specs list.`);
-    return { failures };
-  }
-  for (const rule of ADDED_RULES) {
-    const node = doc.createNode(rule);
-    if (isScalar(node)) node.type = "BLOCK_FOLDED";
-    specs.items.push(node);
-  }
-  const references = doc.createNode([REFERENCE], { flow: false });
-  doc.contents && YAML.isMap(doc.contents) && doc.contents.items.splice(1, 0, doc.createPair("references", references));
-  if (failures.length) return { failures };
-  return { output: CONFIG_HEADER + doc.toString({ lineWidth: 116 }), failures };
-}
 
 interface Package {
   name: string;
@@ -171,17 +77,19 @@ spec artifact of the OSCAL bindings contract store that the binding pins.
 
 ## Files
 
-1. \`openspec/config.yaml\`: the OpenSpec config of a binding. The contract store generates it from its own config.
-2. \`openspec/spec-ids.yaml\`: an empty identifier ledger.
-3. \`openspec/traceability.json\`: a traceability record of format 2 with no operation and no status.
-4. \`bin/check-binding.mjs\`: the binding checker. It runs with Node.js 22 or later and git, and needs no installed
+1. \`openspec/spec-ids.yaml\`: an empty identifier ledger. The install script writes it only with \`--openspec\`.
+2. \`openspec/traceability.json\`: a traceability record of format 2 with no operation and no status.
+3. \`bin/check-binding.mjs\`: the binding checker. It runs with Node.js 22 or later and git, and needs no installed
    package.
-5. \`hooks/pre-commit\`: a POSIX shell git hook. It reads \`pin.sha256\` from the staged record, and reads the archive
+4. \`hooks/pre-commit\`: a POSIX shell git hook. It reads \`pin.sha256\` from the staged record, and reads the archive
    file from the path in \`OSCAL_SPECS_ARCHIVE\`. It verifies the file by its sha256, extracts it, and runs the checker
-   of the archive and \`openspec validate --all --strict\` on the staged files.
-6. \`AGENTS.md\`: the agent guide of a binding. It states how the binding relates to the contract store, and where each kind
-   of change goes.
-7. \`bin/install.sh\`: installs these files in a binding repository.
+   of the archive on the staged files. When the staged files hold \`openspec/spec-ids.yaml\`, it also runs
+   \`openspec validate --all --strict\`.
+5. \`AGENTS.md\`: the contract store block of the agent guide of a binding. It states how the binding relates to the
+   contract store, and where each kind of change goes.
+6. \`bin/install.sh\`: installs these files in a binding repository.
+
+The archive holds no \`openspec/config.yaml\` for a binding. The config belongs to the binding.
 
 ## Install
 
@@ -190,7 +98,7 @@ repository. Extract \`templates/binding/bin/install.sh\` from it. At the first i
 directory of the binding:
 
 \`\`\`sh
-sh install.sh --archive <spec artifact .tar.gz> --sha256 <hex> [--record <path>] [--hooks-dir <dir>]
+sh install.sh --archive <spec artifact .tar.gz> --sha256 <hex> [--record <path>] [--hooks-dir <dir>] [--openspec [--store-dir <dir>]]
 \`\`\`
 
 The script reads the archive file from \`--archive\`. When there is no \`--archive\`, it reads the path from the
@@ -202,23 +110,36 @@ environment variable \`OSCAL_SPECS_ARCHIVE\`. \`--archive\` has precedence. The 
    reads the same record. The default record is \`openspec/traceability.json\`. When the record exists, the script keeps
    its other members, and takes no \`--sha256\`. A record of format 1 has no pin: the script takes \`--archive\` and
    \`--sha256\` for it, and moves it to format 2 with the same operations.
-3. It writes \`openspec/config.yaml\`, and \`<hooks-dir>/pre-commit\` with the record path. The default hooks
-   directory is \`.githooks\`.
-4. It writes \`openspec/spec-ids.yaml\` only when it does not exist.
-5. It writes \`AGENTS.md\` from the template, and keeps its section "Binding notes". The text of an \`AGENTS.md\`
-   without that section goes into the section.
-6. It sets \`core.hooksPath\` to the hooks directory when \`core.hooksPath\` is not set.
-7. It runs the binding checker of the archive with \`--write\`, so that \`badge\` holds \`VERSION\` of the archive.
+3. It writes \`<hooks-dir>/pre-commit\` with the record path. The default hooks directory is \`.githooks\`.
+4. It writes the contract store block of \`AGENTS.md\`, from the line \`<!-- BEGIN oscal-bindings-specs -->\` to the line
+   \`<!-- END oscal-bindings-specs -->\`. It keeps each line outside the block, so write the notes of the binding there.
+   With no marker line, it adds the block at the end of the file. An \`AGENTS.md\` of an earlier release has a section for
+   the notes of the binding: the script keeps that section, and replaces the text above it. It fails and changes no file when the markers are not one start line above one end line.
+5. It sets \`core.hooksPath\` to the hooks directory when \`core.hooksPath\` is not set.
+6. It runs the binding checker of the archive with \`--write\`, so that \`badge\` holds \`VERSION\` of the archive.
+
+The script writes no \`openspec/config.yaml\` and no \`openspec/spec-ids.yaml\`. The option \`--openspec\` adds these
+steps, for a binding that uses OpenSpec:
+
+1. It writes \`openspec/spec-ids.yaml\`, and a scaffold \`openspec/config.yaml\` with one \`references\` entry, each only
+   when it does not exist. The entry names the store id: \`oscal-bindings-specs-\` and \`VERSION\` of the archive, with
+   each run of characters that are not letters or digits written as one \`-\`. For \`0.13.0+oscal.1.2.3\`, the id is
+   \`oscal-bindings-specs-0-13-0-oscal-1-2-3\`.
+2. It extracts the archive to the store directory, writes \`schema: spec-driven\` to \`openspec/config.yaml\` of that
+   directory, and registers the directory as an OpenSpec store with the store id. The store directory is \`--store-dir\`,
+   or else \`~/openspec/<store id>\`. It needs \`openspec\` on the PATH. It fails and changes no file when the directory
+   exists and is not the store of that id, or when the id is registered at another path.
+3. When \`openspec/config.yaml\` exists and no \`references\` entry names the store id, it prints the store id. Set the
+   id of the entry to the store id.
 
 The pre-commit hook reads the archive file from \`OSCAL_SPECS_ARCHIVE\` and has no default path. Set the variable in
 the environment of each person and each CI job that commits. The hook fails when the variable is not set or names no
 file. Its message holds the \`pin.archive\` URL, which is the release asset to download.
 
-After the first install, add the prefixes of the binding to the ledger. A prefix of the contract store is not allowed
-(SRF-010). Give each requirement in the requirement index of the archive a status in the record. Add the facts of the
-binding to the section "Binding notes" of \`AGENTS.md\`. A status changes the implemented share of \`badge\`, so run
-the install script again, with \`--archive <file>\` or \`OSCAL_SPECS_ARCHIVE\` and with no \`--sha256\`, before you
-commit. On each pin move, add the entries of the binding to \`openspec/config.yaml\` again.
+After the first install, give each requirement in the requirement index of the archive a status in the record. A status
+changes the implemented share of \`badge\`, so run the install script again, with \`--archive <file>\` or
+\`OSCAL_SPECS_ARCHIVE\` and with no \`--sha256\`, before you commit. A binding that uses OpenSpec also adds the prefixes
+of the binding to the ledger. A prefix of the contract store is not allowed (SRF-010).
 
 ## Move the pin
 
@@ -229,30 +150,34 @@ The pin is in \`pin\` of the record, and in no other file. The workflow \`pin-mo
    of that archive, so the record holds no version.
 2. Extract \`templates/binding/bin/install.sh\` from the new archive, and run it in the root directory of the binding
    with \`--archive <new file>\`, or with \`OSCAL_SPECS_ARCHIVE\` set to the new file, and with no \`--sha256\`. Give it
-   the same \`--record\` and \`--hooks-dir\` as the first install. The script does not store them. It writes the new
-   \`pin.archive\` URL. The checker names each new requirement that has no status.
+   the same \`--record\`, \`--hooks-dir\`, \`--openspec\` and \`--store-dir\` as the first install. The script does not
+   store them. It writes the new \`pin.archive\` URL. The checker names each new requirement that has no status.
    Set \`OSCAL_SPECS_ARCHIVE\` to the new file for the hook.
-3. Give a status to each new requirement in the record, and run the install script again with the same archive
+3. With \`--openspec\`, set the \`id\` of the \`references\` entry in \`openspec/config.yaml\` to the store id that the
+   script names. To remove the store of the earlier release, run \`openspec store unregister <earlier store id>\`.
+4. Give a status to each new requirement in the record, and run the install script again with the same archive
    file, so that \`badge\` counts the new statuses.
 
 A binding with a record of format 1 has no \`pin\`. Run the install script of the new archive once with \`--archive\`
-and \`--sha256\`. It moves the record to format 2 and keeps its operations. Then follow step 3. If the binding
+and \`--sha256\`. It moves the record to format 2 and keeps its operations. Then follow step 4. If the binding
 passes \`pinned-version\` to \`pin-move-check.yml\`, remove it: the workflow then reads \`pin.sha256\`.
 
-## Plan against a release
+## Use OpenSpec
 
-The \`references\` entry in \`openspec/config.yaml\` cannot name a version. OpenSpec reads the specs of the contract
-store from the working tree of the clone that is registered on the machine. So clone the contract store, check out the
-tag that you plan against, and register the clone:
+A binding that uses OpenSpec runs the install script with \`--openspec\`. The \`references\` entry in
+\`openspec/config.yaml\` cannot name a version. It names the store id of the pinned archive, and OpenSpec reads the
+specs of the contract store from the store that the script registered. No git clone is needed.
+
+To plan against another released version, such as the next release before a pin move, register the archive of that
+release under its own store id. Verify the archive by its sha256 first. Then extract it to a directory, and run:
 
 \`\`\`sh
-git clone https://github.com/cairn-proofs/oscal-bindings-specs.git <clone>
-git -C <clone> checkout v<version>
-openspec store register <clone>
+printf 'schema: spec-driven\\n' > <directory>/openspec/config.yaml
+openspec store register <directory> --id <store id> --yes
 \`\`\`
 
-Usually the tag is the pinned release: \`v\` followed by \`VERSION\` of the pinned archive. The install script prints
-it. To plan a pin move, check out the tag of the next release. After a pin move, check out the new tag.
+The store id is \`oscal-bindings-specs-\` and the version of that release, written as above. Set the \`references\`
+entry to this id for the planning.
 
 ## Run the checker
 
@@ -261,7 +186,7 @@ node <extracted archive>/templates/binding/bin/check-binding.mjs --contract-stor
 \`\`\`
 
 Run it in the root directory of the binding. \`<extracted archive>\` is the top directory of the extracted spec
-artifact. The default record is \`openspec/traceability.json\`. \`SPEC_IDS_BASE\` sets the git ref whose scenario
+artifact. The default record is \`openspec/traceability.json\`. A binding that has no \`openspec/spec-ids.yaml\` gets no identifier check. \`SPEC_IDS_BASE\` sets the git ref whose scenario
 identifiers must not vanish. The default is \`HEAD\`. Each failure starts with the name of its rule. The exit code is 1
 on a failure, 2 on a usage error, and 0 otherwise.
 
@@ -315,16 +240,13 @@ export function checkGuideCitations(text: string, store: StoreSpecs): string[] {
   return failures;
 }
 
-/** Each generated file and its text, or failures. */
-async function generate(root: string, storeConfig: string): Promise<{ files: Map<string, string>; failures: string[] }> {
-  const config = generateConfig(storeConfig);
+/** Each generated file and its text. */
+async function generate(root: string): Promise<Map<string, string>> {
   const bundle = await generateBundle(root);
-  const files = new Map<string, string>([
+  return new Map<string, string>([
     [BUNDLE, bundle.output],
     [README, generateReadme(bundle.packages)],
   ]);
-  if (config.output !== undefined) files.set(CONFIG, config.output);
-  return { files, failures: config.failures };
 }
 
 /** A failure for each generated file that differs from `committed`. */
@@ -343,8 +265,8 @@ const readCommitted = (root: string) => (file: string) => {
 
 async function main(mode: "write" | "check"): Promise<number> {
   const root = process.cwd();
-  const { files, failures } = await generate(root, fs.readFileSync(path.join(root, STORE_CONFIG), "utf8"));
-  if (mode === "write" && failures.length === 0) {
+  const files = await generate(root);
+  if (mode === "write") {
     for (const [file, text] of files) {
       fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
       fs.writeFileSync(path.join(root, file), text);
@@ -352,7 +274,7 @@ async function main(mode: "write" | "check"): Promise<number> {
     }
     return 0;
   }
-  failures.push(...compare(files, readCommitted(root)));
+  const failures = compare(files, readCommitted(root));
   const store = storeSpecs(readRepository(root, [LEDGER]), failures);
   if (store) failures.push(...checkGuideCitations(readCommitted(root)(GUIDE) ?? "", store));
   for (const failure of failures) console.error(failure);
@@ -362,7 +284,6 @@ async function main(mode: "write" | "check"): Promise<number> {
 
 async function selfTest(): Promise<number> {
   const root = process.cwd();
-  const storeConfig = fs.readFileSync(path.join(root, STORE_CONFIG), "utf8");
   const committed = readCommitted(root);
   let failed = 0;
   const test = async (name: string, fn: () => boolean | string | Promise<boolean | string>) => {
@@ -376,7 +297,7 @@ async function selfTest(): Promise<number> {
     if (!ok) failed++;
     console.log(`${ok ? "PASS" : "FAIL"}  ${name}${ok || out === false ? "" : `\n      ${out}`}`);
   };
-  const { files } = await generate(root, storeConfig);
+  const files = await generate(root);
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "templates-"));
   try {
     console.log("## generated files");
@@ -410,69 +331,6 @@ async function selfTest(): Promise<number> {
       return (committed(GUIDE) !== undefined && out.length === 0) || out.join("; ") || "the guide is missing";
     });
 
-    console.log("\n## template config");
-    await test("STO-058.01 a changed store rule fails the check until the template follows", () => {
-      const changed = storeConfig.replace("Never reuse an identifier.", "Never reuse an identifier, ever.");
-      if (changed === storeConfig) return "the contract store config has no text to change";
-      const config = generateConfig(changed);
-      const out = compare(new Map([[CONFIG, config.output!]]), committed);
-      return out.length === 1 && out[0].includes(CONFIG);
-    });
-    await test("STO-058.02 a contract store config without the find text of an edit fails and names the text", () => {
-      const reworded = storeConfig.replace("Then run `npm run spec-ids`.", "Then run the spec-ids check.");
-      if (reworded === storeConfig) return "the contract store config has no text to reword";
-      const config = generateConfig(reworded);
-      return (
-        config.output === undefined &&
-        config.failures.some((f) => f.startsWith("[template-edit]") && f.includes("Then run `npm run spec-ids`."))
-      );
-    });
-    await test("STO-058.03 the template names the binding checker for each contract store command", () => {
-      const config = files.get(CONFIG)!;
-      const parsed = YAML.parse(config);
-      const entries = [...parsed.rules.specs, ...parsed.operations.archive.guidance] as string[];
-      const checker = entries.filter((e) => e.includes("The binding checker checks") || e.includes("run the binding checker"));
-      return (
-        (!config.includes("npm run") && !config.includes("CONTRIBUTING.md") && checker.length === 3) ||
-        `entries that name the binding checker: ${checker.length}`
-      );
-    });
-    await test("the template keeps each other entry of the contract store config", () => {
-      const store = YAML.parse(storeConfig);
-      const template = YAML.parse(files.get(CONFIG)!);
-      const edit = (s: string) => EDITS.reduce((v, e) => v.split(e.find).join(e.replace), s);
-      const own = (s: string) => OWN_ENTRIES.some((m) => s.includes(m));
-      return (
-        template.context === store.context &&
-        template.schema === store.schema &&
-        JSON.stringify(template.rules.specs) === JSON.stringify([...store.rules.specs.filter((e: string) => !own(e)).map(edit), ...ADDED_RULES]) &&
-        JSON.stringify(template.operations) === JSON.stringify(JSON.parse(JSON.stringify(store.operations, (_k, v) => (typeof v === "string" ? edit(v) : v)))) &&
-        JSON.stringify(template.references) === JSON.stringify([REFERENCE])
-      );
-    });
-
-    await test("STO-058.04 an entry that the contract store marks as its own stays out of the template", () => {
-      const own = YAML.parse(storeConfig).rules.specs.filter((e: string) => OWN_ENTRIES.some((m) => e.includes(m)));
-      const template = files.get(CONFIG)!;
-      return (
-        (own.length === OWN_ENTRIES.length && own.every((e: string) => !template.includes(e.slice(0, 40))) && !template.includes("implemented-by")) ||
-        `the template holds an entry that the contract store marks as its own: ${own.length} marked`
-      );
-    });
-    await test("STO-058.05 a mark that matches no entry fails and names the entry", () => {
-      const reworded = storeConfig.replace("A new capability sets `implemented-by`", "A new capability sets the flag");
-      if (reworded === storeConfig) return "the contract store config has no marked entry";
-      const config = generateConfig(reworded);
-      return (
-        config.output === undefined &&
-        config.failures.some((f) => f.startsWith("[template-edit]") && f.includes("A new capability sets `implemented-by`"))
-      );
-    });
-    await test("the template holds the shared rule about contract store requirements", () => {
-      const template = YAML.parse(files.get(CONFIG)!);
-      return template.rules.specs.some((e: string) => e.includes("does not depend on a requirement of a capability that the contract store implements")) || "no such rule";
-    });
-
     console.log("\n## binding checker bundle");
     // The bundle runs from a directory with no node_modules, against binding fixtures and this repository as the contract store.
     const bin = path.join(tmp, "bin");
@@ -486,7 +344,6 @@ async function selfTest(): Promise<number> {
       const dir = path.join(tmp, name);
       fs.mkdirSync(path.join(dir, "openspec/specs/python-api"), { recursive: true });
       fs.copyFileSync(path.join(root, DIR, "openspec/spec-ids.yaml"), path.join(dir, "openspec/spec-ids.yaml"));
-      fs.writeFileSync(path.join(dir, "openspec/config.yaml"), files.get(CONFIG)!);
       fs.writeFileSync(
         path.join(dir, "openspec/spec-ids.yaml"),
         fs.readFileSync(path.join(dir, "openspec/spec-ids.yaml"), "utf8").replace(
@@ -522,6 +379,10 @@ async function selfTest(): Promise<number> {
     await test("the bundle still accepts the former option --store", () => {
       const r = spawnSync("node", [path.join(bin, "check-binding.mjs"), "--store", root], { cwd: fixture("alias"), encoding: "utf8", env: fixtureEnv });
       return r.status === 0 || `exit ${r.status}: ${r.stderr}`;
+    });
+    await test("STO-056.06 the bundle passes a binding with no ledger and a valid record", () => {
+      const r = run(fixture("no-ledger", (dir) => fs.rmSync(path.join(dir, "openspec/spec-ids.yaml"))));
+      return (r.status === 0 && !r.stderr.includes("[")) || `exit ${r.status}: ${r.stderr}`;
     });
     await test("the bundle fails a binding with a contract store prefix", () => {
       const r = run(
@@ -757,7 +618,7 @@ async function selfTest(): Promise<number> {
       execFileSync("git", ["init", "-q", dir]);
       return dir;
     };
-    const installed = ["openspec/config.yaml", "openspec/spec-ids.yaml", "openspec/traceability.json", "AGENTS.md", ".githooks/pre-commit"];
+    const installed = ["openspec/traceability.json", "AGENTS.md", ".githooks/pre-commit"];
     await test("install: a first install writes each template file and activates the hook", () => {
       const dir = repo("install-first");
       const r = install(dir, pinArgs(first));
@@ -787,11 +648,201 @@ async function selfTest(): Promise<number> {
       const hook = fs.readFileSync(path.join(dir, ".githooks/pre-commit"), "utf8");
       return (!hook.includes(first.sha) && !hook.includes(first.file) && hook.includes('RECORD="${OSCAL_SPECS_RECORD:-openspec/traceability.json}"')) || hook;
     });
-    await test("install: the install prints the tag of the release to check out for planning", () => {
-      const dir = repo("install-tag");
+    const block = fs.readFileSync(path.join(root, GUIDE), "utf8");
+    const BEGIN_LINE = "<!-- BEGIN oscal-bindings-specs -->";
+    const END_LINE = "<!-- END oscal-bindings-specs -->";
+    /** A repository with `text` as AGENTS.md. */
+    const repoWithGuide = (name: string, text: string) => {
+      const dir = repo(name);
+      fs.writeFileSync(path.join(dir, "AGENTS.md"), text);
+      return dir;
+    };
+    const guide = (dir: string) => fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
+    await test("STO-082.01 a binding with no AGENTS.md gets the block only", () => {
+      const dir = repo("guide-new");
       const r = install(dir, pinArgs(first));
-      const tag = `git -C <clone> checkout v${version}`;
-      return (r.status === 0 && r.stdout.includes(tag)) || `exit ${r.status}, no "${tag}" in: ${r.stdout}`;
+      return (r.status === 0 && guide(dir) === block && block.startsWith(`${BEGIN_LINE}\n`) && block.endsWith(`${END_LINE}\n`)) || `exit ${r.status}: ${r.stderr}`;
+    });
+    await test("STO-082.02 the text outside the block stays, and the block is the block of the template", () => {
+      const above = "# Binding\n\nFacts above.\n\n";
+      const below = "\n## Binding notes\n\n1. Language: Python.\n";
+      const dir = repoWithGuide("guide-outside", `${above}${BEGIN_LINE}\nan older block\n${END_LINE}\n${below}`);
+      const r = install(dir, pinArgs(first));
+      return (r.status === 0 && guide(dir) === `${above}${block}${below}`) || `exit ${r.status}: ${r.stderr}${guide(dir)}`;
+    });
+    const refusesGuide = (name: string, text: string) => {
+      const dir = repoWithGuide(name, text);
+      const before = snapshot(dir);
+      const r = install(dir, pinArgs(first));
+      return (r.status === 1 && r.stderr.includes("start lines") && r.stderr.includes("No file changed.") && snapshot(dir) === before) || `exit ${r.status}: ${r.stderr}`;
+    };
+    await test("STO-082.03 a start line without an end line fails and changes no file", () => refusesGuide("guide-no-end", `Text\n${BEGIN_LINE}\nblock\n`));
+    await test("STO-082.04 two start lines fail and change no file", () => refusesGuide("guide-two-starts", `${BEGIN_LINE}\na\n${BEGIN_LINE}\nb\n${END_LINE}\n`));
+    await test("an end line above the start line fails and changes no file", () => refusesGuide("guide-reversed", `${END_LINE}\nblock\n${BEGIN_LINE}\n`));
+    await test("STO-083.01 a file with no marker line and a binding notes heading keeps the text below the heading", () => {
+      const dir = repoWithGuide("guide-notes", "Old template text.\n\n## Binding notes\n\n1. Language: Python.\n");
+      const r = install(dir, pinArgs(first));
+      return (r.status === 0 && guide(dir) === `${block}\n## Binding notes\n\n1. Language: Python.\n`) || `exit ${r.status}: ${r.stderr}${guide(dir)}`;
+    });
+    await test("STO-083.02 a file with no marker line and no binding notes heading gets the block at the end", () => {
+      const dir = repoWithGuide("guide-end", "Text of the binding.\nNo newline at the end");
+      const r = install(dir, pinArgs(first));
+      return (r.status === 0 && guide(dir) === `Text of the binding.\nNo newline at the end\n\n${block}`) || `exit ${r.status}: ${r.stderr}${guide(dir)}`;
+    });
+    await test("STO-084.01 a default first install writes no openspec/config.yaml and no openspec/spec-ids.yaml", () => {
+      const dir = repo("install-default");
+      const r = install(dir, pinArgs(first));
+      const other = ["openspec/config.yaml", "openspec/spec-ids.yaml"].filter((f) => fs.existsSync(path.join(dir, f)));
+      return (r.status === 0 && other.length === 0) || `exit ${r.status}: ${r.stderr}${other.join(", ")}`;
+    });
+    await test("STO-084.02 a pin move keeps the openspec/config.yaml of the binding", () => {
+      const dir = repo("install-own-config");
+      const own = "schema: spec-driven\nrules:\n  specs:\n    - A rule of the binding.\n";
+      fs.mkdirSync(path.join(dir, "openspec"));
+      fs.writeFileSync(path.join(dir, "openspec/config.yaml"), own);
+      const r = install(dir, pinArgs(first));
+      const next = packVersion("own-config.tar.gz", `94.0.0+oscal.${release}`);
+      editRecord(dir, (record) => (record.pin.sha256 = next.sha));
+      const moved = install(dir, ["--archive", next.file]);
+      return (r.status === 0 && moved.status === 0 && fs.readFileSync(path.join(dir, "openspec/config.yaml"), "utf8") === own) || `exit ${r.status}, ${moved.status}: ${r.stderr}${moved.stderr}`;
+    });
+    /** The store id of an archive whose VERSION is `v`: STO-085. */
+    const storeIdOf = (v: string) => `oscal-bindings-specs-${v.replace(/[^A-Za-z0-9]+/g, "-")}`;
+    /**
+     * The environment of a test that registers an OpenSpec store: the registry and the home directory are below the test
+     * directory, so the test reads and writes no registry of the machine.
+     */
+    const registryEnv = (name: string) => {
+      const base = path.join(tmp, `${name}-registry`);
+      fs.mkdirSync(path.join(base, "home"), { recursive: true });
+      return { XDG_CONFIG_HOME: path.join(base, "config"), XDG_DATA_HOME: path.join(base, "data"), HOME: path.join(base, "home"), OPENSPEC_TELEMETRY: "0" };
+    };
+    /** The stores that OpenSpec lists in the registry of `env`. */
+    const listStores = (env: Record<string, string>): Array<{ id: string; root: string }> =>
+      JSON.parse(spawnSync("openspec", ["store", "list", "--json"], { encoding: "utf8", env: { ...fixtureEnv, ...env } }).stdout).stores;
+    const storeVersion = "0.13.0+oscal.1.2.3";
+    const storeId = storeIdOf(storeVersion);
+    const storeArchive = packVersion("store.tar.gz", storeVersion);
+    await test("STO-085.01 a first install with --openspec writes the scaffold config and the ledger", () => {
+      const dir = repo("openspec-first");
+      const env = registryEnv("openspec-first");
+      const r = install(dir, [...pinArgs(storeArchive), "--openspec", "--store-dir", path.join(tmp, "stores/first")], env);
+      const config = fs.existsSync(path.join(dir, "openspec/config.yaml")) ? YAML.parse(fs.readFileSync(path.join(dir, "openspec/config.yaml"), "utf8")) : undefined;
+      return (
+        (r.status === 0 && storeId === "oscal-bindings-specs-0-13-0-oscal-1-2-3" && JSON.stringify(config) === JSON.stringify({ references: [{ id: storeId }] }) &&
+          fs.existsSync(path.join(dir, "openspec/spec-ids.yaml"))) ||
+        `exit ${r.status}: ${r.stderr}${JSON.stringify(config)}`
+      );
+    });
+    await test("STO-085.02 --openspec keeps an existing config and an existing ledger", () => {
+      const dir = repo("openspec-keep");
+      const env = registryEnv("openspec-keep");
+      const config = `references:\n  - id: ${storeId}\nrules:\n  specs:\n    - A rule of the binding.\n`;
+      const ledger = "prefixes:\n  PYB:\n    capability: python-api\n    next: 1\nretired: []\n";
+      fs.mkdirSync(path.join(dir, "openspec"));
+      fs.writeFileSync(path.join(dir, "openspec/config.yaml"), config);
+      fs.writeFileSync(path.join(dir, "openspec/spec-ids.yaml"), ledger);
+      const r = install(dir, [...pinArgs(storeArchive), "--openspec", "--store-dir", path.join(tmp, "stores/keep")], env);
+      const read = (f: string) => fs.readFileSync(path.join(dir, f), "utf8");
+      return (r.status === 0 && read("openspec/config.yaml") === config && read("openspec/spec-ids.yaml") === ledger) || `exit ${r.status}: ${r.stderr}`;
+    });
+    await test("STO-085.03 a config whose references entry names another id gets the store id printed, and is unchanged", () => {
+      const configs = [
+        `references:\n  - id: oscal-bindings-specs\n    remote: https://example.org/store.git\n`,
+        // A comment line and an id key outside references name no store.
+        `# - id: ${storeId}\nother:\n  id: ${storeId}\nreferences:\n  - id: oscal-bindings-specs\n`,
+      ];
+      const outs = configs.map((config, i) => {
+        const dir = repo(`openspec-other-id-${i}`);
+        fs.mkdirSync(path.join(dir, "openspec"));
+        fs.writeFileSync(path.join(dir, "openspec/config.yaml"), config);
+        const r = install(dir, [...pinArgs(storeArchive), "--openspec", "--store-dir", path.join(tmp, `stores/other-id-${i}`)], registryEnv(`openspec-other-id-${i}`));
+        return { r, same: fs.readFileSync(path.join(dir, "openspec/config.yaml"), "utf8") === config };
+      });
+      // A config that names the id gets no message.
+      const named = repo("openspec-named-id");
+      fs.mkdirSync(path.join(named, "openspec"));
+      fs.writeFileSync(path.join(named, "openspec/config.yaml"), `references:\n  - id: ${storeId}\n`);
+      const quiet = install(named, [...pinArgs(storeArchive), "--openspec", "--store-dir", path.join(tmp, "stores/named-id")], registryEnv("openspec-named-id"));
+      return (
+        (outs.every((o) => o.r.status === 0 && o.same && o.r.stdout.includes(`names no store ${storeId}`)) && quiet.status === 0 && !quiet.stdout.includes("names no store")) ||
+        outs.map((o) => `exit ${o.r.status} same ${o.same}: ${o.r.stdout}${o.r.stderr}`).join("; ") + `quiet ${quiet.status}: ${quiet.stdout}`
+      );
+    });
+    await test("STO-086.01 --openspec registers the store of the pinned archive in a new directory", () => {
+      const dir = repo("openspec-register");
+      const env = registryEnv("openspec-register");
+      const store = path.join(tmp, "stores/register");
+      const r = install(dir, [...pinArgs(storeArchive), "--openspec", "--store-dir", store], env);
+      const stores = listStores(env);
+      return (
+        (r.status === 0 && stores.length === 1 && stores[0].id === storeId && stores[0].root === fs.realpathSync(store) &&
+          fs.existsSync(path.join(store, "openspec/specs")) && fs.readFileSync(path.join(store, "openspec/config.yaml"), "utf8") === "schema: spec-driven\n") ||
+        `exit ${r.status}: ${r.stderr}${JSON.stringify(stores)}`
+      );
+    });
+    await test("STO-086.02 a second install, and an install after the deletion of the store directory, pass and list the id once", () => {
+      const dir = repo("openspec-twice");
+      const env = registryEnv("openspec-twice");
+      const store = path.join(tmp, "stores/twice");
+      const args = [...pinArgs(storeArchive), "--openspec", "--store-dir", store];
+      const one = install(dir, args, env);
+      const two = install(dir, ["--archive", storeArchive.file, "--openspec", "--store-dir", store], env);
+      const after = listStores(env);
+      // The user deletes the directory and does not unregister it.
+      fs.rmSync(store, { recursive: true });
+      const three = install(dir, ["--archive", storeArchive.file, "--openspec", "--store-dir", store], env);
+      const last = listStores(env);
+      const ok = (stores: Array<{ id: string; root: string }>) => stores.length === 1 && stores[0].id === storeId && stores[0].root === fs.realpathSync(store);
+      return (
+        (one.status === 0 && two.status === 0 && ok(after) && three.status === 0 && ok(last) && fs.existsSync(path.join(store, "openspec/specs"))) ||
+        `exit ${one.status}, ${two.status}, ${three.status}: ${one.stderr}${two.stderr}${three.stderr}${JSON.stringify(last)}`
+      );
+    });
+    await test("STO-086.03 a store directory that is not the store of the id fails and changes no file", () => {
+      const cases: Array<[string, (store: string) => void]> = [
+        ["a directory with another file", (store) => fs.writeFileSync(path.join(store, "notes.txt"), "not a store\n")],
+        ["a store.yaml with the id and no version", (store) => {
+          fs.mkdirSync(path.join(store, ".openspec-store"));
+          fs.writeFileSync(path.join(store, ".openspec-store/store.yaml"), `id: ${storeId}\n`);
+        }],
+      ];
+      const outs = cases.map(([label, prepare], i) => {
+        const dir = repo(`openspec-wrong-dir-${i}`);
+        const env = registryEnv(`openspec-wrong-dir-${i}`);
+        const store = path.join(tmp, `stores/wrong-${i}`);
+        fs.mkdirSync(store, { recursive: true });
+        prepare(store);
+        const before = [snapshot(dir), snapshot(store)];
+        const r = install(dir, [...pinArgs(storeArchive), "--openspec", "--store-dir", store], env);
+        const unchanged = snapshot(dir) === before[0] && snapshot(store) === before[1] && listStores(env).length === 0;
+        return { label, r, unchanged };
+      });
+      return (
+        outs.every((o) => o.r.status === 1 && o.r.stderr.includes("is not the store") && o.unchanged) ||
+        outs.map((o) => `${o.label}: exit ${o.r.status}, unchanged ${o.unchanged}: ${o.r.stderr}`).join("; ")
+      );
+    });
+    await test("STO-086.04 a store id that is registered at another path fails, names the path, and changes no file", () => {
+      const dir = repo("openspec-other-path");
+      const env = registryEnv("openspec-other-path");
+      const elsewhere = path.join(tmp, "stores/elsewhere");
+      fs.mkdirSync(path.join(elsewhere, "openspec"), { recursive: true });
+      fs.writeFileSync(path.join(elsewhere, "openspec/config.yaml"), "schema: spec-driven\n");
+      const registered = spawnSync("openspec", ["store", "register", elsewhere, "--id", storeId, "--yes"], { encoding: "utf8", env: { ...fixtureEnv, ...env } });
+      const store = path.join(tmp, "stores/other-path");
+      const before = snapshot(dir);
+      const r = install(dir, [...pinArgs(storeArchive), "--openspec", "--store-dir", store], env);
+      return (
+        (registered.status === 0 && r.status === 1 && r.stderr.includes(fs.realpathSync(elsewhere)) && snapshot(dir) === before && !fs.existsSync(store)) ||
+        `register ${registered.status}, exit ${r.status}: ${r.stderr}`
+      );
+    });
+    await test("--store-dir without --openspec is a usage error, and changes no file", () => {
+      const dir = repo("store-dir-alone");
+      const before = snapshot(dir);
+      const r = install(dir, [...pinArgs(first), "--store-dir", path.join(tmp, "stores/alone")]);
+      return (r.status === 2 && snapshot(dir) === before && !fs.existsSync(path.join(tmp, "stores/alone"))) || `exit ${r.status}: ${r.stderr}`;
     });
     await test("install: the closing message names --archive and OSCAL_SPECS_ARCHIVE in the command that refreshes badge", () => {
       const r = install(repo("install-next"), pinArgs(first));
@@ -835,7 +886,7 @@ async function selfTest(): Promise<number> {
       const dir = repo("install-precedence");
       const other = packVersion("precedence.tar.gz", `96.0.0+oscal.${release}`);
       const r = install(dir, pinArgs(first), { OSCAL_SPECS_ARCHIVE: other.file });
-      return (r.status === 0 && readRecord(dir).badge.startsWith(`${version} | `) && r.stdout.includes(`checkout v${version}`)) || `exit ${r.status}: ${r.stderr}${r.stdout}`;
+      return (r.status === 0 && readRecord(dir).badge.startsWith(`${version} | `)) || `exit ${r.status}: ${r.stderr}${r.stdout}`;
     });
     await test("STO-078.04 a pin move edits pin.sha256 only, and no other file holds the old pin", async () => {
       const dir = repo("install-move");
@@ -857,7 +908,7 @@ async function selfTest(): Promise<number> {
       const current = hook(next);
       return (
         (r.status === 0 && read("openspec/spec-ids.yaml") === ledger &&
-          read("AGENTS.md").endsWith("## Binding notes\n\n<!-- Facts of this binding that an agent needs: its language, its pin location, its commands. Keep this section on\n     each pin move. -->\n1. Language: Python.\n") &&
+          read("AGENTS.md").endsWith(`${END_LINE}\n1. Language: Python.\n`) &&
           holdsOld === 0 && readRecord(dir).pin.sha256 === next.sha && old.status === 1 && old.stderr.includes("not the pinned") && !current.stderr.includes("not the pinned")) ||
         `exit ${r.status}: ${r.stderr}; old hook ${old.status}: ${old.stderr}; new hook ${current.status}: ${current.stderr}`
       );
@@ -979,6 +1030,43 @@ async function selfTest(): Promise<number> {
         [unset, missing].every((r) => r.status === 1 && r.stderr.includes(url) && r.stderr.includes("OSCAL_SPECS_ARCHIVE") && !`${r.stdout}${r.stderr}`.includes("binding check")) ||
         `unset ${unset.status}: ${unset.stderr}; missing ${missing.status}: ${missing.stderr}`
       );
+    });
+    await test("STO-081.01 a stale archive file names the release asset in the message of the hook", () => {
+      const archive = path.join(tmp, "stale.tar.gz");
+      execFileSync("tar", ["-czf", archive, "-C", root, "VERSION"]);
+      const dir = fixture("hook-stale", (d) => {
+        const file = path.join(d, "openspec/traceability.json");
+        const record = JSON.parse(fs.readFileSync(file, "utf8"));
+        record.pin = { ...record.pin, sha256: "0".repeat(64) };
+        fs.writeFileSync(file, JSON.stringify(record, null, 2) + "\n");
+      });
+      execFileSync("git", ["add", "-A"], { cwd: dir });
+      const url = readRecord(dir).pin.archive;
+      const r = spawnSync("sh", [path.join(root, HOOK)], { cwd: dir, encoding: "utf8", env: { ...fixtureEnv, OSCAL_SPECS_ARCHIVE: archive } });
+      return (r.status === 1 && r.stderr.includes(url) && r.stderr.includes("is not the pinned archive")) || `exit ${r.status}: ${r.stderr}`;
+    });
+    // A PATH with the system tools and node, and with no openspec. The hook needs git, tar, sha256sum or shasum, and node.
+    const bare = { ...fixtureEnv, PATH: ["/usr/bin", "/bin", path.dirname(process.execPath)].join(path.delimiter), OSCAL_SPECS_ARCHIVE: first.file };
+    const hookDir = (name: string, mutate: (dir: string) => void = () => {}) => {
+      const dir = fixture(name, (d) => {
+        editRecord(d, (record) => (record.pin.sha256 = first.sha));
+        mutate(d);
+      });
+      execFileSync("git", ["add", "-A"], { cwd: dir });
+      return dir;
+    };
+    const noOpenspec = spawnSync("sh", ["-c", "command -v openspec"], { encoding: "utf8", env: bare });
+    await test("STO-055.06 the hook of a binding with no staged ledger passes with no openspec on the PATH", () => {
+      if (noOpenspec.status === 0) return `openspec is on the test PATH at ${noOpenspec.stdout.trim()}, so the test cannot show that the hook needs none`;
+      const dir = hookDir("hook-no-ledger", (d) => fs.rmSync(path.join(d, "openspec/spec-ids.yaml")));
+      const r = spawnSync("sh", [path.join(root, HOOK)], { cwd: dir, encoding: "utf8", env: bare });
+      const out = `${r.stdout}${r.stderr}`;
+      return (r.status === 0 && out.includes("binding check: ok") && !out.includes("openspec")) || `exit ${r.status}: ${out}`;
+    });
+    await test("STO-055.07 the hook of a binding with a staged ledger fails with no openspec on the PATH, and names openspec", () => {
+      if (noOpenspec.status === 0) return `openspec is on the test PATH at ${noOpenspec.stdout.trim()}, so the test cannot show that the hook needs it`;
+      const r = spawnSync("sh", [path.join(root, HOOK)], { cwd: hookDir("hook-ledger"), encoding: "utf8", env: bare });
+      return (r.status === 1 && r.stderr.includes("openspec is not on the PATH") && !r.stdout.includes("binding check")) || `exit ${r.status}: ${r.stdout}${r.stderr}`;
     });
     await test("the hook fails when the record is not staged", () => {
       const r = spawnSync("sh", [path.join(root, HOOK)], { cwd: fixture("hook-unstaged"), encoding: "utf8", env: fixtureEnv });

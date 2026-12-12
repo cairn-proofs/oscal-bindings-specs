@@ -105,7 +105,7 @@ Do not edit a generated file by hand. Run its generator and commit both the inpu
 | A canonical name in `manifest/<release>/overrides.json` | `npm run names:write` |
 | A requirement added, renamed or removed in the main specs | `npm run requirements:write` |
 | A scenario added to the main specs | `npm run coverage:write` |
-| `openspec/config.yaml` or the identifier checks | `npm run templates:write` |
+| The identifier checks | `npm run templates:write` |
 | `formal/dafny/` | `npm run evaluator:write` |
 | Corpus inputs or cases | `npm run corpus:write` |
 

@@ -18,10 +18,6 @@ the capabilities that the ledger gives `implemented-by` `binding`. A new capabil
 [openspec/spec-ids.yaml](openspec/spec-ids.yaml) ([STO-061]). The spec of a capability that the contract store
 implements is not in the archive, so a shipped file does not cite it ([STO-067]).
 
-When a commit changes `openspec/config.yaml`, run `npm run templates:write`, and commit the template config in
-`templates/binding/` with it ([STO-058]). Read the diff of the template config. When the change adds a sentence that
-only the contract store can follow, such as an `npm run` command, add an edit for it to `EDITS` in `scripts/templates.ts`.
-
 When a commit adds a scenario to the main specs, the scenario needs one of these:
 
 1. A corpus case that cites the scenario identifier.
@@ -93,7 +89,6 @@ contract:
 [STO-053]: openspec/specs/contract-store/spec.md#requirement-sto-053-the-contract-store-publishes-a-requirement-index
 [SRF-010]: openspec/specs/binding-surface/spec.md#requirement-srf-010-a-binding-local-requirement-does-not-use-a-contract-store-prefix
 [STO-057]: openspec/specs/contract-store/spec.md#requirement-sto-057-the-binding-checker-checks-the-traceability-record
-[STO-058]: openspec/specs/contract-store/spec.md#requirement-sto-058-the-template-config-follows-the-contract-store-config
 [STO-001]: openspec/specs/contract-store/spec.md#requirement-sto-001-the-shared-spec-artifact-uses-semantic-versioning-for-its-own-compatibility
 [STO-002]: openspec/specs/contract-store/spec.md#requirement-sto-002-the-oscal-release-is-recorded-as-semantic-versioning-build-metadata
 [STO-004]: openspec/specs/contract-store/spec.md#requirement-sto-004-the-version-is-the-latest-release-or-one-step-above-it

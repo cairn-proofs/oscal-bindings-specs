@@ -1,5 +1,5 @@
 # Identifier ledger for the main specs in openspec/specs/ of a binding.
-# The rules are in openspec/config.yaml. The binding checker enforces them.
+# The rules are in the contract store block of AGENTS.md. The binding checker enforces them.
 # A prefix entry is permanent. `next` is the next free requirement number. A prefix of the store is not allowed.
 # Update this file in the commit that syncs or archives a change into the main specs.
 

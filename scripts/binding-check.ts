@@ -11,9 +11,14 @@
  *
  * SPEC_IDS_BASE names the git ref whose scenario identifiers must not vanish (default HEAD). Each failure starts with
  * the name of the rule that failed. The exit code is 1 on a failure, 2 on a usage error, and 0 otherwise.
+ *
+ * A binding that has no identifier ledger `openspec/spec-ids.yaml` does not use OpenSpec for its specs, so the checker
+ * applies no identifier check to it (STO-056). It still checks the record and the evaluator copy.
  */
 import fs from "node:fs";
 import path from "node:path";
+
+import YAML from "yaml";
 
 import { checkSpecIds, readBase, storeSpecs } from "./check-spec-ids.js";
 import { LEDGER } from "./spec-ids.js";
@@ -103,6 +108,21 @@ function derive(record: Record<string, unknown>, cases: string[], version: strin
   return Object.fromEntries([...known, ...other].map((m) => [m, next[m]]));
 }
 
+/**
+ * The `id` of each element of the top-level `references` array in the OpenSpec config text `text` (STO-085). A comment
+ * line, an `id` key elsewhere, and a text that is not valid YAML give no identifier. The install script of the spec
+ * artifact imports this function from the bundle, because a shell script has no YAML parser.
+ */
+export function referenceIds(text: string): string[] {
+  try {
+    const references = (YAML.parse(text) as { references?: unknown } | null)?.references;
+    if (!Array.isArray(references)) return [];
+    return references.flatMap((entry) => (entry !== null && typeof entry === "object" && typeof (entry as { id?: unknown }).id === "string" ? [(entry as { id: string }).id] : []));
+  } catch {
+    return [];
+  }
+}
+
 /** Runs the binding checker with the arguments `argv` in the directory `cwd`. Gives the exit code. */
 export function main(argv: string[], cwd: string): number {
   const option = (name: string) => {
@@ -161,7 +181,8 @@ export function main(argv: string[], cwd: string): number {
   const pinned = storeSpecs(storeFiles, failures);
   if (pinned) {
     const files = readRepository(cwd, [LEDGER]);
-    failures.push(...checkSpecIds(files, readBase(cwd, process.env.SPEC_IDS_BASE || "HEAD"), pinned));
+    // The ledger is the signal that the binding uses OpenSpec: without it, the identifier checks have nothing to read.
+    if (fs.existsSync(path.join(cwd, LEDGER))) failures.push(...checkSpecIds(files, readBase(cwd, process.env.SPEC_IDS_BASE || "HEAD"), pinned));
 
     const recordPath = option("--record") ?? RECORD;
     const recordFile = path.resolve(cwd, recordPath);

@@ -127,8 +127,9 @@ jobs:
             printf 'Pin the archive by its sha256:\n\n```\n%s\n```\n\n' "$sums"
             printf 'Verify the archive before you move the pin: '
             printf 'https://github.com/%s#verify-a-release\n\n' "$STORE"
-            printf 'To plan the move, check out %s in the contract store clone that OpenSpec reads: ' "$tag"
-            printf '`git -C <clone> fetch --tags && git -C <clone> checkout %s`\n\n' "$tag"
+            printf 'To move the pin, run `templates/binding/bin/install.sh` of the new archive. '
+            printf 'A binding that uses OpenSpec gives it `--openspec`, which registers the new archive as an OpenSpec store, '
+            printf 'and then sets the id of its `references` entry to the store id that the script prints.\n\n'
             if [ -n "$after" ]; then
               printf 'Read the release notes of each release after `%s`, up to %s. ' "$after" "$tag"
             else

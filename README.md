@@ -84,7 +84,7 @@ rules it follows and anyone can check it (see [Verify a release](#verify-a-relea
 | `corpus/<release>/` | The conformance corpus: documents, cases and expected results |
 | `evaluator/` | The verified constraint evaluator in JavaScript, Python and Go (generated) |
 | `formal/` | The Dafny specification, the implementation and the proofs that `evaluator/` comes from |
-| `templates/binding/` | The files that a binding starts from: config, ledger, traceability record, checker, hook |
+| `templates/binding/` | The files that a binding starts from: ledger, traceability record, checker, hook |
 | `docs/` | Rule documents that the specs cite, and the [README sticker for bindings](docs/sticker.md) |
 | `scripts/` | The contract store tooling. It is not part of the release archive |
 
@@ -147,34 +147,38 @@ These checks show that the archive matches the tagged commit. They do not show t
 unwanted changes.
 
 ## Use the contract store
-This repo is an [OpenSpec store](https://github.com/Fission-AI/OpenSpec/blob/main/docs/stores-beta/user-guide.md).
 
-1. Clone this repo.
-2. Check out the release tag that you plan against: `git -C <path> checkout v<version>`. Usually this is the release
-   that the binding pins. The pinned archive holds `VERSION`, so the tag is `v` followed by the text of that file.
-3. Register it: `openspec store register <path>`.
-4. In a binding repo, add the contract store to `openspec/config.yaml`:
+A binding pins the release archive by its `sha256`, and runs the install script of that archive. Builds and
+conformance runs read only the pinned archive.
+
+To plan against the contract store, a binding uses OpenSpec:
+
+1. Run the install script with `--openspec`. It registers the archive as an
+   [OpenSpec store](https://github.com/Fission-AI/OpenSpec/blob/main/docs/stores-beta/user-guide.md), and prints the
+   store id. For `0.13.0+oscal.1.2.3`, the id is `oscal-bindings-specs-0-13-0-oscal-1-2-3`.
+2. In the binding repo, add the store id to `openspec/config.yaml`:
 
    ```yaml
    references:
-     - { id: oscal-bindings-specs, remote: "https://github.com/cairn-proofs/oscal-bindings-specs.git" }
+     - id: oscal-bindings-specs-0-13-0-oscal-1-2-3
    ```
 
-A reference is planning context only. Builds and conformance runs use the tagged archive, pinned by its `sha256`.
+A reference is planning context only. It cannot name a version, so its `id` names the store of one release. The
+store holds the same `openspec/specs/` as the archive. To plan against another release, such as the next release
+before a pin move, register the archive of that release under its own id. `templates/binding/README.md` gives the
+commands.
 
-A reference cannot name a tag. OpenSpec reads only its `id` and `remote`, and it reads the specs from the working tree
-of the clone that is registered on the machine. So the checkout of that clone sets the version that an agent plans
-against. `git -C <path> describe --tags` shows that version. The tag holds the same `openspec/specs/` as the archive
-of that release. Check out a different tag when you have a reason, for example the next release when you plan a pin
-move. After a pin move, check out the new tag.
+A git clone of this repo serves only the planning of unreleased work on `main`: clone it, run
+`openspec store register <clone>`, and reference `oscal-bindings-specs`.
 
-The archive holds `templates/binding/`: an OpenSpec config, an empty identifier ledger, an empty traceability record
-of format 2, the binding checker, a pre-commit hook, and an agent guide (`AGENTS.md`) that states how a binding relates
-to the contract store. The pin of a binding is in `pin` of its record. The hook reads it there, verifies the pinned
-archive by its `sha256`, and runs the binding checker and `openspec validate --all --strict` on the staged files before
-each commit. So a binding finds a bad identifier, citation, status or record entry before it commits it. To move the
-pin, a binding edits `pin` and runs the install script of the new archive. `templates/binding/README.md` gives the
-install steps.
+The archive holds `templates/binding/`: an empty identifier ledger, an empty traceability record of format 2, the
+binding checker, a pre-commit hook, and an agent guide (`AGENTS.md`) that states how a binding relates to the
+contract store. The install script writes the guide as a marked block, and keeps the notes of the binding outside
+it. The pin of a binding is in `pin` of its record. The hook reads it there, verifies the pinned archive by its
+`sha256`, and runs the binding checker on the staged files before each commit. When the staged files hold
+`openspec/spec-ids.yaml`, it also runs `openspec validate --all --strict`. So a binding finds a bad identifier,
+citation, status or record entry before it commits it. To move the pin, a binding edits `pin` and runs the install
+script of the new archive. `templates/binding/README.md` gives the install steps.
 
 To get an issue when a newer release is published, a binding calls the reusable workflow
 [`pin-move-check.yml`](.github/workflows/pin-move-check.yml) on a schedule. The workflow reads `pin.sha256` of the

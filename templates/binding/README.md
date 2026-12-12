@@ -7,17 +7,19 @@ spec artifact of the OSCAL bindings contract store that the binding pins.
 
 ## Files
 
-1. `openspec/config.yaml`: the OpenSpec config of a binding. The contract store generates it from its own config.
-2. `openspec/spec-ids.yaml`: an empty identifier ledger.
-3. `openspec/traceability.json`: a traceability record of format 2 with no operation and no status.
-4. `bin/check-binding.mjs`: the binding checker. It runs with Node.js 22 or later and git, and needs no installed
+1. `openspec/spec-ids.yaml`: an empty identifier ledger. The install script writes it only with `--openspec`.
+2. `openspec/traceability.json`: a traceability record of format 2 with no operation and no status.
+3. `bin/check-binding.mjs`: the binding checker. It runs with Node.js 22 or later and git, and needs no installed
    package.
-5. `hooks/pre-commit`: a POSIX shell git hook. It reads `pin.sha256` from the staged record, and reads the archive
+4. `hooks/pre-commit`: a POSIX shell git hook. It reads `pin.sha256` from the staged record, and reads the archive
    file from the path in `OSCAL_SPECS_ARCHIVE`. It verifies the file by its sha256, extracts it, and runs the checker
-   of the archive and `openspec validate --all --strict` on the staged files.
-6. `AGENTS.md`: the agent guide of a binding. It states how the binding relates to the contract store, and where each kind
-   of change goes.
-7. `bin/install.sh`: installs these files in a binding repository.
+   of the archive on the staged files. When the staged files hold `openspec/spec-ids.yaml`, it also runs
+   `openspec validate --all --strict`.
+5. `AGENTS.md`: the contract store block of the agent guide of a binding. It states how the binding relates to the
+   contract store, and where each kind of change goes.
+6. `bin/install.sh`: installs these files in a binding repository.
+
+The archive holds no `openspec/config.yaml` for a binding. The config belongs to the binding.
 
 ## Install
 
@@ -26,7 +28,7 @@ repository. Extract `templates/binding/bin/install.sh` from it. At the first ins
 directory of the binding:
 
 ```sh
-sh install.sh --archive <spec artifact .tar.gz> --sha256 <hex> [--record <path>] [--hooks-dir <dir>]
+sh install.sh --archive <spec artifact .tar.gz> --sha256 <hex> [--record <path>] [--hooks-dir <dir>] [--openspec [--store-dir <dir>]]
 ```
 
 The script reads the archive file from `--archive`. When there is no `--archive`, it reads the path from the
@@ -38,23 +40,36 @@ environment variable `OSCAL_SPECS_ARCHIVE`. `--archive` has precedence. The scri
    reads the same record. The default record is `openspec/traceability.json`. When the record exists, the script keeps
    its other members, and takes no `--sha256`. A record of format 1 has no pin: the script takes `--archive` and
    `--sha256` for it, and moves it to format 2 with the same operations.
-3. It writes `openspec/config.yaml`, and `<hooks-dir>/pre-commit` with the record path. The default hooks
-   directory is `.githooks`.
-4. It writes `openspec/spec-ids.yaml` only when it does not exist.
-5. It writes `AGENTS.md` from the template, and keeps its section "Binding notes". The text of an `AGENTS.md`
-   without that section goes into the section.
-6. It sets `core.hooksPath` to the hooks directory when `core.hooksPath` is not set.
-7. It runs the binding checker of the archive with `--write`, so that `badge` holds `VERSION` of the archive.
+3. It writes `<hooks-dir>/pre-commit` with the record path. The default hooks directory is `.githooks`.
+4. It writes the contract store block of `AGENTS.md`, from the line `<!-- BEGIN oscal-bindings-specs -->` to the line
+   `<!-- END oscal-bindings-specs -->`. It keeps each line outside the block, so write the notes of the binding there.
+   With no marker line, it adds the block at the end of the file. An `AGENTS.md` of an earlier release has a section for
+   the notes of the binding: the script keeps that section, and replaces the text above it. It fails and changes no file when the markers are not one start line above one end line.
+5. It sets `core.hooksPath` to the hooks directory when `core.hooksPath` is not set.
+6. It runs the binding checker of the archive with `--write`, so that `badge` holds `VERSION` of the archive.
+
+The script writes no `openspec/config.yaml` and no `openspec/spec-ids.yaml`. The option `--openspec` adds these
+steps, for a binding that uses OpenSpec:
+
+1. It writes `openspec/spec-ids.yaml`, and a scaffold `openspec/config.yaml` with one `references` entry, each only
+   when it does not exist. The entry names the store id: `oscal-bindings-specs-` and `VERSION` of the archive, with
+   each run of characters that are not letters or digits written as one `-`. For `0.13.0+oscal.1.2.3`, the id is
+   `oscal-bindings-specs-0-13-0-oscal-1-2-3`.
+2. It extracts the archive to the store directory, writes `schema: spec-driven` to `openspec/config.yaml` of that
+   directory, and registers the directory as an OpenSpec store with the store id. The store directory is `--store-dir`,
+   or else `~/openspec/<store id>`. It needs `openspec` on the PATH. It fails and changes no file when the directory
+   exists and is not the store of that id, or when the id is registered at another path.
+3. When `openspec/config.yaml` exists and no `references` entry names the store id, it prints the store id. Set the
+   id of the entry to the store id.
 
 The pre-commit hook reads the archive file from `OSCAL_SPECS_ARCHIVE` and has no default path. Set the variable in
 the environment of each person and each CI job that commits. The hook fails when the variable is not set or names no
 file. Its message holds the `pin.archive` URL, which is the release asset to download.
 
-After the first install, add the prefixes of the binding to the ledger. A prefix of the contract store is not allowed
-(SRF-010). Give each requirement in the requirement index of the archive a status in the record. Add the facts of the
-binding to the section "Binding notes" of `AGENTS.md`. A status changes the implemented share of `badge`, so run
-the install script again, with `--archive <file>` or `OSCAL_SPECS_ARCHIVE` and with no `--sha256`, before you
-commit. On each pin move, add the entries of the binding to `openspec/config.yaml` again.
+After the first install, give each requirement in the requirement index of the archive a status in the record. A status
+changes the implemented share of `badge`, so run the install script again, with `--archive <file>` or
+`OSCAL_SPECS_ARCHIVE` and with no `--sha256`, before you commit. A binding that uses OpenSpec also adds the prefixes
+of the binding to the ledger. A prefix of the contract store is not allowed (SRF-010).
 
 ## Move the pin
 
@@ -65,30 +80,34 @@ The pin is in `pin` of the record, and in no other file. The workflow `pin-move-
    of that archive, so the record holds no version.
 2. Extract `templates/binding/bin/install.sh` from the new archive, and run it in the root directory of the binding
    with `--archive <new file>`, or with `OSCAL_SPECS_ARCHIVE` set to the new file, and with no `--sha256`. Give it
-   the same `--record` and `--hooks-dir` as the first install. The script does not store them. It writes the new
-   `pin.archive` URL. The checker names each new requirement that has no status.
+   the same `--record`, `--hooks-dir`, `--openspec` and `--store-dir` as the first install. The script does not
+   store them. It writes the new `pin.archive` URL. The checker names each new requirement that has no status.
    Set `OSCAL_SPECS_ARCHIVE` to the new file for the hook.
-3. Give a status to each new requirement in the record, and run the install script again with the same archive
+3. With `--openspec`, set the `id` of the `references` entry in `openspec/config.yaml` to the store id that the
+   script names. To remove the store of the earlier release, run `openspec store unregister <earlier store id>`.
+4. Give a status to each new requirement in the record, and run the install script again with the same archive
    file, so that `badge` counts the new statuses.
 
 A binding with a record of format 1 has no `pin`. Run the install script of the new archive once with `--archive`
-and `--sha256`. It moves the record to format 2 and keeps its operations. Then follow step 3. If the binding
+and `--sha256`. It moves the record to format 2 and keeps its operations. Then follow step 4. If the binding
 passes `pinned-version` to `pin-move-check.yml`, remove it: the workflow then reads `pin.sha256`.
 
-## Plan against a release
+## Use OpenSpec
 
-The `references` entry in `openspec/config.yaml` cannot name a version. OpenSpec reads the specs of the contract
-store from the working tree of the clone that is registered on the machine. So clone the contract store, check out the
-tag that you plan against, and register the clone:
+A binding that uses OpenSpec runs the install script with `--openspec`. The `references` entry in
+`openspec/config.yaml` cannot name a version. It names the store id of the pinned archive, and OpenSpec reads the
+specs of the contract store from the store that the script registered. No git clone is needed.
+
+To plan against another released version, such as the next release before a pin move, register the archive of that
+release under its own store id. Verify the archive by its sha256 first. Then extract it to a directory, and run:
 
 ```sh
-git clone https://github.com/cairn-proofs/oscal-bindings-specs.git <clone>
-git -C <clone> checkout v<version>
-openspec store register <clone>
+printf 'schema: spec-driven\n' > <directory>/openspec/config.yaml
+openspec store register <directory> --id <store id> --yes
 ```
 
-Usually the tag is the pinned release: `v` followed by `VERSION` of the pinned archive. The install script prints
-it. To plan a pin move, check out the tag of the next release. After a pin move, check out the new tag.
+The store id is `oscal-bindings-specs-` and the version of that release, written as above. Set the `references`
+entry to this id for the planning.
 
 ## Run the checker
 
@@ -97,7 +116,7 @@ node <extracted archive>/templates/binding/bin/check-binding.mjs --contract-stor
 ```
 
 Run it in the root directory of the binding. `<extracted archive>` is the top directory of the extracted spec
-artifact. The default record is `openspec/traceability.json`. `SPEC_IDS_BASE` sets the git ref whose scenario
+artifact. The default record is `openspec/traceability.json`. A binding that has no `openspec/spec-ids.yaml` gets no identifier check. `SPEC_IDS_BASE` sets the git ref whose scenario
 identifiers must not vanish. The default is `HEAD`. Each failure starts with the name of its rule. The exit code is 1
 on a failure, 2 on a usage error, and 0 otherwise.
 
