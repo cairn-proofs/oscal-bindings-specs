@@ -5,8 +5,8 @@
 The operation SHALL resolve each `import`, in document order, as [REF-010] states, with the base
 URI of the profile and the resolver. The target type SHALL be a catalog or a profile, as [REF-004]
 states. A profile target SHALL first resolve to a catalog, with its base URI and the resolver. The
-operation SHALL import that catalog. It SHALL check each target against the schema only. A
-constraint failure of a target is not an error.
+operation SHALL import that catalog. It SHALL NOT check a target against the constraint manifest,
+so its constraint failures are not errors.
 
 Source: NIST `req-circular-resolve` and `req-resolve-profile`.
 

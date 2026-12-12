@@ -82,7 +82,7 @@ each point. This design records how the store states those results.
    to 500 characters. The rewrite keeps document order, and [REF-010] with the base URI of the
    profile and the resolver. It keeps the target types of [REF-004]. It keeps the rule that a
    profile target resolves first, with its own base URI and the same resolver. The requirement
-   has 497 characters with its `Source` line.
+   has 499 characters with its `Source` line.
 7. **[PRR-003.03] cites the existing case `resolve-profile/basic` and a new case
    `resolve-profile/chain-target-fails-manifest`.** Source: the decision comment of issue #215,
    as the user amended it after review: a new corpus case is now needed. The reason is that no
