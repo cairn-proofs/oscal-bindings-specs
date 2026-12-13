@@ -109,9 +109,10 @@ function derive(record: Record<string, unknown>, cases: string[], version: strin
 }
 
 /**
- * The `id` of each element of the top-level `references` array in the OpenSpec config text `text` (STO-085). A comment
- * line, an `id` key elsewhere, and a text that is not valid YAML give no identifier. The install script of the spec
- * artifact imports this function from the bundle, because a shell script has no YAML parser.
+ * The store id of each element of the top-level `references` array in the OpenSpec config text `text` (STO-085). As
+ * OpenSpec reads it, an element is an id string or a map with `id`. A comment line, an `id` key elsewhere, and a text
+ * that is not valid YAML give no identifier. The install script of the spec artifact imports this function from the
+ * bundle, because a shell script has no YAML parser.
  */
 export function referenceIds(text: string): string[] {
   try {
@@ -119,8 +120,7 @@ export function referenceIds(text: string): string[] {
     if (!Array.isArray(references)) return [];
     const ids: string[] = [];
     for (const entry of references) {
-      if (entry === null || typeof entry !== "object") continue;
-      const id = (entry as { id?: unknown }).id;
+      const id = typeof entry === "string" ? entry : (entry as { id?: unknown } | null)?.id;
       if (typeof id === "string") ids.push(id);
     }
     return ids;

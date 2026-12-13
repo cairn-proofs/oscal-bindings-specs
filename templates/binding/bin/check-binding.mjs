@@ -15365,8 +15365,7 @@ function referenceIds(text) {
     if (!Array.isArray(references)) return [];
     const ids = [];
     for (const entry of references) {
-      if (entry === null || typeof entry !== "object") continue;
-      const id = entry.id;
+      const id = typeof entry === "string" ? entry : entry?.id;
       if (typeof id === "string") ids.push(id);
     }
     return ids;

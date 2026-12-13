@@ -61,11 +61,14 @@ spec. Do not cite a requirement that the contract store implements.
 4. A pin move has these steps:
    1. Edit `sha256` in `pin`.
    2. Run `templates/binding/bin/install.sh` of the new spec artifact. Give it `--archive <new file>`, or set
-      `OSCAL_SPECS_ARCHIVE` to the new file. Give no `--sha256`. Give the same `--record`, `--hooks-dir`, and
-      `--openspec` and `--store-dir` options as the first install. The script writes the new `pin.archive` URL, this
+      `OSCAL_SPECS_ARCHIVE` to the new file. Give no `--sha256`. Give the same `--record`, `--hooks-dir` and
+      `--openspec` options as the first install. When the first install gave `--store-dir`, give another directory,
+      because a store directory holds the store of one release. The script writes the new `pin.archive` URL, this
       block, and the pre-commit hook.
-   3. Give a status to each new requirement, and apply the requirements of the new release.
-   4. Run the script again to refresh `badge`.
+   3. With `--openspec`, set the `id` of the `references` entry in `openspec/config.yaml` to the store id that the
+      script prints.
+   4. Give a status to each new requirement, and apply the requirements of the new release.
+   5. Run the script again to refresh `badge`.
 
 ### Checks before each commit
 

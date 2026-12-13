@@ -9,7 +9,8 @@
 #                    [--openspec [--store-dir <dir>]]
 #   format 1 record: sh install.sh --archive <spec artifact .tar.gz> --sha256 <hex> [--record <path>] [--hooks-dir <dir>]
 #
-# The script stores no option. A pin move gives --record, --hooks-dir, --openspec and --store-dir again.
+# The script stores no option. A pin move gives --record, --hooks-dir and --openspec again. A store directory holds the
+# store of one release, so a pin move gives --store-dir another directory.
 #
 # The archive file can be at any path. --archive gives it. When there is no --archive, the script reads the path from
 # the environment variable OSCAL_SPECS_ARCHIVE. --archive has precedence. No record member holds the path.
@@ -28,7 +29,8 @@
 #    fails, the script removes a directory that it created, and changes no file of the binding.
 # 5. It writes <hooks-dir>/pre-commit with the path of the record. With --openspec, it also writes openspec/spec-ids.yaml
 #    and a scaffold openspec/config.yaml, each only when it does not exist. The config holds one `references` entry
-#    with the store id. Without --openspec, the script writes neither file. It never changes openspec/config.yaml.
+#    with the store id. Without --openspec, the script writes neither file. It never changes a config of the binding.
+#    OpenSpec also reads openspec/config.yml when there is no config.yaml, so that file counts as the config.
 # 6. It writes the contract store block of AGENTS.md, and keeps each line outside the block. The block is the text from
 #    the line `<!-- BEGIN oscal-bindings-specs -->` to the line `<!-- END oscal-bindings-specs -->`:
 #    1. No AGENTS.md: the file is the block.
@@ -40,8 +42,8 @@
 # 8. It writes `pin.archive` on each run: the URL of the release asset for VERSION of the archive. It does not
 #    download the archive.
 # 9. It runs the binding checker of the archive with --write, so that `badge` holds VERSION of the archive.
-# 10. With --openspec, when openspec/config.yaml existed before the run and no `references` entry names the store id,
-#     it prints the store id. The script still exits with 0.
+# 10. With --openspec, when the config of the binding existed before the run and no `references` entry names the store
+#     id, it prints the store id. The script still exits with 0.
 #
 # The default record is openspec/traceability.json, and the default hooks directory is .githooks.
 
@@ -60,6 +62,13 @@ usage() {
 fail() {
   echo "install: $*" >&2
   exit 1
+}
+# quoted prints $1 as one word of a command that the user can copy.
+quoted() {
+  case $1 in
+    *[!A-Za-z0-9_./+=,:@%-]*) printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")" ;;
+    *) printf '%s' "$1" ;;
+  esac
 }
 
 archive=${OSCAL_SPECS_ARCHIVE:-}
@@ -221,7 +230,8 @@ if [ -n "$openspec" ]; then
   fi
   # A directory that exists must be the store of this id: store.yaml holds the line "version: 1" and the line "id: <id>".
   store_dir_existed=""
-  if [ -e "$store_dir" ]; then
+  # A symbolic link with no target exists too, so that a failure below never removes it.
+  if [ -e "$store_dir" ] || [ -L "$store_dir" ]; then
     store_dir_existed=1
     store_yaml="$store_dir/.openspec-store/store.yaml"
     { [ -f "$store_yaml" ] && tr -d '\r' < "$store_yaml" | grep -qx "version: 1" && tr -d '\r' < "$store_yaml" | grep -qx "id: $store_id"; } || \
@@ -253,7 +263,7 @@ if [ -n "$openspec" ]; then
     else process.stdout.write("other " + entry.root);
   ' "$store_dir" "$store_id") || fail "openspec store list failed: $listing$(cat "$work/list.err")"
   case $registered in
-    other\ *) fail "the store id $store_id is registered at ${registered#other }. Give --store-dir ${registered#other }, or run openspec store unregister $store_id." ;;
+    other\ *) fail "the store id $store_id is registered at ${registered#other }. Give --store-dir $(quoted "${registered#other }"), or run openspec store unregister $store_id." ;;
   esac
 
   # Write the store directory, then register it. A failure removes a directory that this run created.
@@ -300,8 +310,11 @@ if [ -n "$openspec" ]; then
     cp "$src/openspec/spec-ids.yaml" openspec/spec-ids.yaml
     echo "wrote openspec/spec-ids.yaml"
   fi
-  if [ -e openspec/config.yaml ]; then
-    echo "kept openspec/config.yaml"
+  # OpenSpec reads config.yaml, or else config.yml. A new config.yaml would hide a config.yml of the binding.
+  config=openspec/config.yaml
+  [ -e "$config" ] || [ ! -e openspec/config.yml ] || config=openspec/config.yml
+  if [ -e "$config" ]; then
+    echo "kept $config"
   else
     cat > openspec/config.yaml <<CONFIG
 # OpenSpec config of this binding. The install script wrote it once and does not change it.
@@ -333,23 +346,23 @@ node "$store/templates/binding/bin/check-binding.mjs" --contract-store "$store" 
 # With --openspec, the references entry of a config that the binding owns must name the store id. The checker of the
 # archive parses the config as YAML. A comment line, an unrelated `id:` key and a file that is not YAML name no store.
 if [ -n "$openspec" ] && [ -z "$config_written" ]; then
-  named=$(CHECKER="$store/templates/binding/bin/check-binding.mjs" CONFIG_FILE=openspec/config.yaml node --input-type=module -e '
+  named=$(CHECKER="$store/templates/binding/bin/check-binding.mjs" CONFIG_FILE="$config" node --input-type=module -e '
     import fs from "node:fs";
     import { pathToFileURL } from "node:url";
     const { referenceIds } = await import(pathToFileURL(process.env.CHECKER).href);
     process.stdout.write(referenceIds(fs.readFileSync(process.env.CONFIG_FILE, "utf8")).join("\n"));
   ' 2>/dev/null || true)
   printf '%s\n' "$named" | grep -qx "$store_id" || \
-    echo "openspec/config.yaml names no store $store_id. Set the id of its references entry to $store_id."
+    echo "$config names no store $store_id. Set the id of its references entry to $store_id."
 fi
 
 echo
 # The command that refreshes badge after the statuses change: this script, with the same archive, record and hooks directory.
 again="sh install.sh --archive <file>"
-[ "$record" = "openspec/traceability.json" ] || again="$again --record $record"
-[ "$hooks_dir" = ".githooks" ] || again="$again --hooks-dir $hooks_dir"
+[ "$record" = "openspec/traceability.json" ] || again="$again --record $(quoted "$record")"
+[ "$hooks_dir" = ".githooks" ] || again="$again --hooks-dir $(quoted "$hooks_dir")"
 [ -z "$openspec" ] || again="$again --openspec"
-[ -z "$store_dir_arg" ] || again="$again --store-dir $store_dir_arg"
+[ -z "$store_dir_arg" ] || again="$again --store-dir $(quoted "$store_dir_arg")"
 echo "Next: give a status to each requirement in $record. Add the facts of the binding to AGENTS.md outside the contract"
 echo "store block, which the script rewrites on each run. A status changes the implemented share, so then run the"
 echo "script again to refresh badge, and commit: $again"

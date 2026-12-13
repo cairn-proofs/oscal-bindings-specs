@@ -54,12 +54,12 @@ steps, for a binding that uses OpenSpec:
 1. It writes `openspec/spec-ids.yaml`, and a scaffold `openspec/config.yaml` with one `references` entry, each only
    when it does not exist. The entry names the store id: `oscal-bindings-specs-` and `VERSION` of the archive, with
    each run of characters that are not letters or digits written as one `-`. For `0.13.0+oscal.1.2.3`, the id is
-   `oscal-bindings-specs-0-13-0-oscal-1-2-3`.
+   `oscal-bindings-specs-0-13-0-oscal-1-2-3`. An `openspec/config.yml` counts as the config, because OpenSpec reads it.
 2. It extracts the archive to the store directory, writes `schema: spec-driven` to `openspec/config.yaml` of that
    directory, and registers the directory as an OpenSpec store with the store id. The store directory is `--store-dir`,
    or else `~/openspec/<store id>`. It needs `openspec` on the PATH. It fails and changes no file when the directory
    exists and is not the store of that id, or when the id is registered at another path.
-3. When `openspec/config.yaml` exists and no `references` entry names the store id, it prints the store id. Set the
+3. When the config exists and no `references` entry names the store id, it prints the store id. Set the
    id of the entry to the store id.
 
 The pre-commit hook reads the archive file from `OSCAL_SPECS_ARCHIVE` and has no default path. Set the variable in
@@ -80,8 +80,9 @@ The pin is in `pin` of the record, and in no other file. The workflow `pin-move-
    of that archive, so the record holds no version.
 2. Extract `templates/binding/bin/install.sh` from the new archive, and run it in the root directory of the binding
    with `--archive <new file>`, or with `OSCAL_SPECS_ARCHIVE` set to the new file, and with no `--sha256`. Give it
-   the same `--record`, `--hooks-dir`, `--openspec` and `--store-dir` as the first install. The script does not
-   store them. It writes the new `pin.archive` URL. The checker names each new requirement that has no status.
+   the same `--record`, `--hooks-dir` and `--openspec` as the first install. The script does not store them. When the
+   first install gave `--store-dir`, give another directory, because a store directory holds the store of one release.
+   The script writes the new `pin.archive` URL. The checker names each new requirement that has no status.
    Set `OSCAL_SPECS_ARCHIVE` to the new file for the hook.
 3. With `--openspec`, set the `id` of the `references` entry in `openspec/config.yaml` to the store id that the
    script names. To remove the store of the earlier release, run `openspec store unregister <earlier store id>`.

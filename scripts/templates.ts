@@ -124,12 +124,12 @@ steps, for a binding that uses OpenSpec:
 1. It writes \`openspec/spec-ids.yaml\`, and a scaffold \`openspec/config.yaml\` with one \`references\` entry, each only
    when it does not exist. The entry names the store id: \`oscal-bindings-specs-\` and \`VERSION\` of the archive, with
    each run of characters that are not letters or digits written as one \`-\`. For \`0.13.0+oscal.1.2.3\`, the id is
-   \`oscal-bindings-specs-0-13-0-oscal-1-2-3\`.
+   \`oscal-bindings-specs-0-13-0-oscal-1-2-3\`. An \`openspec/config.yml\` counts as the config, because OpenSpec reads it.
 2. It extracts the archive to the store directory, writes \`schema: spec-driven\` to \`openspec/config.yaml\` of that
    directory, and registers the directory as an OpenSpec store with the store id. The store directory is \`--store-dir\`,
    or else \`~/openspec/<store id>\`. It needs \`openspec\` on the PATH. It fails and changes no file when the directory
    exists and is not the store of that id, or when the id is registered at another path.
-3. When \`openspec/config.yaml\` exists and no \`references\` entry names the store id, it prints the store id. Set the
+3. When the config exists and no \`references\` entry names the store id, it prints the store id. Set the
    id of the entry to the store id.
 
 The pre-commit hook reads the archive file from \`OSCAL_SPECS_ARCHIVE\` and has no default path. Set the variable in
@@ -150,8 +150,9 @@ The pin is in \`pin\` of the record, and in no other file. The workflow \`pin-mo
    of that archive, so the record holds no version.
 2. Extract \`templates/binding/bin/install.sh\` from the new archive, and run it in the root directory of the binding
    with \`--archive <new file>\`, or with \`OSCAL_SPECS_ARCHIVE\` set to the new file, and with no \`--sha256\`. Give it
-   the same \`--record\`, \`--hooks-dir\`, \`--openspec\` and \`--store-dir\` as the first install. The script does not
-   store them. It writes the new \`pin.archive\` URL. The checker names each new requirement that has no status.
+   the same \`--record\`, \`--hooks-dir\` and \`--openspec\` as the first install. The script does not store them. When the
+   first install gave \`--store-dir\`, give another directory, because a store directory holds the store of one release.
+   The script writes the new \`pin.archive\` URL. The checker names each new requirement that has no status.
    Set \`OSCAL_SPECS_ARCHIVE\` to the new file for the hook.
 3. With \`--openspec\`, set the \`id\` of the \`references\` entry in \`openspec/config.yaml\` to the store id that the
    script names. To remove the store of the earlier release, run \`openspec store unregister <earlier store id>\`.
@@ -769,6 +770,36 @@ async function selfTest(): Promise<number> {
         outs.map((o) => `exit ${o.r.status} same ${o.same}: ${o.r.stdout}${o.r.stderr}`).join("; ") + `quiet ${quiet.status}: ${quiet.stdout}`
       );
     });
+    await test("install: --openspec keeps a config.yml of the binding, writes no config.yaml, and reads its references", () => {
+      const dir = repo("openspec-yml");
+      const config = `schema: spec-driven\nreferences:\n  - id: ${storeId}\n`;
+      fs.mkdirSync(path.join(dir, "openspec"));
+      fs.writeFileSync(path.join(dir, "openspec/config.yml"), config);
+      const r = install(dir, [...pinArgs(storeArchive), "--openspec", "--store-dir", path.join(tmp, "stores/yml")], registryEnv("openspec-yml"));
+      return (
+        (r.status === 0 && !fs.existsSync(path.join(dir, "openspec/config.yaml")) && fs.readFileSync(path.join(dir, "openspec/config.yml"), "utf8") === config &&
+          !r.stdout.includes("names no store")) ||
+        `exit ${r.status}: ${r.stdout}${r.stderr}`
+      );
+    });
+    await test("install: a references entry that is an id string names the store", () => {
+      const dir = repo("openspec-string-id");
+      fs.mkdirSync(path.join(dir, "openspec"));
+      fs.writeFileSync(path.join(dir, "openspec/config.yaml"), `references:\n  - ${storeId}\n`);
+      const r = install(dir, [...pinArgs(storeArchive), "--openspec", "--store-dir", path.join(tmp, "stores/string-id")], registryEnv("openspec-string-id"));
+      return (r.status === 0 && !r.stdout.includes("names no store")) || `exit ${r.status}: ${r.stdout}${r.stderr}`;
+    });
+    await test("install: a symbolic link with no target as the store directory fails and stays", () => {
+      const dir = repo("openspec-dangling");
+      const store = path.join(tmp, "dangling-store");
+      fs.symlinkSync(path.join(tmp, "no-such-target"), store);
+      const before = snapshot(dir);
+      const r = install(dir, [...pinArgs(storeArchive), "--openspec", "--store-dir", store], registryEnv("openspec-dangling"));
+      return (
+        (r.status === 1 && r.stderr.includes("is not the store") && fs.lstatSync(store).isSymbolicLink() && snapshot(dir) === before) ||
+        `exit ${r.status}: ${r.stderr}`
+      );
+    });
     await test("STO-086.01 --openspec registers the store of the pinned archive in a new directory", () => {
       const dir = repo("openspec-register");
       const env = registryEnv("openspec-register");
@@ -887,6 +918,10 @@ async function selfTest(): Promise<number> {
       const other = packVersion("precedence.tar.gz", `96.0.0+oscal.${release}`);
       const r = install(dir, pinArgs(first), { OSCAL_SPECS_ARCHIVE: other.file });
       return (r.status === 0 && readRecord(dir).badge.startsWith(`${version} | `)) || `exit ${r.status}: ${r.stderr}${r.stdout}`;
+    });
+    await test("install: the command that refreshes badge quotes a path with a space or a quote", () => {
+      const r = install(repo("install-quoted"), [...pinArgs(first), "--hooks-dir", "git hooks", "--record", "it's/record.json"]);
+      return (r.status === 0 && r.stdout.includes(`--record 'it'\\''s/record.json' --hooks-dir 'git hooks'`)) || `exit ${r.status}: ${r.stdout}${r.stderr}`;
     });
     await test("STO-078.04 a pin move edits pin.sha256 only, and no other file holds the old pin", async () => {
       const dir = repo("install-move");
