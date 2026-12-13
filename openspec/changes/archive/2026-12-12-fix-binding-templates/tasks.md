@@ -88,7 +88,7 @@
   `npm run requirements:check` and `npm run coverage:check` pass.
 - [x] 6.2 Keep `VERSION` at `0.13.0+oscal.1.2.3`, as decision 11 item 2 states. Verify that
   `npm run version:check` and `npm run releases:check` pass.
-- [ ] 6.3 Run `npm run check` with the pinned tools on an idle machine, because one test measures
+- [x] 6.3 Run `npm run check` with the pinned tools on an idle machine, because one test measures
   time. It must pass.
 
 ## Workflow follow-up

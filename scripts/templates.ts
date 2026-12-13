@@ -975,6 +975,157 @@ async function selfTest(): Promise<number> {
       return (r.status === 2 && r.stderr.includes("is not an extracted spec artifact")) || `exit ${r.status}: ${r.stderr}`;
     });
 
+    console.log("\n## install script: edge cases");
+    await test("install: CRLF marker lines give one block and keep the text outside the file", () => {
+      const above = ["# Binding", "", "Text above.", ""].join("\r\n") + "\r\n";
+      const below = ["", "Text below."].join("\r\n") + "\r\n";
+      const dir = repoWithGuide("guide-crlf", `${above}${BEGIN_LINE}\r\nold block\r\n${END_LINE}\r\n${below}`);
+      const r = install(dir, pinArgs(first));
+      const text = guide(dir);
+      return (
+        (r.status === 0 && text === `${above}${block}${below}` && text.split(BEGIN_LINE).length === 2 && text.split(END_LINE).length === 2) ||
+        `exit ${r.status}: ${r.stderr}${JSON.stringify(text)}`
+      );
+    });
+    await test("install: a damaged contract store block in the archive fails and changes no file", () => {
+      const template = path.join(storeTop, GUIDE);
+      const original = fs.readFileSync(template, "utf8");
+      const damaged = (() => {
+        try {
+          fs.writeFileSync(template, `${BEGIN_LINE}\nno end line\n`);
+          return pack("damaged-guide.tar.gz");
+        } finally {
+          fs.writeFileSync(template, original);
+        }
+      })();
+      const dir = repo("install-damaged-guide");
+      const before = snapshot(dir);
+      const r = install(dir, pinArgs(damaged));
+      return (
+        (r.status === 1 && r.stderr.includes("the archive has a damaged templates/binding/AGENTS.md") && r.stderr.includes("No file changed.") &&
+          snapshot(dir) === before) ||
+        `exit ${r.status}: ${r.stderr}`
+      );
+    });
+    await test("install: a config that is not valid YAML prints the store id and stays unchanged", () => {
+      const dir = repo("openspec-invalid-yaml");
+      const env = registryEnv("openspec-invalid-yaml");
+      const config = "references:\n  - id: [unclosed\n";
+      fs.mkdirSync(path.join(dir, "openspec"));
+      fs.writeFileSync(path.join(dir, "openspec/config.yaml"), config);
+      const r = install(dir, [...pinArgs(storeArchive), "--openspec", "--store-dir", path.join(tmp, "stores/invalid-yaml")], env);
+      const same = fs.readFileSync(path.join(dir, "openspec/config.yaml"), "utf8") === config;
+      return (
+        (r.status === 0 && same && r.stdout.includes(`openspec/config.yaml names no store ${storeId}`) &&
+          fs.existsSync(path.join(dir, "openspec/spec-ids.yaml"))) ||
+        `exit ${r.status}, same ${same}: ${r.stdout}${r.stderr}`
+      );
+    });
+    await test("install: --openspec without openspec on the PATH fails and changes no file", () => {
+      const withoutOpenspec = ["/usr/bin", "/bin", path.dirname(process.execPath)].join(path.delimiter);
+      const check = spawnSync("sh", ["-c", "command -v openspec"], { encoding: "utf8", env: { ...fixtureEnv, PATH: withoutOpenspec } });
+      if (check.status === 0) return `openspec is on the test PATH at ${check.stdout.trim()}, so the test cannot show that --openspec needs it`;
+      const dir = repo("openspec-no-cli");
+      const env = { ...registryEnv("openspec-no-cli"), PATH: withoutOpenspec };
+      const store = path.join(tmp, "stores/no-cli");
+      const before = snapshot(dir);
+      const r = install(dir, [...pinArgs(storeArchive), "--openspec", "--store-dir", store], env);
+      return (
+        (r.status === 1 && r.stderr.includes("openspec is not on the PATH") && snapshot(dir) === before && !fs.existsSync(store)) ||
+        `exit ${r.status}: ${r.stderr}`
+      );
+    });
+    await test("install: an archive VERSION that gives no valid store id fails and changes no file", () => {
+      const dir = repo("openspec-invalid-id");
+      const env = registryEnv("openspec-invalid-id");
+      const badVersion = packVersion("invalid-store-id.tar.gz", "1.2.3+");
+      const store = path.join(tmp, "stores/invalid-id");
+      const before = snapshot(dir);
+      const r = install(dir, [...pinArgs(badVersion), "--openspec", "--store-dir", store], env);
+      return (
+        (r.status === 1 && r.stderr.includes("VERSION 1.2.3+ of the archive gives no valid store id") && snapshot(dir) === before &&
+          !fs.existsSync(store)) ||
+        `exit ${r.status}: ${r.stderr}`
+      );
+    });
+    await test("install: --openspec without HOME and --store-dir fails and changes no file", () => {
+      const dir = repo("openspec-no-home");
+      const env = { ...registryEnv("openspec-no-home"), HOME: "" };
+      const before = snapshot(dir);
+      const r = install(dir, [...pinArgs(storeArchive), "--openspec"], env);
+      return (
+        (r.status === 1 && r.stderr.includes("HOME is not set. Give --store-dir <dir>.") && snapshot(dir) === before) ||
+        `exit ${r.status}: ${r.stderr}`
+      );
+    });
+    await test("install: a failed store registration removes the store directory and changes no binding file", () => {
+      const realOpenspec = spawnSync("sh", ["-c", "command -v openspec"], { encoding: "utf8", env: fixtureEnv }).stdout.trim();
+      if (!realOpenspec) return "openspec is not on the PATH, so the test cannot make the registration fail";
+      const quoted = `'${realOpenspec.replace(/'/g, `'\\''`)}'`;
+      const fakeBin = path.join(tmp, "register-failure-bin");
+      fs.mkdirSync(fakeBin, { recursive: true });
+      fs.writeFileSync(
+        path.join(fakeBin, "openspec"),
+        `#!/bin/sh
+if [ "$1" = store ] && [ "$2" = list ]; then
+  exec ${quoted} "$@"
+fi
+if [ "$1" = store ] && [ "$2" = register ]; then
+  echo "registry is read-only" >&2
+  exit 1
+fi
+exec ${quoted} "$@"
+`,
+        { mode: 0o755 },
+      );
+      const dir = repo("openspec-register-failure");
+      const env = {
+        ...registryEnv("openspec-register-failure"),
+        PATH: [fakeBin, "/usr/bin", "/bin", path.dirname(process.execPath)].join(path.delimiter),
+      };
+      const store = path.join(tmp, "stores/register-failure");
+      const before = snapshot(dir);
+      const r = install(dir, [...pinArgs(storeArchive), "--openspec", "--store-dir", store], env);
+      return (
+        (r.status === 1 && r.stderr.includes("openspec store register failed: registry is read-only") &&
+          r.stderr.includes("No file of the binding changed.") && snapshot(dir) === before && !fs.existsSync(store) && listStores(env).length === 0) ||
+        `exit ${r.status}: ${r.stdout}${r.stderr}`
+      );
+    });
+    await test("install: an OpenSpec store list that fails or gives no stores array stops the install", () => {
+      const cases = [
+        { label: "exit", body: `echo "registry unavailable" >&2\nexit 7`, output: "registry unavailable" },
+        { label: "json", body: `echo "not json"`, output: "not json" },
+        { label: "shape", body: `echo '{"stores":{}}'`, output: `{"stores":{}}` },
+      ];
+      const outs = cases.map((c) => {
+        const fakeBin = path.join(tmp, `store-list-${c.label}-bin`);
+        fs.mkdirSync(fakeBin, { recursive: true });
+        fs.writeFileSync(
+          path.join(fakeBin, "openspec"),
+          `#!/bin/sh\nif [ "$1" = store ] && [ "$2" = list ]; then\n${c.body}\nfi\nexit 1\n`,
+          { mode: 0o755 },
+        );
+        const dir = repo(`openspec-list-${c.label}`);
+        const env = {
+          ...registryEnv(`openspec-list-${c.label}`),
+          PATH: [fakeBin, "/usr/bin", "/bin", path.dirname(process.execPath)].join(path.delimiter),
+        };
+        const store = path.join(tmp, `stores/list-${c.label}`);
+        const before = snapshot(dir);
+        const r = install(dir, [...pinArgs(storeArchive), "--openspec", "--store-dir", store], env);
+        return { label: c.label, r, output: c.output, unchanged: snapshot(dir) === before, store: fs.existsSync(store) };
+      });
+      return (
+        outs.every(
+          (o) =>
+            o.r.status === 1 && o.r.stderr.includes("openspec store list failed:") && o.r.stderr.includes(o.output) &&
+            o.unchanged && !o.store,
+        ) ||
+        outs.map((o) => `${o.label}: exit ${o.r.status}, unchanged ${o.unchanged}, store ${o.store}: ${o.r.stderr}`).join("; ")
+      );
+    });
+
     console.log("\n## pre-commit hook");
     await test("STO-055.04 the hook fails for an archive with another hash, and runs no checker", () => {
       const archive = path.join(tmp, "store.tar.gz");
