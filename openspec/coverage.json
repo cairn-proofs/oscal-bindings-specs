@@ -6147,6 +6147,26 @@
     },
     {
       "capability": "contract-store",
+      "id": "STO-055.06",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-055.06 the hook of a binding with no staged ledger passes with no openspec on the PATH"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-055.07",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-055.07 the hook of a binding with a staged ledger fails with no openspec on the PATH, and names openspec"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
       "id": "STO-056.01",
       "self-test": [
         {
@@ -6197,6 +6217,16 @@
     },
     {
       "capability": "contract-store",
+      "id": "STO-056.06",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-056.06 the bundle passes a binding with no ledger and a valid record"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
       "id": "STO-057.01",
       "self-test": [
         {
@@ -6242,56 +6272,6 @@
         {
           "script": "scripts/traceability.ts",
           "test": "STO-057.05 a record with PRS-001 and the live binding-local PYB-001 passes"
-        }
-      ]
-    },
-    {
-      "capability": "contract-store",
-      "id": "STO-058.01",
-      "self-test": [
-        {
-          "script": "scripts/templates.ts",
-          "test": "STO-058.01 a changed store rule fails the check until the template follows"
-        }
-      ]
-    },
-    {
-      "capability": "contract-store",
-      "id": "STO-058.02",
-      "self-test": [
-        {
-          "script": "scripts/templates.ts",
-          "test": "STO-058.02 a contract store config without the find text of an edit fails and names the text"
-        }
-      ]
-    },
-    {
-      "capability": "contract-store",
-      "id": "STO-058.03",
-      "self-test": [
-        {
-          "script": "scripts/templates.ts",
-          "test": "STO-058.03 the template names the binding checker for each contract store command"
-        }
-      ]
-    },
-    {
-      "capability": "contract-store",
-      "id": "STO-058.04",
-      "self-test": [
-        {
-          "script": "scripts/templates.ts",
-          "test": "STO-058.04 an entry that the contract store marks as its own stays out of the template"
-        }
-      ]
-    },
-    {
-      "capability": "contract-store",
-      "id": "STO-058.05",
-      "self-test": [
-        {
-          "script": "scripts/templates.ts",
-          "test": "STO-058.05 a mark that matches no entry fails and names the entry"
         }
       ]
     },
@@ -7112,6 +7092,166 @@
         {
           "script": "scripts/templates.ts",
           "test": "STO-080.05 a pin move rewrites the release asset URL"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-081.01",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-081.01 a stale archive file names the release asset in the message of the hook"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-082.01",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-082.01 a binding with no AGENTS.md gets the block only"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-082.02",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-082.02 the text outside the block stays, and the block is the block of the template"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-082.03",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-082.03 a start line without an end line fails and changes no file"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-082.04",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-082.04 two start lines fail and change no file"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-083.01",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-083.01 a file with no marker line and a binding notes heading keeps the text below the heading"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-083.02",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-083.02 a file with no marker line and no binding notes heading gets the block at the end"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-084.01",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-084.01 a default first install writes no openspec/config.yaml and no openspec/spec-ids.yaml"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-084.02",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-084.02 a pin move keeps the openspec/config.yaml of the binding"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-085.01",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-085.01 a first install with --openspec writes the scaffold config and the ledger"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-085.02",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-085.02 --openspec keeps an existing config and an existing ledger"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-085.03",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-085.03 a config whose references entry names another id gets the store id printed, and is unchanged"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-086.01",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-086.01 --openspec registers the store of the pinned archive in a new directory"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-086.02",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-086.02 a second install, and an install after the deletion of the store directory, pass and list the id once"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-086.03",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-086.03 a store directory that is not the store of the id fails and changes no file"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-086.04",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-086.04 a store id that is registered at another path fails, names the path, and changes no file"
         }
       ]
     },

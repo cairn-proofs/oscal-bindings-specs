@@ -35,8 +35,8 @@ bindings:
 3. Naming and constraint manifests in `manifest/<release>/`.
 4. The conformance corpus in `corpus/<release>/`.
 5. Shared rule documents in `docs/`.
-6. Binding templates in `templates/binding/`: an OpenSpec config, ledger, traceability record,
-   pre-commit hook, agent guide and generated binding checker ([STO-055]).
+6. Binding templates in `templates/binding/`: a ledger, traceability record, pre-commit hook,
+   agent guide and generated binding checker ([STO-055]).
 7. One runtime implementation: the verified evaluator in `evaluator/`, generated from
    `formal/dafny/`.
 
@@ -61,9 +61,10 @@ list is the only list of bindings. Do not copy it. `scripts/check-binding-links.
 
 A binding reads the contract store in two ways:
 
-1. **Planning context.** The binding adds an OpenSpec `references` entry to its
-   `openspec/config.yaml`. The entry cannot name a version. The checkout of the registered clone
-   sets it.
+1. **Planning context.** The binding runs the install script with `--openspec`, which registers
+   the pinned archive as an OpenSpec store. It adds a `references` entry with the store id to its
+   `openspec/config.yaml`. The entry cannot name a version, so the id names the store of one
+   release.
 2. **Builds and conformance.** The binding pins the tagged release archive by its `sha256`
    ([VER-005]). `scripts/build-archive.ts` (`CONTENTS`) lists the available paths. A binding can
    rely on those paths only.
@@ -138,7 +139,7 @@ The release steps are in [DEVELOPING.md, Release](DEVELOPING.md#release).
 | `docs/` | Rule documents, evaluator guide, constraint manifest guide and resolved-catalog identifier note | Yes |
 | `formal/` | Dafny specification, proofs and harnesses | Yes. Read `formal/REPORT.md` first |
 | `templates/binding/bin/check-binding.mjs` | Generated checker | No. See note 7 |
-| `templates/binding/openspec/config.yaml`, `README.md` | Generated files | No. See note 7 |
+| `templates/binding/README.md` | Generated file | No. See note 7 |
 | `templates/binding/AGENTS.md` | Binding agent guide | Yes |
 | `templates/binding/bin/install.sh`, `hooks/pre-commit` | Installer and hook | Yes |
 | `templates/binding/openspec/spec-ids.yaml` | Empty ledger | Yes |
@@ -160,8 +161,8 @@ These rules are not obvious from the file names:
 5. Most scripts have a `--self-test` mode. A rule change needs a self-test case.
 6. CODEOWNERS requires code-owner review for the contract, tooling, templates, CI, pins and
    `VERSION`.
-7. A change to `openspec/config.yaml` or the identifier checks needs `npm run templates:write` in
-   the same commit ([STO-058]).
+7. A change to the identifier checks needs `npm run templates:write` in the same commit
+   ([STO-055]).
 8. After naming or constraint input changes, regenerate in this order: `names:write`,
    `constraints:write`, `corpus:cases`, `corpus:write`, `coverage:write`.
 9. A self-test name that starts with a scenario identifier and `:` or a space counts as that
@@ -188,7 +189,6 @@ These rules are not obvious from the file names:
 [STO-073]: openspec/specs/contract-store/spec.md#requirement-sto-073-the-contract-store-generates-the-evaluator-from-the-dafny-source-with-a-pinned-toolchain
 [STO-055]: openspec/specs/contract-store/spec.md#requirement-sto-055-the-spec-artifact-holds-the-binding-templates
 [STO-005]: openspec/specs/contract-store/spec.md#requirement-sto-005-the-valid-corpus-uses-each-listed-key-pair
-[STO-058]: openspec/specs/contract-store/spec.md#requirement-sto-058-the-template-config-follows-the-contract-store-config
 [VER-005]: openspec/specs/schema-versioning/spec.md#requirement-ver-005-spec-artifacts-are-distributed-pinned-and-hash-verified
 [STO-003]: openspec/specs/contract-store/spec.md#requirement-sto-003-dependencies-run-from-bindings-to-the-contract-store-never-back
 [VER-007]: openspec/specs/schema-versioning/spec.md#requirement-ver-007-each-binding-keeps-its-own-expected-conformance-failures

@@ -53,7 +53,7 @@ prefixes:
     implemented-by: binding
   STO:
     capability: contract-store
-    next: 81
+    next: 87
     implemented-by: contract-store
   YML:
     capability: yaml-documents
@@ -433,8 +433,7 @@ retired:
     replaced_by: STO-057
   - id: SRF-014
     reason: >-
-      The requirement moved to the contract-store capability.
-    replaced_by: STO-058
+      The requirement moved to the contract-store capability as STO-058, and STO-058 is retired.
   - id: NAM-012
     reason: >-
       The requirement moved to the generated-models capability.
@@ -496,3 +495,8 @@ retired:
       for the file that the scripts read, STO-079 the rules for the hash check, and STO-080 the rules for what the
       install script writes.
     replaced_by: STO-078
+  - id: STO-058
+    reason: >-
+      The spec artifact holds no template config. The working style of the contract store does not bind a binding, and
+      the binding checker enforces the identifier rules that a binding needs. The option --openspec of the install
+      script writes a scaffold config that holds only a references entry (STO-085).

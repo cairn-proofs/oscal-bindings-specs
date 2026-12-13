@@ -14216,6 +14216,7 @@ var require_ajv = __commonJS({
 });
 
 // scripts/binding-check.ts
+var import_yaml2 = __toESM(require_dist(), 1);
 import fs4 from "node:fs";
 import path4 from "node:path";
 
@@ -15358,6 +15359,20 @@ function derive(record, cases, version, results) {
   const other = Object.keys(next).filter((m) => !MEMBERS.includes(m));
   return Object.fromEntries([...known, ...other].map((m) => [m, next[m]]));
 }
+function referenceIds(text) {
+  try {
+    const references = import_yaml2.default.parse(text)?.references;
+    if (!Array.isArray(references)) return [];
+    const ids = [];
+    for (const entry of references) {
+      const id = typeof entry === "string" ? entry : entry?.id;
+      if (typeof id === "string") ids.push(id);
+    }
+    return ids;
+  } catch {
+    return [];
+  }
+}
 function main(argv, cwd) {
   const option = (name) => {
     const at = argv.indexOf(name);
@@ -15410,7 +15425,7 @@ function main(argv, cwd) {
   const pinned = storeSpecs(storeFiles, failures);
   if (pinned) {
     const files = readRepository(cwd, [LEDGER]);
-    failures.push(...checkSpecIds(files, readBase(cwd, process.env.SPEC_IDS_BASE || "HEAD"), pinned));
+    if (fs4.existsSync(path4.join(cwd, LEDGER))) failures.push(...checkSpecIds(files, readBase(cwd, process.env.SPEC_IDS_BASE || "HEAD"), pinned));
     const recordPath = option("--record") ?? RECORD;
     const recordFile = path4.resolve(cwd, recordPath);
     if (!fs4.existsSync(recordFile)) {
@@ -15452,5 +15467,6 @@ if (script === "binding-check.ts" || script === "check-binding.mjs") {
   process.exit(main(process.argv.slice(2), process.cwd()));
 }
 export {
-  main
+  main,
+  referenceIds
 };
