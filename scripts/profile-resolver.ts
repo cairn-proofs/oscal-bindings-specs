@@ -33,6 +33,7 @@ import { isUri, resolveReference, type Category, type Resolution, type ResolverT
 
 const RELEASE = fs.readFileSync("VERSION", "utf8").trim().split("+oscal.")[1];
 const CORPUS = `corpus/${RELEASE}`;
+const ACTIVE_MAJOR = majorNumber(RELEASE);
 const OSCAL_NS = "http://csrc.nist.gov/ns/oscal";
 const RESOLVED_CATALOG_NAMESPACE = "97163b2a-fc30-5474-beff-01068438979c";
 const DOCUMENT_TYPES = [
@@ -45,6 +46,12 @@ const DOCUMENT_TYPES = [
   "plan-of-action-and-milestones",
   "mapping-collection",
 ];
+
+/** PRR-041: true when `text` has a major number that differs from the active release. */
+const hasOtherMajor = (text: string | undefined): boolean => {
+  const major = text === undefined ? undefined : majorNumber(text);
+  return major !== undefined && major !== ACTIVE_MAJOR;
+};
 
 export type ProfileCategory = Category | "resolution-error";
 
@@ -264,8 +271,7 @@ function resolveImport(
   if (resolution.kind === "error") {
     // PRR-041: a target of another major version is a resolution error, also when its parse fails. The version property
     // of PRS-027 gives the declared version. A value with no major number is not another major version.
-    const major = resolution.version === undefined ? undefined : majorNumber(resolution.version);
-    if (resolution.category === "parse-error" && major !== undefined && major !== majorNumber(RELEASE))
+    if (resolution.category === "parse-error" && hasOtherMajor(resolution.version))
       return fail("resolution-error", `the target has the oscal-version ${JSON.stringify(resolution.version)}, and its major number differs from the active release`);
     return fail(resolution.category, resolution.message);
   }
@@ -809,10 +815,8 @@ function buildMetadata(
   if (active === undefined) return fail("resolution-error", `the active release ${RELEASE} is not MAJOR.MINOR.PATCH`);
   // PRR-041: a value with another major number than the active release is a resolution error, also when the value is
   // not comparable. A value with no major number is not.
-  const activeMajor = majorNumber(RELEASE);
   for (const text of versions) {
-    const major = majorNumber(text);
-    if (major !== undefined && major !== activeMajor) {
+    if (hasOtherMajor(text)) {
       return fail("resolution-error", `the major number of the oscal-version ${JSON.stringify(text)} differs from the active release`);
     }
   }

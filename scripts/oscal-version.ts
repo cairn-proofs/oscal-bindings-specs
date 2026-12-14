@@ -16,6 +16,8 @@ export interface DeclaredVersion {
   location: string;
 }
 
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+
 /**
  * PRS-025: the major number of a value, as the digits of the integer without leading zeros (`0` stays `0`). The number
  * is a digit string because a value such as `99999999999999999999.0.0` is larger than `Number.MAX_SAFE_INTEGER`, and a
@@ -24,8 +26,8 @@ export interface DeclaredVersion {
  */
 export function majorNumber(text: string): string | undefined {
   if (typeof text !== "string") return undefined;
-  const digits = /^[0-9]+/.exec(text)?.[0];
-  return digits === undefined ? undefined : digits.replace(/^0+(?=[0-9])/, "");
+  const major = /^[0-9]+/.exec(text)?.[0];
+  return major?.replace(/^0+(?=[0-9])/, "");
 }
 
 /**
@@ -34,14 +36,14 @@ export function majorNumber(text: string): string | undefined {
  * `metadata` is not read. It returns `undefined` in each other case.
  */
 export function declaredVersion(document: unknown, rootKeys: readonly string[]): DeclaredVersion | undefined {
-  if (document === null || typeof document !== "object" || Array.isArray(document)) return undefined;
+  if (!isRecord(document)) return undefined;
   const types = Object.keys(document).filter((key) => rootKeys.includes(key));
   if (types.length !== 1) return undefined;
-  const root = (document as Record<string, unknown>)[types[0]];
-  if (root === null || typeof root !== "object" || Array.isArray(root)) return undefined;
-  const metadata = (root as Record<string, unknown>).metadata;
-  if (metadata === null || typeof metadata !== "object" || Array.isArray(metadata)) return undefined;
-  const value = (metadata as Record<string, unknown>)["oscal-version"];
+  const root = document[types[0]];
+  if (!isRecord(root)) return undefined;
+  const metadata = root.metadata;
+  if (!isRecord(metadata)) return undefined;
+  const value = metadata["oscal-version"];
   return typeof value === "string" ? { value, location: `$['${types[0]}']['metadata']['oscal-version']` } : undefined;
 }
 

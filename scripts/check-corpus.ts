@@ -437,7 +437,7 @@ export function expectedVersionPropertyProblem(
   const listed: unknown = c["expected-version-property"];
   if (listed === undefined) return undefined;
   if (c.operation !== "parse" || c["expected-category"] === undefined) return "expected-version-property applies only to a parse case with expected-category";
-  const members = listed !== null && typeof listed === "object" && !Array.isArray(listed) ? (listed as Record<string, unknown>) : undefined;
+  const members = isObject(listed) ? listed : undefined;
   if (listed !== null && (members === undefined || Object.keys(members).sort().join() !== "declared,release" || typeof members.declared !== "string" || typeof members.release !== "string"))
     return "expected-version-property is null or an object with declared and release";
   if (members !== undefined && members.release !== release) return `the release of expected-version-property is not ${release}`;
