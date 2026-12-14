@@ -507,9 +507,58 @@ async function selfTest(): Promise<number> {
         `before ${JSON.stringify(before)}, after ${JSON.stringify(after)}`
       );
     });
+    await test("the bundle rejects not-offered for an unindexed requirement and names it", () => {
+      const dir = fixture("not-offered-unindexed", (d) => {
+        const file = path.join(d, "openspec/traceability.json");
+        const record = JSON.parse(fs.readFileSync(file, "utf8"));
+        record.requirements["STO-053"] = "not-offered";
+        fs.writeFileSync(file, JSON.stringify(record, null, 2) + "\n");
+      });
+      const w = write(dir);
+      return (
+        (w.status === 1 &&
+          w.stderr.includes("[record-requirements] STO-053 has a status, and it is not in the requirement index of the contract store.") &&
+          !w.stderr.includes("does not mark it conditional")) ||
+        `exit ${w.status}: ${w.stderr}`
+      );
+    });
     await test("STO-064.01 the bundle fails a stale badge and names badge", () => {
       const r = run(fixture("stale-badge", flip));
       return (r.status === 1 && r.stderr.includes("[record-badge]")) || `exit ${r.status}: ${r.stderr}`;
+    });
+    await test("the bundle accepts not-offered for each conditional requirement and keeps the implemented share at 100%", () => {
+      const dir = fixture("not-offered-conditional", (d) => {
+        const file = path.join(d, "openspec/traceability.json");
+        const record = JSON.parse(fs.readFileSync(file, "utf8"));
+        for (const entry of index.requirements) {
+          if (entry.conditional === true) record.requirements[entry.id] = "not-offered";
+        }
+        fs.writeFileSync(file, JSON.stringify(record, null, 2) + "\n");
+      });
+      const w = write(dir);
+      const badge = readRecord(dir).badge;
+      const after = run(dir);
+      return (
+        (w.status === 0 && badge === `${version} | 100% implemented` && after.status === 0) ||
+        `write ${w.status} ${w.stderr}, badge ${badge}, after ${after.status} ${after.stderr}`
+      );
+    });
+    await test("the bundle rejects not-offered for a requirement that is not conditional and names it", () => {
+      const dir = fixture("not-offered-required", (d) => {
+        const file = path.join(d, "openspec/traceability.json");
+        const record = JSON.parse(fs.readFileSync(file, "utf8"));
+        record.requirements["PRS-001"] = "not-offered";
+        fs.writeFileSync(file, JSON.stringify(record, null, 2) + "\n");
+      });
+      const w = write(dir);
+      return (
+        (w.status === 1 &&
+          w.stderr.includes(
+            "[record-requirements] PRS-001 has the status not-offered, and the requirement index does not mark it conditional.",
+          ) &&
+          !w.stderr.includes("[record-badge]")) ||
+        `exit ${w.status}: ${w.stderr}`
+      );
     });
     await test("the bundle fails a result file that is not a corpus result", () => {
       const results = path.join(tmp, "bad-results.json");

@@ -255,6 +255,15 @@ function selfTest(): number {
         unlisted.every((e) => !("conditional" in e) && JSON.stringify(e) === JSON.stringify(empty.find((o) => o.id === e.id))),
       unlisted,
     );
+    const generated = buildIndex(fixture()).output!;
+    const committed = JSON.parse(generated) as { requirements: IndexEntry[] };
+    delete committed.requirements.find((e) => e.id === "BWD-002")!.conditional;
+    const stale = compareIndex(`${JSON.stringify(committed, null, 2)}\n`, generated);
+    scenario(
+      "conditional: a committed index with no marker for a listed requirement fails the check",
+      stale.length === 1 && stale[0].includes("differs from the generator output") && stale[0].includes("requirements:write"),
+      stale,
+    );
     const store = withList("- CST-001\n");
     scenario(
       "STO-087.03: a listed identifier that the index does not hold fails",
