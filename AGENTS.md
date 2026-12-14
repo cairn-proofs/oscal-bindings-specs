@@ -125,6 +125,7 @@ The release steps are in [DEVELOPING.md, Release](DEVELOPING.md#release).
 | `openspec/requirements.json` | Requirement index | No. Run `npm run requirements:write` |
 | `openspec/coverage.json` | Scenario coverage | No. Run `npm run coverage:write` |
 | `openspec/scenario-checks.yaml` | `by-design` reasons and `gap` issues | Yes |
+| `openspec/conditional-requirements.yaml` | Conditional requirements ([STO-087]) | Yes |
 | `manifest/<release>/overrides.json` | Naming input | Yes |
 | `manifest/<release>/names.json` | Naming manifest | No. Run `npm run names:write` |
 | `manifest/<release>/constraints.json` | Constraints | No. `npm run constraints:write` |
@@ -188,6 +189,7 @@ These rules are not obvious from the file names:
     Read `formal/BENCHMARK.md` before you compare its ratios. Only a person starts the
     `evaluator-bench.yml` workflow.
 
+[STO-087]: openspec/specs/contract-store/spec.md#requirement-sto-087-the-requirement-index-marks-each-conditional-requirement
 [STO-077]: openspec/specs/contract-store/spec.md#requirement-sto-077-the-contract-store-checks-the-matches-entries-that-the-evaluator-rejects
 [STO-073]: openspec/specs/contract-store/spec.md#requirement-sto-073-the-contract-store-generates-the-evaluator-from-the-dafny-source-with-a-pinned-toolchain
 [STO-055]: openspec/specs/contract-store/spec.md#requirement-sto-055-the-spec-artifact-holds-the-binding-templates

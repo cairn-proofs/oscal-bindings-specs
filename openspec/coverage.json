@@ -4975,6 +4975,31 @@
     },
     {
       "capability": "binding-surface",
+      "id": "SRF-016.04",
+      "self-test": [
+        {
+          "script": "scripts/traceability.ts",
+          "test": "SRF-016.04 a conditional requirement with the status not-offered passes"
+        }
+      ]
+    },
+    {
+      "capability": "binding-surface",
+      "id": "SRF-016.05",
+      "self-test": [
+        {
+          "script": "scripts/traceability.ts",
+          "test": "SRF-016.05 a requirement that is not conditional with the status not-offered fails"
+        }
+      ]
+    },
+    {
+      "by-design": "The rule applies to the features of a binding, which no store script can observe.",
+      "capability": "binding-surface",
+      "id": "SRF-016.06"
+    },
+    {
+      "capability": "binding-surface",
       "id": "SRF-017.01",
       "self-test": [
         {
@@ -5020,6 +5045,30 @@
         {
           "script": "scripts/traceability.ts",
           "test": "SRF-017.05 a record with no status has the implemented share 0"
+        }
+      ]
+    },
+    {
+      "capability": "binding-surface",
+      "id": "SRF-017.06",
+      "self-test": [
+        {
+          "script": "scripts/traceability.ts",
+          "test": "SRF-017.06 not-offered statuses leave the implemented share"
+        }
+      ]
+    },
+    {
+      "capability": "binding-surface",
+      "id": "SRF-017.07",
+      "self-test": [
+        {
+          "script": "scripts/traceability.ts",
+          "test": "SRF-017.07 a binding that offers no optional feature passes"
+        },
+        {
+          "script": "scripts/traceability.ts",
+          "test": "SRF-017.07 a binding that offers no optional feature shows 100% implemented"
         }
       ]
     },
@@ -5112,6 +5161,31 @@
           "test": "SRF-021.02: Record with a file path is invalid"
         }
       ]
+    },
+    {
+      "by-design": "The rule applies to the release pipeline of a binding, which no store script can observe.",
+      "capability": "binding-surface",
+      "id": "SRF-022.01"
+    },
+    {
+      "by-design": "The rule applies to the release pipeline of a binding, which no store script can observe.",
+      "capability": "binding-surface",
+      "id": "SRF-022.02"
+    },
+    {
+      "by-design": "The rule applies to the release pipeline of a binding, which no store script can observe.",
+      "capability": "binding-surface",
+      "id": "SRF-022.03"
+    },
+    {
+      "by-design": "The rule applies to the release pipeline of a binding, which no store script can observe.",
+      "capability": "binding-surface",
+      "id": "SRF-022.04"
+    },
+    {
+      "by-design": "The rule applies to the release pipeline of a binding, which no store script can observe.",
+      "capability": "binding-surface",
+      "id": "SRF-022.05"
     },
     {
       "by-design": "A reviewer decides the kind of each change, and no store script can observe the decision.",
@@ -6756,6 +6830,16 @@
     },
     {
       "capability": "contract-store",
+      "id": "STO-064.05",
+      "self-test": [
+        {
+          "script": "scripts/traceability.ts",
+          "test": "STO-064.05 the status not-offered of PRS-001 fails and names PRS-001"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
       "id": "STO-066.01",
       "self-test": [
         {
@@ -7573,6 +7657,36 @@
         {
           "script": "scripts/templates.ts",
           "test": "STO-086.04 a store id that is registered at another path fails, names the path, and changes no file"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-087.01",
+      "self-test": [
+        {
+          "script": "scripts/requirements.ts",
+          "test": "STO-087.01: a listed requirement has the marker"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-087.02",
+      "self-test": [
+        {
+          "script": "scripts/requirements.ts",
+          "test": "STO-087.02: a requirement that is not listed has no marker, and its entry is the same as without the list"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-087.03",
+      "self-test": [
+        {
+          "script": "scripts/requirements.ts",
+          "test": "STO-087.03: a listed identifier that the index does not hold fails"
         }
       ]
     },
