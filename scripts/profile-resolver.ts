@@ -405,9 +405,11 @@ function runInsertControls(node: Obj, imported: Imported[]): Obj[] {
       }
       return undefined;
     };
+    // PRR-033: `selected` holds the controls in the order that the selectors added them. Sort into `keep` order first,
+    // so that the stable sort by `id` leaves controls with equal `id` values in that order.
     const sort = (controls: Obj[]): Obj[] => {
-      if (order === "keep") return controls.sort((a, b) => (index.get(a) ?? 0) - (index.get(b) ?? 0));
-      return controls.sort(byId);
+      controls.sort((a, b) => (index.get(a) ?? 0) - (index.get(b) ?? 0));
+      return order === "keep" ? controls : controls.sort(byId);
     };
     const build = (control: Obj): Obj => {
       const copy = clone(control);
@@ -940,8 +942,8 @@ function stringsOf(object: Obj, kind: "control" | "group" | "other", out: Prunab
     else if (Array.isArray(value)) for (const item of value) walk(item, inMarkup);
     else if (isObj(value)) for (const [key, child] of Object.entries(value)) if (!skip.has(key)) walk(child, markup.has(key));
   };
-  // The skip applies to the root object only. Nested objects of the same kind are separate roots when they are
-  // controls or groups, and a param of a control is content of the control.
+  // The skip leaves out the nested controls and groups, which are separate roots. A param of a control is content of
+  // the control.
   walk(object, false);
 }
 
@@ -1711,6 +1713,12 @@ function selfTest(): number {
     list<Obj>(resultOf(run(profile({ imports: [all("https://example.org/astral.json"), all("https://example.org/wide.json")], merge: { custom: { "insert-controls": [{ "include-all": {}, order }] } } }), { base })).controls).map((c) => c.title);
   check("PRR-033: ascending order across imports, by code point", equal(ordered("ascending"), ["wide", "astral"]));
   check("PRR-033: descending order across imports, by code point", equal(ordered("descending"), ["astral", "wide"]));
+  // The selectors add the second `ac-1` of the document to the selection before the first one.
+  serve("https://example.org/equal-late.json", "equal-late", catalog({ controls: [{ id: "ac-1", title: "First" }, { id: "p", title: "P", controls: [{ id: "ac-1", title: "Second" }] }] }));
+  const lateSelected = (order: string) =>
+    list<Obj>(resultOf(run(profile({ imports: [all("https://example.org/equal-late.json")], merge: { custom: { "insert-controls": [{ "include-controls": [{ "with-ids": ["p"], "with-child-controls": "yes" }, { "with-ids": ["ac-1"] }], "exclude-controls": [{ "with-ids": ["p"] }], order }] } } }), { base })).controls).map((c) => c.title);
+  check("PRR-033: equal identifiers keep their keep order in ascending order", equal(lateSelected("ascending"), ["First", "Second"]));
+  check("PRR-033: equal identifiers keep their keep order in descending order", equal(lateSelected("descending"), ["First", "Second"]));
   serve("https://example.org/nested-keep.json", "nested-keep", catalog({ groups: [{ id: "outer", title: "O", groups: [{ id: "inner", title: "I", props: [{ name: "keep", value: "always" }] }] }] }));
   const nestedKeep = run(profile({ imports: [all("https://example.org/nested-keep.json")], merge: { "as-is": true } }), { base });
   check("PRR-014: a nested group with keep always", list<Obj>(list<Obj>(resultOf(nestedKeep).groups)[0]?.groups)[0]?.id === "inner" ? [] : [JSON.stringify(nestedKeep)]);
