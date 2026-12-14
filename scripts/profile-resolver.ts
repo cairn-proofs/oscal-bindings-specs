@@ -445,12 +445,13 @@ function buildCustomGroup(
     for (const item of imported) {
       for (const sourceGroup of item.groups) {
         if (str(sourceGroup.id) !== id || !item.selection.groupIncluded(sourceGroup)) continue;
-        // PRR-032: a copied group replaces the title and class that it has, and its arrays come after the items so far.
+        // PRR-032: a copied group gives its title and class to the custom group, and its array items follow the
+        // items so far.
         if (sourceGroup.title !== undefined) copy.title = clone(sourceGroup.title);
         if (sourceGroup.class !== undefined) copy.class = clone(sourceGroup.class);
         for (const key of ["params", "props", "links", "parts"]) {
           const own = list<Obj>(copy[key]);
-          const theirs = list<Obj>(sourceGroup[key]).map((entry) => clone(entry));
+          const theirs = clone(list<Obj>(sourceGroup[key]));
           if (theirs.length) copy[key] = [...own, ...theirs];
         }
         for (const entry of item.loose) if (entry.group === sourceGroup) held.add(entry);
