@@ -56,7 +56,7 @@ rule. This design records how the store states those results and checks them.
    its body. Its loose params are held as for one source group, because [PRR-011] holds each
    param that stays in a group.
 2. **[PRR-032] gets shorter words, with no change of intent.** "replace those that the custom
-   group holds" becomes "replace those of the custom group". The requirement has 493 characters.
+   group holds" becomes "replace those of the custom group". The requirement has 488 characters.
    Source: `openspec/config.yaml` limits a requirement to 500 characters, and the decision adds
    text to [PRR-032]. The same reason held for [PRR-003] in the change
    `clarify-modify-order-import-check-and-constraint-input`.
@@ -82,8 +82,8 @@ rule. This design records how the store states those results and checks them.
    #212 leaves this to the design. [PRR-023] limits the target to an object inside the control,
    and no group is inside a control. A nested control target uses the same rule as a part target.
 7. **[PRR-029] states the position, for each `merge`.** Source: the decision comment of issue
-   #213. The sentence becomes "A resource with the `uuid` of an earlier resource SHALL replace the
-   earlier resource at its position, for each `merge`." The requirement has 491 characters. One
+   #213. The sentence becomes "A resource SHALL replace an earlier resource of the same `uuid`,
+   at the position of the earlier one, for each `merge`." The requirement has 490 characters. One
    corpus case uses the default `flat` merge. No `as-is` case is added. Reason: the rule does not
    depend on the `merge`, and `mergeResources` runs once for each merge mode.
 8. **[PRR-046] lists the roots as one condition, and the list gets shorter words.** Source: the
@@ -113,9 +113,9 @@ rule. This design records how the store states those results and checks them.
 |---|---|---|---|
 | `resolve-profile/custom-two-sources` | [PRR-032.03] | Imports `rp-custom-source.json` (`g1`, `title` `G1`, `class` `c1`, prop `p2`, control `ac-1`) and the new `rp-custom-source-b.json` (`g1`, `title` `G1-b`, prop `p3`, control `ac-9`), each with `include-all`. `custom` holds `g1` with `title` `Custom`, prop `p1` and `insert-controls` with `include-all`. | `g1` has `title` `G1-b`, `class` `c1`, props `p1`, `p2`, `p3`, and controls `ac-1`, `ac-9` |
 | `resolve-profile/nested-order` | [PRR-033.05] | New `rp-nested-order.json`: controls `c2` (children `c2.b`, `c2.a`) and `c1`. Import with `include-all`. `custom` has `insert-controls` with `include-all` and `order` `ascending`. | `c1`, then `c2` with `c2.a`, `c2.b` |
-| `resolve-profile/title-inside` | [PRR-052.01] | `rp-modify.json`. Alter `ac-2`: `add` with `by-id` `ac-2_smt`, `position` `starting`, `title` `New`. | Part `ac-2_smt` has `title` `New`, `ac-2` keeps `title` `AC-2` |
+| `resolve-profile/title-inside` | [PRR-052.01] | `rp-modify.json`. Alter `ac-2`: `add` with `by-id` `ac-2_smt`, `position` `starting`, `title` `New`. `add` with `by-id` `ac-2.1`, `position` `ending`, `title` `New`. | Part `ac-2_smt` and control `ac-2.1` have `title` `New`, `ac-2` keeps `title` `AC-2` |
 | `resolve-profile/title-param` | [PRR-052.02] | `rp-modify.json`. Alter `ac-2`: `add` with `by-id` `p1`, `position` `starting`, `title` `New`, prop `label` `1`. | Param `p1` of `ac-2` holds the prop, and no `title` changes |
-| `resolve-profile/title-after` | [PRR-052.03] | `rp-modify.json`. Alter `ac-2`: `add` with `by-id` `ac-2_smt`, `position` `after`, `title` `New`, part `note`. | Parts `ac-2_smt`, `note`. No `title` changes |
+| `resolve-profile/title-after` | [PRR-052.03] | `rp-modify.json`. Alter `ac-2`: `add` with `by-id` `ac-2_smt`, `position` `after`, `title` `New`, part `note`. `add` with `by-id` `ac-2_smt`, `position` `before`, `title` `New`. | Parts `ac-2_smt`, `note`. No `title` changes |
 | `resolve-profile/resources-in-place` | [PRR-029.05] | Imports `rp-res-a.json` (resources `...e1` `R1`, `...e2` `R2`) and the new `rp-res-d.json` (control `ac-9` with a link to `#...e1`, resource `...e1` `R1-d`), each with `include-all`. | Resources `R1-d`, `R2` |
 | `resolve-profile/prune-ancestor` | [PRR-046.03] | New `rp-prune-ancestor.json`: group `ac` with a link to `#...e5`, control `ac-2` with a link to `#...e4` and the child `ac-2.1`, resources `...e4`, `...e5`. `with-ids` `ac-2.1`, default merge. | `ac-2` with `ac-2.1`. Resource `...e4` only |
 | `resolve-profile/prune-group` | [PRR-046.04] | New `rp-prune-group.json`: group `ac` with a link to `#...e5` and control `ac-1`, resource `...e5`. `include-all`, `merge` `as-is` `true`. | Group `ac` with its link. Resource `...e5` |

@@ -22,6 +22,11 @@
               "by-id": "ac-2_smt",
               "position": "starting",
               "title": "New"
+            },
+            {
+              "by-id": "ac-2.1",
+              "position": "ending",
+              "title": "New"
             }
           ]
         }

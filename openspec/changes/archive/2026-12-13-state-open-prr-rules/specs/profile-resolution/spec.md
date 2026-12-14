@@ -5,8 +5,8 @@
 The `id` of a custom group can equal the `id` of one or more included groups. The operation SHALL
 then copy the members of each such group into the custom group, in import order and then in
 document order. These members are `title`, `class`, `params`, `props`, `links` and `parts`. The
-copied `title` or `class` replaces that of the custom group. Copied array items follow the items of
-the custom group, in the order of the copies.
+last copied `title` and `class` replace those of the custom group. Copied array items follow the
+items of the custom group, in copy order, then source order.
 
 Source: NIST `req-custom-group-contents`.
 
@@ -75,8 +75,8 @@ The back-matter of the result SHALL hold, in this order:
 1. The resources of the imported and resolved catalogs, in import order.
 2. The resources of the profile, in document order.
 
-A resource with the `uuid` of an earlier resource SHALL replace the earlier resource at its
-position, for each `merge`. A resource with a `prop` of name `keep` and value `always` (`keep`
+A resource SHALL replace an earlier resource of the same `uuid`, at the position of the earlier one,
+for each `merge`. A resource with a `prop` of name `keep` and value `always` (`keep`
 `always`) SHALL NOT be replaced, unless the later resource also has `keep` `always`.
 
 Source: NIST `target-back-matter`.
