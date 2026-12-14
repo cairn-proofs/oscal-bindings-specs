@@ -65,10 +65,13 @@ steps pass.
 
 `npm run check` leaves out `formal:check`, the Dafny proofs, when no file under `formal/` differs from `origin/main`
 (committed, edited or untracked). It prints a line that says so. `npm run check -- --formal` runs the proofs anyway,
-`npm run check:serial` always runs them, and CI always runs them, on a pull request and on main.
+`npm run check:serial` always runs them. CI skips the proofs job on a pull request that changes nothing under `formal/`,
+and always runs it on a push to main.
 
 CI runs three groups as three jobs. The longest group sets the wall time of CI. The job `build` passes only when the
-three jobs pass, and the main ruleset requires it.
+three jobs pass, and the main ruleset requires it. The one exception is a pull request whose diff leaves `formal/`
+unchanged: the job `formal-changed` finds that, `dafny-proofs` is skipped, and `build` accepts the skip only on that
+positive result. If the diff fails, the proofs run.
 
 1. `--group contract-checks`: all steps except the two below.
 2. `--group dafny-proofs`: `npm run formal:check`.

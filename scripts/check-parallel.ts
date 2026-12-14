@@ -8,7 +8,7 @@
  *
  * 0. Without `--group`, the run leaves out `formal:check` (the Dafny proofs) when no file under `formal/` differs from
  *    the merge base with `origin/main`, in the working tree or as an untracked file. `--formal` includes the step. When
- *    git cannot name the merge base, the step runs. A run with `--group`, or with `CI` set (GitHub Actions sets it), never leaves out a step, so CI always runs the proofs.
+ *    git cannot name the merge base, the step runs. A run with `--group`, or with `CI` set (GitHub Actions sets it), never leaves out a step. The workflow build.yml skips the whole proofs job on a pull request that leaves `formal/` unchanged.
  * 1. A worker pool runs at most `--jobs` steps at a time. The default is the number of CPUs.
  * 2. The steps in `EXCLUSIVE` run alone, one at a time, after all other steps pass. They need an idle machine: the
  *    large-document check measures time against a limit, and other steps that share the CPUs slow it.
