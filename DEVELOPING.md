@@ -57,10 +57,11 @@ them. `npm run formal:check` needs the pinned Dafny and Z3.
 `npm run check` runs every check at the same time, and it is the gate to run before a pull request.
 `npm run check:parallel` is the same command, and CI runs it with `--group` on each pull request. `npm run check:serial`
 runs the same steps one after another, in a fixed order. The runner reads the steps from the `check:serial` script of
-`package.json`, so the list exists in one place. Use that script as the complete list of checks. A step that fails
-stops the start of new steps, and the output of the failed step is the first thing that the run prints. The output of a
-step that passes stays hidden. `npm run check -- --verbose` prints it, and `npm run check -- --jobs <n>` limits the
-steps that run at once. The large-document check runs alone, after the other steps pass.
+`package.json`, so the list exists in one place. Use that script as the complete list of checks. The runner prints
+one line as each step ends. A step that fails stops the start of new steps, and the output of each failed step follows
+the last line. The output of a step that passes stays hidden. `npm run check -- --verbose` prints it, and
+`npm run check -- --jobs <n>` limits the steps that run at once. The large-document check runs alone, after the other
+steps pass.
 
 `npm run check` leaves out `formal:check`, the Dafny proofs, when no file under `formal/` differs from `origin/main`
 (committed, edited or untracked). It prints a line that says so. `npm run check -- --formal` runs the proofs anyway,

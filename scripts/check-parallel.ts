@@ -14,7 +14,8 @@
  *    large-document check measures time against a limit, and other steps that share the CPUs slow it.
  * 3. A step that fails stops the start of new steps. The steps that run already finish. The script prints the output
  *    of each failed step, then a table of the steps with their times.
- * 4. A step passes when its process exits with 0. The script prints the output of a passing step only with `--verbose`.
+ * 4. A step passes when its process exits with 0. The script prints one line for each step as the step ends, then, after
+ *    the last step, the output of a passing step only with `--verbose`.
  *
  *   npm run check                           run each step of the check:serial script (`check:parallel` does the same)
  *   npm run check -- --jobs 4               limit the steps that run at once
@@ -133,11 +134,12 @@ const execNpm: Exec = (step) =>
 
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
 
+/** The line for one step that ended: its time, whether it passed, and its name. */
+export const resultLine = (r: StepResult): string => `${seconds(r.ms).padStart(7)}  ${r.code === 0 ? "ok  " : "FAIL"}  ${r.step}`;
+
 /** The text of the summary: one line for each step that ran, slowest first, and the steps that did not start. */
 export function summary(results: StepResult[], skipped: string[], wallMs: number): string {
-  const lines = [...results]
-    .sort((a, b) => b.ms - a.ms)
-    .map((r) => `${seconds(r.ms).padStart(7)}  ${r.code === 0 ? "ok  " : "FAIL"}  ${r.step}`);
+  const lines = [...results].sort((a, b) => b.ms - a.ms).map(resultLine);
   for (const step of skipped) lines.push(`${"".padStart(7)}  skip  ${step}`);
   const failed = results.filter((r) => r.code !== 0).length;
   const sum = results.reduce((total, r) => total + r.ms, 0);
@@ -259,6 +261,11 @@ async function selfTest(): Promise<number> {
       ];
       return out.every(Boolean) || JSON.stringify(out);
     }],
+    ["the line of a step that ended names the step, its result and its time", async () => {
+      const ok = resultLine({ step: "a:b", code: 0, output: "", ms: 12345 });
+      const bad = resultLine({ step: "c", code: 2, output: "", ms: 400 });
+      return (ok.trim() === "12.3s  ok    a:b" && bad.trim() === "0.4s  FAIL  c") || JSON.stringify({ ok, bad });
+    }],
     ["each exclusive step is a step of the check:serial script", async () => {
       const list = parseSteps(fs.readFileSync("package.json", "utf8"));
       const missing = EXCLUSIVE.filter((s) => !list.includes(s));
@@ -310,7 +317,11 @@ async function main(args: string[]): Promise<number> {
     steps = selected;
   }
   const start = Date.now();
-  const { results, skipped } = await runPhases(steps, jobs, execNpm);
+  const { results, skipped } = await runPhases(steps, jobs, async (step) => {
+    const result = await execNpm(step);
+    console.log(resultLine(result));
+    return result;
+  });
   const verbose = args.includes("--verbose");
   for (const r of results) {
     if (r.code !== 0 || verbose) console.log(`\n===== ${r.code === 0 ? "ok" : "FAIL"}: npm run ${r.step} =====\n${r.output.trimEnd()}`);
