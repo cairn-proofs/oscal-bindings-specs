@@ -1,0 +1,21 @@
+{
+  "catalog": {
+    "uuid": "00000000-0000-4000-8000-0000000010e3",
+    "metadata": {
+      "title": "rp-equal-second",
+      "last-modified": "2024-01-02T03:04:05Z",
+      "version": "1",
+      "oscal-version": "1.2.3"
+    },
+    "controls": [
+      {
+        "id": "ac-1",
+        "title": "Second"
+      },
+      {
+        "id": "ac-2",
+        "title": "AC-2"
+      }
+    ]
+  }
+}

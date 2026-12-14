@@ -6867,6 +6867,25 @@
       ]
     },
     {
+      "id": "resolve-profile/marker-prop",
+      "operation": "resolve-profile",
+      "input": "documents/resolution/rp-profile-marker-prop.json",
+      "base-uri": "https://example.org/p/profile.json",
+      "resolver": {
+        "https://example.org/rp-marker-prop.json": {
+          "input": "documents/resolution/rp-marker-prop.json"
+        }
+      },
+      "timestamp": "2026-01-02T00:00:00Z",
+      "expected": "expected/resolve-profile-marker-prop.json",
+      "expected-requests": [
+        "https://example.org/rp-marker-prop.json"
+      ],
+      "requirements": [
+        "PRR-038.04"
+      ]
+    },
+    {
       "id": "resolve-profile/unused-pair",
       "operation": "resolve-profile",
       "input": "documents/resolution/rp-profile-pair.json",
@@ -7090,6 +7109,29 @@
       ],
       "requirements": [
         "PRR-033.05"
+      ]
+    },
+    {
+      "id": "resolve-profile/descending-equal-id",
+      "operation": "resolve-profile",
+      "input": "documents/resolution/rp-profile-descending-equal.json",
+      "base-uri": "https://example.org/p/profile.json",
+      "resolver": {
+        "https://example.org/rp-equal-first.json": {
+          "input": "documents/resolution/rp-equal-first.json"
+        },
+        "https://example.org/rp-equal-second.json": {
+          "input": "documents/resolution/rp-equal-second.json"
+        }
+      },
+      "timestamp": "2026-01-02T00:00:00Z",
+      "expected": "expected/resolve-profile-descending-equal-id.json",
+      "expected-requests": [
+        "https://example.org/rp-equal-first.json",
+        "https://example.org/rp-equal-second.json"
+      ],
+      "requirements": [
+        "PRR-033.06"
       ]
     }
   ]

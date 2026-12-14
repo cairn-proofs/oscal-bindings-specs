@@ -29,16 +29,16 @@
 
 ## 3. Corpus
 
-- [ ] 3.1 Add the inputs and the case `resolve-profile/descending-equal-id` to `corpus/1.2.3/`,
+- [x] 3.1 Add the inputs and the case `resolve-profile/descending-equal-id` to `corpus/1.2.3/`,
   as the table and decision 10 state. Run `npm run corpus:write`. Verify that the expected
   catalog holds `ac-2`, then `ac-1` with `title` `First`, then `ac-1` with `title` `Second`, and
   that `npm run corpus:check` passes.
-- [ ] 3.2 Add the inputs and the case `resolve-profile/marker-prop`, as the table and decisions 10
+- [x] 3.2 Add the inputs and the case `resolve-profile/marker-prop`, as the table and decisions 10
   and 11 state. Run `npm run corpus:write`. Verify that the expected catalog holds `ac-1` with its
   `prop` and no `params`, that `git diff --stat corpus/1.2.3/expected/` shows no change to an
   existing expected file (error case 6 of [design.md](design.md#error-handling-and-validation)),
   and that `npm run corpus:check` passes.
-- [ ] 3.3 Run `npm run coverage:write`. Verify that `openspec/coverage.json` gives a corpus case
+- [x] 3.3 Run `npm run coverage:write`. Verify that `openspec/coverage.json` gives a corpus case
   for `PRR-033.06` and `PRR-038.04`, a self-test for `PRR-053.01`, and the renamed self-test for `REF-009.05`, and that
   `npm run coverage:check` passes.
 
