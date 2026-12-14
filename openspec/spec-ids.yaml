@@ -17,7 +17,7 @@ prefixes:
     implemented-by: binding
   PRS:
     capability: document-parsing
-    next: 25
+    next: 28
     implemented-by: binding
   ELV:
     capability: element-validation

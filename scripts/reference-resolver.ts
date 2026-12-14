@@ -43,6 +43,7 @@ import type { ConstraintManifest } from "./constraints-lib.js";
 import { run } from "./jsonpath.js";
 import { allNodes, loadDoc, parseMetapath, selectNodes, type Expr } from "./metapath.js";
 import { loadModel, type Def, type Model } from "./metaschema.js";
+import { declaredVersion, versionFault } from "./oscal-version.js";
 import { documentValidator, readYaml } from "./yaml-reader.js";
 
 const RELEASE = fs.readFileSync("VERSION", "utf8").trim().split("+oscal.")[1];
@@ -75,7 +76,14 @@ export type Category = "reference-error" | "integrity-error" | "not-found" | "re
 export type Resolution =
   | { kind: "import"; target: unknown; /** The JSON text of the target. For YAML, it is the text that YML-005 reads. */ json: string; baseUri: string | null; requests: string[] }
   | { kind: "link"; resource: unknown; requests: string[] }
-  | { kind: "error"; category: Category; message: string; requests: string[] };
+  | {
+      kind: "error";
+      category: Category;
+      message: string;
+      requests: string[];
+      /** PRS-027: the declared version of the target, for a `parse-error` of a target whose declared version is not the active release. */
+      version?: string;
+    };
 
 // ---------------------------------------------------------------------------------------------------------------
 // RFC 3986
@@ -225,10 +233,29 @@ export function hashesMatch(bytes: Uint8Array, hashes: unknown): boolean {
   return hashes.every((h: { algorithm?: string; value?: string }) => h.algorithm !== "SHA-256" || (typeof h.value === "string" && h.value.toLowerCase() === digest));
 }
 
-let validator: ValidateFunction | undefined;
-type Parsed = { ok: true; value: unknown; json: string; type: string } | { ok: false; message: string };
+/** The failure with `version` set, or the failure as it is when `version` is undefined. */
+function withVersion(failure: { ok: false; message: string }, version: string | undefined): Parsed {
+  return version === undefined ? failure : { ...failure, version };
+}
 
-/** REF-009: parses the bytes of a target as JSON, or as YAML when the binding offers it. */
+let validator: ValidateFunction | undefined;
+type Parsed = { ok: true; value: unknown; json: string; type: string } | { ok: false; message: string; version?: string };
+
+/**
+ * The declared version of a document that failed the schema, when PRS-027 gives the failure the version property: the
+ * document has a declared version, and it is not the active release.
+ */
+function versionOfFailure(value: unknown): string | undefined {
+  const declared = declaredVersion(value, DOCUMENT_TYPES);
+  return declared !== undefined && declared.value !== RELEASE ? declared.value : undefined;
+}
+
+/**
+ * REF-009: parses the bytes of a target as JSON, or as YAML when the binding offers it. A failure carries `version`
+ * when PRS-027 gives the parse error the version property: the input is a JSON text with no fault of PRS-020 or
+ * PRS-023, it has a declared version, and that version is not the active release. A target of another major version
+ * fails here too (PRS-026), after the schema check.
+ */
 function parseTarget(bytes: Uint8Array, yaml: boolean): Parsed {
   validator ??= documentValidator(`schemas/${RELEASE}/oscal_complete_schema.json`);
   let value: unknown;
@@ -240,14 +267,16 @@ function parseTarget(bytes: Uint8Array, yaml: boolean): Parsed {
     } catch (error) {
       return { ok: false, message: `the target is not valid JSON: ${(error as Error).message}` };
     }
-    if (!validator(value)) return { ok: false, message: "the target is not valid against the schema" };
+    if (!validator(value)) return withVersion({ ok: false, message: "the target is not valid against the schema" }, versionOfFailure(value));
   } else {
     if (!yaml) return { ok: false, message: "the target is not JSON, and the binding offers no YAML" };
     const result = readYaml(bytes, validator);
-    if (!result.ok) return { ok: false, message: `the target is not valid YAML: ${result.detail}` };
+    if (!result.ok) return withVersion({ ok: false, message: `the target is not valid YAML: ${result.detail}` }, versionOfFailure(result.value));
     value = result.value;
     json = result.json;
   }
+  if (versionFault(value, DOCUMENT_TYPES, RELEASE) !== undefined)
+    return withVersion({ ok: false, message: "the target has another major version than the active release" }, versionOfFailure(value));
   const type = Object.keys(value as object).find((key) => DOCUMENT_TYPES.includes(key));
   return type === undefined ? { ok: false, message: "the target has no document type" } : { ok: true, value, json, type };
 }
@@ -283,9 +312,9 @@ export function allowedTypes(name: string): string[] {
 interface Outcome {
   ok: boolean;
 }
-type Failure = Outcome & { ok: false; category: Category; message: string };
+type Failure = Outcome & { ok: false; category: Category; message: string; version?: string };
 type Loaded = Outcome & { ok: true; target: unknown; json: string; baseUri: string | null };
-const fail = (category: Category, message: string): Failure => ({ ok: false, category, message });
+const fail = (category: Category, message: string, version?: string): Failure => ({ ok: false, category, message, ...(version === undefined ? {} : { version }) });
 
 interface Context {
   document: Record<string, unknown>;
@@ -337,7 +366,7 @@ function fetchTarget(ctx: Context, imp: ImportRef, uri: string, hashes: unknown)
 
 /** REF-004: the target is of a document type that the import allows. */
 function typed(imp: ImportRef, parsed: Parsed, baseUri: string | null): Failure | Loaded {
-  if (!parsed.ok) return fail("parse-error", parsed.message);
+  if (!parsed.ok) return fail("parse-error", parsed.message, parsed.version);
   const allowed = imp.allowed ?? allowedTypes(imp.name);
   if (!allowed.includes(parsed.type)) return fail("document-type-mismatch", `the target is a ${parsed.type}, and ${imp.name} allows ${allowed.join(", ")}`);
   return { ok: true, target: parsed.value, json: parsed.json, baseUri };
@@ -506,7 +535,7 @@ export function resolveDocumentLink(
   const link = nodeAt(document, segments) as { href?: unknown } | undefined;
   if (typeof link?.href !== "string") throw new Error(`${reference} is not a link`);
   const ctx: Context = { document: document as Record<string, unknown>, baseUri: undefined, table, yaml, read, requests: [], memo: new Map() };
-  const error = (f: Failure): Resolution => ({ kind: "error", category: f.category, message: f.message, requests: ctx.requests });
+  const error = (f: Failure): Resolution => ({ kind: "error", category: f.category, message: f.message, requests: ctx.requests, ...(f.version === undefined ? {} : { version: f.version }) });
   if (baseUri !== undefined) {
     if (!isUri(baseUri)) return error(fail("reference-error", `the base URI ${JSON.stringify(baseUri)} is not a URI`));
     ctx.baseUri = baseUri.replace(/#.*$/s, "");
@@ -533,7 +562,7 @@ export function resolveReference(
 ): Resolution {
   const segments = pathSegments(reference);
   const ctx: Context = { document: document as Record<string, unknown>, baseUri: undefined, table, yaml, read, requests: [], memo: new Map() };
-  const error = (f: Failure): Resolution => ({ kind: "error", category: f.category, message: f.message, requests: ctx.requests });
+  const error = (f: Failure): Resolution => ({ kind: "error", category: f.category, message: f.message, requests: ctx.requests, ...(f.version === undefined ? {} : { version: f.version }) });
 
   if (segments[segments.length - 1] !== "href") {
     const link = nodeAt(document, segments) as { href?: string } | undefined;
@@ -645,6 +674,46 @@ function selfTest(): number {
   check("REF-008: an rlink hash that matches", equal(summary(byFragment(rlinkHash(sha.toUpperCase()))), ["import", "https://example.org/c/catalog.json", ["https://example.org/c/catalog.json"]]));
   check("REF-008: an rlink hash that differs", equal(summary(byFragment(rlinkHash("0".repeat(64)))), ["integrity-error", ["https://example.org/c/catalog.json"]]));
   check("REF-007: a base64 object that does not decode", equal(summary(resolveReference(profile("#11111111-1111-4111-8111-111111111111", [{ uuid: "11111111-1111-4111-8111-111111111111", base64: { value: "QQ" } }]), importAt, undefined, {}, false, read)), ["reference-error", []]));
+
+  // PRS-026, PRS-027: a target of another major version is a parse error that carries the declared version.
+  const catalogOf = (version: string, extra: object = {}) => {
+    const copy = JSON.parse(catalogBytes.toString("utf8"));
+    copy.catalog.metadata["oscal-version"] = version;
+    Object.assign(copy.catalog, extra);
+    return copy;
+  };
+  files["v2.json"] = Buffer.from(JSON.stringify(catalogOf("2.0.0")));
+  files["v2-field.json"] = Buffer.from(JSON.stringify(catalogOf("2.0.0", { "unknown-field": "x" })));
+  files["v2-field.yaml"] = Buffer.from(`# YAML\n${JSON.stringify(catalogOf("2.0.0", { "unknown-field": "x" }))}`);
+  files["v1-2-3-field.json"] = Buffer.from(JSON.stringify(catalogOf("1.2.3", { "unknown-field": "x" })));
+  files["v1-2-2-field.json"] = Buffer.from(JSON.stringify(catalogOf("1.2.2", { "unknown-field": "x" })));
+  files["v2.yaml"] = Buffer.from(`# YAML\n${JSON.stringify(catalogOf("2.0.0"))}`);
+  files["v1-2-3-field.yaml"] = Buffer.from(`# YAML\n${JSON.stringify(catalogOf("1.2.3", { "unknown-field": "x" }))}`);
+  const noDeclared = catalogOf(RELEASE);
+  delete noDeclared.catalog.metadata["oscal-version"];
+  files["no-declared.json"] = Buffer.from(JSON.stringify(noDeclared));
+  files["v2-duplicate.json"] = Buffer.from(JSON.stringify(catalogOf("2.0.0")).replace('"oscal-version":"2.0.0"', '"oscal-version":"1.2.3","oscal-version":"2.0.0"'));
+  files["v2-lone-surrogate.json"] = Buffer.from(JSON.stringify(catalogOf("2.0.0")).replace('"oscal-version":"2.0.0"', '"oscal-version":"2.0.0","remarks":"\\ud800"'));
+  files["v2-lone-surrogate.yaml"] = Buffer.from(`# YAML\n${files["v2-lone-surrogate.json"].toString()}`);
+  files["abc-field.json"] = Buffer.from(JSON.stringify(catalogOf("abc", { "unknown-field": "x" })));
+  const versionTable = (input: string): ResolverTable => ({ "https://example.org/c/catalog.json": { input } });
+  const versionOf = (input: string, yaml = false) => {
+    const r = resolveReference(profile("https://example.org/c/catalog.json"), importAt, undefined, versionTable(input), yaml, read);
+    return r.kind === "error" ? [r.category, r.version] : [r.kind];
+  };
+  check("PRS-027: a target of another major version", equal(versionOf("v2.json"), ["parse-error", "2.0.0"]));
+  check("PRS-027: a YAML target of another major version", equal(versionOf("v2.yaml", true), ["parse-error", "2.0.0"]));
+  check("PRS-027: a target of another major version with an unknown field, as JSON", equal(versionOf("v2-field.json"), ["parse-error", "2.0.0"]));
+  check("PRS-027: a target of another major version with an unknown field, as YAML", equal(versionOf("v2-field.yaml", true), ["parse-error", "2.0.0"]));
+  check("PRS-027: a YAML target of the active release that fails the schema has no version", equal(versionOf("v1-2-3-field.yaml", true), ["parse-error", undefined]));
+  check("PRS-027: a target of an earlier release with an unknown field", equal(versionOf("v1-2-2-field.json"), ["parse-error", "1.2.2"]));
+  check("PRS-027: a target of the active release with an unknown field", equal(versionOf("v1-2-3-field.json"), ["parse-error", undefined]));
+  check("PRS-027: a target with no declared version that fails the schema has no version", equal(versionOf("no-declared.json"), ["parse-error", undefined]));
+  check("PRS-027: a target with no major number that fails the schema carries its declared version", equal(versionOf("abc-field.json"), ["parse-error", "abc"]));
+  check("PRS-027: a target that is not JSON", equal(versionOf("x.json"), ["parse-error", undefined]));
+  check("PRS-027: a target with a duplicate key has no version", equal(versionOf("v2-duplicate.json"), ["parse-error", undefined]));
+  check("PRS-027: a target with a lone surrogate escape has no version", equal(versionOf("v2-lone-surrogate.json"), ["parse-error", undefined]));
+  check("PRS-027: a YAML target with a lone surrogate escape has no version", equal(versionOf("v2-lone-surrogate.yaml", true), ["parse-error", undefined]));
 
   // REF-005, REF-013: the imports of a component definition. The second import names a resource of the first target.
   const cdoc = (uuid: string, imports: string[], resources: unknown[] = []) => ({

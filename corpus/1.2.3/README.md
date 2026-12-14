@@ -98,7 +98,9 @@ Each case has these fields:
 
       A case whose input does not conform to the schema has no `expected-constraints`.
       An input conforms to the schema only when each of its values also meets the datatype rules of
-      [PRS-016](../../openspec/specs/document-parsing/spec.md#requirement-prs-016-the-patterns-of-the-schema-decide-a-value-not-its-format-keyword).
+      [PRS-016](../../openspec/specs/document-parsing/spec.md#requirement-prs-016-the-patterns-of-the-schema-decide-a-value-not-its-format-keyword)
+      and its declared version has no major number, or has the major number of the active release
+      ([PRS-026](../../openspec/specs/document-parsing/spec.md#requirement-prs-026-a-document-of-another-oscal-major-version-is-a-parse-error)).
    7. `expected-locations`: a list of the Normalized Paths of the faults of the schema that the input gives
       ([PRS-021](../../openspec/specs/document-parsing/spec.md#requirement-prs-021-a-fault-of-the-schema-has-the-location-of-its-failing-node),
       [PRS-022](../../openspec/specs/document-parsing/spec.md#requirement-prs-022-each-fault-of-the-selected-failures-gives-one-structured-entry),
@@ -149,6 +151,12 @@ Each case has these fields:
       `DateTimeWithTimezoneDatatype`. The operation uses it for the metadata and for the content-derived `uuid`.
    18. `strict`: for `check-remote-constraints`, `true` or `false`, the strict flag of the operation. A case of this
       operation always has it.
+   19. `expected-version-property`: for a `parse` case with `expected-category`, whether the parse error carries the
+      version property
+      ([PRS-027](../../openspec/specs/document-parsing/spec.md#requirement-prs-027-a-parse-error-carries-the-version-property-of-another-release)).
+      The value is `null` when the parse error does not carry it. Otherwise it is an object with the strings `declared`
+      and `release`: the declared version of the input and the active release, which is the `oscal-release` of
+      `cases.json`. A case without the field does not test the property.
 
 ## Operations
 
@@ -196,7 +204,9 @@ what each form means for them.
    must equal the list, with each repeat. The exception is a parse error that identifies a limit of
    [PRS-010](../../openspec/specs/document-parsing/spec.md#requirement-prs-010-a-binding-can-limit-the-resources-that-a-parse-uses).
    With `expected-locations`, the locations of the structured entries of the parse error must equal the list, with
-   each repeat, in the same way.
+   each repeat, in the same way. With `expected-version-property`, a test for the version property of the parse error
+   must be false for `null`, and true for an object. For an object, the property must hold the declared version and
+   the active release of the object.
 3. `parse-typed`: parse the input with the typed parser of `document-type`. The parser must report
    `expected-category`.
 4. `parse-file`: parse the file at the input path. For the not-found category, the path does not exist.

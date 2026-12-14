@@ -218,11 +218,36 @@
       "notes": "Written for this corpus. The hash algorithm BLAKE3 is not in the open enum of hash/algorithm."
     },
     {
+      "id": "round-trip/oscal-version-later-minor",
+      "operation": "round-trip",
+      "input": "documents/valid/oscal-version-later-minor.json",
+      "document-type": "catalog",
+      "expected": "expected/oscal-version-later-minor.json",
+      "requirements": ["PRS-026.03"]
+    },
+    {
+      "id": "round-trip/oscal-version-milestone",
+      "operation": "round-trip",
+      "input": "documents/valid/oscal-version-milestone.json",
+      "document-type": "catalog",
+      "expected": "expected/oscal-version-milestone.json",
+      "requirements": ["PRS-026.03"]
+    },
+    {
+      "id": "round-trip/oscal-version-no-major",
+      "operation": "round-trip",
+      "input": "documents/valid/oscal-version-no-major.json",
+      "document-type": "catalog",
+      "expected": "expected/oscal-version-no-major.json",
+      "requirements": ["PRS-026.04"]
+    },
+    {
       "id": "parse/not-json",
       "operation": "parse",
       "input": "documents/invalid/not-json.json",
       "expected-category": "parse-error",
-      "requirements": ["ERR-004.01", "ERR-009.02", "ERR-002.02"]
+      "expected-version-property": null,
+      "requirements": ["ERR-004.01", "ERR-009.02", "ERR-002.02", "PRS-027.04"]
     },
     {
       "id": "parse/invalid-utf8",
@@ -230,14 +255,16 @@
       "input": "documents/invalid/invalid-utf8.json",
       "input-form": "bytes",
       "expected-category": "parse-error",
-      "requirements": ["PRS-001.03", "ERR-004.04"]
+      "expected-version-property": null,
+      "requirements": ["PRS-001.03", "ERR-004.04", "PRS-027"]
     },
     {
       "id": "parse/duplicate-key",
       "operation": "parse",
       "input": "documents/invalid/duplicate-key.json",
       "expected-category": "parse-error",
-      "requirements": ["PRS-020.01", "PRS-020.03", "ERR-004.06"],
+      "expected-version-property": null,
+      "requirements": ["PRS-020.01", "PRS-020.03", "ERR-004.06", "PRS-027"],
       "notes": "The metadata holds the key title two times."
     },
     {
@@ -245,7 +272,8 @@
       "operation": "parse",
       "input": "documents/invalid/duplicate-key-escaped.json",
       "expected-category": "parse-error",
-      "requirements": ["PRS-020.02", "ERR-004.06"],
+      "expected-version-property": null,
+      "requirements": ["PRS-020.02", "ERR-004.06", "PRS-027"],
       "notes": "The metadata holds the key title, and the same key written as \\u0074itle."
     },
     {
@@ -253,7 +281,8 @@
       "operation": "parse",
       "input": "documents/invalid/lone-high-surrogate.json",
       "expected-category": "parse-error",
-      "requirements": ["PRS-023.01", "PRS-023.04", "ERR-004.07"],
+      "expected-version-property": null,
+      "requirements": ["PRS-023.01", "PRS-023.04", "ERR-004.07", "PRS-027"],
       "notes": "The title of the metadata is the escape \\ud800 and nothing else. The document conforms to the schema when a reader keeps the lone surrogate."
     },
     {
@@ -261,7 +290,8 @@
       "operation": "parse",
       "input": "documents/invalid/lone-low-surrogate.json",
       "expected-category": "parse-error",
-      "requirements": ["PRS-023.02", "ERR-004.07"],
+      "expected-version-property": null,
+      "requirements": ["PRS-023.02", "ERR-004.07", "PRS-027"],
       "notes": "The title of the metadata is the escape \\udc00 and nothing else. The document conforms to the schema when a reader keeps the lone surrogate."
     },
     {
@@ -281,7 +311,80 @@
       "expected-locations": [
         "$['catalog']"
       ],
-      "requirements": ["PRS-004.01", "PRS-013", "PRS-021.02"]
+      "expected-version-property": null,
+      "requirements": ["PRS-004.01", "PRS-013", "PRS-021.02", "PRS-027.03"]
+    },
+    {
+      "id": "parse/oscal-version-major-2",
+      "operation": "parse",
+      "input": "documents/invalid/oscal-version-major-2.json",
+      "expected-category": "parse-error",
+      "expected-max-failures": 1,
+      "expected-locations": [
+        "$['catalog']['metadata']['oscal-version']"
+      ],
+      "expected-version-property": { "declared": "2.0.0", "release": "1.2.3" },
+      "requirements": ["PRS-026.01", "PRS-026.05", "PRS-027.01"]
+    },
+    {
+      "id": "parse/oscal-version-major-0",
+      "operation": "parse",
+      "input": "documents/invalid/oscal-version-major-0.json",
+      "expected-category": "parse-error",
+      "expected-max-failures": 1,
+      "expected-locations": [
+        "$['catalog']['metadata']['oscal-version']"
+      ],
+      "expected-version-property": { "declared": "0.9.0", "release": "1.2.3" },
+      "requirements": ["PRS-026.02"]
+    },
+    {
+      "id": "parse/oscal-version-major-10",
+      "operation": "parse",
+      "input": "documents/invalid/oscal-version-major-10.json",
+      "expected-category": "parse-error",
+      "expected-max-failures": 1,
+      "expected-locations": [
+        "$['catalog']['metadata']['oscal-version']"
+      ],
+      "expected-version-property": { "declared": "10.0.0", "release": "1.2.3" },
+      "requirements": ["PRS-026.02"]
+    },
+    {
+      "id": "parse/oscal-version-major-2-rc",
+      "operation": "parse",
+      "input": "documents/invalid/oscal-version-major-2-rc.json",
+      "expected-category": "parse-error",
+      "expected-max-failures": 1,
+      "expected-locations": [
+        "$['catalog']['metadata']['oscal-version']"
+      ],
+      "expected-version-property": { "declared": "2.0.0-rc1", "release": "1.2.3" },
+      "requirements": ["PRS-026.02"]
+    },
+    {
+      "id": "parse/oscal-version-earlier-unknown-field",
+      "operation": "parse",
+      "input": "documents/invalid/oscal-version-earlier-unknown-field.json",
+      "expected-category": "parse-error",
+      "expected-max-failures": 1,
+      "expected-locations": [
+        "$['catalog']"
+      ],
+      "expected-version-property": { "declared": "1.2.2", "release": "1.2.3" },
+      "requirements": ["PRS-027.02"]
+    },
+    {
+      "id": "parse/oscal-version-missing",
+      "operation": "parse",
+      "input": "documents/invalid/oscal-version-missing.json",
+      "expected-category": "parse-error",
+      "expected-max-failures": 1,
+      "expected-locations": [
+        "$['catalog']['metadata']"
+      ],
+      "expected-version-property": null,
+      "requirements": ["PRS-027.05"]
     },
     {
       "id": "parse/unknown-field-nested",
@@ -6534,7 +6637,7 @@
         }
       },
       "timestamp": "2026-01-02T00:00:00Z",
-      "expected-category": "resolution-error",
+      "expected": "expected/resolve-profile-version-bad.json",
       "expected-requests": [
         "https://example.org/rp-vbad.json"
       ],
@@ -6558,7 +6661,26 @@
         "https://example.org/rp-v200.json"
       ],
       "requirements": [
-        "PRR-041.01"
+        "PRR-041.02"
+      ]
+    },
+    {
+      "id": "resolve-profile/major-schema-fault",
+      "operation": "resolve-profile",
+      "input": "documents/resolution/rp-profile-major-field.json",
+      "base-uri": "https://example.org/p/profile.json",
+      "resolver": {
+        "https://example.org/rp-v200-field.json": {
+          "input": "documents/resolution/rp-v200-field.json"
+        }
+      },
+      "timestamp": "2026-01-02T00:00:00Z",
+      "expected-category": "resolution-error",
+      "expected-requests": [
+        "https://example.org/rp-v200-field.json"
+      ],
+      "requirements": [
+        "PRR-041.04"
       ]
     },
     {

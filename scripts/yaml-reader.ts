@@ -9,7 +9,8 @@
  *    their text.
  * 3. Validate the tree with the schema. At each `type` error for a number, an integer, or a boolean, convert the text
  *    by the JSON grammar of that type. Repeat until no `type` error can be converted.
- * 4. Write the JSON text, with each number as the text of its scalar (YML-005), and validate its JSON value.
+ * 4. Write the JSON text, with each number as the text of its scalar (YML-005). Reject a lone surrogate escape in it
+ *    (PRS-023), and validate its JSON value.
  *
  *   npm run yaml-reader:self-test     run the self-test
  */
@@ -17,6 +18,7 @@ import fs from "node:fs";
 import { pathToFileURL } from "node:url";
 
 import { Ajv, type ErrorObject, type ValidateFunction } from "ajv";
+import { findLoneSurrogateEscape } from "./canonical-json.js";
 import { addDatatypeFormats } from "./datatype-rules.js";
 import { isAlias, isMap, isScalar, isSeq, parseAllDocuments, type Document, type Node } from "yaml";
 
@@ -30,11 +32,19 @@ export type YamlFault =
   | "non-scalar-key"
   | "alias-cycle"
   | "grammar"
+  | "lone-surrogate"
   | "schema";
 
 export type YamlReadResult =
   | { ok: true; json: string; value: unknown }
-  | { ok: false; fault: YamlFault; detail: string; locations: string[] };
+  | {
+      ok: false;
+      fault: YamlFault;
+      detail: string;
+      locations: string[];
+      /** The JSON value of the input. Only the `schema` fault sets it: the other faults stop before the JSON text exists. */
+      value?: unknown;
+    };
 
 /** The number grammar of RFC 8259, section 6. */
 const JSON_NUMBER = /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?$/;
@@ -45,6 +55,8 @@ class Fault extends Error {
     readonly fault: YamlFault,
     detail: string,
     readonly locations: string[] = [],
+    /** The JSON value of the input, for a fault that happens after the JSON text. */
+    readonly value?: unknown,
   ) {
     super(detail);
   }
@@ -170,15 +182,25 @@ export function readYaml(bytes: Uint8Array, validate: ValidateFunction): YamlRea
     convertScalars(tree, validate, numbers);
     const json = jsonText(tree, "", numbers, texts);
     const value: unknown = JSON.parse(json);
+    // PRS-023, YML-005: the fault of the JSON text comes before the schema, so this failure carries no value.
+    if (findLoneSurrogateEscape(json) !== undefined) throw new Fault("lone-surrogate", "the input has a lone surrogate escape");
     if (!validate(value))
       throw new Fault(
         "schema",
         (validate.errors ?? []).map((e) => `${e.instancePath || "/"} ${e.message}`).join("; "),
         [...new Set((validate.errors ?? []).map((e) => e.instancePath))],
+        value,
       );
     return { ok: true, json, value };
   } catch (error) {
-    if (error instanceof Fault) return { ok: false, fault: error.fault, detail: error.message, locations: error.locations };
+    if (error instanceof Fault)
+      return {
+        ok: false,
+        fault: error.fault,
+        detail: error.message,
+        locations: error.locations,
+        ...(error.value === undefined ? {} : { value: error.value }),
+      };
     throw error;
   }
 }
@@ -400,6 +422,27 @@ function selfTest(): number {
     if (!ok) failed++;
     console.log(`${ok ? "PASS" : "FAIL"}  start-up check rejects a ${name}`);
   }
+  // The schema fault exposes the JSON value that failed, so that the reference resolver can read its declared version.
+  const schemaResult = readYaml(new TextEncoder().encode(catalog(`${METADATA}\n    colour: blue`)), validate);
+  const schemaValueOk =
+    !schemaResult.ok && schemaResult.fault === "schema" && at(schemaResult.value, "/catalog/metadata/colour") === "blue";
+  if (!schemaValueOk) failed++;
+  console.log(`${schemaValueOk ? "PASS" : "FAIL"}  YML: a schema failure carries the parsed JSON value`);
+  const preJson: Array<[string, YamlFault, string | Uint8Array]> = [
+    ["syntax", "syntax", "catalog: [\n"],
+    ["no document", "no-document", "# only a comment\n"],
+    ["two documents", "two-documents", `${catalog()}\n---\n${catalog()}`],
+    ["not UTF-8", "not-utf-8", new Uint8Array([0xff])],
+    ["duplicate key", "duplicate-key", catalog(`${METADATA}\n    "title": u`)],
+    ["lone surrogate", "lone-surrogate", catalog(`${METADATA}\n    remarks: "\\ud800"`)],
+    ["lone surrogate and unknown field", "lone-surrogate", catalog(`${METADATA}\n    colour: "\\udc00"`)],
+  ];
+  const preJsonOk = preJson.every(([, fault, input]) => {
+    const result = readYaml(typeof input === "string" ? new TextEncoder().encode(input) : input, validate);
+    return !result.ok && result.fault === fault && !("value" in result);
+  });
+  if (!preJsonOk) failed++;
+  console.log(`${preJsonOk ? "PASS" : "FAIL"}  YML: a failure before the JSON text carries no value`);
   console.log(failed ? `\n${failed} FAILED` : "\nall yaml-reader cases pass");
   return failed ? 1 : 0;
 }

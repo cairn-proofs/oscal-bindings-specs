@@ -37,7 +37,8 @@ Each error situation MUST map to exactly one category.
 The implementation SHALL offer a validity check that returns a boolean and never reports an error for invalid input. A
 binding can apply a documented limit of [PRS-010] to the check, and the documentation then names the check. The check
 returns true for a conformant document that is within each limit that applies to the check. It returns false for any
-other input. A conformant document conforms to the schema and meets the constraint manifest of [CNS-017].
+other input. A conformant document conforms to the schema, meets [PRS-026], and meets the constraint manifest of
+[CNS-017].
 
 #### Scenario: ERR-002.01 Valid document returns true
 
@@ -186,6 +187,7 @@ whether an error carries a property. The properties are:
 
 1. Limit: a documented limit of the binding stopped the operation. The property identifies the
    limit, in a binding-defined form. An error identifies a limit only when it carries this property.
+2. Version, which [PRS-027] states.
 
 #### Scenario: ERR-010.01 Same property test in each surfacing style
 

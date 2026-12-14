@@ -2344,6 +2344,36 @@
     },
     {
       "capability": "profile-resolution",
+      "id": "PRR-027.05",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-027.05: no comparable value"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "id": "PRR-027.06",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-027.06: a leading zero"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "id": "PRR-027.07",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-027.07: numeric order"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
       "corpus": [
         "resolve-profile/basic",
         "resolve-profile/metadata-exact"
@@ -2713,9 +2743,6 @@
     },
     {
       "capability": "profile-resolution",
-      "corpus": [
-        "resolve-profile/major"
-      ],
       "id": "PRR-041.01",
       "self-test": [
         {
@@ -2723,6 +2750,51 @@
           "test": "PRR-041.01: another major version"
         }
       ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/major"
+      ],
+      "id": "PRR-041.02",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-041.02: an imported document of another major version"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "id": "PRR-041.03",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-041.03: a value that is not comparable"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/major-schema-fault"
+      ],
+      "id": "PRR-041.04",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-041.04: an imported document that fails the schema, as JSON"
+        },
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-041.04: an imported document that fails the schema, as YAML"
+        }
+      ]
+    },
+    {
+      "by-design": "Each binding sets and documents its own limit, so no store script can observe the rule.",
+      "capability": "profile-resolution",
+      "id": "PRR-041.05"
     },
     {
       "capability": "profile-resolution",
@@ -3969,6 +4041,128 @@
         "round-trip/group-without-distinguishing-property"
       ],
       "id": "PRS-024.01"
+    },
+    {
+      "capability": "document-parsing",
+      "id": "PRS-025.01",
+      "self-test": [
+        {
+          "script": "scripts/check-corpus.ts",
+          "test": "PRS-025.01: the major number has no leading zero, and has no limit of digits"
+        },
+        {
+          "script": "scripts/check-corpus.ts",
+          "test": "PRS-025.01: the major number of a value"
+        }
+      ]
+    },
+    {
+      "capability": "document-parsing",
+      "id": "PRS-025.02",
+      "self-test": [
+        {
+          "script": "scripts/check-corpus.ts",
+          "test": "PRS-025.02: a value with no major number"
+        }
+      ]
+    },
+    {
+      "capability": "document-parsing",
+      "id": "PRS-025.03",
+      "self-test": [
+        {
+          "script": "scripts/check-corpus.ts",
+          "test": "PRS-025.03: the declared version of a document with revisions"
+        }
+      ]
+    },
+    {
+      "capability": "document-parsing",
+      "corpus": [
+        "parse/oscal-version-major-2"
+      ],
+      "id": "PRS-026.01"
+    },
+    {
+      "capability": "document-parsing",
+      "corpus": [
+        "parse/oscal-version-major-0",
+        "parse/oscal-version-major-10",
+        "parse/oscal-version-major-2-rc"
+      ],
+      "id": "PRS-026.02"
+    },
+    {
+      "capability": "document-parsing",
+      "corpus": [
+        "round-trip/oscal-version-later-minor",
+        "round-trip/oscal-version-milestone"
+      ],
+      "id": "PRS-026.03"
+    },
+    {
+      "capability": "document-parsing",
+      "corpus": [
+        "round-trip/oscal-version-no-major"
+      ],
+      "id": "PRS-026.04"
+    },
+    {
+      "capability": "document-parsing",
+      "corpus": [
+        "parse/oscal-version-major-2"
+      ],
+      "id": "PRS-026.05"
+    },
+    {
+      "capability": "document-parsing",
+      "id": "PRS-026.06",
+      "self-test": [
+        {
+          "script": "scripts/check-corpus.ts",
+          "test": "PRS-026.06: a revision of another major version"
+        }
+      ]
+    },
+    {
+      "capability": "document-parsing",
+      "corpus": [
+        "parse/oscal-version-major-2"
+      ],
+      "id": "PRS-027.01"
+    },
+    {
+      "capability": "document-parsing",
+      "corpus": [
+        "parse/oscal-version-earlier-unknown-field"
+      ],
+      "id": "PRS-027.02"
+    },
+    {
+      "capability": "document-parsing",
+      "corpus": [
+        "parse/unknown-field-top"
+      ],
+      "id": "PRS-027.03"
+    },
+    {
+      "capability": "document-parsing",
+      "corpus": [
+        "parse/not-json"
+      ],
+      "id": "PRS-027.04"
+    },
+    {
+      "capability": "document-parsing",
+      "corpus": [
+        "parse/oscal-version-missing"
+      ],
+      "id": "PRS-027.05"
+    },
+    {
+      "by-design": "Each binding sets and documents its own limit, so no store script can observe the rule.",
+      "capability": "document-parsing",
+      "id": "PRS-027.06"
     },
     {
       "capability": "reference-resolution",
