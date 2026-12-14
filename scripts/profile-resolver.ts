@@ -1122,6 +1122,10 @@ interface BodyResult {
 function resolveProfileBody(profile: Obj, base: string | undefined, ctx: Context, chain: ChainEntry[]): Outcome<BodyResult> {
   const imported: Imported[] = [];
   const ownVersion = str(asObj(profile.metadata)?.["oscal-version"]);
+  // PRR-041: the own version takes precedence over an import parse error.
+  if (hasOtherMajor(ownVersion)) {
+    return fail("resolution-error", `the major number of the oscal-version ${JSON.stringify(ownVersion)} differs from the active release`);
+  }
   const versions = ownVersion === undefined ? [] : [ownVersion];
   const imports = list<Obj>(profile.imports);
   for (let index = 0; index < imports.length; index++) {
@@ -1553,11 +1557,14 @@ function selfTest(): number {
   check("PRR-027.06: a leading zero", equal(versionOf("1.1.0", "1.02.0"), "1.1.0"));
   check("PRR-027.07: numeric order", equal(versionOf("1.1.9", "1.1.10"), "1.1.10"));
   check("PRR-027: a number above the safe integer range", equal(versionOf("1.9007199254740992.0", "1.9007199254740993.0"), RELEASE));
+  check("PRR-027: numbers above the safe integer range keep their order", equal(versionOf("1.1.9007199254740992", "1.1.9007199254740993"), "1.1.9007199254740993"));
   check("PRR-027: a value of more digits is larger", equal(versionOf("1.0.99999999999999999999", "1.0.100000000000000000000"), "1.0.100000000000000000000"));
   const major = run({ profile: profile({}, { ...metadata, "oscal-version": "2.0.0" }) }, { base: "https://example.org/p.json" });
   check("PRR-041.01: another major version", major.kind === "error" && major.category === "resolution-error" ? [] : [JSON.stringify(major)]);
   check("PRR-041.02: an imported document of another major version", equal(versionOf(RELEASE, "2.0.0"), "error: resolution-error"));
   check("PRR-041.03: a value that is not comparable", equal(versionOf("2.0.0-rc1", RELEASE), "error: resolution-error"));
+  check("PRR-041: the own major version takes precedence over an import parse error", equal(versionOf("2.0.0-rc1", RELEASE, { members: { "unknown-field": "x" } }), "error: resolution-error"));
+  check("PRR-041: the own major version takes precedence over a malformed import", equal(versionOf("2.0.0-rc1", RELEASE, { text: "x" }), "error: resolution-error"));
   check("PRR-041.04: an imported document that fails the schema, as JSON", equal(versionOf(RELEASE, "2.0.0", { members: { "unknown-field": "x" } }), "error: resolution-error"));
   const yamlText = JSON.stringify(catalog({ "unknown-field": "x" }, { ...metadata, "oscal-version": "2.0.0" }));
   check("PRR-041.04: an imported document that fails the schema, as YAML", equal(versionOf(RELEASE, "2.0.0", { yaml: true, text: `# YAML\n{"catalog": ${yamlText}}` }), "error: resolution-error"));

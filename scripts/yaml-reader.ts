@@ -417,6 +417,25 @@ function selfTest(): number {
     if (!ok) failed++;
     console.log(`${ok ? "PASS" : "FAIL"}  start-up check rejects a ${name}`);
   }
+  // The schema fault exposes the JSON value that failed, so that the reference resolver can read its declared version.
+  const schemaResult = readYaml(new TextEncoder().encode(catalog(`${METADATA}\n    colour: blue`)), validate);
+  const schemaValueOk =
+    !schemaResult.ok && schemaResult.fault === "schema" && at(schemaResult.value, "/catalog/metadata/colour") === "blue";
+  if (!schemaValueOk) failed++;
+  console.log(`${schemaValueOk ? "PASS" : "FAIL"}  YML: a schema failure carries the parsed JSON value`);
+  const preJson: Array<[string, YamlFault, string | Uint8Array]> = [
+    ["syntax", "syntax", "catalog: [\n"],
+    ["no document", "no-document", "# only a comment\n"],
+    ["two documents", "two-documents", `${catalog()}\n---\n${catalog()}`],
+    ["not UTF-8", "not-utf-8", new Uint8Array([0xff])],
+    ["duplicate key", "duplicate-key", catalog(`${METADATA}\n    "title": u`)],
+  ];
+  const preJsonOk = preJson.every(([, fault, input]) => {
+    const result = readYaml(typeof input === "string" ? new TextEncoder().encode(input) : input, validate);
+    return !result.ok && result.fault === fault && !("value" in result);
+  });
+  if (!preJsonOk) failed++;
+  console.log(`${preJsonOk ? "PASS" : "FAIL"}  YML: a failure before the JSON text carries no value`);
   console.log(failed ? `\n${failed} FAILED` : "\nall yaml-reader cases pass");
   return failed ? 1 : 0;
 }

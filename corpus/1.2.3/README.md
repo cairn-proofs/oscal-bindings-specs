@@ -99,7 +99,7 @@ Each case has these fields:
       A case whose input does not conform to the schema has no `expected-constraints`.
       An input conforms to the schema only when each of its values also meets the datatype rules of
       [PRS-016](../../openspec/specs/document-parsing/spec.md#requirement-prs-016-the-patterns-of-the-schema-decide-a-value-not-its-format-keyword)
-      and its declared version has the major number of the active release
+      and its declared version has no major number, or has the major number of the active release
       ([PRS-026](../../openspec/specs/document-parsing/spec.md#requirement-prs-026-a-document-of-another-oscal-major-version-is-a-parse-error)).
    7. `expected-locations`: a list of the Normalized Paths of the faults of the schema that the input gives
       ([PRS-021](../../openspec/specs/document-parsing/spec.md#requirement-prs-021-a-fault-of-the-schema-has-the-location-of-its-failing-node),

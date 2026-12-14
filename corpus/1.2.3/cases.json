@@ -255,14 +255,16 @@
       "input": "documents/invalid/invalid-utf8.json",
       "input-form": "bytes",
       "expected-category": "parse-error",
-      "requirements": ["PRS-001.03", "ERR-004.04"]
+      "expected-version-property": null,
+      "requirements": ["PRS-001.03", "ERR-004.04", "PRS-027"]
     },
     {
       "id": "parse/duplicate-key",
       "operation": "parse",
       "input": "documents/invalid/duplicate-key.json",
       "expected-category": "parse-error",
-      "requirements": ["PRS-020.01", "PRS-020.03", "ERR-004.06"],
+      "expected-version-property": null,
+      "requirements": ["PRS-020.01", "PRS-020.03", "ERR-004.06", "PRS-027"],
       "notes": "The metadata holds the key title two times."
     },
     {
@@ -270,7 +272,8 @@
       "operation": "parse",
       "input": "documents/invalid/duplicate-key-escaped.json",
       "expected-category": "parse-error",
-      "requirements": ["PRS-020.02", "ERR-004.06"],
+      "expected-version-property": null,
+      "requirements": ["PRS-020.02", "ERR-004.06", "PRS-027"],
       "notes": "The metadata holds the key title, and the same key written as \\u0074itle."
     },
     {
@@ -278,7 +281,8 @@
       "operation": "parse",
       "input": "documents/invalid/lone-high-surrogate.json",
       "expected-category": "parse-error",
-      "requirements": ["PRS-023.01", "PRS-023.04", "ERR-004.07"],
+      "expected-version-property": null,
+      "requirements": ["PRS-023.01", "PRS-023.04", "ERR-004.07", "PRS-027"],
       "notes": "The title of the metadata is the escape \\ud800 and nothing else. The document conforms to the schema when a reader keeps the lone surrogate."
     },
     {
@@ -286,7 +290,8 @@
       "operation": "parse",
       "input": "documents/invalid/lone-low-surrogate.json",
       "expected-category": "parse-error",
-      "requirements": ["PRS-023.02", "ERR-004.07"],
+      "expected-version-property": null,
+      "requirements": ["PRS-023.02", "ERR-004.07", "PRS-027"],
       "notes": "The title of the metadata is the escape \\udc00 and nothing else. The document conforms to the schema when a reader keeps the lone surrogate."
     },
     {

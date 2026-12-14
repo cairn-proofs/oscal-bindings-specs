@@ -687,17 +687,31 @@ function selfTest(): number {
   files["v2-field.yaml"] = Buffer.from(`# YAML\n${JSON.stringify(catalogOf("2.0.0", { "unknown-field": "x" }))}`);
   files["v1-2-3-field.json"] = Buffer.from(JSON.stringify(catalogOf("1.2.3", { "unknown-field": "x" })));
   files["v1-2-2-field.json"] = Buffer.from(JSON.stringify(catalogOf("1.2.2", { "unknown-field": "x" })));
+  files["v2.yaml"] = Buffer.from(`# YAML\n${JSON.stringify(catalogOf("2.0.0"))}`);
+  files["v1-2-3-field.yaml"] = Buffer.from(`# YAML\n${JSON.stringify(catalogOf("1.2.3", { "unknown-field": "x" }))}`);
+  const noDeclared = catalogOf(RELEASE);
+  delete noDeclared.catalog.metadata["oscal-version"];
+  files["no-declared.json"] = Buffer.from(JSON.stringify(noDeclared));
+  files["v2-duplicate.json"] = Buffer.from(JSON.stringify(catalogOf("2.0.0")).replace('"oscal-version":"2.0.0"', '"oscal-version":"1.2.3","oscal-version":"2.0.0"'));
+  files["v2-lone-surrogate.json"] = Buffer.from(JSON.stringify(catalogOf("2.0.0")).replace('"oscal-version":"2.0.0"', '"oscal-version":"2.0.0","remarks":"\\ud800"'));
+  files["abc-field.json"] = Buffer.from(JSON.stringify(catalogOf("abc", { "unknown-field": "x" })));
   const versionTable = (input: string): ResolverTable => ({ "https://example.org/c/catalog.json": { input } });
   const versionOf = (input: string, yaml = false) => {
     const r = resolveReference(profile("https://example.org/c/catalog.json"), importAt, undefined, versionTable(input), yaml, read);
     return r.kind === "error" ? [r.category, r.version] : [r.kind];
   };
   check("PRS-027: a target of another major version", equal(versionOf("v2.json"), ["parse-error", "2.0.0"]));
+  check("PRS-027: a YAML target of another major version", equal(versionOf("v2.yaml", true), ["parse-error", "2.0.0"]));
   check("PRS-027: a target of another major version with an unknown field, as JSON", equal(versionOf("v2-field.json"), ["parse-error", "2.0.0"]));
   check("PRS-027: a target of another major version with an unknown field, as YAML", equal(versionOf("v2-field.yaml", true), ["parse-error", "2.0.0"]));
+  check("PRS-027: a YAML target of the active release that fails the schema has no version", equal(versionOf("v1-2-3-field.yaml", true), ["parse-error", undefined]));
   check("PRS-027: a target of an earlier release with an unknown field", equal(versionOf("v1-2-2-field.json"), ["parse-error", "1.2.2"]));
   check("PRS-027: a target of the active release with an unknown field", equal(versionOf("v1-2-3-field.json"), ["parse-error", undefined]));
+  check("PRS-027: a target with no declared version that fails the schema has no version", equal(versionOf("no-declared.json"), ["parse-error", undefined]));
+  check("PRS-027: a target with no major number that fails the schema carries its declared version", equal(versionOf("abc-field.json"), ["parse-error", "abc"]));
   check("PRS-027: a target that is not JSON", equal(versionOf("x.json"), ["parse-error", undefined]));
+  check("PRS-027: a target with a duplicate key has no version", equal(versionOf("v2-duplicate.json"), ["parse-error", undefined]));
+  check("PRS-027: a target with a lone surrogate escape has no version", equal(versionOf("v2-lone-surrogate.json"), ["parse-error", undefined]));
 
   // REF-005, REF-013: the imports of a component definition. The second import names a resource of the first target.
   const cdoc = (uuid: string, imports: string[], resources: unknown[] = []) => ({

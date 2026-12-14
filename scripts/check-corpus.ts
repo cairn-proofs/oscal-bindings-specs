@@ -1835,6 +1835,29 @@ function selfTest(): number {
       return validateDocument(document) === false && versionFault(document, DOCUMENT_TYPES, RELEASE) === "$['catalog']['metadata']['oscal-version']";
     }],
     ["PRS-026: the values 1.2 and 1.0.0-rc2 are not faults", () => ["1.2", "1.0.0-rc2", "1.3.0", "abc"].every((v) => validateDocument(withVersion(v)) === true && versionFault(withVersion(v), DOCUMENT_TYPES, RELEASE) === undefined)],
+    ["PRS-026: every same-major value of the scenario is accepted", () =>
+      ["1.0.0", "1.1.3", "1.0.0-rc2", "1.3.0", "1.0.0-milestone1", "1.2"].every((v) => {
+        const document = withVersion(v);
+        return validateDocument(document) === true && versionFault(document, DOCUMENT_TYPES, RELEASE) === undefined;
+      })],
+    ["PRS-026: major numbers above the safe integer range compare as digit strings", () => {
+      const high = withVersion("9007199254740993.0.0");
+      const leading = withVersion("01.2.3");
+      return (
+        majorNumber("9007199254740993.0.0") === "9007199254740993" &&
+        majorNumber("01.2.3") === "1" &&
+        versionFault(high, DOCUMENT_TYPES, RELEASE) === "$['catalog']['metadata']['oscal-version']" &&
+        versionFault(leading, DOCUMENT_TYPES, RELEASE) === undefined &&
+        validateDocument(leading) === true
+      );
+    }],
+    ["PRS-026: the corpus README allows a declared version with no major number", () => {
+      const readme = fs.readFileSync(path.join(ROOT, "README.md"), "utf8").replace(/\s+/g, " ");
+      return (
+        readme.includes("its declared version has no major number, or has the major number of the active release") &&
+        readme.includes("requirement-prs-026-a-document-of-another-oscal-major-version-is-a-parse-error")
+      );
+    }],
     ["PRS-026: the validator reports the fault at the value, with the errors of the schema", () => {
       const fine = validateDocument(withVersion("2.0.0", { "unknown-field": "x" }));
       const keywords = (validateDocument.errors ?? []).map((e) => `${e.keyword}@${e.instancePath}`);
@@ -1855,6 +1878,16 @@ function selfTest(): number {
       expectedVersionPropertyProblem(parseCase(null), RELEASE, versionText("2.0.0"))?.includes('"2.0.0"') === true &&
       expectedVersionPropertyProblem(parseCase(null), RELEASE, versionText("1.2.2", { "unknown-field": "x" })) !== undefined &&
       expectedVersionPropertyProblem(parseCase({ declared: "1.2.2", release: RELEASE }), RELEASE, versionText("1.2.2", { "unknown-field": "x" })) === undefined],
+    ["PRS-027: a schema failure with no major number still carries the declared version", () => {
+      const text = versionText("abc", { "unknown-field": "x" });
+      const document = withVersion("abc", { "unknown-field": "x" });
+      return (
+        versionFault(document, DOCUMENT_TYPES, RELEASE) === undefined &&
+        validateDocument(document) === false &&
+        expectedVersionPropertyProblem(parseCase(null), RELEASE, text) !== undefined &&
+        expectedVersionPropertyProblem(parseCase({ declared: "abc", release: RELEASE }), RELEASE, text) === undefined
+      );
+    }],
     ["PRS-027: expected-version-property names the declared version of the input when it differs", () =>
       expectedVersionPropertyProblem(parseCase({ declared: "3.0.0", release: RELEASE }), RELEASE, versionText("2.0.0"))?.includes('"2.0.0"') === true],
     ["PRS-027: expected-version-property is null for an input that is not JSON, has a duplicate key, or has a lone surrogate escape", () =>
