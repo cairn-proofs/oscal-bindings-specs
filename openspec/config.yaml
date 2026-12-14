@@ -22,10 +22,16 @@ context: |
   When it seems like a requirement or scenario needs an extension or exception, first ask if the problem is better
    solved by eliminating the requirement or scenario.
   User time and tokens are constrained resources. Do not waste them on trivial matters. If you're inclined to qualify
-   a matter as a nit, minor, small, or otherwise inconsenquential, then either justify raising it or drop the matter.    
+   a matter as a nit, minor, small, or otherwise inconsenquential, then either justify raising it or drop the matter.
+  Where upstream (e.g., NIST, OSCAL, Metaschema) rules are clearly stated and applicable, we apply them as intended.
+    Where interpretation is required, we prioritize interoperability, consistency, correctness in our choices.
 # Per-artifact rules (optional)
 rules:
   specs:
+    - >-
+      Place new requirements to minimize inter-spec dependencies when practical and appropriate.
+    - >-
+      Requirements MUST be 500 chars or less.  
     - >-
       Historical narration, temporal tags and statements of what changed relative to previous requirements are
       prohibited in specs. You MUST NOT introduce such language. You MUST replace or delete such language when you
@@ -70,10 +76,6 @@ rules:
     - >-
       Scenarios in a requirement can't be renamed in place or removed. Such changes must be made manually in a
       post-archive step.
-    - >-
-      Place new requirements to minimize inter-spec dependencies when practical and appropriate.
-    - >-
-      Requirements MUST be 500 chars or less.
 
 # Per-operation guidance (optional)
 operations:

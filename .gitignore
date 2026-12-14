@@ -9,3 +9,5 @@ semantic-review/
 __pycache__/
 .mcp.json
 **/.kiro/workflow-output
+.review-*
+.claude/worktrees
