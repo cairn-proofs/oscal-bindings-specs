@@ -47,9 +47,39 @@ jobs:
         env:
           SPEC_IDS_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before || 'HEAD' }}
         run: npm run check:parallel -- --group contract-checks
-  # The two slowest groups of steps run as jobs of their own, on their own runners. `contract-checks` runs the other steps.
-  dafny-proofs:
+  # Tells whether a pull request changes anything under `formal/`. A push to main and a manual run always say `true`. So does
+  # any failure of the diff, because only a positive `false` lets the proofs be skipped.
+  formal-changed:
     if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      changed: ${{ steps.diff.outputs.changed }}
+    steps:
+      # Full history: the diff runs from the merge base with the base branch.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Diff formal/ against the base branch
+        id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          changed=true
+          if [ "$EVENT" = pull_request ]; then
+            rc=0
+            git diff --quiet "origin/${BASE_REF}...HEAD" -- formal/ || rc=$?
+            if [ "$rc" -eq 0 ]; then changed=false; fi
+          fi
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
+          echo "formal/ changed: $changed"
+  # The two slowest groups of steps run as jobs of their own, on their own runners. `contract-checks` runs the other steps.
+  # On a pull request that leaves `formal/` unchanged, the proofs job is skipped. Main always runs it.
+  dafny-proofs:
+    needs: formal-changed
+    if: ${{ !startsWith(github.ref, 'refs/tags/v') && needs.formal-changed.outputs.changed != 'false' }}
     runs-on: ubuntu-latest
     # The Dafny proofs (npm run formal:check). They need no git history.
     timeout-minutes: 15
@@ -83,22 +113,35 @@ jobs:
       # `--verbose` prints the times of the large-document check when it passes. A passing step prints nothing otherwise.
       - name: Check
         run: npm run check:parallel -- --group evaluator-time-limit --verbose
-  # The one required status check of the main ruleset is `build`. It passes only when `contract-checks`, `dafny-proofs` and `evaluator-time-limit` pass.
+  # The one required status check of the main ruleset is `build`. It passes only when `formal-changed`, `contract-checks` and
+  # `evaluator-time-limit` pass, and `dafny-proofs` passes or `formal-changed` says `false`.
   # `if: always()` is needed: a job whose `needs` failed is skipped, and a skipped required check does not block a merge.
   build:
-    needs: [contract-checks, dafny-proofs, evaluator-time-limit]
+    needs: [formal-changed, contract-checks, dafny-proofs, evaluator-time-limit]
     if: ${{ always() && !startsWith(github.ref, 'refs/tags/v') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Require the three jobs
+      - name: Require the jobs
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          FORMAL_CHANGED_RESULT: ${{ needs.formal-changed.result }}
+          FORMAL_CHANGED: ${{ needs.formal-changed.outputs.changed }}
+          CONTRACT_CHECKS: ${{ needs.contract-checks.result }}
+          DAFNY_PROOFS: ${{ needs.dafny-proofs.result }}
+          EVALUATOR_TIME_LIMIT: ${{ needs.evaluator-time-limit.result }}
         run: |
-          echo "Results: $RESULTS"
-          for result in $RESULTS; do
-            [ "$result" = success ] || { echo "::error::A job of the check did not pass."; exit 1; }
-          done
+          echo "formal-changed=$FORMAL_CHANGED_RESULT ($FORMAL_CHANGED) contract-checks=$CONTRACT_CHECKS dafny-proofs=$DAFNY_PROOFS evaluator-time-limit=$EVALUATOR_TIME_LIMIT"
+          fail() { echo "::error::$1"; exit 1; }
+          [ "$FORMAL_CHANGED_RESULT" = success ] || fail "The job formal-changed did not pass."
+          [ "$CONTRACT_CHECKS" = success ] || fail "The job contract-checks did not pass."
+          [ "$EVALUATOR_TIME_LIMIT" = success ] || fail "The job evaluator-time-limit did not pass."
+          if [ "$DAFNY_PROOFS" = success ]; then
+            echo "The Dafny proofs passed."
+          elif [ "$DAFNY_PROOFS" = skipped ] && [ "$FORMAL_CHANGED" = false ]; then
+            echo "The Dafny proofs were skipped: this pull request changes nothing under formal/."
+          else
+            fail "The job dafny-proofs did not pass."
+          fi
   # Builds the spec artifact once, on the push to main, for a commit that can be released: one whose version has no tag,
   # or whose tag already points at this commit. It runs after `build`, so the checks of this commit have passed. It
   # runs npm code, so it holds no signing permission. The artifact is kept 90 days, the longest the repository allows.

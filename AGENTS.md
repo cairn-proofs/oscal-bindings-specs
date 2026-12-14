@@ -181,7 +181,10 @@ These rules are not obvious from the file names:
     match ([STO-073]).
 15. The evaluator checks need the Go, `goimports`, Python and Node tools from `mise.toml`. The
     large-document check needs an idle machine because it measures time.
-16. `npm run evaluator:bench` measures runtime and gates nothing. It is not in `npm run check`.
+16. `npm run check` runs the steps of the `check:serial` script at the same time, and `npm run check:parallel` is the
+    same command. `npm run check:serial` runs them one at a time. A new step goes in `check:serial`. `npm run check`
+    leaves out `formal:check` when `formal/` is unchanged from `origin/main`; `--formal` includes it.
+17. `npm run evaluator:bench` measures runtime and gates nothing. It is not in `npm run check`.
     Read `formal/BENCHMARK.md` before you compare its ratios. Only a person starts the
     `evaluator-bench.yml` workflow.
 
