@@ -9,7 +9,8 @@
  *    their text.
  * 3. Validate the tree with the schema. At each `type` error for a number, an integer, or a boolean, convert the text
  *    by the JSON grammar of that type. Repeat until no `type` error can be converted.
- * 4. Write the JSON text, with each number as the text of its scalar (YML-005), and validate its JSON value.
+ * 4. Write the JSON text, with each number as the text of its scalar (YML-005). Reject a lone surrogate escape in it
+ *    (PRS-023), and validate its JSON value.
  *
  *   npm run yaml-reader:self-test     run the self-test
  */
@@ -17,6 +18,7 @@ import fs from "node:fs";
 import { pathToFileURL } from "node:url";
 
 import { Ajv, type ErrorObject, type ValidateFunction } from "ajv";
+import { findLoneSurrogateEscape } from "./canonical-json.js";
 import { addDatatypeFormats } from "./datatype-rules.js";
 import { isAlias, isMap, isScalar, isSeq, parseAllDocuments, type Document, type Node } from "yaml";
 
@@ -30,6 +32,7 @@ export type YamlFault =
   | "non-scalar-key"
   | "alias-cycle"
   | "grammar"
+  | "lone-surrogate"
   | "schema";
 
 export type YamlReadResult =
@@ -179,6 +182,8 @@ export function readYaml(bytes: Uint8Array, validate: ValidateFunction): YamlRea
     convertScalars(tree, validate, numbers);
     const json = jsonText(tree, "", numbers, texts);
     const value: unknown = JSON.parse(json);
+    // PRS-023, YML-005: the fault of the JSON text comes before the schema, so this failure carries no value.
+    if (findLoneSurrogateEscape(json) !== undefined) throw new Fault("lone-surrogate", "the input has a lone surrogate escape");
     if (!validate(value))
       throw new Fault(
         "schema",
@@ -429,6 +434,8 @@ function selfTest(): number {
     ["two documents", "two-documents", `${catalog()}\n---\n${catalog()}`],
     ["not UTF-8", "not-utf-8", new Uint8Array([0xff])],
     ["duplicate key", "duplicate-key", catalog(`${METADATA}\n    "title": u`)],
+    ["lone surrogate", "lone-surrogate", catalog(`${METADATA}\n    remarks: "\\ud800"`)],
+    ["lone surrogate and unknown field", "lone-surrogate", catalog(`${METADATA}\n    colour: "\\udc00"`)],
   ];
   const preJsonOk = preJson.every(([, fault, input]) => {
     const result = readYaml(typeof input === "string" ? new TextEncoder().encode(input) : input, validate);

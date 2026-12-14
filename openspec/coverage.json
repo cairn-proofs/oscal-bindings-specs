@@ -2776,6 +2776,9 @@
     },
     {
       "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/major-schema-fault"
+      ],
       "id": "PRR-041.04",
       "self-test": [
         {
@@ -2787,6 +2790,11 @@
           "test": "PRR-041.04: an imported document that fails the schema, as YAML"
         }
       ]
+    },
+    {
+      "by-design": "Each binding sets and documents its own limit, so no store script can observe the rule.",
+      "capability": "profile-resolution",
+      "id": "PRR-041.05"
     },
     {
       "capability": "profile-resolution",

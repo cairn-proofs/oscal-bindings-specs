@@ -95,6 +95,10 @@ them. This design records how the store states the rules and checks them.
    must state that the resolution category wins, or the case `resolve-profile/major` breaks.
    [PRR-041] stays a SHALL, and its `Source` line states that NIST says SHOULD (the defect
    comment, "Not part of the defect").
+   1. A limit of [PRS-010] is an exception, as the faults of [PRS-020] and [PRS-023] are. The
+      operation then reports the parse error that identifies the limit ([PRR-041.05]). Reason:
+      that error carries no version property (decision 7, item 4), so the operation can be
+      unable to find the declared version. Found in the review of the pull request.
 6. **No audit in this change.** Source: `openspec/config.yaml` says to propose the smallest change
    that solves the problem at hand. The problem of issue #171 is the `oscal-version` rules. A
    search of the specs for `oscal-version` finds only [PRR-027], [PRR-041], [PRR-028] and
@@ -277,7 +281,7 @@ The change adds no operation to a binding. The store tooling gets one new input,
 7. A new scenario with no check: `npm run coverage:check` fails until a case or a self-test cites
    it and `npm run coverage:write` runs.
 8. A requirement over 500 characters: the implementer shortens the text and keeps its intent.
-   In the delta, [PRR-027] has 499 characters with its `Source` line, [PRR-041] has 479,
+   In the delta, [PRR-027] has 499 characters with its `Source` line, [PRR-041] has 490,
    [ERR-002] has 477, [ERR-010] has 488, and [PRS-025] to [PRS-027] have 444, 476 and 443.
 
 Each binding enforces the rules in its own repository. The store enforces them in the corpus
@@ -346,6 +350,7 @@ release.
 [PRR-028]: ../../specs/profile-resolution/spec.md#requirement-prr-028-the-metadata-of-the-result
 [PRR-041]: specs/profile-resolution/spec.md#requirement-prr-041-a-major-version-that-differs
 [PRR-041.03]: specs/profile-resolution/spec.md#scenario-prr-04103-a-value-that-is-not-comparable
+[PRR-041.05]: specs/profile-resolution/spec.md#scenario-prr-04105-an-imported-document-that-a-limit-stops
 [PRR-041.02]: specs/profile-resolution/spec.md#scenario-prr-04102-an-imported-document-of-another-major-version
 [VER-007]: ../../specs/schema-versioning/spec.md#requirement-ver-007-each-binding-keeps-its-own-expected-conformance-failures
 [STO-001.03]: ../../specs/contract-store/spec.md#scenario-sto-00103-stricter-parse-rule-or-changed-error-category-is-a-break

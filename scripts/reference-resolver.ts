@@ -694,6 +694,7 @@ function selfTest(): number {
   files["no-declared.json"] = Buffer.from(JSON.stringify(noDeclared));
   files["v2-duplicate.json"] = Buffer.from(JSON.stringify(catalogOf("2.0.0")).replace('"oscal-version":"2.0.0"', '"oscal-version":"1.2.3","oscal-version":"2.0.0"'));
   files["v2-lone-surrogate.json"] = Buffer.from(JSON.stringify(catalogOf("2.0.0")).replace('"oscal-version":"2.0.0"', '"oscal-version":"2.0.0","remarks":"\\ud800"'));
+  files["v2-lone-surrogate.yaml"] = Buffer.from(`# YAML\n${files["v2-lone-surrogate.json"].toString()}`);
   files["abc-field.json"] = Buffer.from(JSON.stringify(catalogOf("abc", { "unknown-field": "x" })));
   const versionTable = (input: string): ResolverTable => ({ "https://example.org/c/catalog.json": { input } });
   const versionOf = (input: string, yaml = false) => {
@@ -712,6 +713,7 @@ function selfTest(): number {
   check("PRS-027: a target that is not JSON", equal(versionOf("x.json"), ["parse-error", undefined]));
   check("PRS-027: a target with a duplicate key has no version", equal(versionOf("v2-duplicate.json"), ["parse-error", undefined]));
   check("PRS-027: a target with a lone surrogate escape has no version", equal(versionOf("v2-lone-surrogate.json"), ["parse-error", undefined]));
+  check("PRS-027: a YAML target with a lone surrogate escape has no version", equal(versionOf("v2-lone-surrogate.yaml", true), ["parse-error", undefined]));
 
   // REF-005, REF-013: the imports of a component definition. The second import names a resource of the first target.
   const cdoc = (uuid: string, imports: string[], resources: unknown[] = []) => ({

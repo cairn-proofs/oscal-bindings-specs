@@ -925,7 +925,7 @@ Source: NIST `req-meta-oscal-version`.
 The major number of [PRS-025] of the `oscal-version` of the profile or of an imported document
 can differ from the major number of the active release. The operation SHALL then report the
 resolution-error category of [ERR-016]. This holds also when the parse of the imported document
-fails for another reason than [PRS-020] or [PRS-023]. The operation SHALL NOT report the parse
+fails for another reason than [PRS-010], [PRS-020] or [PRS-023]. The operation SHALL NOT report the parse
 error.
 
 Source: NIST `req-meta-oscalversion-error`, which says SHOULD. The contract makes it a SHALL.
@@ -955,6 +955,12 @@ Source: NIST `req-meta-oscalversion-error`, which says SHOULD. The contract make
   and an imported catalog has `2.0.0` and a member that the schema does not define
 - **THEN** the operation reports the resolution-error category, and a test for the parse-error
   category is false
+
+#### Scenario: PRR-041.05 An imported document that a limit stops
+
+- **WHEN** a binding documents a limit of [PRS-010], and the limit stops the parse of an imported
+  document of another major version
+- **THEN** the operation reports the parse error that identifies the limit
 
 ### Requirement: PRR-035 The source-profile link and prop
 

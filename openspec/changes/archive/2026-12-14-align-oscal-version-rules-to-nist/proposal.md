@@ -37,7 +37,7 @@ holds both (decision 10).
    result is the active release. [PRR-027.04] changes from a resolution error to a resolved
    catalog.
 6. [PRR-041] uses the major number of [PRS-025]. When the parse of an imported document fails (other than for a
-   duplicate key or a lone surrogate) and its major number differs, the operation reports the resolution error, not the parse error. The
+   limit of [PRS-010], a duplicate key or a lone surrogate) and its major number differs, the operation reports the resolution error, not the parse error. The
    text states that NIST says SHOULD and that the contract makes it a SHALL.
 7. The corpus gets parse cases for the rejected and the accepted values, a new case field for the
    version property, and changed cases for [PRR-027.04] and [PRR-041].
@@ -58,7 +58,7 @@ None.
 3. `profile-resolution`: [PRR-027] skips a value that it cannot compare, with the changed scenario
    [PRR-027.04] and the new scenarios `PRR-027.05` to `PRR-027.07`. [PRR-041] uses the major number of [PRS-025]
    and gives the resolution error for an imported document of another major version, with the
-   new scenarios [PRR-041.02] to `PRR-041.04`.
+   new scenarios [PRR-041.02] to `PRR-041.05`.
 
 ## Impact
 
@@ -79,6 +79,7 @@ None.
 
 [VER-002]: ../../specs/schema-versioning/spec.md#requirement-ver-002-a-binding-is-generated-from-exactly-one-active-oscal-release
 [STO-001.03]: ../../specs/contract-store/spec.md#scenario-sto-00103-stricter-parse-rule-or-changed-error-category-is-a-break
+[PRS-010]: ../../../specs/document-parsing/spec.md#requirement-prs-010-a-binding-can-limit-the-resources-that-a-parse-uses
 [PRS-025]: specs/document-parsing/spec.md#requirement-prs-025-the-declared-version-and-its-major-number
 [PRS-026]: specs/document-parsing/spec.md#requirement-prs-026-a-document-of-another-oscal-major-version-is-a-parse-error
 [PRS-027]: specs/document-parsing/spec.md#requirement-prs-027-a-parse-error-carries-the-version-property-of-another-release
