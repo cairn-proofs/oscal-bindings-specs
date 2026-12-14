@@ -888,8 +888,7 @@ function markupMembersOf(schema: unknown): Set<string> {
     seen.add(node);
     const ref = str(node.$ref);
     if (ref !== undefined) return MARKUP_DEFINITIONS.has(ref) || isMarkup(target(ref), seen);
-    if (list<Obj>(node.allOf).some((part) => isObj(part) && isMarkup(part, seen))) return true;
-    return isObj(node.items) && isMarkup(node.items, seen);
+    return list(node.allOf).some((part) => isObj(part) && isMarkup(part, seen)) || (isObj(node.items) && isMarkup(node.items, seen));
   };
   const markup = new Set<string>();
   const other = new Set<string>();
@@ -899,7 +898,7 @@ function markupMembersOf(schema: unknown): Set<string> {
     visited.add(node);
     const ref = str(node.$ref);
     if (ref !== undefined && !MARKUP_DEFINITIONS.has(ref)) walk(target(ref));
-    for (const key of ["allOf", "anyOf", "oneOf"]) for (const part of list<Obj>(node[key])) if (isObj(part)) walk(part);
+    for (const key of ["allOf", "anyOf", "oneOf"]) for (const part of list(node[key])) if (isObj(part)) walk(part);
     if (isObj(node.items)) walk(node.items);
     for (const [name, member] of Object.entries(asObj(node.properties) ?? {})) {
       if (!isObj(member)) continue;
@@ -908,9 +907,7 @@ function markupMembersOf(schema: unknown): Set<string> {
     }
   };
   walk(start);
-  for (const name of markup) {
-    if (other.has(name)) throw new Error(`the member ${name} is markup-typed in one definition and not in another`);
-  }
+  for (const name of markup) if (other.has(name)) throw new Error(`the member ${name} is markup-typed in one definition and not in another`);
   return markup;
 }
 
@@ -945,7 +942,7 @@ function stringsOf(object: Obj, kind: "control" | "group" | "other", out: Prunab
   };
   // The skip applies to the root object only. Nested objects of the same kind are separate roots when they are
   // controls or groups, and a param of a control is content of the control.
-  for (const [key, child] of Object.entries(object)) if (!skip.has(key)) walk(child, markup.has(key));
+  walk(object, false);
 }
 
 /** An insert marker of PRR-038. `prune` matches it in markup values only. */
@@ -1015,12 +1012,14 @@ function prune(body: Obj, merged: Merged): void {
     stringsOf(object, kind, strings);
     for (const { text, markup } of strings) {
       // PRR-038: an insert marker counts in a markup value only, and a `#` reference counts in each string.
-      for (const match of markup ? text.matchAll(INSERT_MARKER) : []) {
-        for (const prunable of byId.get(match[1]) ?? []) {
-          if (prunable.kind !== "param" || used.has(prunable)) continue;
-          used.add(prunable);
-      usedObjects.add(prunable.object);
-          queue.push({ object: prunable.object, kind: "other" });
+      if (markup) {
+        for (const match of text.matchAll(INSERT_MARKER)) {
+          for (const prunable of byId.get(match[1]) ?? []) {
+            if (prunable.kind !== "param" || used.has(prunable)) continue;
+            used.add(prunable);
+            usedObjects.add(prunable.object);
+            queue.push({ object: prunable.object, kind: "other" });
+          }
         }
       }
       let at = text.indexOf("#");
@@ -1033,7 +1032,7 @@ function prune(body: Obj, merged: Merged): void {
           for (const prunable of byId.get(longest) ?? []) {
             if (used.has(prunable)) continue;
             used.add(prunable);
-      usedObjects.add(prunable.object);
+            usedObjects.add(prunable.object);
             queue.push({ object: prunable.object, kind: "other" });
           }
         }
