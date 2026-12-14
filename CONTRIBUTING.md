@@ -1,7 +1,8 @@
 # Contribute
 
 This repo holds the contract that every OSCAL binding implements. [DEVELOPING.md](DEVELOPING.md) describes the
-toolchain and the checks. Run `npm run check` before you open a pull request.
+toolchain and the checks. Run `npm run check` before you open a pull request. It runs the steps at the same time. `npm run check:serial` runs
+them one at a time.
 
 ## Change a requirement
 
