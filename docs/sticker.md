@@ -13,8 +13,9 @@ A binding can show this sticker at the top of its README. The sticker is one bad
 For example: `0.11.0+oscal.1.2.3 | 90% implemented | 98% pass (3 expected failures)`.
 
 The first share counts the requirements that the record marks `implemented`, over the requirements that the record does
-not mark `not-offered`. The second share counts the cases of the pinned corpus. The badge does not prove that the binding ran the corpus. It shows what the record states, and the
-binding checker fails when the committed text is not the text that the other members of the record give.
+not mark `not-offered`. The second share counts the cases of the pinned corpus. The badge does not prove that the
+binding ran the corpus. It shows what the record states, and the binding checker fails when the committed text is not
+the text that the other members of the record give.
 [SRF-018] defines when a binding can show the sticker.
 
 ## Add the sticker

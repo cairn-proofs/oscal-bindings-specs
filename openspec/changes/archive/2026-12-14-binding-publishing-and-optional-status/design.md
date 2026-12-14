@@ -56,7 +56,8 @@ how the store states and checks the rules.
    binding keep expected failures, and [SRF-017] counts a run with only expected failures as
    `100% pass`. A rule that needs zero expected failures would stop each binding with an expected
    failure from publishing. The run must have the same source as the artifact (the tagged commit)
-   and must have run each case of the pinned corpus. A run that executed no case, or that
+   and must have run each case of the pinned corpus that applies to the binding, because the corpus
+   README makes a binding skip the cases of a YAML feature that it does not match. A run that executed no case, or that
    crashed before the corpus ran, does not count, and a result for another commit does not
    authorize the artifact. Source: review finding that "fails no case" holds with no run.
    Alternative: a signature that attests the result for the digest of the artifact. Rejected. It
@@ -144,6 +145,8 @@ how the store states and checks the rules.
     checker enforces only the half "and to no other requirement" of [SRF-016]. It cannot see the
     features of a binding, so the half "each conditional requirement whose feature it does not
     offer" has the scenario [SRF-016.06], which is `by-design` like the scenarios of [SRF-022].
+    Two features show in the record: the member `evaluator` ([SRF-020]) and a cited YAML
+    requirement ([YML-001]). The checker fails `not-offered` for the requirements of such a feature.
 18. **`docs/sticker.md` states the new share.** The sentence "The first share counts the
     requirements that the record marks `implemented`." becomes "The first share counts the
     requirements that the record marks `implemented`, over the requirements that the record does

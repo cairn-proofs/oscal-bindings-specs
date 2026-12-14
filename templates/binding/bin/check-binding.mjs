@@ -15069,6 +15069,17 @@ function checkRecord(record, schema, index, files, contractStorePrefixes, corpus
       failures.push(`[record-requirements] ${id} has the status not-offered, and the requirement index does not mark it conditional.`);
     }
   }
+  if (record.evaluator !== void 0 && data.requirements["SRF-020"] === "not-offered") {
+    failures.push("[record-requirements] SRF-020 has the status not-offered, and the record has the member evaluator.");
+  }
+  const yaml = entries.find((entry) => entry.requirements?.some((id) => id.startsWith("YML-")));
+  if (yaml) {
+    for (const [id, status] of Object.entries(data.requirements)) {
+      if (status === "not-offered" && id.startsWith("YML-") && id !== "YML-007" && conditionalIds.has(id)) {
+        failures.push(`[record-requirements] ${id} has the status not-offered, and ${yaml.name} cites a YAML requirement (YML-001).`);
+      }
+    }
+  }
   for (const entry of entries) {
     for (const id of entry.requirements ?? []) {
       const status = data.requirements[id];
@@ -15247,6 +15258,22 @@ function selfTest2() {
     scenario(
       "SRF-017.07 a binding that offers no optional feature passes",
       make([], {}, statuses(Object.fromEntries(conditionalIds.map((id) => [id, "not-offered"])))),
+      null
+    );
+    scenario(
+      "a record with the member evaluator and SRF-020 not-offered fails",
+      make([], { evaluator: { language: "go", path: "internal/evaluator" } }, statuses({ "SRF-020": "not-offered" })),
+      { rule: "record-requirements", needle: "SRF-020 has the status not-offered, and the record has the member evaluator" }
+    );
+    const yamlOperation = [{ name: "parse_oscal_yaml", requirements: ["YML-005"] }];
+    scenario(
+      "a YAML operation with an uncited YAML requirement not-offered fails",
+      make(yamlOperation, {}, statuses({ "YML-002": "not-offered" })),
+      { rule: "record-requirements", needle: "YML-002 has the status not-offered, and parse_oscal_yaml cites a YAML requirement" }
+    );
+    scenario(
+      "a YAML operation with no typed parser passes with YML-007 not-offered",
+      make(yamlOperation, {}, statuses({ "YML-007": "not-offered" })),
       null
     );
     check(

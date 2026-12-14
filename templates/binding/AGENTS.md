@@ -67,7 +67,9 @@ spec. Do not cite a requirement that the contract store implements.
       block, and the pre-commit hook.
    3. With `--openspec`, set the `id` of the `references` entry in `openspec/config.yaml` to the store id that the
       script prints.
-   4. Give a status to each new requirement, and apply the requirements of the new release.
+   4. Give a status to each new requirement, and apply the requirements of the new release. Give `not-offered`, as
+      [SRF-016] states, to each conditional requirement of a feature that this binding does not offer, also when the
+      requirement is not new.
    5. Run the script again to refresh `badge`.
 
 ### Checks before each commit

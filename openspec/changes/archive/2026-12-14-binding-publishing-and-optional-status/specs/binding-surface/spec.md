@@ -90,12 +90,11 @@ that are not `not-offered`, and 0 when that number is 0. P is `cases - failed - 
 
 ### Requirement: SRF-022 A binding publishes only artifacts that its own release pipeline built and checked
 
-A binding SHALL publish an artifact only from its own release pipeline, and only after a
-conformance run of the pinned corpus on the tagged commit of the artifact has run each case and
-failed none other than an expected failure ([VER-007]). Each published artifact SHALL carry a
-signature or provenance statement, and the binding SHALL document the mechanism. With it, a
-consumer can check that nobody changed the artifact, and read the repository and the tagged commit
-that built it.
+A binding SHALL publish an artifact only from its own release pipeline, and only after a conformance
+run of the pinned corpus on the tagged commit of the artifact has run each case that applies to the
+binding and had only expected failures ([VER-007]). Each published artifact SHALL carry a signature
+or provenance statement, and the binding SHALL document the mechanism. With it, a consumer can check
+that nobody changed the artifact, and read the repository and the tagged commit that built it.
 
 #### Scenario: SRF-022.01 Package that a developer machine built
 
@@ -110,7 +109,8 @@ that built it.
 
 #### Scenario: SRF-022.05 Run that did not cover the corpus
 
-- **WHEN** a conformance run stopped before it ran each case of the pinned corpus
+- **WHEN** a conformance run stopped before it ran each case that applies to the binding. The README
+  of the pinned corpus states which cases a binding skips
 - **THEN** the binding publishes no artifact of that release
 
 #### Scenario: SRF-022.03 Consumer checks a published artifact
