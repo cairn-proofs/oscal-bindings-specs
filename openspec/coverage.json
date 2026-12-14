@@ -2411,6 +2411,13 @@
     {
       "capability": "profile-resolution",
       "corpus": [
+        "resolve-profile/resources-in-place"
+      ],
+      "id": "PRR-029.05"
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
         "resolve-profile/unused-param"
       ],
       "id": "PRR-030.01",
@@ -2476,6 +2483,19 @@
     {
       "capability": "profile-resolution",
       "corpus": [
+        "resolve-profile/custom-two-sources"
+      ],
+      "id": "PRR-032.03",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-032.03: two included groups with the id"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
         "resolve-profile/ascending"
       ],
       "id": "PRR-033.01",
@@ -2512,6 +2532,13 @@
         "resolve-profile/order-supplementary"
       ],
       "id": "PRR-033.04"
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/nested-order"
+      ],
+      "id": "PRR-033.05"
     },
     {
       "capability": "profile-resolution",
@@ -2759,6 +2786,27 @@
     {
       "capability": "profile-resolution",
       "corpus": [
+        "resolve-profile/prune-ancestor"
+      ],
+      "id": "PRR-046.03"
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/prune-group"
+      ],
+      "id": "PRR-046.04"
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/prune-group-param"
+      ],
+      "id": "PRR-046.05"
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
         "resolve-profile/parent-child"
       ],
       "id": "PRR-047.01",
@@ -2860,6 +2908,45 @@
         "resolve-profile/set-then-remove"
       ],
       "id": "PRR-051.02"
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/title-inside"
+      ],
+      "id": "PRR-052.01",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-052.01: a title inside a part"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/title-param"
+      ],
+      "id": "PRR-052.02",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-052.02: a title for a param"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/title-after"
+      ],
+      "id": "PRR-052.03",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-052.03: a title after a part"
+        }
+      ]
     },
     {
       "capability": "document-parsing",

@@ -1,5 +1,5 @@
 /**
- * The reference profile resolver of the store (profile-resolution capability, PRR-001 to PRR-050; design.md of the
+ * The reference profile resolver of the store (profile-resolution capability, PRR-001 to PRR-052; design.md of the
  * add-profile-resolution change, D6). The corpus checker uses it to prove each `resolve-profile` case without a
  * binding. The contract does not require a binding to resolve a profile this way, and the archive does not ship this
  * file.
@@ -423,6 +423,14 @@ function runInsertControls(node: Obj, imported: Imported[]): Obj[] {
   return order === "keep" ? out : out.sort(byId);
 }
 
+/**
+ * Builds one custom group of the result from its declaration (PRR-015, PRR-032).
+ *
+ * When the `id` of the declaration equals the `id` of included groups, the members of each such group are copied
+ * into the group in turn, in import order and then in the order of `item.groups`. The last copied `title` and
+ * `class` win, and the copied array items follow those of the declaration. Each copied group holds its loose params
+ * in `held`. Each param of the built group joins `customParams`.
+ */
 function buildCustomGroup(
   declaration: Obj,
   imported: Imported[],
@@ -433,28 +441,22 @@ function buildCustomGroup(
   delete copy.groups;
   delete copy["insert-controls"];
   const id = str(declaration.id);
-  let source: Imported | undefined;
-  let sourceGroup: Obj | undefined;
   if (id !== undefined) {
     for (const item of imported) {
-      const found = item.groups.find((group) => str(group.id) === id && item.selection.groupIncluded(group));
-      if (found !== undefined) {
-        source = item;
-        sourceGroup = found;
-        break;
+      for (const sourceGroup of item.groups) {
+        if (str(sourceGroup.id) !== id || !item.selection.groupIncluded(sourceGroup)) continue;
+        // PRR-032: a copied group gives its title and class to the custom group, and its array items follow the
+        // items so far.
+        if (sourceGroup.title !== undefined) copy.title = clone(sourceGroup.title);
+        if (sourceGroup.class !== undefined) copy.class = clone(sourceGroup.class);
+        for (const key of ["params", "props", "links", "parts"]) {
+          const own = list<Obj>(copy[key]);
+          const theirs = clone(list<Obj>(sourceGroup[key]));
+          if (theirs.length) copy[key] = [...own, ...theirs];
+        }
+        for (const entry of item.loose) if (entry.group === sourceGroup) held.add(entry);
       }
     }
-  }
-  if (source !== undefined && sourceGroup !== undefined) {
-    // PRR-032: the included group replaces the title and class, and its arrays come after those of the custom group.
-    if (sourceGroup.title !== undefined) copy.title = clone(sourceGroup.title);
-    if (sourceGroup.class !== undefined) copy.class = clone(sourceGroup.class);
-    for (const key of ["params", "props", "links", "parts"]) {
-      const own = list<Obj>(copy[key]);
-      const theirs = list<Obj>(sourceGroup[key]).map((item) => clone(item));
-      if (theirs.length) copy[key] = [...own, ...theirs];
-    }
-    for (const entry of source.loose) if (entry.group === sourceGroup) held.add(entry);
   }
   for (const param of list<Obj>(copy.params)) customParams.add(param);
   const groups: Obj[] = [];
@@ -660,6 +662,13 @@ function removeFromControl(control: Obj, removal: Obj): void {
   filterParts(control);
 }
 
+/**
+ * Applies one `add` of an alter to the control. Params of the `add` join `modifyParams`.
+ *
+ * An explicit `add` (with `by-id`) with `starting` or `ending` also sets the `title` of the target when the target
+ * is a part or a nested control, the only kinds with a `title` that `findInControl` returns (PRR-052). The `title`
+ * does not apply to a param, and does not apply for `before` or `after`.
+ */
 function addToControl(control: Obj, add: Obj, modifyParams: Set<Obj>): void {
   const byId = str(add["by-id"]);
   const rawPosition = str(add.position) ?? "ending";
@@ -689,6 +698,8 @@ function addToControl(control: Obj, add: Obj, modifyParams: Set<Obj>): void {
   // PRR-023: a by-id with no match is inoperative.
   if (found === undefined) return;
   if (rawPosition === "starting" || rawPosition === "ending") {
+    // PRR-052: the title replaces the title of the target, or gives the target one.
+    if (add.title !== undefined && (found.key === "parts" || found.key === "controls")) found.object.title = clone(add.title);
     // PRR-034: the contents go in the array of the target that holds objects of their kind.
     for (const key of ["params", "props", "links", "parts"]) {
       if (content[key].length === 0) continue;
@@ -1263,6 +1274,20 @@ function selfTest(): number {
   const customProps2 = run(profile({ imports: [{ href: "https://example.org/custom-props.json", "include-all": {} }], merge: { custom: { groups: [{ id: "g1", title: "Custom", props: [{ name: "p1", value: "1" }], "insert-controls": [{ "include-all": {} }] }] } } }), { base: "https://example.org/p.json" });
   check("PRR-032.02: the props of the two groups", customProps2.kind === "catalog" && list<Obj>(list<Obj>((customProps2.catalog as Obj).groups)[0].props).map((p) => p.name).join() === "p1,p2" ? [] : [JSON.stringify(customProps2)]);
   void customProps;
+  serve("https://example.org/custom-two-a.json", "custom-two-a", catalog({ groups: [{ id: "g1", title: "S1", class: "c1", props: [{ name: "p-a", value: "a" }], controls: [{ id: "ac-1", title: "AC-1" }] }] }));
+  serve("https://example.org/custom-two-b.json", "custom-two-b", catalog({ groups: [{ id: "g1", title: "S2", props: [{ name: "p-b", value: "b" }], controls: [{ id: "ac-9", title: "AC-9" }] }] }));
+  const customTwo = run(profile({ imports: [{ href: "https://example.org/custom-two-a.json", "include-all": {} }, { href: "https://example.org/custom-two-b.json", "include-all": {} }], merge: { custom: { groups: [{ id: "g1", title: "Custom", props: [{ name: "p-c", value: "c" }], "insert-controls": [{ "include-all": {} }] }] } } }), { base: "https://example.org/p.json" });
+  const customTwoGroup = customTwo.kind === "catalog" ? list<Obj>((customTwo.catalog as Obj).groups) : [];
+  check("PRR-032.03: two included groups with the id", customTwoGroup.length === 1 && customTwoGroup[0].title === "S2" && customTwoGroup[0].class === "c1" && list<Obj>(customTwoGroup[0].props).map((p) => p.name).join() === "p-c,p-a,p-b" ? [] : [JSON.stringify(customTwo)]);
+  serve("https://example.org/custom-members-a.json", "custom-members-a", catalog({ groups: [{ id: "g1", title: "S1", class: "c1", params: [{ id: "pa", label: "A" }], props: [{ name: "p-a", value: "a" }], links: [{ href: "https://example.org/a", rel: "reference" }], parts: [{ name: "statement", prose: "A" }], controls: [{ id: "ac-1", title: "AC-1" }] }] }));
+  serve("https://example.org/custom-members-b.json", "custom-members-b", catalog({ groups: [{ id: "g1", title: "S2", class: "c2", params: [{ id: "pb", label: "B" }], props: [{ name: "p-b", value: "b" }], links: [{ href: "https://example.org/b", rel: "reference" }], parts: [{ name: "statement", prose: "B" }], controls: [{ id: "ac-9", title: "AC-9" }] }] }));
+  const customMembers = run(profile({ imports: [{ href: "https://example.org/custom-members-a.json", "include-all": {} }, { href: "https://example.org/custom-members-b.json", "include-all": {} }], merge: { custom: { groups: [{ id: "g1", title: "Custom", class: "cc", params: [{ id: "pc", label: "C" }], props: [{ name: "p-c", value: "c" }], links: [{ href: "https://example.org/c", rel: "reference" }], parts: [{ name: "statement", prose: "C" }], "insert-controls": [{ "include-all": {} }] }] } } }), { base: "https://example.org/p.json" });
+  const customMembersGroup = customMembers.kind === "catalog" ? list<Obj>((customMembers.catalog as Obj).groups)[0] : {};
+  check("PRR-032: the members of each included group", customMembers.kind === "catalog" && (customMembers.catalog as Obj).params === undefined && customMembersGroup.title === "S2" && customMembersGroup.class === "c2" && list<Obj>(customMembersGroup.params).map((p) => p.id).join() === "pc,pa,pb" && list<Obj>(customMembersGroup.props).map((p) => p.name).join() === "p-c,p-a,p-b" && list<Obj>(customMembersGroup.links).map((l) => l.href).join() === "https://example.org/c,https://example.org/a,https://example.org/b" && list<Obj>(customMembersGroup.parts).map((p) => p.prose).join() === "C,A,B" && list<Obj>(customMembersGroup.controls).map((c) => c.id).join() === "ac-1,ac-9" ? [] : [JSON.stringify(customMembers)]);
+  serve("https://example.org/custom-excluded.json", "custom-excluded", catalog({ groups: [{ id: "g1", title: "Included", class: "c1", props: [{ name: "p-in", value: "1" }], controls: [{ id: "ac-1", title: "AC-1" }] }, { id: "g1", title: "Excluded", class: "c2", props: [{ name: "p-out", value: "2" }], controls: [{ id: "au-1", title: "AU-1" }] }] }));
+  const customExcluded = run(profile({ imports: [{ href: "https://example.org/custom-excluded.json", "include-controls": [{ "with-ids": ["ac-1"] }] }], merge: { custom: { groups: [{ id: "g1", title: "Custom", "insert-controls": [{ "include-all": {} }] }] } } }), { base: "https://example.org/p.json" });
+  const customExcludedGroups = customExcluded.kind === "catalog" ? list<Obj>((customExcluded.catalog as Obj).groups) : [];
+  check("PRR-032: a group with the id that is not included", customExcludedGroups.length === 1 && customExcludedGroups[0].title === "Included" && customExcludedGroups[0].class === "c1" && list<Obj>(customExcludedGroups[0].props).map((p) => p.name).join() === "p-in" && list<Obj>(customExcludedGroups[0].controls).map((c) => c.id).join() === "ac-1" ? [] : [JSON.stringify(customExcluded)]);
   const noMatch = run(customProfile({ "insert-controls": [{ "include-controls": [{ "with-ids": ["xx-1"] }] }] }), { base: "https://example.org/p.json" });
   check("PRR-016.01: a selection with no match", noMatch.kind === "catalog" && (noMatch.catalog as Obj).controls === undefined ? [] : [JSON.stringify(noMatch)]);
   const childOnly = run(customProfile({ "insert-controls": [{ "include-controls": [{ "with-ids": ["ac-2.1"] }] }] }), { base: "https://example.org/p.json" });
@@ -1349,6 +1374,21 @@ function selfTest(): number {
   check("PRR-048.01: after the target", afterPart.kind === "catalog" && list<Obj>(list<Obj>((afterPart.catalog as Obj).controls)[0].parts).map((p) => p.name).join() === "statement,note" ? [] : [JSON.stringify(afterPart)]);
   const propAfter = run(profile({ imports: [{ href: "https://example.org/modify.json", "include-all": {} }], modify: { alters: [{ "control-id": "ac-2", adds: [{ "by-id": "ac-2_smt", position: "after", props: [{ name: "new", value: "1" }] }] }] } }), { base: "https://example.org/p.json" });
   check("PRR-048.02: a prop after a part", propAfter.kind === "catalog" && list<Obj>(list<Obj>((propAfter.catalog as Obj).controls)[0].props).map((p) => p.name).join() === "label,new" ? [] : [JSON.stringify(propAfter)]);
+  const titleInside = run(profile({ imports: [{ href: "https://example.org/modify.json", "include-all": {} }], modify: { alters: [{ "control-id": "ac-2", adds: [{ "by-id": "ac-2_smt", position: "starting", title: "New" }] }] } }), { base: "https://example.org/p.json" });
+  const titleInsideControl = titleInside.kind === "catalog" ? list<Obj>((titleInside.catalog as Obj).controls)[0] : {};
+  check("PRR-052.01: a title inside a part", titleInsideControl.title === "AC-2" && list<Obj>(titleInsideControl.parts)[0].title === "New" ? [] : [JSON.stringify(titleInside)]);
+  const titleParam = run(profile({ imports: [{ href: "https://example.org/modify.json", "include-all": {} }], modify: { alters: [{ "control-id": "ac-2", adds: [{ "by-id": "p1", position: "starting", title: "New", props: [{ name: "label", value: "1" }] }] }] } }), { base: "https://example.org/p.json" });
+  const titleParamControl = titleParam.kind === "catalog" ? list<Obj>((titleParam.catalog as Obj).controls)[0] : {};
+  check("PRR-052.02: a title for a param", titleParam.kind === "catalog" && titleParamControl.title === "AC-2" && list<Obj>(titleParamControl.params)[0].title === undefined && list<Obj>(list<Obj>(titleParamControl.params)[0].props).length === 1 ? [] : [JSON.stringify(titleParam)]);
+  const titleAfter = run(profile({ imports: [{ href: "https://example.org/modify.json", "include-all": {} }], modify: { alters: [{ "control-id": "ac-2", adds: [{ "by-id": "ac-2_smt", position: "after", title: "New", parts: [{ name: "note", prose: "n" }] }] }] } }), { base: "https://example.org/p.json" });
+  const titleAfterControl = titleAfter.kind === "catalog" ? list<Obj>((titleAfter.catalog as Obj).controls)[0] : {};
+  check("PRR-052.03: a title after a part", titleAfterControl.title === "AC-2" && list<Obj>(titleAfterControl.parts).map((p) => p.name).join() === "statement,note" && list<Obj>(titleAfterControl.parts).every((p) => p.title === undefined) ? [] : [JSON.stringify(titleAfter)]);
+  const titleEnding = run(profile({ imports: [{ href: "https://example.org/modify.json", "include-all": {} }], modify: { alters: [{ "control-id": "ac-2", adds: [{ "by-id": "ac-2_smt", position: "ending", title: "New", props: [{ name: "added", value: "1" }] }] }] } }), { base: "https://example.org/p.json" });
+  const titleEndingControl = titleEnding.kind === "catalog" ? list<Obj>((titleEnding.catalog as Obj).controls)[0] : {};
+  check("PRR-052: a title at the end of a part", titleEnding.kind === "catalog" && titleEndingControl.title === "AC-2" && list<Obj>(titleEndingControl.parts)[0].title === "New" && list<Obj>(list<Obj>(titleEndingControl.parts)[0].props).map((p) => p.name).join() === "label,added" ? [] : [JSON.stringify(titleEnding)]);
+  const titleNested = run(profile({ imports: [{ href: "https://example.org/modify.json", "include-all": {} }], modify: { alters: [{ "control-id": "ac-2", adds: [{ "by-id": "ac-2.1", position: "starting", title: "New" }] }] } }), { base: "https://example.org/p.json" });
+  const titleNestedControl = titleNested.kind === "catalog" ? list<Obj>((titleNested.catalog as Obj).controls)[0] : {};
+  check("PRR-052: a title on a nested control", titleNested.kind === "catalog" && titleNestedControl.title === "AC-2" && list<Obj>(titleNestedControl.controls)[0].title === "New" ? [] : [JSON.stringify(titleNested)]);
   const nestedAlter = run(profile({ imports: [{ href: "https://example.org/modify.json", "include-all": {} }], modify: { alters: [{ "control-id": "ac-2.1", adds: [{ props: [{ name: "new", value: "1" }] }] }] } }), { base: "https://example.org/p.json" });
   check("PRR-024.01: an alter of a nested control", nestedAlter.kind === "catalog" && JSON.stringify(list<Obj>(list<Obj>((nestedAlter.catalog as Obj).controls)[0].controls)[0].props).includes("new") ? [] : [JSON.stringify(nestedAlter)]);
   const nsRemove = run(profile({ imports: [{ href: "https://example.org/modify.json", "include-all": {} }], modify: { alters: [{ "control-id": "ac-2", removes: [{ "by-ns": OSCAL_NS, "by-item-name": "prop" }] }] } }), { base: "https://example.org/p.json" });

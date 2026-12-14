@@ -409,11 +409,11 @@ Source: NIST `req-custom-group`.
 
 ### Requirement: PRR-032 A custom group with an included group
 
-The `id` of a custom group can equal the `id` of an included group. The operation SHALL then
-copy the members of the included group into the custom group. These members are `title`, `class`,
-`params`, `props`, `links` and `parts`. The `title` and `class` of the included group replace
-those of the custom group. The items of each array of the included group come after the items of
-the custom group, in the order of the included group.
+The `id` of a custom group can equal the `id` of one or more included groups. The operation SHALL
+then copy the members of each such group into the custom group, in import order and then in
+document order. These members are `title`, `class`, `params`, `props`, `links` and `parts`. The
+last copied `title` and `class` replace those of the custom group. Copied array items follow the
+items of the custom group, in copy order, then source order.
 
 Source: NIST `req-custom-group-contents`.
 
@@ -428,6 +428,14 @@ Source: NIST `req-custom-group-contents`.
 - **WHEN** a custom group has a `prop` `p1`, and the included group with the same `id` has a `prop`
   `p2`
 - **THEN** the result holds `p1` and then `p2` in the `props` of the group
+
+#### Scenario: PRR-032.03 Two included groups with the id
+
+- **WHEN** import 1 includes a group `g1` with the `title` `S1` and a `prop` `p-a`, import 2
+  includes a group `g1` with the `title` `S2` and a `prop` `p-b` and no `class`, and a custom group
+  `g1` has the `title` `Custom` and a `prop` `p-c`; the group of import 1 has the `class` `c1`
+- **THEN** the result holds one group `g1` with the `title` `S2`, the `class` `c1` and the props
+  `p-c`, `p-a` and `p-b`, in that order
 
 ### Requirement: PRR-016 insert-controls
 
@@ -469,7 +477,8 @@ A selected control keeps its selected descendants nested inside it. A control th
 
 The `order` of an `insert-controls` SHALL be `keep` (the depth-first order of the imports),
 `ascending` or `descending` by `id`. `ascending` and `descending` SHALL order the controls of all
-the imports together, and SHALL compare the `id` values by Unicode code point. An absent `order` SHALL be `keep`.
+the imports together, and the selected controls nested in each selected control. They SHALL
+compare the `id` values by Unicode code point. An absent `order` SHALL be `keep`.
 
 Source: NIST `req-custom-select`.
 
@@ -495,6 +504,12 @@ Source: NIST `req-custom-select`.
 - **WHEN** one control `id` is the character U+1D400, another is the character U+FF21, and the
   `order` is `ascending`
 - **THEN** the result holds the control U+FF21 first
+
+#### Scenario: PRR-033.05 Nested controls in ascending order
+
+- **WHEN** `insert-controls` has `include-all` and `order` `ascending`, and the included controls
+  are `c2`, with the children `c2.b` and `c2.a` in that order, and then `c1`
+- **THEN** the result holds `c1` and then `c2`, and `c2` holds `c2.a` and then `c2.b`
 
 ### Requirement: PRR-017 No merge directive gives keep and flat
 
@@ -685,6 +700,37 @@ Source: NIST `add-to-element`.
 
 - **WHEN** an `add` with `after` adds a `prop` to a `part`, and the control has a `prop`
 - **THEN** the new `prop` comes after the existing `prop` in the `props` of the control
+
+### Requirement: PRR-052 The title of an explicit add
+
+The `title` of an `add` with a `by-id` SHALL change the target only:
+
+1. For `starting` and `ending`, it SHALL replace the `title` of the target, or give the target
+   one. When the model of the target has no `title`, as for a param, the operation SHALL ignore
+   it.
+2. For `before` and `after`, the operation SHALL ignore it.
+
+The other contents of the `add` SHALL apply as [PRR-034] and [PRR-048] state.
+
+Source: NIST `add-to-element`.
+
+#### Scenario: PRR-052.01 A title inside a part
+
+- **WHEN** an `add` has `by-id` `s1`, `position` `starting` and the `title` `New`, and `s1` is a
+  `part` of the control `c1`
+- **THEN** the `part` `s1` has the `title` `New`, and the `title` of `c1` does not change
+
+#### Scenario: PRR-052.02 A title for a param
+
+- **WHEN** an `add` has the `by-id` of a param, `position` `starting`, the `title` `New` and a
+  `prop`
+- **THEN** the param holds the `prop`, and no `title` of the result changes
+
+#### Scenario: PRR-052.03 A title after a part
+
+- **WHEN** an `add` has `by-id` `s1`, `position` `after`, the `title` `New` and a `part`, and `s1`
+  is a `part` of the control `c1`
+- **THEN** the new `part` comes directly after `s1`, and no `title` of the result changes
 
 ### Requirement: PRR-024 An alter applies to nested controls
 
@@ -923,8 +969,8 @@ The back-matter of the result SHALL hold, in this order:
 1. The resources of the imported and resolved catalogs, in import order.
 2. The resources of the profile, in document order.
 
-When a resource has the `uuid` of an earlier resource, the operation SHALL replace the earlier
-resource with the later one. A resource with a `prop` of name `keep` and value `always` (`keep`
+A resource SHALL replace an earlier resource of the same `uuid`, at the position of the earlier one,
+for each `merge`. A resource with a `prop` of name `keep` and value `always` (`keep`
 `always`) SHALL NOT be replaced, unless the later resource also has `keep` `always`.
 
 Source: NIST `target-back-matter`.
@@ -953,6 +999,12 @@ Source: NIST `target-back-matter`.
 - **WHEN** two imported catalogs hold a resource with the same `uuid`, and both resources have a
   `prop` of name `keep` and value `always`
 - **THEN** the result holds only the resource of the later import
+
+#### Scenario: PRR-029.05 A replaced resource keeps its position
+
+- **WHEN** import 1 gives the resources `A` and `B`, import 2 gives a resource `A'` with the `uuid`
+  of `A`, no resource has `keep` `always`, and links of kept controls reference each resource
+- **THEN** the `resources` of the result are `A'` and then `B`
 
 ### Requirement: PRR-038 A reference
 
@@ -986,14 +1038,14 @@ Source: NIST `cleanup`.
 
 A reference SHALL count only when the object that holds it meets one of these conditions:
 
-1. It has a `prop` with name `keep` and value `always`.
-2. An import explicitly included it.
-3. A `custom` section references it.
-4. A `modify` section references it.
-5. It is reachable from an object that meets one of these conditions.
+1. It has `keep` `always`.
+2. It is a control or a group of the result.
+3. A `custom` or a `modify` section references it.
+4. A reference of [PRR-038] that counts names it.
 
-A `custom` section references each `param` of a custom group. This includes each `param` that
-[PRR-032] copies into the group.
+A control does not hold its nested controls. A group does not hold its `params`, `controls` or
+`groups`. A `custom` section references each `param` of a custom group, also one that [PRR-032]
+copies.
 
 Source: NIST `req-prune-ref`.
 
@@ -1007,6 +1059,24 @@ Source: NIST `req-prune-ref`.
 - **WHEN** a custom group and an included group have the `id` `g1`, no reference names the param
   `p1` of the included group, and `p1` holds a link to a back-matter resource
 - **THEN** the result holds `p1` in the group `g1`, and it holds the resource
+
+#### Scenario: PRR-046.03 An ancestor control
+
+- **WHEN** `with-ids` holds `ac-2.1`, its ancestor `ac-2` has a link to the resource `r1`, and no
+  other object references `r1`
+- **THEN** the result holds `r1`
+
+#### Scenario: PRR-046.04 A kept group
+
+- **WHEN** the `merge` is `as-is`, an import includes a control of the group `ac`, the group `ac`
+  has a link to the resource `r1`, and no other object references `r1`
+- **THEN** the result holds `r1`
+
+#### Scenario: PRR-046.05 A param of a kept group
+
+- **WHEN** the `merge` is `as-is`, the result keeps a group with the param `gp`, no reference names
+  `gp`, and `gp` has the only link to the resource `r1`
+- **THEN** the result holds neither `gp` nor `r1`
 
 ### Requirement: PRR-050 The objects that pruning covers
 

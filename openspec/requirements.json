@@ -557,6 +557,11 @@
       "title": "set-parameters apply before alters"
     },
     {
+      "id": "PRR-052",
+      "capability": "profile-resolution",
+      "title": "The title of an explicit add"
+    },
+    {
       "id": "PRS-001",
       "capability": "document-parsing",
       "title": "Parse an OSCAL document from text or bytes"
