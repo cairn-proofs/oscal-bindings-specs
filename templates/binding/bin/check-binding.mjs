@@ -15002,9 +15002,9 @@ var RECORD_SCHEMA = "openspec/traceability.schema.json";
 var INDEX = "openspec/requirements.json";
 var share = (part, whole, none) => whole === 0 ? none : Math.floor(part * 100 / whole);
 function badgeText(record, version) {
-  const counted = Object.values(record.requirements).filter((status) => status !== "not-offered");
-  const implemented = counted.filter((status) => status === "implemented").length;
-  let text = `${version} | ${share(implemented, counted.length, 0)}% implemented`;
+  const statuses = Object.values(record.requirements).filter((status) => status !== "not-offered");
+  const implemented = statuses.filter((status) => status === "implemented").length;
+  let text = `${version} | ${share(implemented, statuses.length, 0)}% implemented`;
   if (record.corpus) {
     const { cases, failed, expected } = record.corpus;
     text += ` | ${share(cases - failed.length - expected.length, cases - expected.length, 100)}% pass`;
@@ -15063,9 +15063,9 @@ function checkRecord(record, schema, index, files, contractStorePrefixes, corpus
   for (const id of Object.keys(data.requirements)) {
     if (!indexed.has(id)) failures.push(`[record-requirements] ${id} has a status, and it is not in the requirement index of the contract store.`);
   }
-  const conditional = new Set(index.requirements.filter((r) => r.conditional === true).map((r) => r.id));
+  const conditionalIds = new Set(index.requirements.filter((r) => r.conditional === true).map((r) => r.id));
   for (const [id, status] of Object.entries(data.requirements)) {
-    if (status === "not-offered" && indexed.has(id) && !conditional.has(id)) {
+    if (status === "not-offered" && indexed.has(id) && !conditionalIds.has(id)) {
       failures.push(`[record-requirements] ${id} has the status not-offered, and the requirement index does not mark it conditional.`);
     }
   }
@@ -15100,6 +15100,7 @@ function checkRecord(record, schema, index, files, contractStorePrefixes, corpus
 function selfTest2() {
   const schema = JSON.parse(fs3.readFileSync(RECORD_SCHEMA, "utf8"));
   const index = JSON.parse(fs3.readFileSync(INDEX, "utf8"));
+  const conditionalIds = index.requirements.filter((r) => r.conditional === true).map((r) => r.id);
   const store = storeSpecs(readRepository(process.cwd(), [LEDGER]), []);
   const contractStorePrefixes = new Set(store.ledger.prefixes.keys());
   const files = {
@@ -15223,7 +15224,6 @@ function selfTest2() {
     { rule: "record-requirements", needle: "parse_oscal cites PRS-001" }
   );
   {
-    const marked = index.requirements.filter((r) => r.conditional === true).map((r) => r.id);
     scenario(
       "SRF-016.04 a conditional requirement with the status not-offered passes",
       make([], {}, statuses({ "REF-012": "not-offered" })),
@@ -15246,13 +15246,13 @@ function selfTest2() {
     );
     scenario(
       "SRF-017.07 a binding that offers no optional feature passes",
-      make([], {}, statuses(Object.fromEntries(marked.map((id) => [id, "not-offered"])))),
+      make([], {}, statuses(Object.fromEntries(conditionalIds.map((id) => [id, "not-offered"])))),
       null
     );
     check(
       "the index marks a requirement of each optional feature",
-      ["REF-012", "SRF-020", "YML-007"].every((id) => marked.includes(id)) && !marked.includes("YML-001") && !marked.includes("PRS-001"),
-      marked
+      ["REF-012", "SRF-020", "YML-007"].every((id) => conditionalIds.includes(id)) && !conditionalIds.includes("YML-001") && !conditionalIds.includes("PRS-001"),
+      conditionalIds
     );
   }
   console.log("\n## corpus result");
@@ -15315,9 +15315,8 @@ function selfTest2() {
     });
     const mixed = badgeOf(statusesOf({ implemented: 95, "not-offered": 3, "not-implemented": 2 }));
     check("SRF-017.06 not-offered statuses leave the implemented share", mixed === "0.8.0+oscal.1.2.3 | 97% implemented", mixed);
-    const marked = index.requirements.filter((r) => r.conditional === true).map((r) => r.id);
     const everyOptionalOmitted = badgeOf({
-      requirements: Object.fromEntries(index.requirements.map((r) => [r.id, marked.includes(r.id) ? "not-offered" : "implemented"]))
+      requirements: Object.fromEntries(index.requirements.map((r) => [r.id, conditionalIds.includes(r.id) ? "not-offered" : "implemented"]))
     });
     check("SRF-017.07 a binding that offers no optional feature shows 100% implemented", everyOptionalOmitted === "0.8.0+oscal.1.2.3 | 100% implemented", everyOptionalOmitted);
     const onlyOmitted = badgeOf(statusesOf({ "not-offered": 3 }));

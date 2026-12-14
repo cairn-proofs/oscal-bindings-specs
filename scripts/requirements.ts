@@ -157,8 +157,9 @@ function selfTest(): number {
     "openspec/changes/x/specs/widget-parsing/spec.md": spec("widget-parsing", req("WID-099", "Change delta")),
     "docs/guide.md": "### Requirement: DOC-001 Not a spec\n",
   });
-  const ids = (output: string | undefined) =>
-    output === undefined ? [] : (JSON.parse(output) as { requirements: IndexEntry[] }).requirements.map((e) => e.id);
+  const requirements = (output: string | undefined): IndexEntry[] =>
+    output === undefined ? [] : (JSON.parse(output) as { requirements: IndexEntry[] }).requirements;
+  const ids = (output: string | undefined) => requirements(output).map((e) => e.id);
 
   let failed = 0;
   const scenario = (name: string, ok: boolean, detail: unknown) => {
@@ -231,8 +232,6 @@ function selfTest(): number {
 
   console.log("\n## conditional requirements");
   {
-    const entries = (output: string | undefined) =>
-      output === undefined ? [] : (JSON.parse(output) as { requirements: IndexEntry[] }).requirements;
     const withList = (list: string | undefined) => {
       const files = fixture();
       if (list === undefined) delete files[CONDITIONAL];
@@ -240,7 +239,7 @@ function selfTest(): number {
       return buildIndex(files);
     };
     const { output, failures } = buildIndex(fixture());
-    const marked = entries(output).find((e) => e.id === "BWD-002");
+    const marked = requirements(output).find((e) => e.id === "BWD-002");
     scenario(
       "STO-087.01: a listed requirement has the marker",
       failures.length === 0 &&
@@ -248,8 +247,8 @@ function selfTest(): number {
         JSON.stringify(Object.keys(marked)) === JSON.stringify(["id", "capability", "title", "conditional"]),
       { failures, marked },
     );
-    const unlisted = entries(output).filter((e) => e.conditional === undefined);
-    const empty = entries(withList("[]\n").output);
+    const unlisted = requirements(output).filter((e) => e.conditional === undefined);
+    const empty = requirements(withList("[]\n").output);
     scenario(
       "STO-087.02: a requirement that is not listed has no marker, and its entry is the same as without the list",
       unlisted.length === 3 &&
