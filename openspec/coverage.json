@@ -2543,6 +2543,13 @@
     {
       "capability": "profile-resolution",
       "corpus": [
+        "resolve-profile/descending-equal-id"
+      ],
+      "id": "PRR-033.06"
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
         "resolve-profile/prop-start-part"
       ],
       "id": "PRR-034.01",
@@ -2655,6 +2662,19 @@
         {
           "script": "scripts/profile-resolver.ts",
           "test": "PRR-038.03: the longest identifier"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/marker-prop"
+      ],
+      "id": "PRR-038.04",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-038.04: an insert marker in a non-markup string"
         }
       ]
     },
@@ -2945,6 +2965,16 @@
         {
           "script": "scripts/profile-resolver.ts",
           "test": "PRR-052.03: a title after a part"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "id": "PRR-053.01",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-053.01: the markup members of the vendored schema"
         }
       ]
     },
@@ -4266,6 +4296,16 @@
         "resolve-import/yaml-target-without-yaml"
       ],
       "id": "REF-009.04"
+    },
+    {
+      "capability": "reference-resolution",
+      "id": "REF-009.05",
+      "self-test": [
+        {
+          "script": "scripts/reference-resolver.ts",
+          "test": "REF-009.05: a byte order mark before `{`"
+        }
+      ]
     },
     {
       "capability": "reference-resolution",

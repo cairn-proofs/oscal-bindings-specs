@@ -612,7 +612,7 @@ function selfTest(): number {
   check("REF-007: a base64 value with a character outside the alphabet", equal(decodeBase64("QQ=\n="), undefined));
 
   // REF-009
-  check("REF-009: a byte order mark before `{`", equal(selectFormat(Buffer.from("﻿{}")), "json"));
+  check("REF-009.05: a byte order mark before `{`", equal(selectFormat(Buffer.from("﻿{}")), "json"));
   check("REF-009: a line feed before `{`", equal(selectFormat(Buffer.from("\n{}")), "json"));
   check("REF-009: a key", equal(selectFormat(Buffer.from("catalog:")), "yaml"));
   check("REF-009: XML", equal(selectFormat(Buffer.from("<?xml")), "yaml"));
