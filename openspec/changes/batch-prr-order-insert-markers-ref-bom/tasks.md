@@ -15,7 +15,7 @@
 
 ## 2. Reference resolvers
 
-- [ ] 2.1 Add `markupMembersOf(schema)` and `markupMembers()` to `scripts/profile-resolver.ts`, as decisions 4 and 5 state.
+- [x] 2.1 Add `markupMembersOf(schema)` and `markupMembers()` to `scripts/profile-resolver.ts`, as decisions 4 and 5 state.
   Change `stringsOf` to give each string with its `markup` flag, and change `prune` to match
   `INSERT_MARKER` only in markup strings, as decision 6 states. Add the self-test
   `PRR-038.04: an insert marker in a non-markup string`, as decision 12 states. Add three
@@ -23,7 +23,7 @@
   states, with names that start with `PRR-038:`, except that the name of the vendored-schema test
   starts with `PRR-053.01:`, so the coverage report counts it for that scenario. Verify that
   `npm run profile-resolver:self-test` passes, also for `PRR-038.01` to `PRR-038.03`.
-- [ ] 2.2 In `scripts/reference-resolver.ts`, rename the self-test
+- [x] 2.2 In `scripts/reference-resolver.ts`, rename the self-test
   `REF-009: a byte order mark before `{`` to `REF-009.05: a byte order mark before `{``, as
   decision 8 states. Verify that `npm run reference-resolver:self-test` passes.
 

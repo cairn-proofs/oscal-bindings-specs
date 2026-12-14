@@ -854,19 +854,101 @@ function collectPrunables(body: Obj): Prunable[] {
   return out;
 }
 
-/** Each string of an object, with the boundaries of the objects that pruning covers (PRR-046, PRR-050). */
-function stringsOf(object: Obj, kind: "control" | "group" | "other", out: string[]): void {
+/** The definition of the vendored schema from which `markupMembersOf` starts its walk. */
+const CATALOG_DEFINITION = "oscal-complete-oscal-catalog:catalog";
+
+/** The definitions of the vendored schema that give a string the OSCAL type `MarkupLine` or `MarkupMultiline`. */
+const MARKUP_DEFINITIONS = new Set(["#/definitions/MarkupLineDatatype", "#/definitions/MarkupMultilineDatatype"]);
+
+/**
+ * The member names of the catalog model whose OSCAL type is `MarkupLine` or `MarkupMultiline` (PRR-053).
+ *
+ * `schema` is the parsed complete JSON schema of one OSCAL release. The walk starts at the catalog definition and
+ * follows `$ref` (into `#/definitions/`), `allOf`, `anyOf`, `oneOf`, `items` and `properties`. A member is
+ * markup-typed when its schema reaches a markup definition through `$ref` chains, `allOf` and `items`.
+ *
+ * The result is a set of names, not paths, so it is correct only while no member name is markup-typed in one
+ * definition and of another type in a second definition. The function throws an `Error` that names the member when
+ * a name has both types, and an `Error` that names the definition when the schema has no catalog definition or
+ * a `$ref` has no target. A wrong result would prune without any visible failure, so each case is fatal.
+ */
+function markupMembersOf(schema: unknown): Set<string> {
+  const definitions = asObj(asObj(schema)?.definitions) ?? {};
+  const start = definitions[CATALOG_DEFINITION];
+  if (!isObj(start)) throw new Error(`the schema has no definition ${CATALOG_DEFINITION}`);
+  const target = (ref: string): Obj => {
+    const name = ref.startsWith("#/definitions/") ? ref.slice("#/definitions/".length) : undefined;
+    const found = name === undefined ? undefined : definitions[name];
+    if (!isObj(found)) throw new Error(`the schema has no definition for the reference ${ref}`);
+    return found;
+  };
+  // Whether a schema is a markup string, with `seen` as the guard against a `$ref` cycle.
+  const isMarkup = (node: Obj, seen: Set<Obj>): boolean => {
+    if (seen.has(node)) return false;
+    seen.add(node);
+    const ref = str(node.$ref);
+    if (ref !== undefined) return MARKUP_DEFINITIONS.has(ref) || isMarkup(target(ref), seen);
+    if (list<Obj>(node.allOf).some((part) => isObj(part) && isMarkup(part, seen))) return true;
+    return isObj(node.items) && isMarkup(node.items, seen);
+  };
+  const markup = new Set<string>();
+  const other = new Set<string>();
+  const visited = new Set<Obj>();
+  const walk = (node: Obj): void => {
+    if (visited.has(node)) return;
+    visited.add(node);
+    const ref = str(node.$ref);
+    if (ref !== undefined && !MARKUP_DEFINITIONS.has(ref)) walk(target(ref));
+    for (const key of ["allOf", "anyOf", "oneOf"]) for (const part of list<Obj>(node[key])) if (isObj(part)) walk(part);
+    if (isObj(node.items)) walk(node.items);
+    for (const [name, member] of Object.entries(asObj(node.properties) ?? {})) {
+      if (!isObj(member)) continue;
+      (isMarkup(member, new Set()) ? markup : other).add(name);
+      walk(member);
+    }
+  };
+  walk(start);
+  for (const name of markup) {
+    if (other.has(name)) throw new Error(`the member ${name} is markup-typed in one definition and not in another`);
+  }
+  return markup;
+}
+
+let markupNames: Set<string> | undefined;
+
+/** The markup-typed member names of the vendored schema of `RELEASE`, read once (`markupMembersOf`). */
+function markupMembers(): Set<string> {
+  if (markupNames === undefined) {
+    markupNames = markupMembersOf(JSON.parse(fs.readFileSync(`schemas/${RELEASE}/oscal_complete_schema.json`, "utf8")));
+  }
+  return markupNames;
+}
+
+/** A string of an object, and whether it is a markup value (PRR-053). */
+interface PrunableString {
+  text: string;
+  markup: boolean;
+}
+
+/**
+ * Each string of an object, with the boundaries of the objects that pruning covers (PRR-046, PRR-050). A string is
+ * markup when the member that holds it, or the member that holds its array, has a name in `markupMembers()`.
+ */
+function stringsOf(object: Obj, kind: "control" | "group" | "other", out: PrunableString[]): void {
   const skip = new Set(kind === "control" ? ["controls"] : kind === "group" ? ["params", "controls", "groups"] : []);
-  const walk = (value: unknown) => {
-    if (typeof value === "string") out.push(value);
-    else if (Array.isArray(value)) for (const item of value) walk(item);
-    else if (isObj(value)) for (const [key, child] of Object.entries(value)) if (!skip.has(key)) walk(child);
+  const markup = markupMembers();
+  // `inMarkup` is the markup flag of the member that holds `value`. An array passes the flag of its member to its items.
+  const walk = (value: unknown, inMarkup: boolean) => {
+    if (typeof value === "string") out.push({ text: value, markup: inMarkup });
+    else if (Array.isArray(value)) for (const item of value) walk(item, inMarkup);
+    else if (isObj(value)) for (const [key, child] of Object.entries(value)) if (!skip.has(key)) walk(child, markup.has(key));
   };
   // The skip applies to the root object only. Nested objects of the same kind are separate roots when they are
   // controls or groups, and a param of a control is content of the control.
-  for (const [key, child] of Object.entries(object)) if (!skip.has(key)) walk(child);
+  for (const [key, child] of Object.entries(object)) if (!skip.has(key)) walk(child, markup.has(key));
 }
 
+/** An insert marker of PRR-038. `prune` matches it in markup values only. */
 const INSERT_MARKER = /\{\{\s*insert\s*:\s*param\s*,\s*([^\s}]+?)\s*\}\}/g;
 
 function prune(body: Obj, merged: Merged): void {
@@ -929,10 +1011,11 @@ function prune(body: Obj, merged: Merged): void {
     const { object, kind } = queue.shift()!;
     if (scanned.has(object)) continue;
     scanned.add(object);
-    const strings: string[] = [];
+    const strings: PrunableString[] = [];
     stringsOf(object, kind, strings);
-    for (const text of strings) {
-      for (const match of text.matchAll(INSERT_MARKER)) {
+    for (const { text, markup } of strings) {
+      // PRR-038: an insert marker counts in a markup value only, and a `#` reference counts in each string.
+      for (const match of markup ? text.matchAll(INSERT_MARKER) : []) {
         for (const prunable of byId.get(match[1]) ?? []) {
           if (prunable.kind !== "param" || used.has(prunable)) continue;
           used.add(prunable);
@@ -1476,6 +1559,37 @@ function selfTest(): number {
   const marker2 = run(profile({ imports: [{ href: "https://example.org/marker.json", "include-all": {} }] }), { base: "https://example.org/p.json" });
   check("PRR-038.01: an insert marker keeps a loose param", marker2.kind === "catalog" && list<Obj>((marker2.catalog as Obj).params).length === 1 ? [] : [JSON.stringify(marker2)]);
   void marker;
+  // PRR-038.04: the `value` of a `prop` is not a markup value, so its insert marker keeps no param.
+  serve("https://example.org/marker-prop.json", "marker-prop", catalog({ params: [{ id: "p1", label: "P1" }], controls: [{ id: "ac-1", title: "AC-1", props: [{ name: "marker", ns: "https://example.org/ns", value: "{{ insert: param, p1 }}" }] }] }));
+  const markerProp = run(profile({ imports: [{ href: "https://example.org/marker-prop.json", "include-all": {} }] }), { base: "https://example.org/p.json" });
+  check("PRR-038.04: an insert marker in a non-markup string", markerProp.kind === "catalog" && (markerProp.catalog as Obj).params === undefined ? [] : [JSON.stringify(markerProp)]);
+  // PRR-053.01: the markup-typed members of the vendored schema are the eight names that the catalog model reaches.
+  const markupNamesOfRelease = [...markupMembers()].sort().join();
+  const wantMarkupNames = ["choice", "description", "label", "prose", "remarks", "text", "title", "usage"].join();
+  check("PRR-053.01: the markup members of the vendored schema", markupNamesOfRelease === wantMarkupNames ? [] : [`want ${wantMarkupNames}, got ${markupNamesOfRelease}`]);
+  const throwsWith = (action: () => unknown, text: string): string[] => {
+    try {
+      action();
+    } catch (error) {
+      return error instanceof Error && error.message.includes(text) ? [] : [`want an error that names ${text}, got ${String(error)}`];
+    }
+    return [`want an error that names ${text}, got none`];
+  };
+  const markupLine = { $ref: "#/definitions/MarkupLineDatatype" };
+  check(
+    "PRR-038: a member name with two types fails",
+    throwsWith(
+      () =>
+        markupMembersOf({
+          definitions: {
+            [CATALOG_DEFINITION]: { type: "object", properties: { note: markupLine, other: { $ref: "#/definitions/other" } } },
+            other: { type: "object", properties: { note: { type: "string" } } },
+          },
+        }),
+      "note",
+    ),
+  );
+  check("PRR-038: a schema without the catalog definition fails", throwsWith(() => markupMembersOf({ definitions: {} }), CATALOG_DEFINITION));
   const removedRef = run(profile({ imports: [{ href: "https://example.org/removed-ref.json", "include-all": {} }] }), { base: "https://example.org/p.json" });
   serve("https://example.org/removed-ref.json", "removed-ref", catalog({ params: [{ id: "p1", label: "P" }, { id: "p2", label: "unused", props: [{ name: "ref", value: "#p1" }] }], controls: [{ id: "ac-1", title: "AC-1" }] }));
   const removedRef2 = run(profile({ imports: [{ href: "https://example.org/removed-ref.json", "include-all": {} }] }), { base: "https://example.org/p.json" });
