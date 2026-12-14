@@ -1,0 +1,29 @@
+{
+  "catalog": {
+    "uuid": "00000000-0000-4000-8000-0000000010d3",
+    "metadata": {
+      "title": "rp-custom-source-b",
+      "last-modified": "2024-01-02T03:04:05Z",
+      "version": "1",
+      "oscal-version": "1.2.3"
+    },
+    "groups": [
+      {
+        "id": "g1",
+        "title": "G1-b",
+        "props": [
+          {
+            "name": "marking",
+            "value": "p3"
+          }
+        ],
+        "controls": [
+          {
+            "id": "ac-9",
+            "title": "AC-9"
+          }
+        ]
+      }
+    ]
+  }
+}

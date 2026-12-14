@@ -69,7 +69,7 @@ prefixes:
     implemented-by: binding
   PRR:
     capability: profile-resolution
-    next: 52
+    next: 53
     implemented-by: binding
 
 # One entry for each retired identifier: id, reason and, for a relocation, replaced_by.

@@ -1,0 +1,31 @@
+{
+  "catalog": {
+    "uuid": "00000000-0000-4000-8000-0000000010d5",
+    "metadata": {
+      "title": "rp-nested-order",
+      "last-modified": "2024-01-02T03:04:05Z",
+      "version": "1",
+      "oscal-version": "1.2.3"
+    },
+    "controls": [
+      {
+        "id": "c2",
+        "title": "C2",
+        "controls": [
+          {
+            "id": "c2.b",
+            "title": "C2.B"
+          },
+          {
+            "id": "c2.a",
+            "title": "C2.A"
+          }
+        ]
+      },
+      {
+        "id": "c1",
+        "title": "C1"
+      }
+    ]
+  }
+}

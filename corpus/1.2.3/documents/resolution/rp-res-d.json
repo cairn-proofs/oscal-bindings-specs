@@ -1,0 +1,31 @@
+{
+  "catalog": {
+    "uuid": "00000000-0000-4000-8000-0000000010da",
+    "metadata": {
+      "title": "rp-res-d",
+      "last-modified": "2024-01-02T03:04:05Z",
+      "version": "1",
+      "oscal-version": "1.2.3"
+    },
+    "controls": [
+      {
+        "id": "ac-9",
+        "title": "AC-9",
+        "links": [
+          {
+            "href": "#00000000-0000-4000-8000-0000000000e1",
+            "rel": "reference"
+          }
+        ]
+      }
+    ],
+    "back-matter": {
+      "resources": [
+        {
+          "uuid": "00000000-0000-4000-8000-0000000000e1",
+          "title": "R1-d"
+        }
+      ]
+    }
+  }
+}

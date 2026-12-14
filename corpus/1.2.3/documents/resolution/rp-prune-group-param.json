@@ -1,0 +1,42 @@
+{
+  "catalog": {
+    "uuid": "00000000-0000-4000-8000-0000000010e0",
+    "metadata": {
+      "title": "rp-prune-group-param",
+      "last-modified": "2024-01-02T03:04:05Z",
+      "version": "1",
+      "oscal-version": "1.2.3"
+    },
+    "groups": [
+      {
+        "id": "ac",
+        "title": "AC",
+        "params": [
+          {
+            "id": "gp",
+            "links": [
+              {
+                "href": "#00000000-0000-4000-8000-0000000000e6",
+                "rel": "reference"
+              }
+            ]
+          }
+        ],
+        "controls": [
+          {
+            "id": "ac-1",
+            "title": "AC-1"
+          }
+        ]
+      }
+    ],
+    "back-matter": {
+      "resources": [
+        {
+          "uuid": "00000000-0000-4000-8000-0000000000e6",
+          "title": "R6"
+        }
+      ]
+    }
+  }
+}
