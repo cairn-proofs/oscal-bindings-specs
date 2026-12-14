@@ -28,6 +28,7 @@ import { Ajv } from "ajv";
 import { canonicalize } from "./canonical-json.js";
 import { addDatatypeFormats } from "./datatype-rules.js";
 import { compareNames } from "./location-order.js";
+import { majorNumber } from "./oscal-version.js";
 import { isUri, resolveReference, type Category, type Resolution, type ResolverTable } from "./reference-resolver.js";
 
 const RELEASE = fs.readFileSync("VERSION", "utf8").trim().split("+oscal.")[1];
@@ -260,7 +261,14 @@ function resolveImport(
   const tracked = resolution.requests.find((uri) => chain.some((entry) => entry.uris.has(uri)));
   if (tracked !== undefined) return fail("resolution-error", `the import URI ${tracked} is on the profile chain`);
   ctx.requests.push(...resolution.requests);
-  if (resolution.kind === "error") return fail(resolution.category, resolution.message);
+  if (resolution.kind === "error") {
+    // PRR-041: a target of another major version is a resolution error, also when its parse fails. The version property
+    // of PRS-027 gives the declared version. A value with no major number is not another major version.
+    const major = resolution.version === undefined ? undefined : majorNumber(resolution.version);
+    if (resolution.category === "parse-error" && major !== undefined && major !== majorNumber(RELEASE))
+      return fail("resolution-error", `the target has the oscal-version ${JSON.stringify(resolution.version)}, and its major number differs from the active release`);
+    return fail(resolution.category, resolution.message);
+  }
   if (resolution.kind !== "import") return fail("reference-error", "the import did not give a document");
   const target = resolution.target;
   const rootKey = isObj(target) ? Object.keys(target).find((key) => DOCUMENT_TYPES.includes(key)) : undefined;
@@ -766,18 +774,26 @@ function mergeResources(profile: Obj, imported: Imported[]): Obj[] {
   return out;
 }
 
+/**
+ * A comparable `oscal-version` (PRR-027). Each number is a digit string with no leading zero, so the digits fit no
+ * limit and the value has one text.
+ */
 interface Version {
-  major: number;
-  minor: number;
-  patch: number;
+  major: string;
+  minor: string;
+  patch: string;
 }
 
+/** PRR-027: the parts of a value of three decimal numbers with no leading zero, or `undefined` for any other value. */
 function parseVersion(text: string): Version | undefined {
-  const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(text);
-  return match === null ? undefined : { major: Number(match[1]), minor: Number(match[2]), patch: Number(match[3]) };
+  const match = /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/.exec(text);
+  return match === null ? undefined : { major: match[1], minor: match[2], patch: match[3] };
 }
 
-const compareVersions = (a: Version, b: Version): number => a.major - b.major || a.minor - b.minor || a.patch - b.patch;
+/** Orders two numbers without a leading zero: the number with more digits is larger, and equal lengths compare as text. */
+const compareNumbers = (a: string, b: string): number => a.length - b.length || (a < b ? -1 : a > b ? 1 : 0);
+const compareVersions = (a: Version, b: Version): number =>
+  compareNumbers(a.major, b.major) || compareNumbers(a.minor, b.minor) || compareNumbers(a.patch, b.patch);
 const versionText = (v: Version): string => `${v.major}.${v.minor}.${v.patch}`;
 
 function buildMetadata(
@@ -791,18 +807,17 @@ function buildMetadata(
   const versions = [...(own === undefined ? [] : [own]), ...imported.flatMap((item) => item.versions)];
   const active = parseVersion(RELEASE);
   if (active === undefined) return fail("resolution-error", `the active release ${RELEASE} is not MAJOR.MINOR.PATCH`);
-  const parsed: Version[] = [];
+  // PRR-041: a value with another major number than the active release is a resolution error, also when the value is
+  // not comparable. A value with no major number is not.
+  const activeMajor = majorNumber(RELEASE);
   for (const text of versions) {
-    const version = parseVersion(text);
-    // PRR-027: a value that is not MAJOR.MINOR.PATCH is a resolution error.
-    if (version === undefined) return fail("resolution-error", `the oscal-version ${JSON.stringify(text)} is not MAJOR.MINOR.PATCH`);
-    parsed.push(version);
+    const major = majorNumber(text);
+    if (major !== undefined && major !== activeMajor) {
+      return fail("resolution-error", `the major number of the oscal-version ${JSON.stringify(text)} differs from the active release`);
+    }
   }
-  // PRR-041: a major version that differs from the active release is a resolution error. This also catches two
-  // documents whose major versions differ from each other.
-  if (parsed.some((version) => version.major !== active.major)) {
-    return fail("resolution-error", "the major version of an imported document differs from the active release");
-  }
+  // PRR-027: a value that is not comparable takes no part, and it is no error.
+  const parsed = versions.flatMap((text) => parseVersion(text) ?? []);
   let highest = parsed[0] ?? active;
   for (const version of parsed) if (compareVersions(version, highest) > 0) highest = version;
   const result = compareVersions(highest, active) > 0 ? active : highest;
@@ -1190,7 +1205,7 @@ function selfTest(): number {
   const read = (input: string): Uint8Array => {
     const value = documents[input];
     if (value === undefined) throw new Error(`no test document ${input}`);
-    return Buffer.from(JSON.stringify(value), "utf8");
+    return Buffer.from(typeof value === "string" ? value : JSON.stringify(value), "utf8");
   };
   const serve = (uri: string, input: string, value: unknown, retrieval?: string) => {
     const wrapped =
@@ -1520,10 +1535,29 @@ function selfTest(): number {
   const badVersion = run(profile({ imports: [{ href: "https://example.org/vbad.json", "include-all": {} }] }), { base: "https://example.org/p.json" });
   serve("https://example.org/vbad.json", "vbad", catalog({}, { ...metadata, "oscal-version": "1.0.0-rc2" }));
   const badVersion2 = run(profile({ imports: [{ href: "https://example.org/vbad.json", "include-all": {} }] }), { base: "https://example.org/p.json" });
-  check("PRR-027.04: a version that is not numeric", badVersion2.kind === "error" && badVersion2.category === "resolution-error" ? [] : [JSON.stringify(badVersion2)]);
+  check("PRR-027.04: a version that is not numeric", badVersion2.kind === "catalog" && asObj((badVersion2.catalog as Obj).metadata)?.["oscal-version"] === RELEASE ? [] : [JSON.stringify(badVersion2)]);
   void badVersion;
+  /** The `oscal-version` of the result, or the failure, for a profile with `own` that imports a catalog with `imported`. */
+  let versionCases = 0;
+  const versionOf = (own: string, imported: string, options: { members?: Obj; yaml?: boolean; text?: string } = {}) => {
+    const uri = `https://example.org/version-case-${versionCases++}.json`;
+    serve(uri, `version-case-${versionCases}`, options.text ?? catalog(options.members, { ...metadata, "oscal-version": imported }));
+    const r = run(profile({ imports: [{ href: uri, "include-all": {} }] }, { ...metadata, "oscal-version": own }), { base: "https://example.org/p.json", yaml: options.yaml });
+    return r.kind === "catalog" ? asObj((r.catalog as Obj).metadata)?.["oscal-version"] : `${r.kind}: ${r.kind === "error" ? r.category : ""}`;
+  };
+  check("PRR-027.05: no comparable value", equal(versionOf("abc", "1.0.0-rc2"), RELEASE));
+  check("PRR-027.06: a leading zero", equal(versionOf("1.1.0", "1.02.0"), "1.1.0"));
+  check("PRR-027.07: numeric order", equal(versionOf("1.1.9", "1.1.10"), "1.1.10"));
+  check("PRR-027: a number above the safe integer range", equal(versionOf("1.9007199254740992.0", "1.9007199254740993.0"), RELEASE));
+  check("PRR-027: a value of more digits is larger", equal(versionOf("1.0.99999999999999999999", "1.0.100000000000000000000"), "1.0.100000000000000000000"));
   const major = run({ profile: profile({}, { ...metadata, "oscal-version": "2.0.0" }) }, { base: "https://example.org/p.json" });
   check("PRR-041.01: another major version", major.kind === "error" && major.category === "resolution-error" ? [] : [JSON.stringify(major)]);
+  check("PRR-041.02: an imported document of another major version", equal(versionOf(RELEASE, "2.0.0"), "error: resolution-error"));
+  check("PRR-041.03: a value that is not comparable", equal(versionOf("2.0.0-rc1", RELEASE), "error: resolution-error"));
+  check("PRR-041.04: an imported document that fails the schema, as JSON", equal(versionOf(RELEASE, "2.0.0", { members: { "unknown-field": "x" } }), "error: resolution-error"));
+  const yamlText = JSON.stringify(catalog({ "unknown-field": "x" }, { ...metadata, "oscal-version": "2.0.0" }));
+  check("PRR-041.04: an imported document that fails the schema, as YAML", equal(versionOf(RELEASE, "2.0.0", { yaml: true, text: `# YAML\n{"catalog": ${yamlText}}` }), "error: resolution-error"));
+  check("PRR-041: an imported document of the active release that fails the schema is a parse error", equal(versionOf(RELEASE, RELEASE, { members: { "unknown-field": "x" } }), "error: parse-error"));
   const withBase = run({ profile: profile() }, { base: "https://example.org/p/profile.json" });
   check("PRR-035.01: a base URI", withBase.kind === "catalog" && JSON.stringify(asObj((withBase.catalog as Obj).metadata)?.links) === JSON.stringify([{ href: "https://example.org/p/profile.json", rel: "source-profile" }]) ? [] : [JSON.stringify(withBase)]);
   const noBase = run({ profile: profile({ uuid: "11111111-1111-4111-8111-111111111111" }) }, {});

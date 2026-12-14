@@ -34,7 +34,14 @@ export type YamlFault =
 
 export type YamlReadResult =
   | { ok: true; json: string; value: unknown }
-  | { ok: false; fault: YamlFault; detail: string; locations: string[] };
+  | {
+      ok: false;
+      fault: YamlFault;
+      detail: string;
+      locations: string[];
+      /** The JSON value of the input. Only the `schema` fault sets it: the other faults stop before the JSON text exists. */
+      value?: unknown;
+    };
 
 /** The number grammar of RFC 8259, section 6. */
 const JSON_NUMBER = /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?$/;
@@ -45,6 +52,8 @@ class Fault extends Error {
     readonly fault: YamlFault,
     detail: string,
     readonly locations: string[] = [],
+    /** The JSON value of the input, for a fault that happens after the JSON text. */
+    readonly value?: unknown,
   ) {
     super(detail);
   }
@@ -175,10 +184,18 @@ export function readYaml(bytes: Uint8Array, validate: ValidateFunction): YamlRea
         "schema",
         (validate.errors ?? []).map((e) => `${e.instancePath || "/"} ${e.message}`).join("; "),
         [...new Set((validate.errors ?? []).map((e) => e.instancePath))],
+        value,
       );
     return { ok: true, json, value };
   } catch (error) {
-    if (error instanceof Fault) return { ok: false, fault: error.fault, detail: error.message, locations: error.locations };
+    if (error instanceof Fault)
+      return {
+        ok: false,
+        fault: error.fault,
+        detail: error.message,
+        locations: error.locations,
+        ...(error.value === undefined ? {} : { value: error.value }),
+      };
     throw error;
   }
 }

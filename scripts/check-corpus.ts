@@ -104,6 +104,15 @@
  *     equals the expected failures or category, and the expected requests when the case lists them. A case with no `yaml`
  *     field runs with each value of the YAML flag, and the results are equal. `--write` writes nothing for it.
  *
+ * 23. A case field `expected-version-property` (PRS-027) is on a parse case with `expected-category`. It is `null`, or an
+ *     object with the strings `declared` and `release`, and `release` is the `oscal-release` of the index. It is `null`
+ *     when the input is not JSON text with no fault of PRS-020 or PRS-023, has no declared version (PRS-025), or declares
+ *     the active release. Otherwise `declared` is the declared version of the input.
+ *
+ * The validator of a document (`loadSchema`) also applies PRS-026. A parse input with a declared version of another major
+ * version is not valid, and its fault is at the value of `oscal-version`. A parse case lists that location in
+ * `expected-locations`.
+ *
  *   npm run corpus:check          check the corpus
  *   npm run corpus:write           regenerate each expected file, then check
  *   npm run corpus:self-test       run the self-tests of the rules
@@ -118,6 +127,7 @@ import { assertNoDuplicateKeys, canonicalize, findLoneSurrogateEscape, normalize
 import { addDatatypeFormats } from "./datatype-rules.js";
 import { CorpusConstraints, type EntryFailure, type RemoteRun } from "./corpus-constraints.js";
 import type { Entry } from "./constraints-lib.js";
+import { declaredVersion, majorNumber, versionFault } from "./oscal-version.js";
 import { isUri, resolveDocumentLink, resolveReference, type Resolution, type ResolverTable } from "./reference-resolver.js";
 import { resolveProfile, type ProfileResolution } from "./profile-resolver.js";
 import { checkSchemaForReader, readYaml } from "./yaml-reader.js";
@@ -237,6 +247,11 @@ export interface Case {
   "expected-uuid"?: string;
   "expected-constraints"?: ExpectedConstraint[];
   "expected-locations"?: string[];
+  /**
+   * PRS-027: whether the parse error of a `parse` case with `expected-category` carries the version property. `null`
+   * means that it does not. An object gives the declared version and the active release that the property holds.
+   */
+  "expected-version-property"?: { declared: string; release: string } | null;
   reference?: string;
   "base-uri"?: string;
   resolver?: ResolverTable;
@@ -400,6 +415,42 @@ export function expectedLocationsProblem(
   if (min !== undefined && listed.length < min) return `expected-locations has ${listed.length} items, fewer than expected-min-failures ${min}`;
   if (max !== undefined && listed.length > max) return `expected-locations has ${listed.length} items, more than expected-max-failures ${max}`;
   return undefined;
+}
+
+/**
+ * PRS-027: the rules of `expected-version-property` of a case. `release` is the `oscal-release` of the index and the
+ * active release. `text` is the decoded text of the input, or `undefined` when the input cannot be read or decoded.
+ * Undefined when the case meets the rules, and otherwise the first rule that it breaks:
+ *
+ * 1. The field is on a `parse` case with `expected-category`.
+ * 2. The value is `null`, or an object with exactly the string members `declared` and `release`.
+ * 3. `release` of the value is the active release.
+ * 4. The value is `null` when the input is not JSON text with no fault of PRS-020 or PRS-023, when it has no declared
+ *    version (PRS-025), or when the declared version is the active release. In any other case, `declared` is the
+ *    declared version of the input.
+ */
+export function expectedVersionPropertyProblem(
+  c: Pick<Case, "operation" | "expected-category" | "expected-version-property">,
+  release: string,
+  text: string | undefined,
+): string | undefined {
+  const listed: unknown = c["expected-version-property"];
+  if (listed === undefined) return undefined;
+  if (c.operation !== "parse" || c["expected-category"] === undefined) return "expected-version-property applies only to a parse case with expected-category";
+  const members = listed !== null && typeof listed === "object" && !Array.isArray(listed) ? (listed as Record<string, unknown>) : undefined;
+  if (listed !== null && (members === undefined || Object.keys(members).sort().join() !== "declared,release" || typeof members.declared !== "string" || typeof members.release !== "string"))
+    return "expected-version-property is null or an object with declared and release";
+  if (members !== undefined && members.release !== release) return `the release of expected-version-property is not ${release}`;
+  let found: string | undefined;
+  try {
+    if (text !== undefined && findLoneSurrogateEscape(text) === undefined) found = declaredVersion(readJsonInput(text), DOCUMENT_TYPES)?.value;
+  } catch {
+    // The input is not JSON, or has a duplicate key (PRS-020): it has no declared version.
+  }
+  if (found === release) found = undefined;
+  if (members === undefined) return found === undefined ? undefined : `expected-version-property is null, but the declared version of the input is ${JSON.stringify(found)}`;
+  if (found === undefined) return `expected-version-property has the declared version ${JSON.stringify(members.declared)}, but the input has no declared version that differs from ${release}`;
+  return members.declared === found ? undefined : `the declared version of expected-version-property is ${JSON.stringify(members.declared)}, but the declared version of the input is ${JSON.stringify(found)}`;
 }
 
 interface Instant {
@@ -613,7 +664,12 @@ export function* documentCases(cases: Case[], validateDocument: ValidateFunction
   }
 }
 
-/** The complete schema, and a validator for a document. */
+/**
+ * The complete schema, and a validator for a document. The validator applies the schema and then PRS-026: a document
+ * with a fault of `versionFault` is not valid. Its `errors` then hold the errors of the schema and one more error with
+ * the keyword `oscal-version`, at the instance path of the declared version. It keeps the `schema` property of the
+ * schema validator.
+ */
 export function loadSchema() {
   const schema = JSON.parse(fs.readFileSync(SCHEMA, "utf8")) as {
     $id: string;
@@ -625,7 +681,28 @@ export function loadSchema() {
   const ajv = new Ajv({ allErrors: true, strict: false, verbose: true });
   addDatatypeFormats(ajv);
   ajv.addSchema(schema);
-  return { schema, ajv, validateDocument: ajv.getSchema(schema.$id) as ValidateFunction };
+  const validateSchema = ajv.getSchema(schema.$id) as ValidateFunction;
+  const validateDocument = Object.assign(
+    (data: unknown): boolean => {
+      const conforms = validateSchema(data) as boolean;
+      validateDocument.errors = validateSchema.errors;
+      const fault = versionFault(data, DOCUMENT_TYPES, RELEASE);
+      if (fault === undefined) return conforms;
+      validateDocument.errors = [
+        ...(validateSchema.errors ?? []),
+        {
+          keyword: "oscal-version",
+          instancePath: fault.slice(1).replace(/\['([^']*)'\]/g, "/$1"),
+          schemaPath: "#/oscal-version",
+          params: {},
+          message: "the major number differs from the active release",
+        },
+      ];
+      return false;
+    },
+    { schema: validateSchema.schema },
+  ) as unknown as ValidateFunction;
+  return { schema, ajv, validateDocument };
 }
 
 /** The validator of each document type, by root key (PRS-013): each required key of a root `oneOf` branch, other than `$schema`. */
@@ -1072,6 +1149,17 @@ function main(write: boolean): number {
     }
     if (c["expected-locations"] !== undefined && c.operation !== "parse" && c.operation !== "validate-element")
       fail(c.id, "expected-locations applies only to a parse or validate-element case");
+    // Check 23: the rules of `expected-version-property`. The input text is read only for a parse case.
+    if (c["expected-version-property"] !== undefined) {
+      let text: string | undefined;
+      try {
+        if (c.operation === "parse" && c.input !== undefined) text = new TextDecoder("utf-8", { fatal: true }).decode(fs.readFileSync(path.join(ROOT, c.input)));
+      } catch {
+        // An input that cannot be read or decoded has no declared version.
+      }
+      const problem = expectedVersionPropertyProblem(c, index["oscal-release"], text);
+      if (problem) fail(c.id, problem);
+    }
     if (isBuilder) {
       if (validateResource && validateRlink && validateHash) checkBuilder(c, { validateResource, validateRlink, validateHash });
       continue;
@@ -1179,8 +1267,11 @@ function main(write: boolean): number {
           const branch = branchOfRootKey.get(rootKeys[0]);
           if (rootKeys.length >= 2) fail(c.id, "the input has two or more root keys, so PRS-013 sets no maximum");
           else if (branch !== undefined) {
-            if (branch(doc)) fail(c.id, `the input is valid against the ${rootKeys[0]} branch, so its fault is not in that type`);
-            else faults = schemaFaults(branch.errors ?? [], doc, "$");
+            // PRS-026: the declared version of another major version is one more fault, at its value.
+            const versionLocation = versionFault(doc, DOCUMENT_TYPES, RELEASE);
+            const accepted = branch(doc) as boolean;
+            if (accepted && versionLocation === undefined) fail(c.id, `the input is valid against the ${rootKeys[0]} branch, so its fault is not in that type`);
+            else faults = [...(accepted ? [] : schemaFaults(branch.errors ?? [], doc, "$")), ...(versionLocation === undefined ? [] : [versionLocation])];
           }
         }
         checkLocations(c, faults !== undefined, faults);
@@ -1725,7 +1816,55 @@ function selfTest(): number {
     check({ id: "t", operation: "parse", requirements: [], ...c }, failures);
     return messages.length;
   };
+  const withVersion = (version: string, members: object = {}) => catalogOf(members, { ...metadata, "oscal-version": version });
+  const withRevision = catalogOf({}, { ...metadata, revisions: [{ version: "0.9", "oscal-version": "2.0.0" }] });
+  const versionText = (version: string, members: object = {}) => JSON.stringify(withVersion(version, members));
+  const parseCase = (value: Case["expected-version-property"], extra: Partial<Case> = {}) => ({ operation: "parse", "expected-category": "parse-error", "expected-version-property": value, ...extra });
+  const declared2 = { declared: "2.0.0", release: RELEASE };
   const cases: Array<[string, () => boolean | string]> = [
+    ["PRS-025.01: the major number of a value", () => ["1.0.0-rc2", "1.2", "2", "2.0.0-rc1", "10.0.0", "0.9.0"].map(majorNumber).join() === "1,1,2,2,10,0" || ["1.0.0-rc2", "1.2", "2", "2.0.0-rc1", "10.0.0", "0.9.0"].map(majorNumber).join()],
+    ["PRS-025.01: the major number has no leading zero, and has no limit of digits", () => majorNumber("007.1") === "7" && majorNumber("0") === "0" && majorNumber("99999999999999999999.0.0") === "99999999999999999999"],
+    ["PRS-025.02: a value with no major number", () => majorNumber("abc") === undefined && majorNumber("") === undefined && majorNumber("v1.0.0") === undefined],
+    ["PRS-025.03: the declared version of a document with revisions", () => declaredVersion(withRevision, DOCUMENT_TYPES)?.value === "1.2.3" && declaredVersion(withRevision, DOCUMENT_TYPES)?.location === "$['catalog']['metadata']['oscal-version']"],
+    ["PRS-025: no declared version for a value that is not a string, a document with no metadata, or two document types", () =>
+      declaredVersion(catalogOf({}, { ...metadata, "oscal-version": 1 }), DOCUMENT_TYPES) === undefined && declaredVersion({ catalog: {} }, DOCUMENT_TYPES) === undefined &&
+      declaredVersion({ ...withVersion("2.0.0"), profile: {} }, DOCUMENT_TYPES) === undefined && declaredVersion([], DOCUMENT_TYPES) === undefined && declaredVersion(null, DOCUMENT_TYPES) === undefined],
+    ["PRS-026.06: a revision of another major version", () => validateDocument(withRevision) === true && versionFault(withRevision, DOCUMENT_TYPES, RELEASE) === undefined],
+    ["PRS-026: the value 2 is a fault", () => {
+      const document = withVersion("2");
+      return validateDocument(document) === false && versionFault(document, DOCUMENT_TYPES, RELEASE) === "$['catalog']['metadata']['oscal-version']";
+    }],
+    ["PRS-026: the values 1.2 and 1.0.0-rc2 are not faults", () => ["1.2", "1.0.0-rc2", "1.3.0", "abc"].every((v) => validateDocument(withVersion(v)) === true && versionFault(withVersion(v), DOCUMENT_TYPES, RELEASE) === undefined)],
+    ["PRS-026: the validator reports the fault at the value, with the errors of the schema", () => {
+      const fine = validateDocument(withVersion("2.0.0", { "unknown-field": "x" }));
+      const keywords = (validateDocument.errors ?? []).map((e) => `${e.keyword}@${e.instancePath}`);
+      return fine === false && keywords.includes("oscal-version@/catalog/metadata/oscal-version") && keywords.some((k) => k.startsWith("additionalProperties@/catalog")) || keywords.join();
+    }],
+    ["PRS-027: expected-version-property applies only to a parse case with expected-category", () =>
+      expectedVersionPropertyProblem(parseCase(null), RELEASE, undefined) === undefined &&
+      expectedVersionPropertyProblem(parseCase(null, { operation: "round-trip" }), RELEASE, undefined) !== undefined &&
+      expectedVersionPropertyProblem(parseCase(null, { "expected-category": undefined }), RELEASE, undefined) !== undefined &&
+      expectedVersionPropertyProblem({ operation: "round-trip" }, RELEASE, undefined) === undefined],
+    ["PRS-027: expected-version-property is null or an object with declared and release", () =>
+      expectedVersionPropertyProblem(parseCase(declared2), RELEASE, versionText("2.0.0")) === undefined &&
+      [{ declared: "2.0.0" }, { release: RELEASE }, { ...declared2, extra: "x" }, { declared: 2, release: RELEASE }, [], "2.0.0"].every((v) =>
+        expectedVersionPropertyProblem(parseCase(v as never), RELEASE, versionText("2.0.0")) === "expected-version-property is null or an object with declared and release")],
+    ["PRS-027: the release of expected-version-property is the release of the index", () =>
+      expectedVersionPropertyProblem(parseCase({ declared: "2.0.0", release: "1.2.2" }), RELEASE, versionText("2.0.0")) === `the release of expected-version-property is not ${RELEASE}`],
+    ["PRS-027: expected-version-property is not null when the input has a declared version that is not the active release", () =>
+      expectedVersionPropertyProblem(parseCase(null), RELEASE, versionText("2.0.0"))?.includes('"2.0.0"') === true &&
+      expectedVersionPropertyProblem(parseCase(null), RELEASE, versionText("1.2.2", { "unknown-field": "x" })) !== undefined &&
+      expectedVersionPropertyProblem(parseCase({ declared: "1.2.2", release: RELEASE }), RELEASE, versionText("1.2.2", { "unknown-field": "x" })) === undefined],
+    ["PRS-027: expected-version-property names the declared version of the input when it differs", () =>
+      expectedVersionPropertyProblem(parseCase({ declared: "3.0.0", release: RELEASE }), RELEASE, versionText("2.0.0"))?.includes('"2.0.0"') === true],
+    ["PRS-027: expected-version-property is null for an input that is not JSON, has a duplicate key, or has a lone surrogate escape", () =>
+      [undefined, "{", '{"catalog": {}, "catalog": {}}', versionText("2.0.0").replace('"title":"t"', '"title":"\\ud800"')].every((text) => expectedVersionPropertyProblem(parseCase(null), RELEASE, text) === undefined) &&
+      expectedVersionPropertyProblem(parseCase(declared2), RELEASE, undefined) !== undefined &&
+      expectedVersionPropertyProblem(parseCase(declared2), RELEASE, `{"catalog": {"metadata": {"oscal-version": "2.0.0"}}, "catalog": {}}`) !== undefined],
+    ["PRS-027: expected-version-property is null for an input with no declared version, or the active release", () =>
+      expectedVersionPropertyProblem(parseCase(null), RELEASE, JSON.stringify({ catalog: { metadata: {} } })) === undefined &&
+      expectedVersionPropertyProblem(parseCase(null), RELEASE, versionText(RELEASE, { "unknown-field": "x" })) === undefined &&
+      expectedVersionPropertyProblem(parseCase({ declared: RELEASE, release: RELEASE }), RELEASE, versionText(RELEASE, { "unknown-field": "x" })) !== undefined],
     ["input-form: a round-trip, yaml-round-trip, or facade case can have bytes or path", () => ["round-trip", "yaml-round-trip", "facade"].every((o) => inputFormAllowed(o, undefined) && inputFormAllowed(o, "bytes") && inputFormAllowed(o, "path"))],
     ["input-form: a parse or yaml-parse case can have bytes, and cannot have path", () => ["parse", "yaml-parse"].every((o) => inputFormAllowed(o, undefined) && inputFormAllowed(o, "bytes") && !inputFormAllowed(o, "path"))],
     ["input-form: a case of any other operation has no form", () => ["parse-typed", "parse-file", "yaml-parse-typed", "yaml-parse-file", "assessment-period", "validate-element", "element-types", "build-hash", "toString"].every((o) => inputFormAllowed(o, undefined) && !inputFormAllowed(o, "bytes") && !inputFormAllowed(o, "path"))],
