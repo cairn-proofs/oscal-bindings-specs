@@ -1589,6 +1589,77 @@ function selfTest(): number {
     ),
   );
   check("PRR-038: a schema without the catalog definition fails", throwsWith(() => markupMembersOf({ definitions: {} }), CATALOG_DEFINITION));
+  const directStrings: PrunableString[] = [];
+  stringsOf({ prose: "A", props: [{ value: "B" }] }, "other", directStrings);
+  check(
+    "PRR-053: a markup member and a non-markup member are distinguished in object strings",
+    equal(directStrings, [
+      { text: "A", markup: true },
+      { text: "B", markup: false },
+    ]),
+  );
+  serve(
+    "https://example.org/marker-choice.json",
+    "marker-choice",
+    catalog({
+      params: [{ id: "p1", label: "P1" }],
+      controls: [
+        {
+          id: "ac-1",
+          title: "AC-1",
+          params: [{ id: "local", select: { choice: ["{{ insert: param, p1 }}"] } }],
+        },
+      ],
+    }),
+  );
+  const markerChoice = run(profile({ imports: [{ href: "https://example.org/marker-choice.json", "include-all": {} }] }), { base: "https://example.org/p.json" });
+  check("PRR-038: an insert marker in a markup array keeps a loose param", markerChoice.kind === "catalog" && list<Obj>((markerChoice.catalog as Obj).params).length === 1 ? [] : [JSON.stringify(markerChoice)]);
+  serve(
+    "https://example.org/marker-values.json",
+    "marker-values",
+    catalog({
+      params: [{ id: "p1", label: "P1" }],
+      controls: [{ id: "ac-1", title: "AC-1", params: [{ id: "local", values: ["{{ insert: param, p1 }}"] }] }],
+    }),
+  );
+  const markerValues = run(profile({ imports: [{ href: "https://example.org/marker-values.json", "include-all": {} }] }), { base: "https://example.org/p.json" });
+  check("PRR-038: an insert marker in a non-markup array does not keep a loose param", markerValues.kind === "catalog" && (markerValues.catalog as Obj).params === undefined ? [] : [JSON.stringify(markerValues)]);
+  serve(
+    "https://example.org/hash-prop.json",
+    "hash-prop",
+    catalog({
+      params: [{ id: "p1", label: "P1" }],
+      controls: [{ id: "ac-1", title: "AC-1", props: [{ name: "reference", ns: "https://example.org/ns", value: "#p1" }] }],
+    }),
+  );
+  const hashProp = run(profile({ imports: [{ href: "https://example.org/hash-prop.json", "include-all": {} }] }), { base: "https://example.org/p.json" });
+  check("PRR-038: a hash reference in a non-markup string keeps a loose param", hashProp.kind === "catalog" && list<Obj>((hashProp.catalog as Obj).params).length === 1 ? [] : [JSON.stringify(hashProp)]);
+  check(
+    "PRR-053: a schema reference without a target fails",
+    throwsWith(
+      () =>
+        markupMembersOf({
+          definitions: {
+            [CATALOG_DEFINITION]: { properties: { broken: { $ref: "#/definitions/missing" } } },
+          },
+        }),
+      "#/definitions/missing",
+    ),
+  );
+  const combined = markupMembersOf({
+    definitions: {
+      [CATALOG_DEFINITION]: {
+        anyOf: [
+          { properties: { fromAnyOf: { $ref: "#/definitions/indirect" } } },
+          { properties: { plain: { type: "string" } } },
+        ],
+        oneOf: [{ properties: { fromOneOf: { type: "array", items: markupLine } } }],
+      },
+      indirect: { allOf: [{ $ref: "#/definitions/MarkupMultilineDatatype" }] },
+      MarkupMultilineDatatype: { type: "string" },
+    },
+  });
+  check("PRR-053: the walk follows anyOf and oneOf members", equal([...combined].sort(), ["fromAnyOf", "fromOneOf"]));
   const removedRef = run(profile({ imports: [{ href: "https://example.org/removed-ref.json", "include-all": {} }] }), { base: "https://example.org/p.json" });
   serve("https://example.org/removed-ref.json", "removed-ref", catalog({ params: [{ id: "p1", label: "P" }, { id: "p2", label: "unused", props: [{ name: "ref", value: "#p1" }] }], controls: [{ id: "ac-1", title: "AC-1" }] }));
   const removedRef2 = run(profile({ imports: [{ href: "https://example.org/removed-ref.json", "include-all": {} }] }), { base: "https://example.org/p.json" });
