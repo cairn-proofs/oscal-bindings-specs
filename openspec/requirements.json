@@ -759,7 +759,8 @@
     {
       "id": "REF-012",
       "capability": "reference-resolution",
-      "title": "A resolver that a binding offers reports a refused URI as a read error"
+      "title": "A resolver that a binding offers reports a refused URI as a read error",
+      "conditional": true
     },
     {
       "id": "REF-013",
@@ -864,12 +865,18 @@
     {
       "id": "SRF-020",
       "capability": "binding-surface",
-      "title": "A binding that runs the shipped evaluator keeps its files unchanged and records them"
+      "title": "A binding that runs the shipped evaluator keeps its files unchanged and records them",
+      "conditional": true
     },
     {
       "id": "SRF-021",
       "capability": "binding-surface",
       "title": "The pin names the archive by the URL of its release asset"
+    },
+    {
+      "id": "SRF-022",
+      "capability": "binding-surface",
+      "title": "A binding publishes only artifacts that its own release pipeline built and checked"
     },
     {
       "id": "VER-001",
@@ -899,47 +906,56 @@
     {
       "id": "YML-002",
       "capability": "yaml-documents",
-      "title": "A YAML input is one YAML 1.2 document in UTF-8"
+      "title": "A YAML input is one YAML 1.2 document in UTF-8",
+      "conditional": true
     },
     {
       "id": "YML-003",
       "capability": "yaml-documents",
-      "title": "A YAML document reads as a JSON value"
+      "title": "A YAML document reads as a JSON value",
+      "conditional": true
     },
     {
       "id": "YML-004",
       "capability": "yaml-documents",
-      "title": "The schema decides the type of each scalar"
+      "title": "The schema decides the type of each scalar",
+      "conditional": true
     },
     {
       "id": "YML-005",
       "capability": "yaml-documents",
-      "title": "Parse an OSCAL document from YAML text or bytes"
+      "title": "Parse an OSCAL document from YAML text or bytes",
+      "conditional": true
     },
     {
       "id": "YML-006",
       "capability": "yaml-documents",
-      "title": "Parse an OSCAL document from a YAML file path"
+      "title": "Parse an OSCAL document from a YAML file path",
+      "conditional": true
     },
     {
       "id": "YML-007",
       "capability": "yaml-documents",
-      "title": "A typed YAML parser behaves as a typed JSON parser"
+      "title": "A typed YAML parser behaves as a typed JSON parser",
+      "conditional": true
     },
     {
       "id": "YML-008",
       "capability": "yaml-documents",
-      "title": "Serialize an OSCAL document to YAML"
+      "title": "Serialize an OSCAL document to YAML",
+      "conditional": true
     },
     {
       "id": "YML-009",
       "capability": "yaml-documents",
-      "title": "Aliases, tags, and merge keys add no meaning"
+      "title": "Aliases, tags, and merge keys add no meaning",
+      "conditional": true
     },
     {
       "id": "YML-010",
       "capability": "yaml-documents",
-      "title": "A grammar error of a scalar carries the location of the scalar"
+      "title": "A grammar error of a scalar carries the location of the scalar",
+      "conditional": true
     }
   ]
 }

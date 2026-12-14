@@ -70,6 +70,8 @@ After the first install, give each requirement in the requirement index of the a
 changes the implemented share of `badge`, so run the install script again, with `--archive <file>` or
 `OSCAL_SPECS_ARCHIVE` and with no `--sha256`, before you commit. A binding that uses OpenSpec also adds the prefixes
 of the binding to the ledger. A prefix of the contract store is not allowed (SRF-010).
+A conditional requirement of a feature that the binding does not offer gets the status `not-offered` (SRF-016).
+The requirement index marks each conditional requirement.
 
 ## Move the pin
 
@@ -86,8 +88,9 @@ The pin is in `pin` of the record, and in no other file. The workflow `pin-move-
    Set `OSCAL_SPECS_ARCHIVE` to the new file for the hook.
 3. With `--openspec`, set the `id` of the `references` entry in `openspec/config.yaml` to the store id that the
    script names. To remove the store of the earlier release, run `openspec store unregister <earlier store id>`.
-4. Give a status to each new requirement in the record, and run the install script again with the same archive
-   file, so that `badge` counts the new statuses.
+4. Give a status to each new requirement in the record. Give `not-offered`, as SRF-016 states, to each conditional
+   requirement of a feature that the binding does not offer, also when the requirement is not new. Run the install
+   script again with the same archive file, so that `badge` counts the new statuses.
 
 A binding with a record of format 1 has no `pin`. Run the install script of the new archive once with `--archive`
 and `--sha256`. It moves the record to format 2 and keeps its operations. Then follow step 4. If the binding

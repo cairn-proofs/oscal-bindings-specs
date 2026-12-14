@@ -18,8 +18,10 @@ export const RECORD = "openspec/traceability.json";
 export const RECORD_SCHEMA = "openspec/traceability.schema.json";
 export const INDEX = "openspec/requirements.json";
 
+/** The members of the requirement index that the record checks read (STO-053). */
 export interface RequirementIndex {
-  requirements: Array<{ id: string }>;
+  /** `conditional` is `true` for a requirement that a binding can give the status `not-offered` (SRF-016, STO-087). */
+  requirements: Array<{ id: string; conditional?: boolean }>;
 }
 
 interface Entry {
@@ -38,11 +40,12 @@ export interface BadgeRecord {
 const share = (part: number, whole: number, none: number) => (whole === 0 ? none : Math.floor((part * 100) / whole));
 
 /**
- * The text that `badge` holds for `record` (SRF-017). `version` is the text of `VERSION` in the pinned spec artifact. The
+ * The text that `badge` holds for `record` (SRF-017). The implemented share leaves the `not-offered` statuses out of
+ * its whole, and it is 0 when no other status remains. `version` is the text of `VERSION` in the pinned spec artifact. The
  * record holds no copy of it, because `pin.sha256` already fixes the archive that holds it.
  */
 export function badgeText(record: BadgeRecord, version: string): string {
-  const statuses = Object.values(record.requirements);
+  const statuses = Object.values(record.requirements).filter((status) => status !== "not-offered");
   const implemented = statuses.filter((status) => status === "implemented").length;
   let text = `${version} | ${share(implemented, statuses.length, 0)}% implemented`;
   if (record.corpus) {
@@ -124,18 +127,40 @@ export function checkRecord(
     if (count > 1) failures.push(`[record-duplicate] operation ${name} is in ${count} entries.`);
   }
 
-  // record-requirements: one status for each requirement of the index, and for no other identifier. An operation
-  // entry cites only implemented requirements (SRF-016).
+  // record-requirements: one status for each requirement of the index, and for no other identifier. Only a conditional
+  // requirement has the status not-offered, and an operation entry cites only implemented requirements (SRF-016).
   for (const id of indexed) {
     if (data.requirements[id] === undefined) failures.push(`[record-requirements] ${id} has no status in requirements.`);
   }
   for (const id of Object.keys(data.requirements)) {
     if (!indexed.has(id)) failures.push(`[record-requirements] ${id} has a status, and it is not in the requirement index of the contract store.`);
   }
+  const conditionalIds = new Set(index.requirements.filter((r) => r.conditional === true).map((r) => r.id));
+  for (const [id, status] of Object.entries(data.requirements)) {
+    if (status === "not-offered" && indexed.has(id) && !conditionalIds.has(id)) {
+      failures.push(`[record-requirements] ${id} has the status not-offered, and the requirement index does not mark it conditional.`);
+    }
+  }
+  // The record itself can show that the binding offers a feature. The member evaluator names a copy of the evaluator
+  // (SRF-020). A cited YAML requirement names a YAML operation, so each YAML requirement applies (YML-001), except
+  // YML-007: typed YAML parsers are optional for a binding that offers YAML.
+  if ((record as { evaluator?: unknown }).evaluator !== undefined && data.requirements["SRF-020"] === "not-offered") {
+    failures.push("[record-requirements] SRF-020 has the status not-offered, and the record has the member evaluator.");
+  }
+  const yaml = entries.find((entry) => entry.requirements?.some((id) => id.startsWith("YML-")));
+  if (yaml) {
+    for (const [id, status] of Object.entries(data.requirements)) {
+      if (status === "not-offered" && id.startsWith("YML-") && id !== "YML-007" && conditionalIds.has(id)) {
+        failures.push(`[record-requirements] ${id} has the status not-offered, and ${yaml.name} cites a YAML requirement (YML-001).`);
+      }
+    }
+  }
   for (const entry of entries) {
     for (const id of entry.requirements ?? []) {
-      if (data.requirements[id] === "not-implemented") {
-        failures.push(`[record-requirements] ${entry.name} cites ${id}, and its status is not-implemented.`);
+      const status = data.requirements[id];
+      // A cited identifier with no status already has the failure above.
+      if (status !== undefined && status !== "implemented") {
+        failures.push(`[record-requirements] ${entry.name} cites ${id}, and its status is ${status}.`);
       }
     }
   }
@@ -168,6 +193,7 @@ export function checkRecord(
 function selfTest(): number {
   const schema = JSON.parse(fs.readFileSync(RECORD_SCHEMA, "utf8"));
   const index: RequirementIndex = JSON.parse(fs.readFileSync(INDEX, "utf8"));
+  const conditionalIds = index.requirements.filter((r) => r.conditional === true).map((r) => r.id);
   const store = storeSpecs(readRepository(process.cwd(), [LEDGER]), [])!;
   const contractStorePrefixes = new Set(store.ledger.prefixes.keys());
   const files: Files = {
@@ -301,6 +327,55 @@ function selfTest(): number {
     { rule: "record-requirements", needle: "parse_oscal cites PRS-001" },
   );
 
+  {
+    scenario(
+      "SRF-016.04 a conditional requirement with the status not-offered passes",
+      make([], {}, statuses({ "REF-012": "not-offered" })),
+      null,
+    );
+    scenario(
+      "SRF-016.05 a requirement that is not conditional with the status not-offered fails",
+      make([], {}, statuses({ "PRS-001": "not-offered" })),
+      { rule: "record-requirements", needle: "PRS-001 has the status not-offered" },
+    );
+    scenario(
+      "STO-064.05 the status not-offered of PRS-001 fails and names PRS-001",
+      make([], {}, statuses({ "PRS-001": "not-offered" })),
+      { rule: "record-requirements", needle: "PRS-001 has the status not-offered, and the requirement index does not mark it conditional" },
+    );
+    scenario(
+      "a cited requirement with the status not-offered fails",
+      make([{ name: "resolve", requirements: ["REF-012"] }], {}, statuses({ "REF-012": "not-offered" })),
+      { rule: "record-requirements", needle: "resolve cites REF-012, and its status is not-offered." },
+    );
+    scenario(
+      "SRF-017.07 a binding that offers no optional feature passes",
+      make([], {}, statuses(Object.fromEntries(conditionalIds.map((id) => [id, "not-offered"])))),
+      null,
+    );
+    scenario(
+      "a record with the member evaluator and SRF-020 not-offered fails",
+      make([], { evaluator: { language: "go", path: "internal/evaluator" } }, statuses({ "SRF-020": "not-offered" })),
+      { rule: "record-requirements", needle: "SRF-020 has the status not-offered, and the record has the member evaluator" },
+    );
+    const yamlOperation = [{ name: "parse_oscal_yaml", requirements: ["YML-005"] }];
+    scenario(
+      "a YAML operation with an uncited YAML requirement not-offered fails",
+      make(yamlOperation, {}, statuses({ "YML-002": "not-offered" })),
+      { rule: "record-requirements", needle: "YML-002 has the status not-offered, and parse_oscal_yaml cites a YAML requirement" },
+    );
+    scenario(
+      "a YAML operation with no typed parser passes with YML-007 not-offered",
+      make(yamlOperation, {}, statuses({ "YML-007": "not-offered" })),
+      null,
+    );
+    check(
+      "the index marks a requirement of each optional feature",
+      ["REF-012", "SRF-020", "YML-007"].every((id) => conditionalIds.includes(id)) && !conditionalIds.includes("YML-001") && !conditionalIds.includes("PRS-001"),
+      conditionalIds,
+    );
+  }
+
   console.log("\n## corpus result");
   const corpus = (value: unknown) => make([], { corpus: value });
   scenario("a corpus result of the pinned corpus passes", corpus({ cases: 4, failed: ["a"], expected: ["b"] }), null);
@@ -354,6 +429,21 @@ function selfTest(): number {
       implemented.includes("| 99% implemented") && !implemented.includes("100%") && pass.endsWith("| 99% pass"),
       { implemented, pass },
     );
+  }
+  {
+    const statusesOf = (counts: Record<string, number>): BadgeRecord => ({
+      requirements: Object.fromEntries(
+        Object.entries(counts).flatMap(([status, n]) => Array.from({ length: n }, (_, i) => [`${status}-${i}`, status])),
+      ),
+    });
+    const mixed = badgeOf(statusesOf({ implemented: 95, "not-offered": 3, "not-implemented": 2 }));
+    check("SRF-017.06 not-offered statuses leave the implemented share", mixed === "0.8.0+oscal.1.2.3 | 97% implemented", mixed);
+    const everyOptionalOmitted = badgeOf({
+      requirements: Object.fromEntries(index.requirements.map((r) => [r.id, conditionalIds.includes(r.id) ? "not-offered" : "implemented"])),
+    });
+    check("SRF-017.07 a binding that offers no optional feature shows 100% implemented", everyOptionalOmitted === "0.8.0+oscal.1.2.3 | 100% implemented", everyOptionalOmitted);
+    const onlyOmitted = badgeOf(statusesOf({ "not-offered": 3 }));
+    check("a record with only not-offered statuses has the implemented share 0", onlyOmitted === "0.8.0+oscal.1.2.3 | 0% implemented", onlyOmitted);
   }
   check("SRF-017.05 a record with no status has the implemented share 0", badgeOf(synthetic(0, 0)) === "0.8.0+oscal.1.2.3 | 0% implemented", badgeOf(synthetic(0, 0)));
   check(

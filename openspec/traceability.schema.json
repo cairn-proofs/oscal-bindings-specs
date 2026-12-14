@@ -22,7 +22,7 @@
       "type": "object",
       "additionalProperties": false,
       "patternProperties": {
-        "^[A-Z]{2,5}-[0-9]{3}$": { "enum": ["implemented", "not-implemented"] }
+        "^[A-Z]{2,5}-[0-9]{3}$": { "enum": ["implemented", "not-implemented", "not-offered"] }
       }
     },
     "badge": { "type": "string", "minLength": 1 },

@@ -140,6 +140,8 @@ After the first install, give each requirement in the requirement index of the a
 changes the implemented share of \`badge\`, so run the install script again, with \`--archive <file>\` or
 \`OSCAL_SPECS_ARCHIVE\` and with no \`--sha256\`, before you commit. A binding that uses OpenSpec also adds the prefixes
 of the binding to the ledger. A prefix of the contract store is not allowed (SRF-010).
+A conditional requirement of a feature that the binding does not offer gets the status \`not-offered\` (SRF-016).
+The requirement index marks each conditional requirement.
 
 ## Move the pin
 
@@ -156,8 +158,9 @@ The pin is in \`pin\` of the record, and in no other file. The workflow \`pin-mo
    Set \`OSCAL_SPECS_ARCHIVE\` to the new file for the hook.
 3. With \`--openspec\`, set the \`id\` of the \`references\` entry in \`openspec/config.yaml\` to the store id that the
    script names. To remove the store of the earlier release, run \`openspec store unregister <earlier store id>\`.
-4. Give a status to each new requirement in the record, and run the install script again with the same archive
-   file, so that \`badge\` counts the new statuses.
+4. Give a status to each new requirement in the record. Give \`not-offered\`, as SRF-016 states, to each conditional
+   requirement of a feature that the binding does not offer, also when the requirement is not new. Run the install
+   script again with the same archive file, so that \`badge\` counts the new statuses.
 
 A binding with a record of format 1 has no \`pin\`. Run the install script of the new archive once with \`--archive\`
 and \`--sha256\`. It moves the record to format 2 and keeps its operations. Then follow step 4. If the binding
@@ -507,9 +510,58 @@ async function selfTest(): Promise<number> {
         `before ${JSON.stringify(before)}, after ${JSON.stringify(after)}`
       );
     });
+    await test("the bundle rejects not-offered for an unindexed requirement and names it", () => {
+      const dir = fixture("not-offered-unindexed", (d) => {
+        const file = path.join(d, "openspec/traceability.json");
+        const record = JSON.parse(fs.readFileSync(file, "utf8"));
+        record.requirements["STO-053"] = "not-offered";
+        fs.writeFileSync(file, JSON.stringify(record, null, 2) + "\n");
+      });
+      const w = write(dir);
+      return (
+        (w.status === 1 &&
+          w.stderr.includes("[record-requirements] STO-053 has a status, and it is not in the requirement index of the contract store.") &&
+          !w.stderr.includes("does not mark it conditional")) ||
+        `exit ${w.status}: ${w.stderr}`
+      );
+    });
     await test("STO-064.01 the bundle fails a stale badge and names badge", () => {
       const r = run(fixture("stale-badge", flip));
       return (r.status === 1 && r.stderr.includes("[record-badge]")) || `exit ${r.status}: ${r.stderr}`;
+    });
+    await test("the bundle accepts not-offered for each conditional requirement and keeps the implemented share at 100%", () => {
+      const dir = fixture("not-offered-conditional", (d) => {
+        const file = path.join(d, "openspec/traceability.json");
+        const record = JSON.parse(fs.readFileSync(file, "utf8"));
+        for (const entry of index.requirements) {
+          if (entry.conditional === true) record.requirements[entry.id] = "not-offered";
+        }
+        fs.writeFileSync(file, JSON.stringify(record, null, 2) + "\n");
+      });
+      const w = write(dir);
+      const badge = readRecord(dir).badge;
+      const after = run(dir);
+      return (
+        (w.status === 0 && badge === `${version} | 100% implemented` && after.status === 0) ||
+        `write ${w.status} ${w.stderr}, badge ${badge}, after ${after.status} ${after.stderr}`
+      );
+    });
+    await test("the bundle rejects not-offered for a requirement that is not conditional and names it", () => {
+      const dir = fixture("not-offered-required", (d) => {
+        const file = path.join(d, "openspec/traceability.json");
+        const record = JSON.parse(fs.readFileSync(file, "utf8"));
+        record.requirements["PRS-001"] = "not-offered";
+        fs.writeFileSync(file, JSON.stringify(record, null, 2) + "\n");
+      });
+      const w = write(dir);
+      return (
+        (w.status === 1 &&
+          w.stderr.includes(
+            "[record-requirements] PRS-001 has the status not-offered, and the requirement index does not mark it conditional.",
+          ) &&
+          !w.stderr.includes("[record-badge]")) ||
+        `exit ${w.status}: ${w.stderr}`
+      );
     });
     await test("the bundle fails a result file that is not a corpus result", () => {
       const results = path.join(tmp, "bad-results.json");

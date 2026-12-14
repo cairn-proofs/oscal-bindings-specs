@@ -1,0 +1,18 @@
+# The conditional requirements of SRF-016 (the requirement of STO-087).
+# A conditional requirement states a property of a feature that a binding can omit as a whole. A binding
+# that omits the feature gives the requirement the status `not-offered`, and no other requirement can have it.
+# `npm run requirements:write` marks each listed requirement `"conditional": true` in openspec/requirements.json.
+# Each element is the identifier of a requirement of the requirement index. Keep the list in identifier order.
+# YML-001 is not in the list, because its scenario YML-001.01 applies to each binding.
+
+- REF-012
+- SRF-020
+- YML-002
+- YML-003
+- YML-004
+- YML-005
+- YML-006
+- YML-007
+- YML-008
+- YML-009
+- YML-010
