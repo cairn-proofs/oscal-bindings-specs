@@ -1,10 +1,14 @@
 /**
- * Runs the steps of `npm run check` at the same time. The steps are the `npm run <script>` commands that the `check`
- * script of package.json joins with `&&`, so the list exists in one place. Each step reads the repository and writes
- * no tracked or unignored file, so the order of the steps does not matter. Only the formal check writes: it fills the
- * ignored directories formal/build/ and formal/node_modules/. `npm run check` stays the serial gate. This script is for
- * CI and for a quick local run.
+ * Runs the steps of `npm run check` at the same time. The steps are the `npm run <script>` commands that the
+ * `check:serial` script of package.json joins with `&&`, so the list exists in one place. Each step reads the
+ * repository and writes no tracked or unignored file, so the order of the steps does not matter. Only the formal check
+ * writes: it fills the ignored directories formal/build/ and formal/node_modules/. `npm run check` and
+ * `npm run check:parallel` run this script. `npm run check:serial` runs the same steps one after another in a fixed
+ * order, for a person who wants that.
  *
+ * 0. Without `--group`, the run leaves out `formal:check` (the Dafny proofs) when no file under `formal/` differs from
+ *    the merge base with `origin/main`, in the working tree or as an untracked file. `--formal` includes the step. When
+ *    git cannot name the merge base, the step runs. A run with `--group`, or with `CI` set (GitHub Actions sets it), never leaves out a step, so CI always runs the proofs.
  * 1. A worker pool runs at most `--jobs` steps at a time. The default is the number of CPUs.
  * 2. The steps in `EXCLUSIVE` run alone, one at a time, after all other steps pass. They need an idle machine: the
  *    large-document check measures time against a limit, and other steps that share the CPUs slow it.
@@ -12,12 +16,14 @@
  *    of each failed step, then a table of the steps with their times.
  * 4. A step passes when its process exits with 0. The script prints the output of a passing step only with `--verbose`.
  *
- *   npm run check:parallel                  run each step of the check script
- *   npm run check:parallel -- --jobs 4      limit the steps that run at once
+ *   npm run check                           run each step of the check:serial script (`check:parallel` does the same)
+ *   npm run check -- --jobs 4               limit the steps that run at once
+ *   npm run check -- --verbose              print the output of the steps that pass
+ *   npm run check -- --formal               run formal:check even when nothing under formal/ changed
  *   npm run check:parallel -- --group dafny-proofs  run one group of steps: `contract-checks` (all other steps), `dafny-proofs` or `evaluator-time-limit`
  *   npm run check:parallel:self-test        run the self-test
  */
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 
@@ -34,28 +40,57 @@ export type Exec = (step: string) => Promise<StepResult>;
 /** The steps that run alone after the other steps. Each one is a time measurement that load can fail. */
 export const EXCLUSIVE = ["evaluator:large:check"];
 
-/** The groups that CI runs as separate jobs. `contract-checks` is every other step of the check script. */
+/** The groups that CI runs as separate jobs. `contract-checks` is every other step of the check:serial script. */
 export const GROUPS: Record<string, string[]> = {
   "dafny-proofs": ["formal:check"],
   "evaluator-time-limit": EXCLUSIVE,
 };
 
-/** The steps of a group, in the order of the check script. The group `contract-checks` holds the steps that no other group holds. */
+/** The steps of a group, in the order of the check:serial script. The group `contract-checks` holds the steps that no other group holds. */
 export function groupSteps(steps: string[], group: string): string[] {
   if (group !== "contract-checks" && GROUPS[group] === undefined) throw new Error(`The group "${group}" is not contract-checks, ${Object.keys(GROUPS).join(" or ")}.`);
   const named = Object.values(GROUPS).flat();
   return steps.filter((step) => (group === "contract-checks" ? !named.includes(step) : GROUPS[group].includes(step)));
 }
 
+/** The step that proves the Dafny source. It takes the longest, so a run without `--group` skips it when `formal/` is unchanged. */
+export const FORMAL = "formal:check";
+
+/** Whether a changed file is under `formal/`. */
+export const inFormal = (file: string): boolean => file.startsWith("formal/");
+
+/**
+ * The steps that a run without `--group` starts. `formal:check` runs when `forceFormal` is set, when a changed file is
+ * under `formal/`, or when `changed` is `undefined` (git could not say what changed).
+ */
+export function selectSteps(steps: string[], changed: string[] | undefined, forceFormal: boolean): string[] {
+  return forceFormal || changed === undefined || changed.some(inFormal) ? steps : steps.filter((step) => step !== FORMAL);
+}
+
+/** The files that differ from the merge base with `origin/main` (or `main`), plus untracked files. `undefined` when git cannot say. */
+export function changedFiles(): string[] | undefined {
+  const git = (...args: string[]) => execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).split("\n").filter((line) => line !== "");
+  for (const ref of ["origin/main", "main"]) {
+    try {
+      const [base] = git("merge-base", "HEAD", ref);
+      if (base === undefined) continue;
+      return [...git("diff", "--name-only", base), ...git("ls-files", "--others", "--exclude-standard")];
+    } catch {
+      /* try the next ref */
+    }
+  }
+  return undefined;
+}
+
 const STEP = /^npm run ([\w:-]+)$/;
 
-/** The script names of the steps in the `check` script of a package.json text. Throws when a step is not `npm run <name>`. */
+/** The script names of the steps in the `check:serial` script of a package.json text. Throws when a step is not `npm run <name>`. */
 export function parseSteps(packageJson: string): string[] {
-  const check = (JSON.parse(packageJson) as { scripts?: Record<string, string> }).scripts?.check;
-  if (check === undefined) throw new Error("package.json has no check script.");
+  const check = (JSON.parse(packageJson) as { scripts?: Record<string, string> }).scripts?.["check:serial"];
+  if (check === undefined) throw new Error("package.json has no check:serial script.");
   return check.split("&&").map((part) => {
     const match = STEP.exec(part.trim());
-    if (match === null) throw new Error(`The check script has the step "${part.trim()}". Each step is "npm run <script>".`);
+    if (match === null) throw new Error(`The check:serial script has the step "${part.trim()}". Each step is "npm run <script>".`);
     return match[1];
   });
 }
@@ -129,12 +164,12 @@ async function selfTest(): Promise<number> {
   };
   const steps = ["a", "b", "c", "d", "e", "f"];
   const cases: Array<[string, () => Promise<boolean | string>]> = [
-    ["the steps are the commands of the check script, in order", async () =>
-      JSON.stringify(parseSteps('{"scripts":{"check":"npm run typecheck && npm run spec-ids:self-test && npm run a-b"}}')) === '["typecheck","spec-ids:self-test","a-b"]'],
+    ["the steps are the commands of the check:serial script, in order", async () =>
+      JSON.stringify(parseSteps('{"scripts":{"check:serial":"npm run typecheck && npm run spec-ids:self-test && npm run a-b"}}')) === '["typecheck","spec-ids:self-test","a-b"]'],
     ["a step that is not npm run <script> is an error", async () => {
       for (const check of ["tsc --noEmit && npm run a", "npm run a; npm run b", "npm run a --flag"]) {
         try {
-          parseSteps(JSON.stringify({ scripts: { check } }));
+          parseSteps(JSON.stringify({ scripts: { "check:serial": check } }));
           return `no error for ${check}`;
         } catch {
           /* expected */
@@ -142,7 +177,7 @@ async function selfTest(): Promise<number> {
       }
       return true;
     }],
-    ["a package.json without a check script is an error", async () => {
+    ["a package.json without a check:serial script is an error", async () => {
       try {
         parseSteps('{"scripts":{}}');
         return false;
@@ -196,14 +231,14 @@ async function selfTest(): Promise<number> {
       const { results, skipped } = await runPhases(steps, 4, exec, ["e", "f"]);
       return (!results.some((r) => ["e", "f"].includes(r.step)) && skipped.includes("e") && skipped.includes("f")) || JSON.stringify({ skipped });
     }],
-    ["each step of the check script is in exactly one group", async () => {
+    ["each step of the check:serial script is in exactly one group", async () => {
       const list = parseSteps(fs.readFileSync("package.json", "utf8"));
       const groups = ["contract-checks", ...Object.keys(GROUPS)];
       const counts = list.map((step) => groups.filter((g) => groupSteps(list, g).includes(step)).length);
       const empty = groups.filter((g) => groupSteps(list, g).length === 0);
       return (counts.every((n) => n === 1) && empty.length === 0) || JSON.stringify({ counts, empty });
     }],
-    ["a group keeps the order of the check script, and an unknown group is an error", async () => {
+    ["a group keeps the order of the check:serial script, and an unknown group is an error", async () => {
       const ordered = groupSteps(["x", "formal:check", "y", "evaluator:large:check"], "contract-checks").join("") === "xy";
       try {
         groupSteps(["x"], "other");
@@ -212,17 +247,29 @@ async function selfTest(): Promise<number> {
         return ordered;
       }
     }],
-    ["each exclusive step is a step of the check script", async () => {
+    ["formal:check is left out only when git names changed files and none is under formal/", async () => {
+      const all = ["a", FORMAL, "b"];
+      const left = (changed: string[] | undefined, force = false) => selectSteps(all, changed, force).join("");
+      const out = [
+        left(["scripts/x.ts", "docs/formal/y.md", "evaluator/go/z.go"]) === "ab",
+        left([]) === "ab",
+        left(["formal/dafny/Impl.dfy"]) === `a${FORMAL}b`,
+        left(["scripts/x.ts"], true) === `a${FORMAL}b`,
+        left(undefined) === `a${FORMAL}b`,
+      ];
+      return out.every(Boolean) || JSON.stringify(out);
+    }],
+    ["each exclusive step is a step of the check:serial script", async () => {
       const list = parseSteps(fs.readFileSync("package.json", "utf8"));
       const missing = EXCLUSIVE.filter((s) => !list.includes(s));
       return missing.length === 0 || JSON.stringify(missing);
     }],
-    ["the check script of this repository is a list of npm run steps that names no step twice and not this script", async () => {
+    ["the check:serial script of this repository is a list of npm run steps that names no step twice and neither check nor check:parallel", async () => {
       const list = parseSteps(fs.readFileSync("package.json", "utf8"));
       const scripts = (JSON.parse(fs.readFileSync("package.json", "utf8")) as { scripts: Record<string, string> }).scripts;
       const missing = list.filter((s) => scripts[s] === undefined);
       const repeated = list.filter((s, i) => list.indexOf(s) !== i);
-      return (list.length > 0 && missing.length === 0 && repeated.length === 0 && !list.includes("check:parallel")) || JSON.stringify({ missing, repeated });
+      return (list.length > 0 && missing.length === 0 && repeated.length === 0 && !list.includes("check") && !list.includes("check:parallel")) || JSON.stringify({ missing, repeated });
     }],
   ];
   let failed = 0;
@@ -257,6 +304,10 @@ async function main(args: string[]): Promise<number> {
       console.error((error as Error).message);
       return 1;
     }
+  } else {
+    const selected = selectSteps(steps, changedFiles(), args.includes("--formal") || process.env.CI !== undefined);
+    if (selected.length < steps.length) console.log(`${FORMAL} not run: no file under formal/ differs from main. Add --formal to run it.`);
+    steps = selected;
   }
   const start = Date.now();
   const { results, skipped } = await runPhases(steps, jobs, execNpm);
