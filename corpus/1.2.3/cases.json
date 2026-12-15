@@ -242,6 +242,15 @@
       "requirements": ["PRS-026.04"]
     },
     {
+      "id": "round-trip/system-security-plan-fragment-links",
+      "operation": "round-trip",
+      "input": "documents/valid/system-security-plan-fragment-links.json",
+      "document-type": "system-security-plan",
+      "expected": "expected/system-security-plan-fragment-links.json",
+      "requirements": ["CNS-012.02", "CNS-017.02"],
+      "notes": "Written for this corpus for issue 258. The links depends-on, uses-service and validation of the first component have the href `#<uuid>` of a component of the index. The second link depends-on has no `#`, so it has no key."
+    },
+    {
       "id": "parse/not-json",
       "operation": "parse",
       "input": "documents/invalid/not-json.json",
@@ -4749,6 +4758,16 @@
         { "id": "oscal-system-implementation-component-validation-uuid-index", "location": "$['system-security-plan']['system-implementation']['components'][1]" }
       ],
       "requirements": ["PRS-015.01", "PRS-015.04", "CNS-014.01"]
+    },
+    {
+      "id": "parse/constraint/oscal-system-implementation-validation-index",
+      "operation": "parse",
+      "input": "documents/invalid/constraints/oscal-system-implementation-validation-index.json",
+      "expected-category": "parse-error",
+      "expected-constraints": [
+        { "id": "oscal-system-implementation-validation-index", "location": "$['system-security-plan']['system-implementation']['components'][0]['links'][0]" }
+      ],
+      "requirements": ["PRS-015.01", "PRS-015.04", "CNS-015.01"]
     },
     {
       "id": "parse/constraint/oscal-index-system-implementation-component-uuid-service-system-implementation-index",

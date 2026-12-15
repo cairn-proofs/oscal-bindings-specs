@@ -27,10 +27,6 @@
       "issue": "https://github.com/usnistgov/OSCAL/issues/2059"
     },
     {
-      "id": "oscal-system-implementation-validation-index",
-      "issue": "https://github.com/usnistgov/OSCAL/issues/2303"
-    },
-    {
       "module": "oscal-mapping-common",
       "definition": "field:relationship",
       "kind": "allowed-values",
@@ -41,6 +37,20 @@
       "definition": "field:category",
       "kind": "allowed-values",
       "issue": "https://github.com/usnistgov/OSCAL/issues/2302"
+    }
+  ],
+  "corrected": [
+    {
+      "id": "oscal-system-implementation-component-depends-on-link-index",
+      "issue": "https://github.com/usnistgov/OSCAL/issues/2303"
+    },
+    {
+      "id": "oscal-index-system-implementation-component-uuid-service",
+      "issue": "https://github.com/usnistgov/OSCAL/issues/2303"
+    },
+    {
+      "id": "oscal-system-implementation-validation-index",
+      "issue": "https://github.com/usnistgov/OSCAL/issues/2303"
     }
   ],
   "cannot-fail": [

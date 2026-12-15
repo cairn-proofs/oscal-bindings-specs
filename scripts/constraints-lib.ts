@@ -4,7 +4,7 @@
  * and the exclusion list of the release.
  */
 import fs from "node:fs";
-import { identify, rows, type Exclusions } from "./check-constraint-exclusions.js";
+import { checkCorrectedItem, identify, identifyCorrected, rows, type Exclusions } from "./check-constraint-exclusions.js";
 import { datatypeIRegexp, GenerationError, toIRegexp } from "./constraints-regex.js";
 import { findAnchors, qk, synthDoc, Translator, Unsupported, unwrap, wrongNodes, type SynthDoc, type TQuery } from "./constraints-translate.js";
 import { compile } from "./jsonpath.js";
@@ -118,7 +118,13 @@ export class Generator {
   // -------------------------------------------------------------------------------------------------------------
   // The constraints of the manifest
 
-  /** The constraints that the manifest holds (STO-010), and the failures of the exclusion list. */
+  /**
+   * The constraints that the manifest holds (STO-010), and the failures of the exclusion list.
+   *
+   * A constraint that the list `corrected` names (STO-091) is a copy in `selected` and in `cannotFail`: each of its key
+   * fields without a pattern has the pattern `#(.*)`, so the entry gets the prefix `#` and the reference evaluator
+   * applies the same pattern. The model keeps the constraint as written. `failures` holds the failures of STO-090.
+   */
   select(): { selected: Constraint[]; cannotFail: Set<Constraint>; failures: string[] } {
     const all = rows(this.model.constraints);
     const failures: string[] = [];
@@ -132,8 +138,17 @@ export class Generator {
     };
     const excluded = new Set(this.exclusions.excluded.map((i) => lookup(i, "excluded")));
     const cannotFail = new Set(this.exclusions["cannot-fail"].map((i) => lookup(i, "cannot-fail")).filter((c): c is Constraint => c !== undefined));
-    const selected = this.model.constraints.filter((c) => (c.level === "ERROR" || c.level === "CRITICAL") && !excluded.has(c));
-    return { selected, cannotFail, failures };
+    const corrections = new Map<Constraint, Constraint>();
+    for (const item of this.exclusions.corrected) {
+      failures.push(...checkCorrectedItem(item, this.exclusions.excluded, all));
+      const found = identifyCorrected(item, all);
+      if (found.length !== 1) continue;
+      const c = this.model.constraints[all.indexOf(found[0])];
+      corrections.set(c, { ...c, keyFields: c.keyFields?.map((k) => (k.pattern === undefined ? { ...k, pattern: "#(.*)" } : k)) });
+    }
+    const corrected = (c: Constraint): Constraint => corrections.get(c) ?? c;
+    const selected = this.model.constraints.filter((c) => (c.level === "ERROR" || c.level === "CRITICAL") && !excluded.has(c)).map(corrected);
+    return { selected, cannotFail: new Set([...cannotFail].map(corrected)), failures };
   }
 
   // -------------------------------------------------------------------------------------------------------------

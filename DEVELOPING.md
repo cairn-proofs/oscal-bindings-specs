@@ -36,7 +36,8 @@ them. `npm run formal:check` needs the pinned Dafny and Z3.
    kind, and schema pointers of each type. `overrides.json` is the hand-edited naming input. `constraints.json` is the
    generated constraint manifest. It holds the Metaschema constraints that the JSON Schema cannot state, as queries
    that a binding runs. `constraint-exclusions.json` is the hand-edited list of the constraints that the manifest
-   leaves out. `manifest/*.schema.json` are the JSON Schemas of these files (see
+   leaves out (`excluded`), the constraints that it corrects (`corrected`), and the entries that cannot
+   fail. `manifest/*.schema.json` are the JSON Schemas of these files (see
    [manifest/1.2.3/README.md](manifest/1.2.3/README.md)).
 5. `corpus/<release>/`: the conformance corpus (see [corpus/1.2.3/README.md](corpus/1.2.3/README.md)).
 6. `docs/`: shared documents that the specs cite, such as
@@ -95,8 +96,8 @@ care:
    so a new OSCAL release needs them changed.
 4. **Manifests.** `names:check` and `constraints:check` fail when a generated manifest differs from the generator
    output. `constraints:check` also compares the manifest with the Metapath reference evaluator (see
-   [docs/constraint-manifest.md](docs/constraint-manifest.md)). `exclusions:check` checks the hand-edited exclusion
-   list.
+   [docs/constraint-manifest.md](docs/constraint-manifest.md)). `exclusions:check` checks the lists `excluded`,
+   `corrected` and `cannot-fail` of the hand-edited exclusion list.
 5. **Corpus.** `corpus:check` runs every case with the reference oracles. `coverage:check` fails when a scenario has
    no corpus case, no self-test, and no entry in `openspec/scenario-checks.yaml`. `coverage:faults` runs the corpus
    against faulty copies of the manifest evaluator, and it fails when no case detects a fault.
