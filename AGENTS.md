@@ -225,5 +225,5 @@ routes to these files:
      Add repo-specific conventions, gotchas, and workflow rules here.
      This section is preserved exactly as-is when re-running codebase-summary. -->
 
-Read the [contract tenets](README.md#contract-tenets) when a rule leaves a decision unclear. They
+Read the [contract tenets](README.md#tenets) when a rule leaves a decision unclear. They
 are the tie-breakers.

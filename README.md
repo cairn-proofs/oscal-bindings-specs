@@ -17,27 +17,6 @@ A **binding** is a library for one programming language that lets programs read,
 documents as native objects (classes, structs or typed values) instead of raw JSON, YAML or XML. This repo defines what
 every binding must do. It holds no binding itself (see [Known implementations](#known-implementations)).
 
-## Formally verified constraints
-
-Some OSCAL rules fit in its schema. The rest (allowed values, cardinality, uniqueness, key indexes, `expect` tests,
-patterns) live only in its source specification (Metaschema), but every binding has to enforce them. A bug silently accepts a
-bad compliance document or rejects a good one, and traditional tests can only show that the inputs you tried come
-out right. That is too low a bar for security compliance.
-
-This repo ships an evaluator for those rules that is not only tested, but **mathematically proved correct**. It is written
-in [Dafny](https://dafny.org), and the verifier proves that the fast implementation returns exactly the failures that a
-short, readable specification defines, for every possible document. Every binding gets the same checked behavior, and
-none of them has to reimplement and re-test it.
-
-1. **313 of 319** constraints in OSCAL 1.2.3 are covered (98%), across all 7 constraint kinds. The other 6 are
-   `matches` constraints with a date, date-time or IP address pattern, which a binding checks with its own code.
-2. **3 languages**: the proved checker is translated to JavaScript, Python and Go. A binding copies one directory.
-3. **Zero** `assume`, `axiom` or `extern` escape hatches in about 6,700 lines of Dafny. CI fails if one appears.
-4. **Fast**: CI runs each language on a large document against a time limit.
-5. **Cross-checked**: every translated copy also passes the whole conformance corpus.
-
-[formal/README.md](formal/README.md) states the theorem, what is and is not covered, and what the proof assumes.
-
 ## Why this exists
 
 [OSCAL](https://pages.nist.gov/OSCAL/) is a standard format from NIST for writing down security and compliance
@@ -74,18 +53,19 @@ Libraries that read and write OSCAL (see [Known implementations](#known-implemen
 prove it by passing the test documents. Releases are numbered and signed, so a library can name the exact version of the
 rules it follows and anyone can check it (see [Verify a release](#verify-a-release)).
 
-## Contract tenets
+## Tenets
 
-The contract has five tenets. They state the purpose of the contract and act as tie-breakers and
-decision aids when a decision is unclear.
+The project has five tenets. They state the purpose of the contract and act as tie-breakers and
+decision aids.
 
 1. **Same input, same result.** Interoperability is the purpose of this initiative. The contract's
    job is to simplify complexity and clarify ambiguity, not to extend, override or restate
    standards.
-2. **Govern only what we must.** The contract governs only what every binding must do the same. It
-   states observable results and leaves the means to the binding. Dependencies run from a binding to
-   the contract, never back. The contract keeps no binding state and forces no structure on a
-   binding.
+2. **Govern only what we must.** The contract governs only what every binding must do the same,
+   and only what a consumer can observe: what a binding offers, how it behaves, and its evidence
+   of conformance. The rest is up to its maintainers. Consumers in every language get the same
+   capabilities and behavior, in the idiom of their language. Dependencies run from a binding to
+   the contract, never back. The contract keeps no binding state.
 3. **Smallest durable change.** Prefer the smallest change that is a durable solution.
 4. **Close gaps now.** When upstream has a defect or inconsistency, close the interoperability gap
    by the standard's intent, then report it upstream. Don't wait for upstream to respond or to
@@ -95,6 +75,27 @@ decision aids when a decision is unclear.
    something yet, build it so we can prove it later.
 
 The tenets are not ordered.
+
+## Formally verified constraints
+
+Some OSCAL rules fit in its schema. The rest (allowed values, cardinality, uniqueness, key indexes, `expect` tests,
+patterns) live only in its source specification (Metaschema), but every binding has to enforce them. A bug silently accepts a
+bad compliance document or rejects a good one, and traditional tests can only show that the inputs you tried come
+out right. That is too low a bar for security compliance.
+
+This repo ships an evaluator for those rules that is not only tested, but **mathematically proved correct**. It is written
+in [Dafny](https://dafny.org), and the verifier proves that the fast implementation returns exactly the failures that a
+short, readable specification defines, for every possible document. Every binding gets the same checked behavior, and
+none of them has to reimplement and re-test it.
+
+1. **313 of 319** constraints in OSCAL 1.2.3 are covered (98%), across all 7 constraint kinds. The other 6 are
+   `matches` constraints with a date, date-time or IP address pattern, which a binding checks with its own code.
+2. **3 languages**: the proved checker is translated to JavaScript, Python and Go. A binding copies one directory.
+3. **Zero** `assume`, `axiom` or `extern` escape hatches in about 6,700 lines of Dafny. CI fails if one appears.
+4. **Benchmarked**: CI runs each language on a large document against a time limit.
+5. **Cross-checked**: every translated copy also passes the whole conformance corpus.
+
+[formal/README.md](formal/README.md) states the theorem, what is and is not covered, and what the proof assumes.
 
 ## What is in this repo
 
@@ -202,7 +203,7 @@ it. The pin of a binding is in `pin` of its record. The hook reads it there, ver
 citation, status or record entry before it commits it. To move the pin, a binding edits `pin` and runs the install
 script of the new archive. `templates/binding/README.md` gives the install steps.
 
-To get an issue when a newer release is published, a binding calls the reusable workflow
+To get a GitHub issue when a newer release is published, a binding calls the reusable workflow
 [`pin-move-check.yml`](.github/workflows/pin-move-check.yml) on a schedule. The workflow reads `pin.sha256` of the
 record through the API and compares it with the `SHA256SUMS` of the latest release, so a pin move does not change the
 call. A binding whose record has no pin (format 1) passes the version in `pinned-version` instead. The workflow opens

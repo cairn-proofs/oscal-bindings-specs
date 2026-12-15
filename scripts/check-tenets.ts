@@ -2,7 +2,7 @@
  * Checks that the contract store publishes the same tenets in README.md and in the `context` of openspec/config.yaml
  * (STO-088).
  *
- * 1. A section is the lines after a line equal to `## Contract tenets` (compared after `trimEnd()`), up to the next
+ * 1. A section is the lines after a line equal to `## Tenets` (compared after `trimEnd()`), up to the next
  *    `#` or `##` heading line, indented by at most three spaces, or up to the end of the text. A level-3 heading does
  *    not end it. A line inside a fenced code block is text of the section and is no heading.
  * 2. Each file must hold exactly one non-empty section. For openspec/config.yaml the text is the parsed `context`
@@ -22,7 +22,7 @@ import { proseLines } from "./spec-markdown.js";
 
 const README = "README.md";
 const CONFIG = "openspec/config.yaml";
-const HEADING = "## Contract tenets";
+const HEADING = "## Tenets";
 /** A level-1 or level-2 heading line. */
 const SECTION_END = /^ {0,3}#{1,2}(?:[ \t]|$)/;
 
@@ -216,10 +216,40 @@ function selfTest(): number {
       checkTenets(readmeText, shorter),
       `"The" and "(end)"`,
     ],
+    [
+      "the old heading is not a section",
+      checkTenets(readme("## Contract tenets", "", ...tenets), configText),
+      `${README} has no "${HEADING}" section`,
+    ],
+    [
+      "a ## Tenets line in a fenced code block does not open a section",
+      checkTenets(
+        readme(HEADING, "", ...tenets, "```markdown", "## Tenets", "```"),
+        config(HEADING, "", ...tenets, "```markdown", "## Tenets", "```"),
+      ),
+      null,
+    ],
+    [
+      "a README with the heading only in a fenced code block has no section",
+      checkTenets(readme("```markdown", "## Tenets", "```", "", ...tenets), configText),
+      `${README} has no "${HEADING}" section`,
+    ],
+    [
+      "a section that ends at the end of the text passes",
+      checkTenets([HEADING, "", ...tenets].join("\n"), configText),
+      null,
+    ],
+    [
+      "CRLF line endings are not part of the text",
+      checkTenets(readmeText.replace(/\n/g, "\r\n"), configText),
+      null,
+    ],
   ];
   // A file with a failure gets no difference report, so a README without the section has exactly one failure.
   const only = checkTenets("# Store\n", changed);
   cases.push(["failure of one file is the only failure", only.length === 1 ? [] : only, null]);
+  const onlyConfig = checkTenets(readmeText, config("Other rule."));
+  cases.push(["a failure of the config is the only failure", onlyConfig.length === 1 ? [] : onlyConfig, null]);
   let failed = 0;
   for (const [name, out, needle] of cases) {
     const ok = needle === null ? out.length === 0 : out.some((line) => line.includes(needle));
