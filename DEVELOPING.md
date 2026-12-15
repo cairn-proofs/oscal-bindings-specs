@@ -63,6 +63,9 @@ the last line. The output of a step that passes stays hidden. `npm run check -- 
 `npm run check -- --jobs <n>` limits the steps that run at once. The large-document check runs alone, after the other
 steps pass.
 
+`npm run lint` runs oxlint on `scripts/` and `formal/harness/`. `.oxlintrc.json` sets the `correctness` rules to errors,
+and `--deny-warnings` fails the step on any finding. Generated files are not linted. Silence a rule for one line with
+`// oxlint-disable-next-line <rule> -- <reason>`.
 `npm run check` leaves out `formal:check`, the Dafny proofs, when no file under `formal/` differs from `origin/main`
 (committed, edited or untracked). It prints a line that says so. `npm run check -- --formal` runs the proofs anyway,
 `npm run check:serial` always runs them. CI skips the proofs job on a pull request that changes nothing under `formal/`,
