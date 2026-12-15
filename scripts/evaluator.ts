@@ -129,7 +129,7 @@ export function editJavaScript(translation: string, bignumber: { code: Buffer; l
   const lines = translation.split("\n");
   if (lines[lines.length - 1] === "") lines.pop();
   const last = lines.pop() ?? "";
-  if (!/^_dafny\.HandleHaltExceptions\(\(\) => Api\.__default\.Main\(/.test(last)) {
+  if (!last.startsWith("_dafny.HandleHaltExceptions(() => Api.__default.Main(")) {
     throw new Error(`The last line of the JavaScript translation is not the call of Main: ${last}`);
   }
   let text = lines.join("\n") + "\n";

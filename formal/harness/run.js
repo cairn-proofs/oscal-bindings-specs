@@ -272,6 +272,7 @@ const checkAll = (doc) => [
 // \\u00xx with lower-case hex digits. Nothing else is escaped.
 const SHORT_ESCAPES = { "\b": "\\b", "\f": "\\f", "\n": "\\n", "\r": "\\r", "\t": "\\t", "'": "\\'", "\\": "\\\\" };
 const normalizedName = (name) =>
+  // oxlint-disable-next-line no-control-regex -- the pattern names the C0 control characters on purpose
   name.replace(/[\\'\u0000-\u001f]/g, (c) => SHORT_ESCAPES[c] ?? "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
 const normalizedPath = (path) => {
   let out = "$";

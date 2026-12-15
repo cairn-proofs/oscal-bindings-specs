@@ -14544,7 +14544,7 @@ function checkSpecIds(files, base, store) {
       }
     }
   }
-  const sources = Object.keys(files).filter((file) => /\.md$/.test(file) && (file.startsWith("openspec/specs/") || file.startsWith("docs/"))).sort();
+  const sources = Object.keys(files).filter((file) => file.endsWith(".md") && (file.startsWith("openspec/specs/") || file.startsWith("docs/"))).sort();
   const anchorCache = /* @__PURE__ */ new Map();
   for (const file of sources) {
     for (const [lineNo, raw] of proseLines(files[file])) {

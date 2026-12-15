@@ -63,7 +63,7 @@ class Generator {
 
   /** The index of the least used option of `node`, which counts as used afterwards. */
   private pick(node: object, count: number, skip: number[] = []): number {
-    const used = this.rotation.get(node) ?? new Array<number>(count).fill(0);
+    const used = this.rotation.get(node) ?? Array.from({ length: count }, () => 0);
     this.rotation.set(node, used);
     let best = -1;
     for (let i = 0; i < count; i++) if (!skip.includes(i) && (best < 0 || used[i] < used[best])) best = i;

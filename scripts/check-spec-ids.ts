@@ -178,7 +178,7 @@ export function checkSpecIds(files: Files, base: Files | Error, store?: StoreSpe
 
   // citation and link: citations and spec links in openspec/specs/ and docs/ resolve.
   const sources = Object.keys(files)
-    .filter((file) => /\.md$/.test(file) && (file.startsWith("openspec/specs/") || file.startsWith("docs/")))
+    .filter((file) => file.endsWith(".md") && (file.startsWith("openspec/specs/") || file.startsWith("docs/")))
     .sort();
   const anchorCache = new Map<string, Set<string>>();
   for (const file of sources) {
