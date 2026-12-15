@@ -37,7 +37,6 @@ function sections(text: string): string[] {
   return found.map((lines) => lines.join("\n"));
 }
 
-/** The words of `text`: its runs of characters that are not white space. */
 function words(text: string): string[] {
   return text.split(/\s+/).filter(Boolean);
 }
@@ -48,12 +47,8 @@ function words(text: string): string[] {
  */
 function tenetWords(file: string, text: string, fail: (message: string) => void): string[] | undefined {
   const found = sections(text);
-  if (found.length === 0) {
-    fail(`${file} has no "${HEADING}" section.`);
-    return undefined;
-  }
-  if (found.length > 1) {
-    fail(`${file} has more than one "${HEADING}" section.`);
+  if (found.length !== 1) {
+    fail(`${file} ${found.length === 0 ? "has no" : "has more than one"} "${HEADING}" section.`);
     return undefined;
   }
   const list = words(found[0]);
@@ -104,8 +99,7 @@ export function checkTenets(readme: string | undefined, config: string | undefin
     if (context !== undefined) configWords = tenetWords(CONFIG, context, fail);
   }
   if (readmeWords && configWords) {
-    const length = Math.max(readmeWords.length, configWords.length);
-    for (let i = 0; i < length; i++) {
+    for (let i = 0; i < Math.max(readmeWords.length, configWords.length); i++) {
       if (readmeWords[i] === configWords[i]) continue;
       fail(
         `the "${HEADING}" sections of ${README} and ${CONFIG} differ at word ${i + 1}: ` +
