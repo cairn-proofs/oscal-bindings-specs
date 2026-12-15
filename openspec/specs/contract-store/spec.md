@@ -1911,7 +1911,7 @@ states. It SHALL fail when:
 
 ### Requirement: STO-088 The contract store publishes its tenets in the README and in the OpenSpec config
 
-The contract store SHALL publish its tenets in the section `## Contract tenets` of `README.md`.
+The contract store SHALL publish its tenets in the section `## Tenets` of `README.md`.
 The `context` of
 `openspec/config.yaml` SHALL hold a section with the same heading and text. A section ends at the
 next heading of level 1 or 2. Line breaks and indentation are not part of the text.
@@ -1934,5 +1934,5 @@ The checks SHALL fail when:
 
 #### Scenario: STO-088.03 Missing section fails
 
-- **WHEN** `README.md` has no section `## Contract tenets`
+- **WHEN** `README.md` has no section `## Tenets`
 - **THEN** the contract store checks fail and name `README.md`

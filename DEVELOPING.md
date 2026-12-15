@@ -107,7 +107,7 @@ care:
    individual issue or pull request in a binding repository (see the
    [boundary rules](AGENTS.md#the-boundary-between-the-contract-store-and-a-binding)).
 8. **Templates.** `templates:check` fails when a generated file in `templates/binding/` differs from its generator.
-9. **Tenets.** `tenets:check` fails when the section `## Contract tenets` of `README.md` and of the `context` of
+9. **Tenets.** `tenets:check` fails when the section `## Tenets` of `README.md` and of the `context` of
    `openspec/config.yaml` differ.
 10. **Formal and evaluator.** See [The verified evaluator](#the-verified-evaluator).
 11. `openspec validate --all --strict`.

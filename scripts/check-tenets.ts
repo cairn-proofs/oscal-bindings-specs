@@ -2,7 +2,7 @@
  * Checks that the contract store publishes the same tenets in README.md and in the `context` of openspec/config.yaml
  * (STO-088).
  *
- * 1. A section is the lines after a line equal to `## Contract tenets` (compared after `trimEnd()`), up to the next
+ * 1. A section is the lines after a line equal to `## Tenets` (compared after `trimEnd()`), up to the next
  *    `#` or `##` heading line, indented by at most three spaces, or up to the end of the text. A level-3 heading does
  *    not end it. A line inside a fenced code block is text of the section and is no heading.
  * 2. Each file must hold exactly one non-empty section. For openspec/config.yaml the text is the parsed `context`
@@ -22,7 +22,7 @@ import { proseLines } from "./spec-markdown.js";
 
 const README = "README.md";
 const CONFIG = "openspec/config.yaml";
-const HEADING = "## Contract tenets";
+const HEADING = "## Tenets";
 /** A level-1 or level-2 heading line. */
 const SECTION_END = /^ {0,3}#{1,2}(?:[ \t]|$)/;
 
