@@ -66,11 +66,13 @@ const describe = (item: Identity) => (item.id !== undefined ? `id ${item.id}` : 
  * The message names the list and the item, and has no file prefix.
  */
 export function checkCorrectedItem(item: Identity, excluded: Identity[], all: Row[]): string[] {
-  const found = identifyCorrected(item, all);
-  if (found.length !== 1) return [`[corrected] ${describe(item)} identifies ${found.length} index-has-key constraints, not 1`];
+  const description = describe(item);
+  const matches = identifyCorrected(item, all);
+  if (matches.length !== 1) return [`[corrected] ${description} identifies ${matches.length} index-has-key constraints, not 1`];
+  const [match] = matches;
   const failures: string[] = [];
-  if (!found[0].hasOpenKeyField) failures.push(`[corrected] ${describe(item)} has no key field without a pattern`);
-  if (excluded.some((e) => identify(e, all).includes(found[0]))) failures.push(`[corrected] ${describe(item)} is also in excluded`);
+  if (!match.hasOpenKeyField) failures.push(`[corrected] ${description} has no key field without a pattern`);
+  if (excluded.some((e) => identify(e, all).includes(match))) failures.push(`[corrected] ${description} is also in excluded`);
   return failures;
 }
 

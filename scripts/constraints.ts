@@ -350,33 +350,32 @@ function selfTest(): number {
     return doc;
   };
   const componentUuid = (n: number) => `22222222-0000-4000-a000-00000000000${n}`;
-  /** The document without the component `n`. */
   const withoutComponent = (n: number) => (doc: FragmentLinks) => {
     const components = doc["system-security-plan"]["system-implementation"].components;
     components.splice(components.findIndex((c) => c.uuid === componentUuid(n)), 1);
   };
   const LINKS = "$['system-security-plan']['system-implementation']['components'][0]['links']";
   /** The locations of the failures of the entry and of the constraint, which must be equal, or the two lists. */
-  const fragmentFailures = (doc: FragmentLinks, id: string, kind: string): string[] | string => {
-    const manifestLocations = evaluateManifest(entries, doc, { document: true }).filter((f) => f.id === id && entries[f.entry].kind === kind).map((f) => f.location);
-    const referenceLocations = evaluate(selected, loadDoc(doc, gen.model.roots)).failures.filter((f) => f.constraint.id === id && f.constraint.kind === kind).map((f) => f.location);
+  const fragmentFailures = (doc: FragmentLinks, id: string): string[] | string => {
+    const manifestLocations = evaluateManifest(entries, doc, { document: true }).filter((f) => f.id === id && entries[f.entry].kind === "index-has-key").map((f) => f.location);
+    const referenceLocations = evaluate(selected, loadDoc(doc, gen.model.roots)).failures.filter((f) => f.constraint.id === id && f.constraint.kind === "index-has-key").map((f) => f.location);
     return JSON.stringify(manifestLocations) === JSON.stringify(referenceLocations) ? manifestLocations : JSON.stringify({ manifestLocations, referenceLocations });
   };
   const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b) || `${JSON.stringify(a)} is not ${JSON.stringify(b)}`;
   const DEPENDS_ON = "oscal-system-implementation-component-depends-on-link-index";
   const USES_SERVICE = "oscal-index-system-implementation-component-uuid-service";
-  test("STO-091.01: a depends-on link to a component that exists gives no failure", () => same(fragmentFailures(fragmentDocument(), DEPENDS_ON, "index-has-key"), []));
+  test("STO-091.01: a depends-on link to a component that exists gives no failure", () => same(fragmentFailures(fragmentDocument(), DEPENDS_ON), []));
   test("STO-091.02: a depends-on link to a component that does not exist gives one failure, at the link", () =>
-    same(fragmentFailures(fragmentDocument(withoutComponent(2)), DEPENDS_ON, "index-has-key"), [`${LINKS}[0]`]));
-  test("STO-091.03: a uses-service link to a service that exists gives no failure", () => same(fragmentFailures(fragmentDocument(), USES_SERVICE, "index-has-key"), []));
+    same(fragmentFailures(fragmentDocument(withoutComponent(2)), DEPENDS_ON), [`${LINKS}[0]`]));
+  test("STO-091.03: a uses-service link to a service that exists gives no failure", () => same(fragmentFailures(fragmentDocument(), USES_SERVICE), []));
   test("STO-091.04: a uses-service link to a service that does not exist gives one failure, at the link", () =>
-    same(fragmentFailures(fragmentDocument(withoutComponent(3)), USES_SERVICE, "index-has-key"), [`${LINKS}[1]`]));
+    same(fragmentFailures(fragmentDocument(withoutComponent(3)), USES_SERVICE), [`${LINKS}[1]`]));
   test("STO-091.05: a depends-on link without the fragment prefix has no key and gives no failure", () => {
     const doc = fragmentDocument((d) => {
       withoutComponent(2)(d);
       d["system-security-plan"]["system-implementation"].components[0].links![0].href = componentUuid(2);
     });
-    return same(fragmentFailures(doc, DEPENDS_ON, "index-has-key"), []);
+    return same(fragmentFailures(doc, DEPENDS_ON), []);
   });
   test("STO-091: the three corrected entries have the key field with the prefix #, and the manifest holds one entry for the validation index", () => {
     const keyField = JSON.stringify([{ target: ["$[0]['href']"], prefix: "#" }]);
@@ -385,7 +384,7 @@ function selfTest(): number {
   });
   test("STO-091: a validation link to a component of the type validation gives no failure, and one to a missing component gives one failure", () =>
     same(
-      [fragmentFailures(fragmentDocument(), "oscal-system-implementation-validation-index", "index-has-key"), fragmentFailures(fragmentDocument(withoutComponent(4)), "oscal-system-implementation-validation-index", "index-has-key")],
+      [fragmentFailures(fragmentDocument(), "oscal-system-implementation-validation-index"), fragmentFailures(fragmentDocument(withoutComponent(4)), "oscal-system-implementation-validation-index")],
       [[], [`${LINKS}[2]`]],
     ));
 
