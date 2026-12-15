@@ -69,7 +69,7 @@
 
 - [x] 6.1 Verify that `VERSION` is `0.13.0+oscal.1.2.3` (decision 14), and that
   `npm run version:check` and `npm run releases:check` pass.
-- [ ] 6.2 Run `npm run check -- --formal`. Verify that it passes. If the Dafny and Z3 tools are not
+- [x] 6.2 Run `npm run check -- --formal`. Verify that it passes. If the Dafny and Z3 tools are not
   available, say so in the pull request and let CI on `main` run it.
 
 ## Workflow follow-up

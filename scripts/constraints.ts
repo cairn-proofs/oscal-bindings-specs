@@ -387,6 +387,85 @@ function selfTest(): number {
       [fragmentFailures(fragmentDocument(), "oscal-system-implementation-validation-index"), fragmentFailures(fragmentDocument(withoutComponent(4)), "oscal-system-implementation-validation-index")],
       [[], [`${LINKS}[2]`]],
     ));
+  type TestIdentity = { id?: string; module?: string; definition?: string; kind?: string; issue?: string };
+  const withExclusions = <T,>(excluded: TestIdentity[], corrected: TestIdentity[], fn: () => T): T => {
+    const oldExcluded = gen.exclusions.excluded;
+    const oldCorrected = gen.exclusions.corrected;
+    try {
+      gen.exclusions.excluded = excluded;
+      gen.exclusions.corrected = corrected;
+      return fn();
+    } finally {
+      gen.exclusions.excluded = oldExcluded;
+      gen.exclusions.corrected = oldCorrected;
+    }
+  };
+  const generationFailure = (excluded: TestIdentity[], corrected: TestIdentity[], expected: string) =>
+    withExclusions(excluded, corrected, () => {
+      const out = gen.generate();
+      return (out.manifest === undefined && same(out.failures, [expected]) === true) || JSON.stringify(out);
+    });
+  test("STO-090: generation fails for a corrected item that identifies no index-has-key constraint", () =>
+    generationFailure(
+      gen.exclusions.excluded,
+      [{ id: "no-such-constraint", issue: "https://github.com/usnistgov/OSCAL/issues/2303" }],
+      "[corrected] id no-such-constraint identifies 0 index-has-key constraints, not 1",
+    ));
+  test("STO-090: generation fails for a corrected item whose key fields all have a pattern", () =>
+    generationFailure(
+      gen.exclusions.excluded,
+      [{ id: "oscal-leveraged-authorization-index-back-matter-resource-ssp", issue: "https://github.com/usnistgov/OSCAL/issues/2303" }],
+      "[corrected] id oscal-leveraged-authorization-index-back-matter-resource-ssp has no key field without a pattern",
+    ));
+  test("STO-090: generation fails for a corrected item that excluded also names", () => {
+    const item = { id: DEPENDS_ON, issue: "https://github.com/usnistgov/OSCAL/issues/2303" };
+    return generationFailure([...gen.exclusions.excluded, item], [item], `[corrected] id ${DEPENDS_ON} is also in excluded`);
+  });
+  test("STO-091: the correction changes only open key fields and leaves the model unchanged", () => {
+    const template = model.constraints.find((c) => c.id === DEPENDS_ON && c.kind === "index-has-key")!;
+    const written = [{ target: "@href" }, { target: "@uuid", pattern: "pre(.*)" }];
+    const id = "test-corrected-mixed";
+    const mixed: Constraint = { ...template, uid: id, id, keyFields: written.map((k) => ({ ...k })) };
+    model.constraints.push(mixed);
+    try {
+      return withExclusions(gen.exclusions.excluded, [...gen.exclusions.corrected, { id, issue: "https://github.com/usnistgov/OSCAL/issues/2303" }], () => {
+        const out = gen.select();
+        const copy = out.selected.find((c) => c.id === mixed.id);
+        const expected = [{ target: "@href", pattern: "#(.*)" }, { target: "@uuid", pattern: "pre(.*)" }];
+        return (
+          out.failures.length === 0 &&
+          copy !== undefined &&
+          copy !== mixed &&
+          same(copy.keyFields, expected) === true &&
+          same(mixed.keyFields, written) === true
+        ) || JSON.stringify({ failures: out.failures, copied: copy?.keyFields, model: mixed.keyFields });
+      });
+    } finally {
+      model.constraints.pop();
+    }
+  });
+  test("STO-091: the cannot-fail set holds the corrected copy", () => {
+    const item = { id: DEPENDS_ON, issue: "https://github.com/usnistgov/OSCAL/issues/2303" };
+    return withExclusions(gen.exclusions.excluded, [item], () => {
+      const oldCannotFail = gen.exclusions["cannot-fail"];
+      const cannotFail = [{ id: DEPENDS_ON, reason: "test" }];
+      try {
+        gen.exclusions["cannot-fail"] = cannotFail;
+        const out = gen.select();
+        const selectedCopy = out.selected.find((c) => c.id === DEPENDS_ON && c.kind === "index-has-key");
+        const cannotFailCopy = [...out.cannotFail].find((c) => c.id === DEPENDS_ON && c.kind === "index-has-key");
+        const written = model.constraints.find((c) => c.id === DEPENDS_ON && c.kind === "index-has-key");
+        return (
+          out.failures.length === 0 &&
+          selectedCopy !== undefined &&
+          selectedCopy !== written &&
+          cannotFailCopy === selectedCopy
+        ) || JSON.stringify({ failures: out.failures, selected: selectedCopy?.keyFields, cannotFail: cannotFailCopy?.keyFields });
+      } finally {
+        gen.exclusions["cannot-fail"] = oldCannotFail;
+      }
+    });
+  });
 
   // D7, CNS-012, CNS-013
   test("CNS-012.02: a key field with the pattern #(.*) has the prefix #", () => JSON.stringify(one("oscal-by-component-uuid-index")["key-fields"]![0].prefix) === '"#"');

@@ -125,6 +125,8 @@ function selfTest(): number {
     { id: "k", module: "m", kind: "index-has-key", definition: "assembly:x", hasOpenKeyField: true },
     { id: "k", module: "m", kind: "index", definition: "assembly:x", hasOpenKeyField: false },
     { id: "p", module: "m", kind: "index-has-key", definition: "assembly:x", hasOpenKeyField: false },
+    { id: "d", module: "m", kind: "index-has-key", definition: "assembly:x", hasOpenKeyField: true },
+    { id: "d", module: "m", kind: "index-has-key", definition: "assembly:y", hasOpenKeyField: true },
   ];
   const schema = readJson(SCHEMA_FILE) as object;
   const issue = "https://github.com/usnistgov/OSCAL/issues/1";
@@ -170,7 +172,17 @@ function selfTest(): number {
     const failures = checkItems(d, all);
     return failures.includes("[corrected] id b identifies 0 index-has-key constraints, not 1") && failures.includes("[corrected] id zz identifies 0 index-has-key constraints, not 1");
   });
+  test("STO-090: an item that identifies two index-has-key constraints fails", () => {
+    const d = doc([], [], [{ id: "d", issue }]) as Exclusions;
+    const failures = checkItems(d, all);
+    const expected = "[corrected] id d identifies 2 index-has-key constraints, not 1";
+    return (failures.length === 1 && failures[0] === expected) || JSON.stringify(failures);
+  });
   test("STO-090: an item of corrected without an issue fails the schema", () => checkSchema(schema, doc([], [], [{ id: "k" }])).length > 0);
+  test("STO-090: a corrected item with an issue outside usnistgov/OSCAL fails the schema", () =>
+    checkSchema(schema, doc([], [], [{ id: "k", issue: "https://github.com/other/repo/issues/1" }])).length > 0);
+  test("STO-090: a corrected item with an unknown member fails the schema", () =>
+    checkSchema(schema, doc([], [], [{ id: "k", issue, prefix: "#" }])).length > 0);
   test("STO-090: an item of corrected with a module form and another kind fails the schema", () =>
     checkSchema(schema, doc([], [], [{ module: "m", definition: "flag:g", kind: "allowed-values", issue }])).length > 0);
   test("STO-090: a list without corrected fails the schema", () => checkSchema(schema, { format: 1, "oscal-release": "1.2.3", excluded: [], "cannot-fail": [] }).length > 0);
