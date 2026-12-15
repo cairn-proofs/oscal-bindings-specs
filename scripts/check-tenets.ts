@@ -3,7 +3,8 @@
  * (STO-088).
  *
  * 1. A section is the lines after a line equal to `## Contract tenets` (compared after `trimEnd()`), up to the next
- *    line that starts with `# ` or `## `, or up to the end of the text. A level-3 heading does not end it.
+ *    `#` or `##` heading line, indented by at most three spaces, or up to the end of the text. A level-3 heading does
+ *    not end it. A line inside a fenced code block is text of the section and is no heading.
  * 2. Each file must hold exactly one non-empty section. For openspec/config.yaml the text is the parsed `context`
  *    string, so the block indentation of the YAML literal is already gone.
  * 3. The two sections are the same when their words are the same. A word is a run of characters that are not white
@@ -14,26 +15,33 @@
  *   npm run tenets:self-test    run the self-test
  */
 import fs from "node:fs";
+import path from "node:path";
 import { parse } from "yaml";
+
+import { proseLines } from "./spec-markdown.js";
 
 const README = "README.md";
 const CONFIG = "openspec/config.yaml";
 const HEADING = "## Contract tenets";
+/** A level-1 or level-2 heading line. */
+const SECTION_END = /^ {0,3}#{1,2}(?:[ \t]|$)/;
 
 /** The text of the sections that start with HEADING in `text`, one entry per heading line, in file order. */
 function sections(text: string): string[] {
   const found: string[][] = [];
   let open: string[] | undefined;
-  for (const line of text.split(/\r?\n/)) {
-    if (line.trimEnd() === HEADING) {
+  const prose = new Set(proseLines(text).map(([number]) => number));
+  text.split(/\r?\n/).forEach((line, i) => {
+    const heading = prose.has(i + 1);
+    if (heading && line.trimEnd() === HEADING) {
       open = [];
       found.push(open);
-    } else if (/^#{1,2} /.test(line)) {
+    } else if (heading && SECTION_END.test(line)) {
       open = undefined;
     } else if (open) {
       open.push(line);
     }
-  }
+  });
   return found.map((lines) => lines.join("\n"));
 }
 
@@ -186,6 +194,19 @@ function selfTest(): number {
       "differ at word",
     ],
     [
+      "a # line in a fenced code block does not end the section",
+      checkTenets(
+        readme(HEADING, "", ...tenets, "```sh", "# comment", "```", "One."),
+        config(HEADING, "", ...tenets, "```sh", "# comment", "```", "Two."),
+      ),
+      `"One." and "Two."`,
+    ],
+    [
+      "indented level-2 heading ends the section",
+      checkTenets(readme(HEADING, "", ...tenets, "", "   ## Indented", "", "Extra words."), configText),
+      null,
+    ],
+    [
       "config longer than README names the end of README",
       checkTenets(readmeText, longer),
       `"(end)" and "Extra."`,
@@ -218,9 +239,8 @@ function readText(p: string): string | undefined {
   }
 }
 
-if (process.argv.includes("--self-test")) {
-  process.exit(selfTest());
-} else {
+if (process.argv[1] !== undefined && path.basename(process.argv[1]) === "check-tenets.ts") {
+  if (process.argv.includes("--self-test")) process.exit(selfTest());
   const failures = checkTenets(readText(README), readText(CONFIG));
   for (const failure of failures) console.error(failure);
   if (!failures.length) console.log("tenets: ok");
