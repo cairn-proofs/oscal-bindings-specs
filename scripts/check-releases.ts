@@ -61,7 +61,7 @@ export const realGit: Git = {
     }
   },
   show: (ref, file) => {
-    const target = /^v/.test(ref) && !ref.includes("/") ? `refs/tags/${ref}` : ref;
+    const target = ref.startsWith("v") && !ref.includes("/") ? `refs/tags/${ref}` : ref;
     try {
       run(["cat-file", "-e", `${target}:${file}`]);
     } catch {

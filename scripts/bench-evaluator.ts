@@ -502,7 +502,7 @@ export async function benchLanguage(
 
 /** Runs the tasks, at most `jobs` at the same time, and gives their results in the order of the tasks. */
 export async function pool<T>(tasks: Array<() => Promise<T>>, jobs: number): Promise<T[]> {
-  const results: T[] = new Array(tasks.length);
+  const results: T[] = Array.from({ length: tasks.length });
   let next = 0;
   const worker = async () => {
     while (next < tasks.length) {
@@ -1608,7 +1608,7 @@ function renderInterference(report: InterferenceReport): string {
   const rows = (name: string, lists: number[][]) => lists.map((l, i) => [name, String(i + 1), l.map(fmtMs).join(" / "), fmtMs(median(l))]);
   return [
     `Interference test on ${report.document}: ${report.note}`,
-    renderTable(["condition", "round", "samples ms", "round median ms"], [...rows("alone", report.soloSamplesMs).flatMap((r, i) => [r, rows("with python and go", report.concurrentSamplesMs)[i]])], [0]),
+    renderTable(["condition", "round", "samples ms", "round median ms"], rows("alone", report.soloSamplesMs).flatMap((r, i) => [r, rows("with python and go", report.concurrentSamplesMs)[i]]), [0]),
     `median alone ${fmtMs(report.verdict.soloMedian)} ms, with the others ${fmtMs(report.verdict.concurrentMedian)} ms, ratio ${report.verdict.ratio.toFixed(3)}: ${report.verdict.within ? "within" : "not within"} ${INTERFERENCE_TOLERANCE * 100}%`,
     ...(report.problems.length > 0 ? ["Problems:", ...report.problems.map((p) => `  ${p.language}: ${p.message}`)] : []),
   ].join("\n");
@@ -1890,7 +1890,7 @@ async function selfTest(): Promise<number> {
         throw new MissingStepError("python", "Impl.BuildTableI");
       };
       const r = await benchLanguage("python", [spec, spec], undefined, run, o);
-      return (r.problems.length === 1 && r.problems[0].input === undefined && /^python: the internal step Impl\.BuildTableI is missing/.test(r.problems[0].message) && r.rows.length === 0) || problemsText(r);
+      return (r.problems.length === 1 && r.problems[0].input === undefined && r.problems[0].message.startsWith("python: the internal step Impl.BuildTableI is missing") && r.rows.length === 0) || problemsText(r);
     }],
     ["the reply of a process: the missing step, the wrong result, a bad exit and no JSON are errors with the details", () => {
       const expect = (status: number, out: string, check: (e: Error) => boolean) => {

@@ -133,7 +133,7 @@ export function checkQueries(constraints: Constraint[], entries: Entry[], units:
 export function checkFailures(constraints: Constraint[], entries: Entry[], units: Unit[]): string[] {
   const report = new Report();
   for (const u of units) {
-    const manifest = new Array<number>(entries.length).fill(0);
+    const manifest = Array.from({ length: entries.length }, () => 0);
     for (const f of evaluateManifest(entries, u.data, u.form)) manifest[f.entry]++;
     // CNS-018: an element meets the entries that have element context queries for its type, except the index kinds.
     const applies = (i: number) =>
@@ -145,7 +145,7 @@ export function checkFailures(constraints: Constraint[], entries: Entry[], units
         index.set(constraints[i], i);
         subset.push(constraints[i]);
       }
-    const reference = new Array<number>(entries.length).fill(0);
+    const reference = Array.from({ length: entries.length }, () => 0);
     for (const f of evaluate(subset, u.tree).failures) reference[index.get(f.constraint)!]++;
     for (let i = 0; i < entries.length; i++)
       if (manifest[i] !== reference[i]) report.add(`${label(entries[i], i)}: the manifest gives other failures than the reference evaluator`, `${u.name}: ${manifest[i]} is not ${reference[i]}`);

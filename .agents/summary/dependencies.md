@@ -36,6 +36,7 @@ installation source.
 | `esbuild` | `templates.ts` | Bundle the binding checker |
 | `tsx` | Scripts and checks | Run TypeScript |
 | `typescript` | `typecheck` | Type check `scripts/**/*.ts` |
+| `oxlint` | `lint` | Lint `scripts/` and `formal/harness/` with the `correctness` rules of `.oxlintrc.json` |
 | `@types/node` | TypeScript tooling | Node type declarations |
 
 The binding checker bundle includes its required packages. `templates/binding/README.md` lists them

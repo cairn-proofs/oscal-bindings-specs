@@ -196,6 +196,7 @@ class Selection {
     for (const control of excluded) this.excluded.add(control);
     for (const control of included) if (!excluded.has(control)) this.included.add(control);
     // PRR-010: the inclusion of a control includes each ancestor control, unless an exclusion names it.
+    // oxlint-disable-next-line no-useless-spread -- the loop adds to this.included, so it iterates over a copy
     for (const control of [...this.included]) {
       let parent = this.parentControl.get(control);
       while (parent !== undefined) {

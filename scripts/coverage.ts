@@ -423,7 +423,7 @@ export function summarize(now: ScenarioCoverage[], base: BaseView): string {
   const rows = new Map<string, number[]>();
   const count = (list: ScenarioCoverage[], offset: number) => {
     for (const s of list) {
-      const row = rows.get(s.capability) ?? new Array<number>(columns.length * 2).fill(0);
+      const row = rows.get(s.capability) ?? Array.from({ length: columns.length * 2 }, () => 0);
       columns.forEach(([, has], i) => {
         if (has(s)) row[i * 2 + offset]++;
       });
@@ -434,7 +434,7 @@ export function summarize(now: ScenarioCoverage[], base: BaseView): string {
   count(now, 1);
   const lines = ["## Scenario coverage", "", "Each column counts the scenarios that have the method. A scenario can have more than one method.", "", `| Capability | ${columns.map(([name]) => name).join(" | ")} |`, `|---|${columns.map(() => "---").join("|")}|`];
   const cell = (row: number[], i: number) => (row[i * 2] === row[i * 2 + 1] ? `${row[i * 2 + 1]}` : `${row[i * 2]} → ${row[i * 2 + 1]}`);
-  const total = new Array<number>(columns.length * 2).fill(0);
+  const total = Array.from({ length: columns.length * 2 }, () => 0);
   for (const capability of [...rows.keys()].sort(byCodeUnit)) {
     const row = rows.get(capability)!;
     row.forEach((n, i) => (total[i] += n));

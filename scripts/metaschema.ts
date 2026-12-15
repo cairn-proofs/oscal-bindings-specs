@@ -3,7 +3,7 @@
  * children, and their constraints (STO-007). Store tooling only.
  */
 import { readFileSync, readdirSync } from "node:fs";
-import { join, dirname, resolve } from "node:path";
+import { join } from "node:path";
 import { DOMParser } from "@xmldom/xmldom";
 
 export const metaschemaDir = (release: string) => `metaschema/${release}`;
@@ -72,7 +72,6 @@ export interface Def {
   id: string; // unique definition id
 }
 
-const NS = "http://csrc.nist.gov/ns/oscal/metaschema/1.0";
 
 function els(parent: Element, ...names: string[]): Element[] {
   const out: Element[] = [];
@@ -128,7 +127,6 @@ export function loadModel(release = "1.2.3", dir = metaschemaDir(release)): Mode
   interface Pending { fn: () => void }
   const pending: Pending[] = [];
   const global = { assembly: new Map<string, Def>(), field: new Map<string, Def>(), flag: new Map<string, Def>() };
-  const imports = new Map<string, string[]>(); // module short-name -> imported short names (not needed: names are unique globally)
 
   const byModule = new Map<string, Def>();
   const localDefs = new Set<Def>();

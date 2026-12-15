@@ -51,9 +51,9 @@ export function evaluateFiles(gen: Generator, manifest: ConstraintManifest, file
     const result: DocumentResult = { name, schemaValid: validate(json) === true, failures: {}, disagreements: [], seconds: 0 };
     if (result.schemaValid) {
       const tree = loadDoc(json, gen.model.roots);
-      const reference = new Array<number>(selected.length).fill(0);
+      const reference = Array.from({ length: selected.length }, () => 0);
       for (const f of evaluate(selected, tree, gen.release).failures) reference[selected.indexOf(f.constraint)]++;
-      const rfc9535 = new Array<number>(selected.length).fill(0);
+      const rfc9535 = Array.from({ length: selected.length }, () => 0);
       for (const f of evaluateManifest(manifest.entries, json, { document: true })) rfc9535[f.entry]++;
       manifest.entries.forEach((e, i) => {
         if (reference[i]) result.failures[e.id ?? "(no id)"] = (result.failures[e.id ?? "(no id)"] ?? 0) + reference[i];

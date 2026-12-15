@@ -324,6 +324,7 @@ function nodeAt(root: unknown, pointer: string): unknown {
 }
 const NORMAL_ESCAPES: Record<string, string> = { "\\": "\\\\", "'": "\\'", "\b": "\\b", "\f": "\\f", "\n": "\\n", "\r": "\\r", "\t": "\\t" };
 /** The name segment of an RFC 9535 Normalized Path (Section 2.7): the escapes of its grammar. */
+// oxlint-disable-next-line no-control-regex -- the pattern names the C0 control characters on purpose
 const escapeName = (name: string) => name.replace(/[\\'\u0000-\u001f]/g, (ch) => NORMAL_ESCAPES[ch] ?? `\\u00${ch.charCodeAt(0).toString(16).padStart(2, "0")}`);
 /**
  * PRS-021: the Normalized Path (RFC 9535) of the node that an Ajv `instancePath` names. `prefix` is `$` for a document and
@@ -343,6 +344,7 @@ export function normalizedPath(pointer: string, root: unknown, prefix: string): 
   }
   return out;
 }
+// oxlint-disable-next-line no-control-regex -- the pattern names the C0 control characters on purpose
 const NORMALIZED_PATH = /^\$(?:\[(?:0|[1-9][0-9]*)\]|\['(?:[^'\\\u0000-\u001f]|\\[bfnrt'\\]|\\u00(?:0[0-7bdef]|1[0-9a-f]))*'\])*$/u;
 /** PRS-021: whether the text is a Normalized Path of RFC 9535, Section 2.7. */
 export const isNormalizedPath = (text: string) => NORMALIZED_PATH.test(text);
