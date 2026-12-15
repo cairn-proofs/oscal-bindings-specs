@@ -7691,6 +7691,40 @@
       ]
     },
     {
+      "capability": "contract-store",
+      "id": "STO-088.01",
+      "self-test": [
+        {
+          "script": "scripts/check-tenets.ts",
+          "test": "STO-088.01 same words with other line breaks pass"
+        },
+        {
+          "script": "scripts/check-tenets.ts",
+          "test": "STO-088.01 same words with other surrounding lines pass"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-088.02",
+      "self-test": [
+        {
+          "script": "scripts/check-tenets.ts",
+          "test": "STO-088.02 a changed word fails and names both files"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-088.03",
+      "self-test": [
+        {
+          "script": "scripts/check-tenets.ts",
+          "test": "STO-088.03 a README without the section fails and names README.md"
+        }
+      ]
+    },
+    {
       "by-design": "The rule applies to the process of a binding repository, which no store script can observe.",
       "capability": "schema-versioning",
       "id": "VER-001.01"

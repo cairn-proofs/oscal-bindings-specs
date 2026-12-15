@@ -25,6 +25,27 @@ context: |
    a matter as a nit, minor, small, or otherwise inconsenquential, then either justify raising it or drop the matter.
   Where upstream (e.g., NIST, OSCAL, Metaschema) rules are clearly stated and applicable, we apply them as intended.
     Where interpretation is required, we prioritize interoperability, consistency, correctness in our choices.
+  ## Contract tenets
+
+  The contract has five tenets. They state the purpose of the contract and act as tie-breakers and
+  decision aids when a decision is unclear.
+
+  1. **Same input, same result.** Interoperability is the purpose of this initiative. The contract's
+     job is to simplify complexity and clarify ambiguity, not to extend, override or restate
+     standards.
+  2. **Govern only what we must.** The contract governs only what every binding must do the same. It
+     states observable results and leaves the means to the binding. Dependencies run from a binding
+     to the contract, never back. The contract keeps no binding state and forces no structure on a
+     binding.
+  3. **Smallest durable change.** Prefer the smallest change that is a durable solution.
+  4. **Close gaps now.** When upstream has a defect or inconsistency, close the interoperability gap
+     by the standard's intent, then report it upstream. Don't wait for upstream to respond or to
+     update the standard.
+  5. **Proof.** Security compliance is about proof. Prove what we can formally, and generate from
+     the proven source. Ship only what a consumer can verify cryptographically. Where we can't prove
+     something yet, build it so we can prove it later.
+
+  The tenets are not ordered.
 # Per-artifact rules (optional)
 rules:
   specs:
