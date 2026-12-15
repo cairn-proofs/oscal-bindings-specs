@@ -216,10 +216,40 @@ function selfTest(): number {
       checkTenets(readmeText, shorter),
       `"The" and "(end)"`,
     ],
+    [
+      "the old heading is not a section",
+      checkTenets(readme("## Contract tenets", "", ...tenets), configText),
+      `${README} has no "${HEADING}" section`,
+    ],
+    [
+      "a ## Tenets line in a fenced code block does not open a section",
+      checkTenets(
+        readme(HEADING, "", ...tenets, "```markdown", "## Tenets", "```"),
+        config(HEADING, "", ...tenets, "```markdown", "## Tenets", "```"),
+      ),
+      null,
+    ],
+    [
+      "a README with the heading only in a fenced code block has no section",
+      checkTenets(readme("```markdown", "## Tenets", "```", "", ...tenets), configText),
+      `${README} has no "${HEADING}" section`,
+    ],
+    [
+      "a section that ends at the end of the text passes",
+      checkTenets([HEADING, "", ...tenets].join("\n"), configText),
+      null,
+    ],
+    [
+      "CRLF line endings are not part of the text",
+      checkTenets(readmeText.replace(/\n/g, "\r\n"), configText),
+      null,
+    ],
   ];
   // A file with a failure gets no difference report, so a README without the section has exactly one failure.
   const only = checkTenets("# Store\n", changed);
   cases.push(["failure of one file is the only failure", only.length === 1 ? [] : only, null]);
+  const onlyConfig = checkTenets(readmeText, config("Other rule."));
+  cases.push(["a failure of the config is the only failure", onlyConfig.length === 1 ? [] : onlyConfig, null]);
   let failed = 0;
   for (const [name, out, needle] of cases) {
     const ok = needle === null ? out.length === 0 : out.some((line) => line.includes(needle));

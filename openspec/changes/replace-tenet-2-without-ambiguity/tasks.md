@@ -36,7 +36,7 @@
   and that `npm run spec-ids`, `npm run coverage:check` and `npm run validate` pass.
 - [x] 3.2 Verify that `VERSION` is `0.13.0+oscal.1.2.3` (decision 8), and that
   `npm run archive:self-test` passes.
-- [ ] 3.3 Run `npm run check`. Verify that it exits 0.
+- [x] 3.3 Run `npm run check`. Verify that it exits 0.
 
 ## Workflow follow-up
 
