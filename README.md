@@ -92,7 +92,7 @@ none of them has to reimplement and re-test it.
    `matches` constraints with a date, date-time or IP address pattern, which a binding checks with its own code.
 2. **3 languages**: the proved checker is translated to JavaScript, Python and Go. A binding copies one directory.
 3. **Zero** `assume`, `axiom` or `extern` escape hatches in about 6,700 lines of Dafny. CI fails if one appears.
-4. **Fast**: CI runs each language on a large document against a time limit.
+4. **Benchmarked**: CI runs each language on a large document against a time limit.
 5. **Cross-checked**: every translated copy also passes the whole conformance corpus.
 
 [formal/README.md](formal/README.md) states the theorem, what is and is not covered, and what the proof assumes.
@@ -203,7 +203,7 @@ it. The pin of a binding is in `pin` of its record. The hook reads it there, ver
 citation, status or record entry before it commits it. To move the pin, a binding edits `pin` and runs the install
 script of the new archive. `templates/binding/README.md` gives the install steps.
 
-To get an issue when a newer release is published, a binding calls the reusable workflow
+To get a GitHub issue when a newer release is published, a binding calls the reusable workflow
 [`pin-move-check.yml`](.github/workflows/pin-move-check.yml) on a schedule. The workflow reads `pin.sha256` of the
 record through the API and compares it with the `SHA256SUMS` of the latest release, so a pin move does not change the
 call. A binding whose record has no pin (format 1) passes the version in `pinned-version` instead. The workflow opens

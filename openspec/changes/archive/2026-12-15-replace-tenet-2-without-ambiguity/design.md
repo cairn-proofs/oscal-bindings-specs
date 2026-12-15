@@ -12,8 +12,8 @@ two copies is [STO-088].
    with this change, so the move ships with it. The edit also changes two lines that issue #240
    does not concern: item 4 of that section (`**Fast**` becomes `**Benchmarked**`) and the
    sentence "To get an issue when a newer release" (`an issue` becomes `a GitHub issue`). These two
-   lines stay in the working tree and out of this change. With this edit, `npm run tenets:check` fails, because `README.md` has no section
-   `## Contract tenets`.
+   lines ship with this change as well. With this edit, `npm run tenets:check` fails, because
+   `README.md` has no section `## Contract tenets`.
 2. `openspec/config.yaml` holds `context` as a YAML literal block (`|`) with an indentation of two
    spaces. The continuation lines of a list item have three more spaces.
 3. `scripts/check-tenets.ts` finds the section by the constant `HEADING`. Its self-test builds all

@@ -9,8 +9,8 @@
   working tree, including the user's edit (decision 3). Verify that the tenet 2 lines
   equal decision 1 word for word (a word-level diff of the extracted item, for example
   `git diff --word-diff`), and that `git diff README.md` shows no change in the tenets section
-  other than tenet 2 and the user's edit of the heading and intro sentence. The two unrelated
-  hunks of design.md, Context item 1, stay unchanged.
+  other than tenet 2 and the user's edit of the heading and intro sentence. The two other
+  hunks of design.md, Context item 1, ship with the change.
 - [x] 1.3 In the `context` of `openspec/config.yaml`, replace the tenets section with the text of
   decision 2. Keep each other line of `context`. Verify that `git diff openspec/config.yaml` changes
   the heading, the intro sentence and tenet 2 only, that no line is longer than 100 columns, and that the words of tenet 2 equal decision 1 (a
