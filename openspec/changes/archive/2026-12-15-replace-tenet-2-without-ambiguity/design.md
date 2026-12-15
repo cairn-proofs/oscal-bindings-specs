@@ -6,12 +6,13 @@ See [proposal.md](proposal.md#why). The text of the new tenet 2 is the "Proposed
 [issue #240](https://github.com/cairn-proofs/oscal-bindings-specs/issues/240). The rule for the
 two copies is [STO-088].
 
-1. The working tree of `README.md` holds an uncommitted edit by the user. The edit renames the
+1. The working tree of `README.md` held an uncommitted edit by the user. The edit renames the
    heading to `## Tenets`, changes the intro sentence and moves the section
-   `## Formally verified constraints` after the tenets. It also changes two lines that issue #240 does
-   not concern: item 4 of that section (`**Fast**` becomes `**Benchmarked**`) and the sentence "To
-   get an issue when a newer release" (`an issue` becomes `a GitHub issue`). These stay in the
-   working tree and out of this change. With this edit, `npm run tenets:check` fails, because `README.md` has no section
+   `## Formally verified constraints` after the tenets. The user chose to commit the whole edit
+   with this change, so the move ships with it. The edit also changes two lines that issue #240
+   does not concern: item 4 of that section (`**Fast**` becomes `**Benchmarked**`) and the
+   sentence "To get an issue when a newer release" (`an issue` becomes `a GitHub issue`). These two
+   lines stay in the working tree and out of this change. With this edit, `npm run tenets:check` fails, because `README.md` has no section
    `## Contract tenets`.
 2. `openspec/config.yaml` holds `context` as a YAML literal block (`|`) with an indentation of two
    spaces. The continuation lines of a list item have three more spaces.
