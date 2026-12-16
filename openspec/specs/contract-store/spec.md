@@ -1431,21 +1431,28 @@ file, this check passes.
   `PRS-018`
 - **THEN** the ratchet check passes
 
-### Requirement: STO-103 A ledger entry names only requirements that OSCAL defines
+### Requirement: STO-103 An open ledger entry names only requirements that OSCAL defines
 
-Each identifier of `requirements` of a ledger entry of [STO-094] SHALL be in the requirement index
-and SHALL have the value `true` in the classification of [STO-100]. The contract store checks
-SHALL fail for an identifier that does not, and name the entry and the identifier.
+Each identifier of `requirements` of a ledger entry of [STO-094] with the `status` `open` SHALL be
+in the requirement index and SHALL have the value `true` in the classification of [STO-100]. The
+contract store checks SHALL fail for an identifier that does not, and name the entry and the
+identifier. An entry with another `status` records a departure that ended, and it can name a
+requirement that was later removed.
 
 #### Scenario: STO-103.01 A requirement that the index does not hold
 
-- **WHEN** an entry names `STO-008`
+- **WHEN** an `open` entry names `STO-008`
 - **THEN** the contract store checks fail and name the `id` of the entry and `STO-008`
 
 #### Scenario: STO-103.02 A requirement with the value false
 
-- **WHEN** an entry names `BMB-001`, and `BMB-001` has the value `false`
+- **WHEN** an `open` entry names `BMB-001`, and `BMB-001` has the value `false`
 - **THEN** the contract store checks fail and name the `id` of the entry and `BMB-001`
+
+#### Scenario: STO-103.03 An ended entry
+
+- **WHEN** an entry with the status `retired` names a requirement that the index does not hold
+- **THEN** the check of the requirements of the entry passes
 
 ### Requirement: STO-104 The contract store generates the departure report from the ledger
 
@@ -1476,7 +1483,8 @@ The Markdown report SHALL hold, in this order:
 1. The count of entries of each kind and of each status, and the count of entries with the
    `upstream` `none`.
 2. Tables by kind, by requirement and by capability, with a link to each entry. An entry is in the
-   row of each requirement that it names, and of the capability of each such requirement.
+   row of each requirement that it names, and of the capability of each such requirement that the
+   requirement index holds.
 3. The body of each `open` entry, in `id` order.
 4. A closing section with the body of each other entry, in `id` order.
 

@@ -9,7 +9,7 @@
  * 2. Gives the generator of the constraint manifest the constraint items of the ledger (`constraintExclusions`).
  * 3. Checks the classification file `openspec/oscal-classification.yaml`: a value for each requirement of the
  *    requirement index, a `Source:` line for each requirement that OSCAL defines, a list `missing-source` that does
- *    not get longer, and ledger entries that name only such requirements (STO-100 to STO-103).
+ *    not get longer, and open ledger entries that name only such requirements (STO-100 to STO-103).
  * 4. Generates the report `docs/oscal-departures.json` and `docs/oscal-departures.md` (STO-104, STO-105).
  * 5. Writes the section "Departures from OSCAL" of the draft release notes (STO-106).
  *
@@ -536,13 +536,13 @@ export function checkClassification(inputs: ClassificationInputs): string[] {
 }
 
 /**
- * The failures of STO-103: an entry names a requirement that the index does not hold, or one with the value `false`.
- * A requirement with no value fails the check of STO-100 instead.
+ * The failures of STO-103: an `open` entry names a requirement that the index does not hold, or one with the value
+ * `false`. An entry with another status can name a removed requirement. A requirement with no value fails the check of STO-100 instead.
  */
 export function checkEntryRequirements(ledger: Ledger, requirements: string[], classification: Classification): string[] {
   const index = new Set(requirements);
   const failures: string[] = [];
-  for (const entry of ledger.entries) {
+  for (const entry of ledger.entries.filter((e) => e.status === "open")) {
     for (const id of entry.requirements) {
       if (!index.has(id)) failures.push(`${LEDGER_FILE}: ${entry.id}: ${id} is not in the requirement index`);
       else if (classification.classification[id] === false) failures.push(`${LEDGER_FILE}: ${entry.id}: ${id} has the value false in the classification`);
@@ -1142,6 +1142,10 @@ function selfTest(): number {
     const failures = names({ "BMB-001": false, "PRS-017": true }, "BMB-001");
     return (failures.length === 1 && failures[0].includes("D-001") && failures[0].includes("BMB-001")) || JSON.stringify(failures);
   });
+  test("STO-103.03: an ended entry can name a requirement that the index does not hold", () =>
+    (["retired", "resolved-upstream"] as const).every(
+      (status) => checkEntryRequirements(ledgerOf(entry({ status, requirements: ["STO-008", "BMB-001"] })), ["BMB-001"], value({ "BMB-001": false })).length === 0,
+    ));
   test("STO-103: a requirement with the value true passes", () => names({ "BMB-001": false, "PRS-017": true }, "PRS-017").length === 0);
   test("STO-100: a classification file with a value that is not a boolean fails", () =>
     parseClassification("classification:\n  PRS-017: yes please\nmissing-source: []\n").failures.length === 1);

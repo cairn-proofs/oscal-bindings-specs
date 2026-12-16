@@ -57,8 +57,8 @@ state to a new issue.
    [STO-053] do not change.
 6. Each `true` requirement has a `Source:` line or is on the ratchet list of the same file. The
    ratchet list can get shorter, but not longer, against the base ref.
-7. A ledger entry names only requirements that the index holds and that are `true`. Each source that
-   resolves in the store (a constraint, a JSON pointer of the vendored schema, a vendored Metaschema
+7. An `open` ledger entry names only requirements that the index holds and that are `true`. Each source
+   that resolves in the store (a constraint, a JSON pointer of the vendored schema, a vendored Metaschema
    definition) must resolve.
 8. The draft release notes get a generated section, "Departures from OSCAL". It compares the ledger
    of the release commit with the ledger at the release tag of highest precedence below `VERSION`.

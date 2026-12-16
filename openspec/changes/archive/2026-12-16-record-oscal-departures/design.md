@@ -103,7 +103,7 @@ The validation rules of the members:
 | `format` | yes | the constant `1` | none |
 | `entries` | yes | sequence, may be empty | none |
 | `id` | yes | string `^D-[0-9]{3}$` | unique; permanent ([STO-096]) |
-| `requirements` | yes | sequence of `^[A-Z]{2,5}-[0-9]{3}$`, 1 or more, unique | [STO-103] |
+| `requirements` | yes | sequence of `^[A-Z]{2,5}-[0-9]{3}$`, 1 or more, unique | [STO-103], for an `open` entry |
 | `kind` | yes | one of the five kinds of [STO-093] | none |
 | `oscal-release` | yes | string `^(0\|[1-9][0-9]*)\.(0\|[1-9][0-9]*)\.(0\|[1-9][0-9]*)$` | `metaschema/<release>/` exists |
 | `nist-source` | yes | sequence of sources (decision 4), 1 or more | [STO-099] |
@@ -540,7 +540,7 @@ the script: the person fixes the input and runs the check again.
 [STO-098]: specs/contract-store/spec.md#requirement-sto-098-no-two-constraint-items-name-the-same-constraint
 [STO-099]: specs/contract-store/spec.md#requirement-sto-099-each-source-of-a-ledger-entry-that-the-store-holds-resolves
 [STO-100]: specs/contract-store/spec.md#requirement-sto-100-each-requirement-of-the-index-has-a-classification
-[STO-103]: specs/contract-store/spec.md#requirement-sto-103-a-ledger-entry-names-only-requirements-that-oscal-defines
+[STO-103]: specs/contract-store/spec.md#requirement-sto-103-an-open-ledger-entry-names-only-requirements-that-oscal-defines
 [STO-106]: specs/contract-store/spec.md#requirement-sto-106-the-draft-release-notes-list-the-changed-departures
 [STO-007]: ../../specs/contract-store/spec.md#requirement-sto-007-a-constraint-that-cannot-work-as-written-is-defective
 [STO-089]: ../../specs/contract-store/spec.md#requirement-sto-089-an-index-has-key-constraint-whose-key-keeps-the-fragment-prefix-is-defective
