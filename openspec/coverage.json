@@ -5469,6 +5469,16 @@
     },
     {
       "capability": "contract-store",
+      "id": "STO-008.03",
+      "self-test": [
+        {
+          "script": "scripts/departures.ts",
+          "test": "STO-008.03: an excluded constraint without an upstream issue fails and names the entry"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
       "id": "STO-009.01",
       "self-test": [
         {
@@ -5500,6 +5510,20 @@
         {
           "script": "scripts/constraints.ts",
           "test": "STO-009.02: the manifest conforms to its JSON Schema"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-009.03",
+      "self-test": [
+        {
+          "script": "scripts/constraints.ts",
+          "test": "STO-009.03: a retired entry has no effect, so the manifest holds an entry for its constraint"
+        },
+        {
+          "script": "scripts/departures.ts",
+          "test": "STO-009.03: an entry with another status or another release has no effect"
         }
       ]
     },
@@ -5540,6 +5564,16 @@
         {
           "script": "scripts/constraints.ts",
           "test": "STO-011.02: an entry that the list cannot-fail names is not reportable"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-011.03",
+      "self-test": [
+        {
+          "script": "scripts/constraints.ts",
+          "test": "STO-011.03: a pattern that a stricter requirement makes unable to fail is not reportable, and a ledger entry names it"
         }
       ]
     },
@@ -7818,6 +7852,396 @@
         {
           "script": "scripts/constraints.ts",
           "test": "STO-091.05: a depends-on link without the fragment prefix has no key and gives no failure"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-092.01",
+      "self-test": [
+        {
+          "script": "scripts/departures.ts",
+          "test": "STO-092.01: an entry without a reason fails and names its id"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-092.02",
+      "self-test": [
+        {
+          "script": "scripts/departures.ts",
+          "test": "STO-092.02: an entry with an unknown member fails and names its id"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-093.01",
+      "self-test": [
+        {
+          "script": "scripts/departures.ts",
+          "test": "STO-093.01: an unknown kind fails and names the entry"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-094.01",
+      "self-test": [
+        {
+          "script": "scripts/departures.ts",
+          "test": "STO-094.01: two entries with the same identifier fail and name it"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-094.02",
+      "self-test": [
+        {
+          "script": "scripts/departures.ts",
+          "test": "STO-094.02: a choice between sources with an empty follows fails and names the entry"
+        },
+        {
+          "script": "scripts/departures.ts",
+          "test": "STO-094.02: a restriction with an empty follows passes"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-094.03",
+      "self-test": [
+        {
+          "script": "scripts/departures.ts",
+          "test": "STO-094.03: a release that the store does not vendor fails and names the entry"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-095.01",
+      "self-test": [
+        {
+          "script": "scripts/departures.ts",
+          "test": "STO-095.01: a link to another repository fails and names the entry"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-095.02",
+      "self-test": [
+        {
+          "script": "scripts/departures.ts",
+          "test": "STO-095.02: no upstream report and no reason fail and name the entry"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-095.03",
+      "self-test": [
+        {
+          "script": "scripts/departures.ts",
+          "test": "STO-095.03: a discussion of the metaschema repository passes"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-096.01",
+      "self-test": [
+        {
+          "script": "scripts/departures.ts",
+          "test": "STO-096.01: a removed entry fails and names its identifier"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-096.02",
+      "self-test": [
+        {
+          "script": "scripts/departures.ts",
+          "test": "STO-096.02: a changed status passes"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-097.01",
+      "self-test": [
+        {
+          "script": "scripts/constraints.ts",
+          "test": "STO-097.01: a constraint that a stricter requirement makes unable to fail is in the ledger, and not in the exclusion list"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-097.02",
+      "self-test": [
+        {
+          "script": "scripts/check-constraint-exclusions.ts",
+          "test": "STO-097.02: a file of format 2 with a cannot-fail item passes the schema"
+        },
+        {
+          "script": "scripts/constraints.ts",
+          "test": "STO-097.02: a constraint that the JSON Schema makes unable to fail is in the list cannot-fail with its reason, and not in the ledger"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-098.01",
+      "self-test": [
+        {
+          "script": "scripts/check-constraint-exclusions.ts",
+          "test": "STO-098.01: a constraint in the ledger and in the exclusion list fails and is named"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-098.02",
+      "self-test": [
+        {
+          "script": "scripts/check-constraint-exclusions.ts",
+          "test": "STO-098.02: a constraint in two ledger entries fails and is named"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-099.01",
+      "self-test": [
+        {
+          "script": "scripts/departures.ts",
+          "test": "STO-099.01: a JSON pointer that does not resolve fails and names the entry and the pointer"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-099.02",
+      "self-test": [
+        {
+          "script": "scripts/departures.ts",
+          "test": "STO-099.02: a definition that no module holds fails and names the entry and the definition"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-099.03",
+      "self-test": [
+        {
+          "script": "scripts/departures.ts",
+          "test": "STO-099.03: a url that the store does not hold passes without resolution"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-100.01",
+      "self-test": [
+        {
+          "script": "scripts/departures.ts",
+          "test": "STO-100.01: a requirement without a value fails and names it"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-100.02",
+      "self-test": [
+        {
+          "script": "scripts/departures.ts",
+          "test": "STO-100.02: an identifier that the index does not hold fails and names it"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-100.03",
+      "self-test": [
+        {
+          "script": "scripts/build-archive.ts",
+          "test": "STO-100.03 the spec artifact holds no classification, and the requirement index holds none"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-101.01",
+      "self-test": [
+        {
+          "script": "scripts/departures.ts",
+          "test": "STO-101.01: a true requirement on the list passes"
+        },
+        {
+          "script": "scripts/departures.ts",
+          "test": "STO-101.01: a true requirement without a Source line and not listed fails and names it"
+        },
+        {
+          "script": "scripts/departures.ts",
+          "test": "STO-101.01: the check reads the requirement index and the Source lines of the specs"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-101.02",
+      "self-test": [
+        {
+          "script": "scripts/departures.ts",
+          "test": "STO-101.02: a listed requirement that has a Source line fails and names it"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-101.03",
+      "self-test": [
+        {
+          "script": "scripts/departures.ts",
+          "test": "STO-101.03: a requirement outside OSCAL without a Source line passes"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-102.01",
+      "self-test": [
+        {
+          "script": "scripts/departures.ts",
+          "test": "STO-102.01: a new name on the list fails and names it"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-102.02",
+      "self-test": [
+        {
+          "script": "scripts/departures.ts",
+          "test": "STO-102.02: a shorter list passes"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-103.01",
+      "self-test": [
+        {
+          "script": "scripts/departures.ts",
+          "test": "STO-103.01: a requirement that the index does not hold fails and names the entry and the requirement"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-103.02",
+      "self-test": [
+        {
+          "script": "scripts/departures.ts",
+          "test": "STO-103.02: a requirement with the value false fails and names the entry and the requirement"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-104.01",
+      "self-test": [
+        {
+          "script": "scripts/departures.ts",
+          "test": "STO-104.01: a ledger edit without a new report fails and names docs/oscal-departures.json"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-104.02",
+      "self-test": [
+        {
+          "script": "scripts/departures.ts",
+          "test": "STO-104.02: a report edit by hand fails and names docs/oscal-departures.md"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-104.03",
+      "self-test": [
+        {
+          "script": "scripts/build-archive.ts",
+          "test": "STO-104.03 the spec artifact holds the other files of docs/, and holds neither departure report file"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-105.01",
+      "self-test": [
+        {
+          "script": "scripts/departures.ts",
+          "test": "STO-105.01: an entry of two capabilities is in the row of each capability"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-105.02",
+      "self-test": [
+        {
+          "script": "scripts/departures.ts",
+          "test": "STO-105.02: a retired entry is in the closing section, and the summary counts it"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-105.03",
+      "self-test": [
+        {
+          "script": "scripts/departures.ts",
+          "test": "STO-105.03: a choice between sources names the followed source and the sources that give another result"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-106.01",
+      "self-test": [
+        {
+          "script": "scripts/departures.ts",
+          "test": "STO-106.01: a changed difference, reason and upstream are listed"
+        },
+        {
+          "script": "scripts/departures.ts",
+          "test": "STO-106.01: a new entry and a changed status are listed"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-106.02",
+      "self-test": [
+        {
+          "script": "scripts/departures.ts",
+          "test": "STO-106.02: a ledger with no change gives the sentence that no departure changed"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-106.03",
+      "self-test": [
+        {
+          "script": "scripts/departures.ts",
+          "test": "STO-106.03: a shallow clone fails and does not list each entry as new"
         }
       ]
     },
