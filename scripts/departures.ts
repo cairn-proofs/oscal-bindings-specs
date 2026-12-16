@@ -327,22 +327,86 @@ export function readBaseTexts(g: CoverageGit, ref: string): BaseTexts {
   return { ref, ledger: g.show(ref, LEDGER_FILE), classification: g.show(ref, CLASSIFICATION_FILE) };
 }
 
+/** True for a non-null, non-array object. */
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+
+const ENTRY_ID = /^D-[0-9]{3}$/;
+
+/**
+ * The structural check of a base ledger that needs no JSON Schema. It checks the top-level members and the `id` of
+ * each entry, which the identifier check needs. A base file that is not a ledger gets a failure instead of a crash.
+ */
+function checkBaseLedgerShape(data: unknown): string | undefined {
+  if (!isRecord(data)) return "the ledger is not a mapping";
+  if (data.format !== FORMAT) return `format is not ${FORMAT}`;
+  if (!Array.isArray(data.entries)) return "entries is not a sequence";
+  const seen = new Set<string>();
+  for (const [i, entry] of data.entries.entries()) {
+    if (!isRecord(entry)) return `entries[${i}] is not a mapping`;
+    if (typeof entry.id !== "string" || !ENTRY_ID.test(entry.id)) return `entries[${i}] has no valid id`;
+    if (seen.has(entry.id)) return `entries[${i}] repeats the id ${entry.id}`;
+    seen.add(entry.id);
+  }
+  return undefined;
+}
+
+/**
+ * The members of a base entry that the release notes read. The notes use status, difference, reason and upstream to
+ * describe a change, and the other members make the entry a ledger entry. A malformed base entry must not make each
+ * current entry look new.
+ */
+function checkNotesEntryFields(entries: unknown[]): string | undefined {
+  for (const [i, value] of entries.entries()) {
+    const entry = value as Record<string, unknown>;
+    for (const member of ["difference", "reason", "upstream", "oscal-release"] as const) {
+      if (typeof entry[member] !== "string") return `entries[${i}].${member} is not a string`;
+    }
+    for (const member of ["requirements", "nist-source", "follows"] as const) {
+      if (!Array.isArray(entry[member])) return `entries[${i}].${member} is not a sequence`;
+    }
+    if (typeof entry.kind !== "string" || !(KINDS as readonly string[]).includes(entry.kind)) return `entries[${i}].kind is not a kind`;
+    if (typeof entry.status !== "string" || !(STATUSES as readonly string[]).includes(entry.status)) return `entries[${i}].status is not a status`;
+    if (entry["upstream-reason"] !== undefined && typeof entry["upstream-reason"] !== "string") return `entries[${i}].upstream-reason is not a string`;
+    if (entry.constraints !== undefined && !Array.isArray(entry.constraints)) return `entries[${i}].constraints is not a sequence`;
+  }
+  return undefined;
+}
+
+/**
+ * Parses a base ledger. With `schema`, the full JSON Schema validates it. Without one, the structural check validates
+ * its shape. `notes` adds the members that the release notes need. Each failure names `file`.
+ */
+function parseBaseLedger(text: string, file: string, schema?: object, notes = false): { ledger?: Ledger; failures: string[] } {
+  let data: unknown;
+  try {
+    data = YAML.parse(text);
+  } catch (error) {
+    return { failures: [`${file} is not valid YAML: ${(error as Error).message}`] };
+  }
+  if (schema !== undefined) {
+    const failures = checkLedgerSchema(schema, data, file);
+    return failures.length ? { failures } : { ledger: data as Ledger, failures };
+  }
+  const shapeFailure = checkBaseLedgerShape(data);
+  if (shapeFailure !== undefined) return { failures: [`${file} is not a valid ledger: ${shapeFailure}`] };
+  const entries = (data as { entries: unknown[] }).entries;
+  const notesFailure = notes ? checkNotesEntryFields(entries) : undefined;
+  if (notesFailure !== undefined) return { failures: [`${file} is not a valid ledger: ${notesFailure}`] };
+  return { ledger: data as Ledger, failures: [] };
+}
+
 /**
  * The failures of the identifier check (STO-096): an `id` that the ledger at the base ref holds and the ledger does
- * not hold. A base ref without a ledger passes. A change of status passes.
+ * not hold. A base ref without a ledger passes. A change of status passes. A malformed base ledger fails.
  */
-export function checkIdentifiers(baseText: string | undefined, ledger: Ledger): string[] {
+export function checkIdentifiers(baseText: string | undefined, ledger: Ledger, schema?: object): string[] {
   if (baseText === undefined) return [];
-  let base: { entries?: Array<{ id?: unknown }> };
-  try {
-    base = YAML.parse(baseText) as typeof base;
-  } catch (error) {
-    return [`${LEDGER_FILE} at the base ref is not valid YAML: ${(error as Error).message}`];
-  }
+  const base = parseBaseLedger(baseText, `${LEDGER_FILE} at the base ref`, schema);
+  if (base.ledger === undefined) return base.failures;
   const now = new Set(ledger.entries.map((e) => e.id));
-  return (base?.entries ?? [])
+  return base.ledger.entries
     .map((e) => e.id)
-    .filter((id): id is string => typeof id === "string" && !now.has(id))
+    .filter((id) => !now.has(id))
     .map((id) => `${LEDGER_FILE}: ${id} is in the ledger at the base ref and is not in the ledger`);
 }
 
@@ -717,9 +781,9 @@ export function releaseNotes(ledger: Ledger, base: Ledger | undefined, tag: stri
 /**
  * The notes section of the repository at `root` against the tags of `git`. It reads `VERSION`, and the ledger at the
  * base tag. It throws an `Error` when `VERSION` is not a version, the clone is shallow, git fails, or the ledger at the
- * tag is not valid YAML with a sequence `entries`.
+ * tag is not valid.
  */
-export function notesFor(git: ReleaseGit, versionText: string, ledger: Ledger): string {
+export function notesFor(git: ReleaseGit, versionText: string, ledger: Ledger, schema?: object): string {
   const version = parseVersion(versionText);
   if (version === undefined) throw new Error(`VERSION "${versionText.trim()}" is not a version`);
   const tag = baseTag(git, version);
@@ -727,14 +791,9 @@ export function notesFor(git: ReleaseGit, versionText: string, ledger: Ledger): 
   const tagName = `v${tag.text}`;
   const text = git.show(tagName, LEDGER_FILE)?.toString("utf8");
   if (text === undefined) return releaseNotes(ledger, undefined, tagName);
-  let base: Ledger;
-  try {
-    base = YAML.parse(text) as Ledger;
-  } catch (error) {
-    throw new Error(`${LEDGER_FILE} at ${tagName} is not valid YAML: ${(error as Error).message}`);
-  }
-  if (!Array.isArray(base?.entries)) throw new Error(`${LEDGER_FILE} at ${tagName} has no sequence entries`);
-  return releaseNotes(ledger, base, tagName);
+  const base = parseBaseLedger(text, `${LEDGER_FILE} at ${tagName}`, schema, true);
+  if (base.ledger === undefined) throw new Error(base.failures.join("\n"));
+  return releaseNotes(ledger, base.ledger, tagName);
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -745,13 +804,14 @@ interface Repository {
   ledger?: Ledger;
   failures: string[];
   files: Files;
+  schema: object;
 }
 
 /** Reads the ledger and the main specs. A ledger failure leaves `ledger` unset. */
 function readRepositoryInputs(root: string): Repository {
   const schema = JSON.parse(fs.readFileSync(path.join(root, SCHEMA_FILE), "utf8")) as object;
   const { ledger, failures } = parseLedger(readText(root, LEDGER_FILE), schema);
-  return { ledger, failures, files: readRepository(root, [SPEC_IDS, CONDITIONAL]) };
+  return { ledger, failures, files: readRepository(root, [SPEC_IDS, CONDITIONAL]), schema };
 }
 
 /** The output of each check and the report files that the checks give. */
@@ -769,7 +829,7 @@ function runChecks(root: string, ref: string): Checked {
   failures.push(...checkEntries(input.ledger, storeResolver(root)));
   const base = readBaseTexts(realCoverageGit, ref);
   if (base.failure !== undefined) failures.push(base.failure);
-  else failures.push(...checkIdentifiers(base.ledger, input.ledger));
+  else failures.push(...checkIdentifiers(base.ledger, input.ledger, input.schema));
   const built = buildIndex(input.files);
   if (built.output === undefined) return { failures: [...failures, ...built.failures], ledger: input.ledger };
   const requirements = (JSON.parse(built.output) as { requirements: Array<{ id: string }> }).requirements.map((r) => r.id);
@@ -827,7 +887,7 @@ function notes(out: string | undefined): number {
   const input = readRepositoryInputs(root);
   if (input.ledger === undefined) return finish(input.failures, "");
   try {
-    const text = notesFor(realReleaseGit, fs.readFileSync(path.join(root, "VERSION"), "utf8"), input.ledger);
+    const text = notesFor(realReleaseGit, fs.readFileSync(path.join(root, "VERSION"), "utf8"), input.ledger, input.schema);
     fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
     fs.writeFileSync(out, text);
   } catch (error) {
@@ -1226,6 +1286,180 @@ function selfTest(): number {
     const none = notesFor(fakeReleaseGit({ tags: () => [] }), "0.1.0+oscal.1.2.3", noteLedger(entry()));
     const noFile = notesFor(fakeReleaseGit({}), "0.3.0+oscal.1.2.3", noteLedger(entry()));
     return (none.includes("No earlier release exists.") && none.includes("`D-001` is new") && noFile.includes("`D-001` is new") && noFile.includes("v0.2.0+oscal.1.2.3")) || JSON.stringify([none, noFile]);
+  });
+
+  test("extra: STO-092: valid ledger text parses with no failure", () => {
+    const parsed = parseLedger(YAML.stringify(doc(entry())), schema);
+    return (parsed.failures.length === 0 && parsed.ledger?.entries.length === 1 && parsed.ledger.entries[0].id === "D-001") || JSON.stringify(parsed);
+  });
+  test("extra: STO-092: malformed YAML fails and gives no ledger", () => {
+    const parsed = parseLedger("format: 1\nentries: [\n", schema);
+    return (parsed.ledger === undefined && parsed.failures.length === 1 && parsed.failures[0].startsWith(`${LEDGER_FILE}: `)) || JSON.stringify(parsed);
+  });
+  test("extra: STO-008.02: a corrected item with an OSCAL issue passes", () => {
+    const e = without(entry({ upstream: oscalIssue, constraints: [{ effect: "corrected", id: "x" }] }), "upstream-reason");
+    const failures = schemaFailures(e);
+    return failures.length === 0 || JSON.stringify(failures);
+  });
+  test("extra: STO-098.02: two ledger entries are merged before the duplicate check", () => {
+    const id = "oscal-diagram-datatype-uri-reference";
+    const out = exclusionsFrom(
+      ledgerOf(
+        entry({ id: "D-001", constraints: [{ effect: "excluded", id }] }),
+        entry({ id: "D-002", constraints: [{ effect: "excluded", id }] }),
+      ),
+      list,
+      "1.2.3",
+    );
+    const failures = checkItems(out, resolver.constraints("1.2.3"));
+    return (out.excluded.length === 2 && failures.some((f) => f.startsWith("[duplicate]") && f.includes(id))) || JSON.stringify({ out, failures });
+  });
+  test("extra: STO-096: a base ledger with invalid YAML fails", () => {
+    const failures = checkIdentifiers("entries: [\n", ledgerOf(entry({ id: "D-003" })));
+    return (failures.length === 1 && failures[0].includes("at the base ref is not valid YAML")) || JSON.stringify(failures);
+  });
+  test("extra: STO-096: base ledger entries of the wrong shape fail without a throw", () => {
+    const current = ledgerOf(entry({ id: "D-003" }));
+    const bad = ["entries: 3\n", "entries:\n  D-003: open\n", "{}\n", "entries: [1]\n", "entries: [null]\n"];
+    const problems = bad.flatMap((text) => {
+      try {
+        const failures = checkIdentifiers(text, current);
+        return failures.length > 0 && failures.every((f) => f.includes("at the base ref")) ? [] : [`accepted ${JSON.stringify(text)}: ${JSON.stringify(failures)}`];
+      } catch (error) {
+        return [`threw for ${JSON.stringify(text)}: ${(error as Error).message}`];
+      }
+    });
+    return problems.length === 0 || JSON.stringify(problems);
+  });
+  test("extra: STO-100.02: an extra identifier with the value false fails", () => {
+    const failures = checkClassification(inputs({ ...all, "STO-053": false }));
+    return (failures.length === 1 && failures[0].includes("STO-053")) || JSON.stringify(failures);
+  });
+  test("extra: STO-100: a missing classification file fails", () => {
+    const parsed = parseClassification(undefined);
+    return (parsed.value === undefined && parsed.failures.length === 1 && parsed.failures[0] === `${CLASSIFICATION_FILE} is missing`) || JSON.stringify(parsed);
+  });
+  test("extra: STO-100: malformed classification YAML fails without a value", () => {
+    const parsed = parseClassification("classification: [\n");
+    return (parsed.value === undefined && parsed.failures.length === 1 && parsed.failures[0].startsWith(`${CLASSIFICATION_FILE}: `)) || JSON.stringify(parsed);
+  });
+  test("extra: STO-100: wrong classification member types fail without a value", () => {
+    const bad = ["classification: []\nmissing-source: []\n", "classification: {}\nmissing-source: {}\n", "{}\n"];
+    const outcomes = bad.map((text) => parseClassification(text));
+    return outcomes.every((p) => p.value === undefined && p.failures.length > 0) || JSON.stringify(outcomes);
+  });
+  test("extra: STO-104: a report entry preserves each ledger member and its capabilities", () => {
+    const source = entry({
+      id: "D-010",
+      requirements: ["ELV-001", "CNS-001"],
+      kind: "chooses-between-sources",
+      "nist-source": [
+        { constraint: "oscal-diagram-datatype-uri-reference" },
+        { constraint: { id: "oscal-index-system-implementation-component-uuid-service", kind: "index-has-key" } },
+        { constraint: { module: "oscal-mapping-common", definition: "field:relationship", kind: "allowed-values" } },
+        { schema: "#/definitions/URIReferenceDatatype" },
+        { metaschema: { module: "oscal-profile", definition: "assembly:merge" } },
+        { "nist-requirement": "req-merge-keep" },
+        { url: "https://example.org/source" },
+      ],
+      follows: [{ url: "https://example.org/followed" }],
+      difference: "Another difference.",
+      reason: "Another reason.",
+      status: "resolved-upstream",
+      constraints: [{ effect: "cannot-fail", id: "x" }, { effect: "corrected", id: "y" }],
+    });
+    const expected = {
+      id: "D-010",
+      requirements: ["ELV-001", "CNS-001"],
+      kind: "chooses-between-sources",
+      "oscal-release": "1.2.3",
+      "nist-source": source["nist-source"],
+      follows: source.follows,
+      difference: "Another difference.",
+      reason: "Another reason.",
+      upstream: "none",
+      "upstream-reason": "No report exists.",
+      status: "resolved-upstream",
+      constraints: source.constraints,
+      capabilities: ["constraint-validation", "element-validation"],
+    };
+    const actual = report(source).entries[0];
+    return JSON.stringify(actual) === JSON.stringify(expected) || JSON.stringify({ expected, actual });
+  });
+  test("extra: STO-104: the JSON report has the canonical whitespace and final line feed", () => {
+    const text = reportJson({ format: FORMAT, entries: [] });
+    const expected = '{\n  "format": 1,\n  "entries": []\n}\n';
+    return text === expected || JSON.stringify(text);
+  });
+  test("extra: STO-105: the summary holds every kind and status in order", () => {
+    const md = markdown(e1, e2, e3);
+    const section = md.slice(md.indexOf("## Summary"), md.indexOf("## By kind"));
+    const rows = [
+      "| `fills-silence` | 0 |",
+      "| `corrects-defect` | 1 |",
+      "| `chooses-between-sources` | 1 |",
+      "| `restricts` | 1 |",
+      "| `omits` | 0 |",
+      "| `open` | 2 |",
+      "| `resolved-upstream` | 0 |",
+      "| `retired` | 1 |",
+    ];
+    const at = rows.map((row) => section.indexOf(row));
+    return at.every((n, i) => n >= 0 && (i === 0 || n > at[i - 1])) || section;
+  });
+  test("extra: STO-105: the requirement index links every named requirement of each entry", () => {
+    const e4 = entry({ id: "D-004", requirements: ["CNS-001", "PRS-001"] });
+    const md = markdown(e1, e4);
+    const section = md.slice(md.indexOf("## By requirement"), md.indexOf("## By capability"));
+    const row = (id: string) => section.split("\n").find((line) => line.startsWith(`| [${id}]`)) ?? "";
+    return (
+      (row("CNS-001").endsWith("| [D-002](#d-002), [D-004](#d-004) |") &&
+        row("ELV-001").endsWith("| [D-002](#d-002) |") &&
+        row("PRS-001").endsWith("| [D-004](#d-004) |")) ||
+      section
+    );
+  });
+  test("extra: STO-106: an invalid VERSION fails", () => {
+    try {
+      const text = notesFor(fakeReleaseGit({}), "nope", noteLedger(entry()));
+      return `returned ${JSON.stringify(text)}`;
+    } catch (error) {
+      return (error as Error).message === 'VERSION "nope" is not a version' || (error as Error).message;
+    }
+  });
+  test("extra: STO-106: a base ledger with invalid YAML fails without notes", () => {
+    const git = fakeReleaseGit({ files: { [`v0.2.0+oscal.1.2.3:${LEDGER_FILE}`]: "entries: [\n" } });
+    try {
+      const text = notesFor(git, "0.3.0+oscal.1.2.3", noteLedger(entry()));
+      return `returned ${JSON.stringify(text)}`;
+    } catch (error) {
+      return (error as Error).message.includes("is not valid YAML") || (error as Error).message;
+    }
+  });
+  test("extra: STO-106: a base ledger with malformed entries fails instead of listing each entry as new", () => {
+    const bad = ["format: 1\nentries: [1]\n", "format: 1\nentries: [{}]\n", "format: 1\nentries: [null]\n"];
+    const problems = bad.flatMap((text) => {
+      const git = fakeReleaseGit({ files: { [`v0.2.0+oscal.1.2.3:${LEDGER_FILE}`]: text } });
+      try {
+        return [`returned notes for ${JSON.stringify(text)}: ${notesFor(git, "0.3.0+oscal.1.2.3", noteLedger(entry()))}`];
+      } catch {
+        return [];
+      }
+    });
+    return problems.length === 0 || JSON.stringify(problems);
+  });
+  test("extra: STO-106: a git tag read error fails without notes", () => {
+    const git = fakeReleaseGit({
+      tags: () => {
+        throw new Error("git tag failed");
+      },
+    });
+    try {
+      const text = notesFor(git, "0.3.0+oscal.1.2.3", noteLedger(entry()));
+      return `returned ${JSON.stringify(text)}`;
+    } catch (error) {
+      return (error as Error).message.includes("git tag failed") || (error as Error).message;
+    }
   });
 
   let failed = 0;

@@ -233,6 +233,11 @@ function selfTest(): number {
     const expected = "[corrected] id w has the level WARNING, not ERROR or CRITICAL";
     return (failures.length === 1 && failures[0] === expected) || JSON.stringify(failures);
   });
+  test("extra: STO-097: a format 2 item with an id and one module-form member fails the schema", () => {
+    const extras = [{ module: "m" }, { definition: "flag:g" }, { kind: "expect" }];
+    const outcomes = extras.map((extra) => checkSchema(schema, file([{ id: "b", reason: "r", ...extra }])));
+    return outcomes.every((failures) => failures.length > 0) || JSON.stringify(outcomes);
+  });
   let failed = 0;
   for (const [name, fn] of cases) {
     let out: boolean | string;

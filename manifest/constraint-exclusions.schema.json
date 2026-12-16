@@ -19,10 +19,19 @@
     "reason": { "type": "string", "minLength": 1 },
     "identity": {
       "oneOf": [
-        { "required": ["id"], "properties": { "id": { "$ref": "#/definitions/constraint-id" } } },
+        {
+          "required": ["id"],
+          "properties": {
+            "id": { "$ref": "#/definitions/constraint-id" },
+            "module": false,
+            "definition": false,
+            "kind": false
+          }
+        },
         {
           "required": ["module", "definition", "kind"],
           "properties": {
+            "id": false,
             "module": { "$ref": "#/definitions/module" },
             "definition": { "$ref": "#/definitions/definition" },
             "kind": { "$ref": "#/definitions/kind" }
