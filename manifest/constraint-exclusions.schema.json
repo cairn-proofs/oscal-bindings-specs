@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://github.com/cairn-proofs/oscal-bindings-specs/manifest/constraint-exclusions.schema.json",
   "title": "OSCAL constraint exclusion list, format 1",
-  "description": "The constraints of one OSCAL release that the constraint manifest leaves out as defective, the constraints that the manifest corrects, and the entries that cannot fail. See openspec/specs/constraint-validation.",
+  "description": "The constraints of one OSCAL release that the constraint manifest leaves out as defective, the constraints that the manifest corrects, and the entries that cannot fail. See docs/constraint-manifest.md.",
   "type": "object",
   "additionalProperties": false,
   "required": ["format", "oscal-release", "excluded", "corrected", "cannot-fail"],
