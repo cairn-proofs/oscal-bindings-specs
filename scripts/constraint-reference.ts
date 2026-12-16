@@ -490,6 +490,52 @@ function selfTest(): number {
     return same([run([i, c], doc("#a1b2")).failures.length, run([i, c], doc("#zz")).failures.length, run([i, c], doc("a1b2")).failures.length], [0, 1, 0]);
   });
 
+  // STO-089: a key field without a pattern keeps the `#` of a fragment reference, so a constraint of the list `corrected`
+  // fails for a link to a component that exists. The tests read each constraint as the metaschema writes it.
+  const corrected = (JSON.parse(fs.readFileSync("manifest/1.2.3/constraint-exclusions.json", "utf8")) as { corrected: Array<{ id: string }> }).corrected.map((x) => x.id);
+  const component = (n: number, fields: object = {}) => ({ uuid: `22222222-0000-4000-a000-00000000000${n}`, type: "software", title: "t", description: "d", status: { state: "operational" }, ...fields });
+  const fragmentLinks = {
+    "system-security-plan": {
+      "system-implementation": {
+        components: [
+          component(1, {
+            type: "this-system",
+            links: [
+              { rel: "depends-on", href: "#22222222-0000-4000-a000-000000000002" },
+              { rel: "uses-service", href: "#22222222-0000-4000-a000-000000000003" },
+              { rel: "validation", href: "#22222222-0000-4000-a000-000000000004" },
+            ],
+          }),
+          component(2),
+          component(3, { type: "service" }),
+          component(4, { type: "validation" }),
+        ],
+      },
+    },
+  };
+  test("STO-089.01: a link `#<uuid>` to a component of the index gives one failure for each constraint of the list corrected, as written", () => {
+    const result = corrected.map((id) => {
+      const written = byId(id, "index-has-key");
+      const indexes = model.constraints.filter((c) => c.kind === "index" && c.indexName === written[0].indexName);
+      return [id, written.length, written[0].keyFields!.some((k) => k.pattern === undefined), run([...indexes, ...written], fragmentLinks).failures.length];
+    });
+    return same(result, corrected.map((id) => [id, 1, true, 1]));
+  });
+  test("STO-089.02: the key field `@href` with the pattern `#(.*)` gives no failure for a link `#<uuid>` to a resource of its index", () => {
+    const written = byId("oscal-leveraged-authorization-index-back-matter-resource-ssp", "index-has-key");
+    const indexes = model.constraints.filter((c) => c.kind === "index" && c.indexName === "index-back-matter-resource");
+    const doc = (href: string) => ({
+      "system-security-plan": {
+        "system-implementation": { "leveraged-authorizations": [{ uuid: "l", links: [{ rel: "system-security-plan", href }] }] },
+        "back-matter": { resources: [{ uuid: "22222222-0000-4000-a000-000000000002" }] },
+      },
+    });
+    return same(
+      [written[0].keyFields![0].pattern, run([...indexes, ...written], doc("#22222222-0000-4000-a000-000000000002")).failures.length, run([...indexes, ...written], doc("#22222222-0000-4000-a000-0000000000ff")).failures.length],
+      ["#(.*)", 0, 1],
+    );
+  });
+
   // The rules of design D4.
   const prop = (fields: object) => catalog({ metadata: { props: [{ name: "n", value: "v", ...fields }] } });
   const nsTest = (args: string, p: object) => run(custom(defOf("property"), { test: `has-oscal-namespace(${args})` }), prop(p)).failures.length;

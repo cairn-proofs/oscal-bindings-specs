@@ -337,6 +337,9 @@
     },
     {
       "capability": "constraint-validation",
+      "corpus": [
+        "round-trip/system-security-plan-fragment-links"
+      ],
       "id": "CNS-012.02",
       "self-test": [
         {
@@ -510,6 +513,7 @@
         "parse/constraint/oscal-metadata-responsible-party-index-metadata-role-id",
         "parse/constraint/oscal-system-implementation-component-depends-on-link-index",
         "parse/constraint/oscal-system-implementation-component-prop-leveraged-authorization-uuid-index",
+        "parse/constraint/oscal-system-implementation-validation-index",
         "parse/constraint/oscal-system-information-index-back-matter-resource-pia-link-rel"
       ],
       "id": "CNS-015.01",
@@ -570,7 +574,8 @@
       "capability": "constraint-validation",
       "corpus": [
         "round-trip/catalog",
-        "round-trip/system-security-plan"
+        "round-trip/system-security-plan",
+        "round-trip/system-security-plan-fragment-links"
       ],
       "id": "CNS-017.02"
     },
@@ -3455,6 +3460,7 @@
         "parse/constraint/oscal-system-implementation-component-prop-leveraged-authorization-uuid-index",
         "parse/constraint/oscal-system-implementation-component-uuid-index",
         "parse/constraint/oscal-system-implementation-component-validation-uuid-index",
+        "parse/constraint/oscal-system-implementation-validation-index",
         "parse/constraint/oscal-system-information-index-back-matter-resource-pia-link-rel",
         "parse/constraint/oscal-system-information-pia-datatype-uri",
         "parse/constraint/oscal-system-information-prop-name-values",
@@ -3719,6 +3725,7 @@
         "parse/constraint/oscal-system-implementation-component-prop-leveraged-authorization-uuid-index",
         "parse/constraint/oscal-system-implementation-component-uuid-index",
         "parse/constraint/oscal-system-implementation-component-validation-uuid-index",
+        "parse/constraint/oscal-system-implementation-validation-index",
         "parse/constraint/oscal-system-information-index-back-matter-resource-pia-link-rel",
         "parse/constraint/oscal-system-information-pia-datatype-uri",
         "parse/constraint/oscal-system-information-prop-name-values",
@@ -7721,6 +7728,96 @@
         {
           "script": "scripts/check-tenets.ts",
           "test": "STO-088.03 a README without the section fails and names README.md"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-089.01",
+      "self-test": [
+        {
+          "script": "scripts/constraint-reference.ts",
+          "test": "STO-089.01: a link `#<uuid>` to a component of the index gives one failure for each constraint of the list corrected, as written"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-089.02",
+      "self-test": [
+        {
+          "script": "scripts/constraint-reference.ts",
+          "test": "STO-089.02: the key field `@href` with the pattern `#(.*)` gives no failure for a link `#<uuid>` to a resource of its index"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-090.01",
+      "self-test": [
+        {
+          "script": "scripts/check-constraint-exclusions.ts",
+          "test": "STO-090.01: an item that excluded also names fails"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-090.02",
+      "self-test": [
+        {
+          "script": "scripts/check-constraint-exclusions.ts",
+          "test": "STO-090.02: an item whose key fields all have a pattern fails"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-091.01",
+      "self-test": [
+        {
+          "script": "scripts/constraints.ts",
+          "test": "STO-091.01: a depends-on link to a component that exists gives no failure"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-091.02",
+      "self-test": [
+        {
+          "script": "scripts/constraints.ts",
+          "test": "STO-091.02: a depends-on link to a component that does not exist gives one failure, at the link"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-091.03",
+      "self-test": [
+        {
+          "script": "scripts/constraints.ts",
+          "test": "STO-091.03: a uses-service link to a service that exists gives no failure"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-091.04",
+      "self-test": [
+        {
+          "script": "scripts/constraints.ts",
+          "test": "STO-091.04: a uses-service link to a service that does not exist gives one failure, at the link"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-091.05",
+      "self-test": [
+        {
+          "script": "scripts/constraints.ts",
+          "test": "STO-091.05: a depends-on link without the fragment prefix has no key and gives no failure"
         }
       ]
     },

@@ -2,14 +2,15 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://github.com/cairn-proofs/oscal-bindings-specs/manifest/constraint-exclusions.schema.json",
   "title": "OSCAL constraint exclusion list, format 1",
-  "description": "The constraints of one OSCAL release that the constraint manifest leaves out as defective, and the entries that cannot fail. See openspec/specs/constraint-validation.",
+  "description": "The constraints of one OSCAL release that the constraint manifest leaves out as defective, the constraints that the manifest corrects, and the entries that cannot fail. See docs/constraint-manifest.md.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["format", "oscal-release", "excluded", "cannot-fail"],
+  "required": ["format", "oscal-release", "excluded", "corrected", "cannot-fail"],
   "properties": {
     "format": { "const": 1 },
     "oscal-release": { "type": "string", "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$" },
     "excluded": { "type": "array", "items": { "$ref": "#/definitions/excluded-item" } },
+    "corrected": { "type": "array", "items": { "$ref": "#/definitions/corrected-item" } },
     "cannot-fail": { "type": "array", "items": { "$ref": "#/definitions/cannot-fail-item" } }
   },
   "definitions": {
@@ -39,6 +40,17 @@
       "required": ["issue"],
       "properties": {
         "id": true, "module": true, "definition": true, "kind": true,
+        "issue": { "$ref": "#/definitions/issue" }
+      }
+    },
+    "corrected-item": {
+      "allOf": [{ "$ref": "#/definitions/identity" }],
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["issue"],
+      "properties": {
+        "id": true, "module": true, "definition": true,
+        "kind": { "const": "index-has-key" },
         "issue": { "$ref": "#/definitions/issue" }
       }
     },

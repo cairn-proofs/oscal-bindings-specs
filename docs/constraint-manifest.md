@@ -14,13 +14,14 @@ A generator in the contract store writes the manifest. Nobody edits it by hand.
 | `metaschema/<release>/` | The constraints, each with its kind, level, Metapath expressions and declaring definition |
 | `manifest/<release>/names.json` | The JSON keys and canonical type names that the queries use |
 | `schemas/<release>/oscal_complete_schema.json` | The shape of a valid document, so a query selects only nodes that can exist |
-| `manifest/<release>/constraint-exclusions.json` | The constraints to leave out or to mark as unable to fail |
+| `manifest/<release>/constraint-exclusions.json` | The constraints to leave out or to correct, and the entries that cannot fail |
 
 The generator does these steps:
 
 1. **Select.** It keeps each constraint of level `ERROR` or `CRITICAL`. A constraint with no level has the level
    `ERROR`. Constraints of lower levels do not decide validity, so they are not in the manifest. It drops each
-   constraint that `excluded` lists.
+   constraint that `excluded` lists. It corrects each constraint that `corrected` lists (see
+   [Corrected constraints](#corrected-constraints)).
 2. **Translate the queries.** A Metapath expression becomes RFC 9535 (JSONPath) queries over the JSON keys of OSCAL.
    Each entry has three groups: the context queries for a whole document, the context queries for each type of element
    that can hold a context node, and the target queries. A key field of a uniqueness or index entry has its own target
@@ -41,6 +42,7 @@ in the manifest.
 
 1. **Constraints of level `WARNING` or lower.**
 2. **Defective constraints.** The `excluded` list names each one with the issue that reports the defect to NIST.
+   A defective constraint that the `corrected` list names is in the manifest, with its correction.
 3. **Constraints that no query can state.** A target that only a `doc()` path selects has no local part, so the
    generator reports it instead of guessing.
 
@@ -69,8 +71,26 @@ checker. For the `matches` kind, the checker accepts the supported patterns only
 guide](evaluator.md#the-matches-entries-that-the-evaluator-does-not-check) names the `matches` entries with another
 pattern, and a binding checks them with its own code.
 
+## Corrected constraints
+
+An `index-has-key` constraint can be defective because its index holds bare UUIDs, and its key field
+`@href` has no pattern. The key of a link `#<uuid>` keeps the `#`, so the key never matches a key of
+the index. The `corrected` list names each such constraint with the issue that reports the defect to
+NIST.
+
+For each item of `corrected`, the generator gives each key field without a pattern the pattern
+`#(.*)`. The manifest entry then has the key field prefix `#`, as the other prefixed `index-has-key`
+entries have. The reference evaluator applies the same pattern, so the checks of the manifest cover
+the corrected entries. A link whose `href` has no `#` has no key and gives no failure.
+
+An item of `corrected` identifies one `index-has-key` constraint of level `ERROR` or `CRITICAL`
+that has a key field without a pattern. The item is not in `excluded`. `exclusions:check` and the
+generator fail for an item that does not meet these rules. Remove an item when NIST fixes the
+constraint.
+
 ## Change the manifest
 
-Edit `constraint-exclusions.json` when a constraint is defective or cannot fail, and give the reason or the NIST
-issue. Then regenerate and commit both files. The commands are in `DEVELOPING.md` in the contract store repository. A
-change to `names.json` or to the Metaschema also changes the manifest, because the queries use the canonical names.
+Edit `constraint-exclusions.json` when a constraint is defective, needs a correction, or cannot fail, and give
+the reason or the NIST issue. Then regenerate and commit both files. The commands are in `DEVELOPING.md` in the
+contract store repository. A change to `names.json` or to the Metaschema also changes the manifest, because the
+queries use the canonical names.

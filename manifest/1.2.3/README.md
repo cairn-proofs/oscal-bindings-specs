@@ -21,8 +21,10 @@ constraint-validation capability in `openspec/specs/` defines it, and `constrain
    `metaschema/1.2.3/`, with its kind, its queries, and whether a binding reports its failure. Do not edit it. A
    binding reads only this file.
 2. `constraint-exclusions.json` is the list of constraints that the manifest leaves out. `excluded` holds each
-   defective constraint with its issue in `usnistgov/OSCAL`. `cannot-fail` holds each constraint that no document can
-   fail, with the reason. A person edits this file, and `constraint-exclusions.schema.json` is its JSON Schema.
+   defective constraint with its issue in `usnistgov/OSCAL`. `corrected` holds each defective `index-has-key`
+   constraint that the manifest keeps with a correction: the key field prefix `#`. It also holds the issue.
+   `cannot-fail` holds each constraint that no document can fail, with the reason. A person edits this file, and
+   `constraint-exclusions.schema.json` is its JSON Schema.
 [docs/constraint-manifest.md](../../docs/constraint-manifest.md) explains how the generator builds the manifest and how
 the contract store checks it.
 

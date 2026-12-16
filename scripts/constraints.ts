@@ -15,7 +15,7 @@ import { checkFailures, checkQueries, unitsOf } from "./constraints-check.js";
 import { corpusDocuments, elementsOf, generatedDocuments } from "./constraints-docs.js";
 import { Generator, serializeManifest, type ConstraintManifest, type Entry } from "./constraints-lib.js";
 import { evaluateRemote, evaluateManifest } from "./constraints-manifest.js";
-import { evaluateWithRemote } from "./constraint-reference.js";
+import { evaluate, evaluateWithRemote } from "./constraint-reference.js";
 import { documentLinkPatterns, type ResolverTable } from "./reference-resolver.js";
 import { GenerationError, toIRegexp, datatypeIRegexp } from "./constraints-regex.js";
 import { compile, run, runOnce } from "./jsonpath.js";
@@ -166,8 +166,8 @@ function selfTest(): number {
   const cases: Array<[string, () => boolean | string]> = [];
   const test = (name: string, fn: () => boolean | string) => cases.push([name, fn]);
 
-  test("D5: the generation succeeds and gives 319 entries, of which 233 are reportable", () =>
-    (result.failures.length === 0 && entries.length === 319 && entries.filter((e) => e.reportable).length === 233) || JSON.stringify([result.failures, entries.length]));
+  test("D5: the generation succeeds and gives 320 entries, of which 234 are reportable", () =>
+    (result.failures.length === 0 && entries.length === 320 && entries.filter((e) => e.reportable).length === 234) || JSON.stringify([result.failures, entries.length]));
   test("STO-009.02: the manifest conforms to its JSON Schema", () => checkSchema(schema, manifest).length === 0 || JSON.stringify(checkSchema(schema, manifest).slice(0, 3)));
   test("STO-009.02: a manifest that does not conform fails the check", () =>
     checkManifest(schema, edited((m) => delete (m.entries[0] as Partial<Entry>).kind)).length > 0 &&
@@ -339,6 +339,132 @@ function selfTest(): number {
     const twice = [...entries, { ...remoteEntry(), "index-name": "second" }];
     const got = evaluateRemote(twice, plan([LEVERAGED_URI], KEY_ONLY_REMOTE), undefined, { [LEVERAGED_URI]: found() }, false, false, read);
     return JSON.stringify(got.requests) === JSON.stringify([LEVERAGED_URI]) || JSON.stringify(got.requests);
+  });
+
+  // STO-091: the entries of the constraints that the list `corrected` names. Each test evaluates the generated entries
+  // and, on `selected`, the corrected constraints of the reference evaluator. Both give the failures that the scenario states.
+  type FragmentLinks = { "system-security-plan": { "system-implementation": { components: Array<{ uuid: string; links?: Array<{ href: string; rel: string }> }> } } };
+  const fragmentDocument = (change: (doc: FragmentLinks) => void = () => {}): FragmentLinks => {
+    const doc = readJson("corpus/1.2.3/documents/valid/system-security-plan-fragment-links.json") as FragmentLinks;
+    change(doc);
+    return doc;
+  };
+  const componentUuid = (n: number) => `22222222-0000-4000-a000-00000000000${n}`;
+  const withoutComponent = (n: number) => (doc: FragmentLinks) => {
+    const components = doc["system-security-plan"]["system-implementation"].components;
+    components.splice(components.findIndex((c) => c.uuid === componentUuid(n)), 1);
+  };
+  const LINKS = "$['system-security-plan']['system-implementation']['components'][0]['links']";
+  /** The locations of the failures of the entry and of the constraint, which must be equal, or the two lists. */
+  const fragmentFailures = (doc: FragmentLinks, id: string): string[] | string => {
+    const manifestLocations = evaluateManifest(entries, doc, { document: true }).filter((f) => f.id === id && entries[f.entry].kind === "index-has-key").map((f) => f.location);
+    const referenceLocations = evaluate(selected, loadDoc(doc, gen.model.roots)).failures.filter((f) => f.constraint.id === id && f.constraint.kind === "index-has-key").map((f) => f.location);
+    return JSON.stringify(manifestLocations) === JSON.stringify(referenceLocations) ? manifestLocations : JSON.stringify({ manifestLocations, referenceLocations });
+  };
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b) || `${JSON.stringify(a)} is not ${JSON.stringify(b)}`;
+  const DEPENDS_ON = "oscal-system-implementation-component-depends-on-link-index";
+  const USES_SERVICE = "oscal-index-system-implementation-component-uuid-service";
+  test("STO-091.01: a depends-on link to a component that exists gives no failure", () => same(fragmentFailures(fragmentDocument(), DEPENDS_ON), []));
+  test("STO-091.02: a depends-on link to a component that does not exist gives one failure, at the link", () =>
+    same(fragmentFailures(fragmentDocument(withoutComponent(2)), DEPENDS_ON), [`${LINKS}[0]`]));
+  test("STO-091.03: a uses-service link to a service that exists gives no failure", () => same(fragmentFailures(fragmentDocument(), USES_SERVICE), []));
+  test("STO-091.04: a uses-service link to a service that does not exist gives one failure, at the link", () =>
+    same(fragmentFailures(fragmentDocument(withoutComponent(3)), USES_SERVICE), [`${LINKS}[1]`]));
+  test("STO-091.05: a depends-on link without the fragment prefix has no key and gives no failure", () => {
+    const doc = fragmentDocument((d) => {
+      withoutComponent(2)(d);
+      d["system-security-plan"]["system-implementation"].components[0].links![0].href = componentUuid(2);
+    });
+    return same(fragmentFailures(doc, DEPENDS_ON), []);
+  });
+  test("STO-091: the three corrected entries have the key field with the prefix #, and the manifest holds one entry for the validation index", () => {
+    const keyField = JSON.stringify([{ target: ["$[0]['href']"], prefix: "#" }]);
+    const corrected = [one(DEPENDS_ON, "index-has-key"), one(USES_SERVICE, "index-has-key"), one("oscal-system-implementation-validation-index")];
+    return corrected.every((e) => JSON.stringify(e["key-fields"]) === keyField && e.reportable) || JSON.stringify(corrected.map((e) => e["key-fields"]));
+  });
+  test("STO-091: a validation link to a component of the type validation gives no failure, and one to a missing component gives one failure", () =>
+    same(
+      [fragmentFailures(fragmentDocument(), "oscal-system-implementation-validation-index"), fragmentFailures(fragmentDocument(withoutComponent(4)), "oscal-system-implementation-validation-index")],
+      [[], [`${LINKS}[2]`]],
+    ));
+  type TestIdentity = { id?: string; module?: string; definition?: string; kind?: string; issue?: string };
+  const withExclusions = <T,>(excluded: TestIdentity[], corrected: TestIdentity[], fn: () => T): T => {
+    const oldExcluded = gen.exclusions.excluded;
+    const oldCorrected = gen.exclusions.corrected;
+    try {
+      gen.exclusions.excluded = excluded;
+      gen.exclusions.corrected = corrected;
+      return fn();
+    } finally {
+      gen.exclusions.excluded = oldExcluded;
+      gen.exclusions.corrected = oldCorrected;
+    }
+  };
+  const generationFailure = (excluded: TestIdentity[], corrected: TestIdentity[], expected: string) =>
+    withExclusions(excluded, corrected, () => {
+      const out = gen.generate();
+      return (out.manifest === undefined && same(out.failures, [expected]) === true) || JSON.stringify(out);
+    });
+  test("STO-090: generation fails for a corrected item that identifies no index-has-key constraint", () =>
+    generationFailure(
+      gen.exclusions.excluded,
+      [{ id: "no-such-constraint", issue: "https://github.com/usnistgov/OSCAL/issues/2303" }],
+      "[corrected] id no-such-constraint identifies 0 index-has-key constraints, not 1",
+    ));
+  test("STO-090: generation fails for a corrected item whose key fields all have a pattern", () =>
+    generationFailure(
+      gen.exclusions.excluded,
+      [{ id: "oscal-leveraged-authorization-index-back-matter-resource-ssp", issue: "https://github.com/usnistgov/OSCAL/issues/2303" }],
+      "[corrected] id oscal-leveraged-authorization-index-back-matter-resource-ssp has no key field without a pattern",
+    ));
+  test("STO-090: generation fails for a corrected item that excluded also names", () => {
+    const item = { id: DEPENDS_ON, issue: "https://github.com/usnistgov/OSCAL/issues/2303" };
+    return generationFailure([...gen.exclusions.excluded, item], [item], `[corrected] id ${DEPENDS_ON} is also in excluded`);
+  });
+  test("STO-091: the correction changes only open key fields and leaves the model unchanged", () => {
+    const template = model.constraints.find((c) => c.id === DEPENDS_ON && c.kind === "index-has-key")!;
+    const written = [{ target: "@href" }, { target: "@uuid", pattern: "pre(.*)" }];
+    const id = "test-corrected-mixed";
+    const mixed: Constraint = { ...template, uid: id, id, keyFields: written.map((k) => ({ ...k })) };
+    model.constraints.push(mixed);
+    try {
+      return withExclusions(gen.exclusions.excluded, [...gen.exclusions.corrected, { id, issue: "https://github.com/usnistgov/OSCAL/issues/2303" }], () => {
+        const out = gen.select();
+        const copy = out.selected.find((c) => c.id === mixed.id);
+        const expected = [{ target: "@href", pattern: "#(.*)" }, { target: "@uuid", pattern: "pre(.*)" }];
+        return (
+          out.failures.length === 0 &&
+          copy !== undefined &&
+          copy !== mixed &&
+          same(copy.keyFields, expected) === true &&
+          same(mixed.keyFields, written) === true
+        ) || JSON.stringify({ failures: out.failures, copied: copy?.keyFields, model: mixed.keyFields });
+      });
+    } finally {
+      model.constraints.pop();
+    }
+  });
+  test("STO-091: the cannot-fail set holds the corrected copy", () => {
+    const item = { id: DEPENDS_ON, issue: "https://github.com/usnistgov/OSCAL/issues/2303" };
+    return withExclusions(gen.exclusions.excluded, [item], () => {
+      const oldCannotFail = gen.exclusions["cannot-fail"];
+      const cannotFail = [{ id: DEPENDS_ON, reason: "test" }];
+      try {
+        gen.exclusions["cannot-fail"] = cannotFail;
+        const out = gen.select();
+        const selectedCopy = out.selected.find((c) => c.id === DEPENDS_ON && c.kind === "index-has-key");
+        const cannotFailCopy = [...out.cannotFail].find((c) => c.id === DEPENDS_ON && c.kind === "index-has-key");
+        const written = model.constraints.find((c) => c.id === DEPENDS_ON && c.kind === "index-has-key");
+        return (
+          out.failures.length === 0 &&
+          selectedCopy !== undefined &&
+          selectedCopy !== written &&
+          cannotFailCopy === selectedCopy
+        ) || JSON.stringify({ failures: out.failures, selected: selectedCopy?.keyFields, cannotFail: cannotFailCopy?.keyFields });
+      } finally {
+        gen.exclusions["cannot-fail"] = oldCannotFail;
+      }
+    });
   });
 
   // D7, CNS-012, CNS-013
