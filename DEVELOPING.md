@@ -130,9 +130,10 @@ Do not edit a generated file by hand. Run its generator and commit both the inpu
 | The identifier checks | `npm run templates:write` |
 | `formal/dafny/` | `npm run evaluator:write` |
 | Corpus inputs or cases | `npm run corpus:write` |
+| `openspec/oscal-departures.yaml`, or the title of a requirement that it names | `npm run departures:write` |
 
 After a change to naming or constraint inputs, regenerate in this order: `names:write`, `constraints:write`,
-`corpus:cases`, `corpus:write`, `coverage:write`.
+`corpus:cases`, `corpus:write`, `coverage:write`. A constraint item of the departure ledger is a constraint input.
 
 ## The verified evaluator
 

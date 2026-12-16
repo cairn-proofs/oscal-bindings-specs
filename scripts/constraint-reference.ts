@@ -432,7 +432,7 @@ function selfTest(): number {
   test("CNS-016.01: a parameter with the flag depends-on gives one failure", () =>
     same(run(byId("oscal-parameter-depends-on-deprecated"), catalog({ params: [{ id: "a", "depends-on": "b" }, { id: "b" }] })).failures.map((f) => f.location), ["$['catalog']['params'][0]"]));
 
-  // STO-007: the defective constraints of the exclusion list show each rule.
+  // STO-007: the defective constraints that the departure ledger excludes show each rule.
   const excluded = constraintExclusions("1.2.3").excluded.map((x) => x.id);
   test("STO-007.01: a constraint that targets a child `type` of `action`, where `type` is a flag, selects nothing and is excluded", () => {
     const c = byId("oscal-metadata-action-type-values")[0];

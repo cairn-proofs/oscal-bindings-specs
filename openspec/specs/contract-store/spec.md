@@ -488,7 +488,7 @@ The checks SHALL fail when an item of form 1, 2 or 3 does not identify one thing
 #### Scenario: STO-099.02 A definition that no module holds
 
 - **WHEN** an item of `nist-source` is the `metaschema` definition `assembly:no-such-assembly` of
-  the module `oscal_metadata`
+  the module `oscal-metadata`
 - **THEN** the contract store checks fail and name the `id` of the entry and the definition
 
 #### Scenario: STO-099.03 A source that the store does not hold

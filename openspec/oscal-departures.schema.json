@@ -77,7 +77,8 @@
         { "required": ["module", "definition", "kind"], "properties": { "id": false } }
       ],
       "if": { "required": ["effect"], "properties": { "effect": { "const": "corrected" } } },
-      "then": { "properties": { "kind": { "const": "index-has-key" } } }
+      "then": { "properties": { "kind": { "const": "index-has-key" } } },
+      "else": { "if": { "required": ["id"] }, "then": { "properties": { "kind": false } } }
     },
     "entry": {
       "type": "object",
@@ -109,7 +110,7 @@
         {
           "if": { "required": ["upstream"], "properties": { "upstream": { "const": "none" } } },
           "then": { "required": ["upstream-reason"] },
-          "else": { "not": { "required": ["upstream-reason"] } }
+          "else": { "properties": { "upstream-reason": false } }
         },
         {
           "if": { "required": ["kind"], "properties": { "kind": { "const": "chooses-between-sources" } } },

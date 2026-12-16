@@ -167,8 +167,10 @@ function selfTest(): number {
   });
   test("STO-100.03 the spec artifact holds no classification, and the requirement index holds none", () => {
     if (!tracked("openspec/oscal-classification.yaml")) return "openspec/oscal-classification.yaml is not committed. Commit it before the self-test, because it reads HEAD.";
-    const index = fs.readFileSync("openspec/requirements.json", "utf8");
-    return (!inArchive.includes("openspec/oscal-classification.yaml") && !/classif/i.test(index)) || "the archive or the index holds the classification";
+    // The member names, not the text: a requirement title can hold the word.
+    const index = JSON.parse(fs.readFileSync("openspec/requirements.json", "utf8")) as { requirements: object[] };
+    const members = [index, ...index.requirements].flatMap((o) => Object.keys(o));
+    return (!inArchive.includes("openspec/oscal-classification.yaml") && !members.some((m) => /classif/i.test(m))) || "the archive or the index holds the classification";
   });
   test("STO-062.01 the spec artifact holds the sticker file", () => inArchive.includes("docs/sticker.md"));
   test("STO-062.02 the sticker file holds one badge that reads the record", () => {

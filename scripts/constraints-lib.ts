@@ -1,7 +1,7 @@
 /**
  * Generates the constraint manifest of an OSCAL release (openspec/specs/constraint-validation, STO-009 to CNS-016,
  * STO-011; design D2, D5, D7, D8, D9, D11). The inputs are the vendored metaschema, the naming manifest, the JSON Schema
- * and the exclusion list of the release.
+ * and the constraint items of the release (STO-097): those of the departure ledger and of the exclusion list.
  */
 import fs from "node:fs";
 import { checkItems, identify, identifyCorrected, rows, type Exclusions } from "./check-constraint-exclusions.js";

@@ -151,7 +151,7 @@ Entries with the upstream `none`: 2.
 6. The contract follows: <https://www.rfc-editor.org/rfc/rfc3986#section-4.1>.
 7. Upstream: none. No issue or discussion of usnistgov/OSCAL or usnistgov/metaschema reports the gap between the pattern and RFC 3986.
 8. Constraint items: cannot-fail: `oscal-metadata-link-reference-href-datatype-uri-reference`; cannot-fail: `oscal-system-information-pia-datatype-uri-reference`; cannot-fail: `oscal-diagram-datatype-uri-reference`; cannot-fail: `oscal-leveraged-authorization-link-rel-ssp-datatype-uri-reference`.
-9. Difference: The pattern of the datatype `uri-reference` rejects only a value with white space at an end or a line break. PRS-017 requires the production `URI-reference` of RFC 3986, which allows no white space. A value that the pattern rejects does not conform to the schema, so the four constraints on the datatype cannot fail.
+9. Difference: The pattern of the datatype `uri-reference` in `metaschema-datatypes.xsd` rejects only a value with white space at an end or a line break. PRS-017 requires the production `URI-reference` of RFC 3986, which allows no white space. A value that the pattern rejects does not conform to the schema, so the four constraints on the datatype cannot fail.
 10. Reason: The description of the datatype names RFC 3986. Bindings that apply only the pattern give different results for the same value.
 
 ### D-009

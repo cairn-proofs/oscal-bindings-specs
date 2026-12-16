@@ -19,7 +19,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { Ajv } from "ajv";
-import { constraintExclusions } from "./departures.js";
+import { LEDGER_FILE, constraintExclusions } from "./departures.js";
 import { loadModel, type Constraint } from "./metaschema.js";
 import { storeReleases } from "./names-lib.js";
 
@@ -139,7 +139,8 @@ function main(): number {
     failures = failures.concat(schemaFailures.map((f) => `${file}: ${f}`));
     if (schemaFailures.length) continue;
     try {
-      failures = failures.concat(checkItems(constraintExclusions(release), rows(loadModel(release).constraints)).map((f) => `${file}: ${f}`));
+      // The items are merged, so a failure can be in the ledger or in the file.
+      failures = failures.concat(checkItems(constraintExclusions(release), rows(loadModel(release).constraints)).map((f) => `${LEDGER_FILE} or ${file}: ${f}`));
     } catch (error) {
       failures.push((error as Error).message);
     }

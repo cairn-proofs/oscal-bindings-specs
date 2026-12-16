@@ -13,6 +13,10 @@ When a commit adds, renames, or removes a requirement in the main specs, do thes
 
 1. Run `npm run requirements:write`.
 2. Commit `openspec/requirements.json` with the specs.
+3. For a requirement that you add to or remove from the index, add or remove its value in
+   [openspec/oscal-classification.yaml](openspec/oscal-classification.yaml). A new requirement with the value `true`
+   needs a `Source:` line above its first scenario.
+4. Run `npm run departures:write`. Commit the report in `docs/` when it changes.
 
 `npm run check` fails when the index differs from the main specs ([STO-053]). The index lists only the requirements of
 the capabilities that the ledger gives `implemented-by` `binding`. A new capability needs that value in

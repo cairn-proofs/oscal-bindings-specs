@@ -150,7 +150,7 @@ Each item of `nist-source` and `follows` is a mapping with exactly one of these 
    can share an `id`, so the mapping `{id, kind}` filters the rows of `identify` on `kind`. D-007
    names `oscal-index-system-implementation-component-uuid-service` as `{id, kind: index-has-key}`.
 2. `schema`: a JSON pointer that starts with `#`, for example `#/definitions/X`, as
-   `parsePointer` requires. It resolves with `resolvePointer` of `scripts/names-lib.ts` against
+   `parsePointer` requires. It resolves when the pointer reaches a value of any type in
    `schemas/<release>/oscal_complete_schema.json`.
 3. `metaschema`: a mapping `{module, definition}`, where `definition` is `<kind>:<name>`. It
    resolves against the top-level definitions of `loadModel(release)`, with the `module` and the
