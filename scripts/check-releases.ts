@@ -467,5 +467,7 @@ function selfTest(): number {
   return failed ? 1 : 0;
 }
 
-if (process.argv.includes("--self-test")) process.exit(selfTest());
-else process.exit(main());
+if (process.argv[1] !== undefined && path.basename(process.argv[1]) === "check-releases.ts") {
+  if (process.argv.includes("--self-test")) process.exit(selfTest());
+  else process.exit(main());
+}

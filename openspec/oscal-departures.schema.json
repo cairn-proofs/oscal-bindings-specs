@@ -1,0 +1,132 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/cairn-proofs/oscal-bindings-specs/openspec/oscal-departures.schema.json",
+  "title": "OSCAL departure ledger, format 1",
+  "description": "The departures of the contract from OSCAL, one entry for each place where the contract gives a result that a tool that follows the NIST sources would not give. The rules that need the repository (a unique id, a vendored release, the resolution of a source, the requirement index, the base ref) are checked by scripts/departures.ts. See CONTRIBUTING.md, section \"Find OSCAL facts\".",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "entries"],
+  "properties": {
+    "format": { "const": 1 },
+    "entries": { "type": "array", "items": { "$ref": "#/definitions/entry" } }
+  },
+  "definitions": {
+    "text": { "type": "string", "minLength": 1, "maxLength": 500 },
+    "constraint-id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$" },
+    "module": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+    "definition": { "type": "string", "pattern": "^(assembly|field|flag):[a-z][a-z0-9-]*$" },
+    "constraint-kind": { "enum": ["allowed-values", "matches", "has-cardinality", "is-unique", "index", "index-has-key", "expect"] },
+    "oscal-issue": { "type": "string", "pattern": "^https://github\\.com/usnistgov/OSCAL/issues/[1-9][0-9]*$" },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "maxProperties": 1,
+      "properties": {
+        "constraint": {
+          "oneOf": [
+            { "$ref": "#/definitions/constraint-id" },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "kind"],
+              "properties": {
+                "id": { "$ref": "#/definitions/constraint-id" },
+                "kind": { "$ref": "#/definitions/constraint-kind" }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["module", "definition", "kind"],
+              "properties": {
+                "module": { "$ref": "#/definitions/module" },
+                "definition": { "$ref": "#/definitions/definition" },
+                "kind": { "$ref": "#/definitions/constraint-kind" }
+              }
+            }
+          ]
+        },
+        "schema": { "type": "string", "pattern": "^#(/.*)?$" },
+        "metaschema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["module", "definition"],
+          "properties": {
+            "module": { "$ref": "#/definitions/module" },
+            "definition": { "$ref": "#/definitions/definition" }
+          }
+        },
+        "nist-requirement": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+        "url": { "type": "string", "pattern": "^https://\\S+$" }
+      }
+    },
+    "constraint-item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["effect"],
+      "properties": {
+        "effect": { "enum": ["excluded", "corrected", "cannot-fail"] },
+        "id": { "$ref": "#/definitions/constraint-id" },
+        "module": { "$ref": "#/definitions/module" },
+        "definition": { "$ref": "#/definitions/definition" },
+        "kind": { "$ref": "#/definitions/constraint-kind" }
+      },
+      "oneOf": [
+        { "required": ["id"], "properties": { "module": false, "definition": false } },
+        { "required": ["module", "definition", "kind"], "properties": { "id": false } }
+      ],
+      "if": { "required": ["effect"], "properties": { "effect": { "const": "corrected" } } },
+      "then": { "properties": { "kind": { "const": "index-has-key" } } }
+    },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "requirements", "kind", "oscal-release", "nist-source", "follows", "difference", "reason", "upstream", "status"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^D-[0-9]{3}$" },
+        "requirements": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[A-Z]{2,5}-[0-9]{3}$" }
+        },
+        "kind": { "enum": ["fills-silence", "corrects-defect", "chooses-between-sources", "restricts", "omits"] },
+        "oscal-release": { "type": "string", "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$" },
+        "nist-source": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/source" } },
+        "follows": { "type": "array", "items": { "$ref": "#/definitions/source" } },
+        "difference": { "$ref": "#/definitions/text" },
+        "reason": { "$ref": "#/definitions/text" },
+        "upstream": {
+          "type": "string",
+          "pattern": "^(none|https://github\\.com/usnistgov/(OSCAL|metaschema)/(issues|discussions)/[1-9][0-9]*)$"
+        },
+        "upstream-reason": { "$ref": "#/definitions/text" },
+        "status": { "enum": ["open", "resolved-upstream", "retired"] },
+        "constraints": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/constraint-item" } }
+      },
+      "allOf": [
+        {
+          "if": { "required": ["upstream"], "properties": { "upstream": { "const": "none" } } },
+          "then": { "required": ["upstream-reason"] },
+          "else": { "not": { "required": ["upstream-reason"] } }
+        },
+        {
+          "if": { "required": ["kind"], "properties": { "kind": { "const": "chooses-between-sources" } } },
+          "then": { "properties": { "follows": { "minItems": 1 } } }
+        },
+        {
+          "if": {
+            "required": ["constraints"],
+            "properties": {
+              "constraints": {
+                "contains": { "required": ["effect"], "properties": { "effect": { "enum": ["excluded", "corrected"] } } }
+              }
+            }
+          },
+          "then": { "properties": { "upstream": { "$ref": "#/definitions/oscal-issue" } } }
+        }
+      ]
+    }
+  }
+}

@@ -4,7 +4,8 @@
  * and the exclusion list of the release.
  */
 import fs from "node:fs";
-import { checkCorrectedItem, identify, identifyCorrected, rows, type Exclusions } from "./check-constraint-exclusions.js";
+import { checkItems, identify, identifyCorrected, rows, type Exclusions } from "./check-constraint-exclusions.js";
+import { constraintExclusions } from "./departures.js";
 import { datatypeIRegexp, GenerationError, toIRegexp } from "./constraints-regex.js";
 import { findAnchors, qk, synthDoc, Translator, Unsupported, unwrap, wrongNodes, type SynthDoc, type TQuery } from "./constraints-translate.js";
 import { compile } from "./jsonpath.js";
@@ -94,7 +95,7 @@ export class Generator {
     this.model = loadModel(release, `${root}/metaschema/${release}`);
     this.names = JSON.parse(fs.readFileSync(`${root}/manifest/${release}/names.json`, "utf8")) as Names;
     this.schema = JSON.parse(fs.readFileSync(`${root}/schemas/${release}/${SCHEMA_FILE}`, "utf8")) as Json;
-    this.exclusions = JSON.parse(fs.readFileSync(`${root}/manifest/${release}/constraint-exclusions.json`, "utf8")) as Exclusions;
+    this.exclusions = constraintExclusions(release, root);
   }
 
   private parse(s: string): Expr {
@@ -119,7 +120,7 @@ export class Generator {
   // The constraints of the manifest
 
   /**
-   * The constraints that the manifest holds (STO-010), and the failures of the exclusion list.
+   * The constraints that the manifest holds (STO-010), and the failures of the constraint items (`checkItems`).
    *
    * A constraint that the list `corrected` names (STO-091) is a copy in `selected` and in `cannotFail`: each of its key
    * fields without a pattern has the pattern `#(.*)`, so the entry gets the prefix `#` and the reference evaluator
@@ -127,20 +128,15 @@ export class Generator {
    */
   select(): { selected: Constraint[]; cannotFail: Set<Constraint>; failures: string[] } {
     const all = rows(this.model.constraints);
-    const failures: string[] = [];
-    const lookup = (item: Exclusions["excluded"][number], list: string): Constraint | undefined => {
+    const failures = checkItems(this.exclusions, all);
+    const lookup = (item: Exclusions["excluded"][number]): Constraint | undefined => {
       const found = identify(item, all);
-      if (found.length !== 1) {
-        failures.push(`the ${list} item ${JSON.stringify(item)} identifies ${found.length} constraints, not 1`);
-        return undefined;
-      }
-      return this.model.constraints[all.indexOf(found[0])];
+      return found.length === 1 ? this.model.constraints[all.indexOf(found[0])] : undefined;
     };
-    const excluded = new Set(this.exclusions.excluded.map((i) => lookup(i, "excluded")));
-    const cannotFail = new Set(this.exclusions["cannot-fail"].map((i) => lookup(i, "cannot-fail")).filter((c): c is Constraint => c !== undefined));
+    const excluded = new Set(this.exclusions.excluded.map(lookup));
+    const cannotFail = new Set(this.exclusions["cannot-fail"].map(lookup).filter((c): c is Constraint => c !== undefined));
     const corrections = new Map<Constraint, Constraint>();
     for (const item of this.exclusions.corrected) {
-      failures.push(...checkCorrectedItem(item, this.exclusions.excluded, all));
       const found = identifyCorrected(item, all);
       if (found.length !== 1) continue;
       const c = this.model.constraints[all.indexOf(found[0])];

@@ -1,0 +1,1236 @@
+/**
+ * The departure ledger of the contract store (openspec/specs/contract-store, STO-092 to STO-106).
+ *
+ * A departure is a place where the contract gives a result that a tool that follows the NIST sources of OSCAL would
+ * not give. `openspec/oscal-departures.yaml` is the only file where a person records one. This script:
+ *
+ * 1. Reads the ledger, checks it against `openspec/oscal-departures.schema.json`, and checks the rules that need the
+ *    repository: a unique `id`, a vendored `oscal-release`, and the sources that the store holds (STO-092 to STO-099).
+ * 2. Gives the generator of the constraint manifest the constraint items of the ledger (`constraintExclusions`).
+ * 3. Checks the classification file `openspec/oscal-classification.yaml`: a value for each requirement of the
+ *    requirement index, a `Source:` line for each requirement that OSCAL defines, a list `missing-source` that does
+ *    not get longer, and ledger entries that name only such requirements (STO-100 to STO-103).
+ * 4. Generates the report `docs/oscal-departures.json` and `docs/oscal-departures.md` (STO-104, STO-105).
+ * 5. Writes the section "Departures from OSCAL" of the draft release notes (STO-106).
+ *
+ *   npm run departures:check       run each check, and compare the report files with the generator output
+ *   npm run departures:write       write the two report files, when each check passes
+ *   npm run departures:notes -- --out <file>   write the release notes section
+ *   npm run departures:self-test   run the scenarios on in-memory inputs
+ *
+ * Each failure is one line on standard error that starts with the file and, for a ledger entry, its `id`. The base
+ * ref of the identifier and ratchet checks is `SPEC_IDS_BASE`, or `HEAD` when it is not set.
+ */
+import fs from "node:fs";
+import path from "node:path";
+
+import { Ajv } from "ajv";
+import GithubSlugger from "github-slugger";
+import YAML from "yaml";
+
+import { checkItems, identify, rows, type Exclusions, type Identity, type Row } from "./check-constraint-exclusions.js";
+import { realGit as realReleaseGit, type Git as ReleaseGit } from "./check-releases.js";
+import { realGit as realCoverageGit, type Git as CoverageGit } from "./coverage.js";
+import { loadModel } from "./metaschema.js";
+import { type Json, resolvePointer } from "./names-lib.js";
+import { CONDITIONAL, buildIndex } from "./requirements.js";
+import { ID, LEDGER as SPEC_IDS, REQUIREMENT_ID, parseSpec, render } from "./spec-ids.js";
+import { type Files, REQUIREMENT, SCENARIO, SPEC_PATH, proseLines, readRepository } from "./spec-markdown.js";
+import { parseVersion, precedence, type Version } from "./version-lib.js";
+
+/** The hand-edited ledger. */
+export const LEDGER_FILE = "openspec/oscal-departures.yaml";
+/** The JSON Schema of the ledger. */
+export const SCHEMA_FILE = "openspec/oscal-departures.schema.json";
+/** The hand-edited classification of the requirements. It is not in the spec artifact (STO-100). */
+export const CLASSIFICATION_FILE = "openspec/oscal-classification.yaml";
+/** The generated report as data. It is not in the spec artifact (STO-104). */
+export const REPORT_JSON = "docs/oscal-departures.json";
+/** The generated report for a reader. It is not in the spec artifact (STO-104). */
+export const REPORT_MD = "docs/oscal-departures.md";
+/** The version of the ledger and of the report JSON file. */
+export const FORMAT = 1;
+/** The kinds of an entry in the order of STO-093. The report orders its table by kind in this order. */
+export const KINDS = ["fills-silence", "corrects-defect", "chooses-between-sources", "restricts", "omits"] as const;
+/** The statuses of an entry. */
+export const STATUSES = ["open", "resolved-upstream", "retired"] as const;
+
+/** A constraint of the manifest, by `id`, by `id` and `kind`, or by module, declaring definition and kind. */
+export type ConstraintRef = string | { id: string; kind: string } | { module: string; definition: string; kind: string };
+
+/** A source of an entry. Exactly one member is set. */
+export type Source =
+  | { constraint: ConstraintRef }
+  | { schema: string }
+  | { metaschema: { module: string; definition: string } }
+  | { "nist-requirement": string }
+  | { url: string };
+
+/** One item of the `constraints` block of an entry (STO-097): the effect of the departure on one constraint. */
+export interface ConstraintItem {
+  effect: "excluded" | "corrected" | "cannot-fail";
+  id?: string;
+  module?: string;
+  definition?: string;
+  kind?: string;
+}
+
+/** One departure. The members are those of `openspec/oscal-departures.schema.json`. */
+export interface Entry {
+  id: string;
+  requirements: string[];
+  kind: (typeof KINDS)[number];
+  "oscal-release": string;
+  "nist-source": Source[];
+  follows: Source[];
+  difference: string;
+  reason: string;
+  /** The URL of an upstream issue or discussion, or `none`. */
+  upstream: string;
+  /** The reason for `upstream: none`. Set only then. */
+  "upstream-reason"?: string;
+  status: (typeof STATUSES)[number];
+  constraints?: ConstraintItem[];
+}
+
+/** The ledger file. */
+export interface Ledger {
+  format: 1;
+  entries: Entry[];
+}
+
+const readText = (root: string, file: string): string | undefined => {
+  const full = path.join(root, file);
+  return fs.existsSync(full) ? fs.readFileSync(full, "utf8") : undefined;
+};
+
+// ---------------------------------------------------------------------------------------------------------------
+// The ledger: parse, schema, and the rules that need the repository
+
+/**
+ * The failures of `data` against the JSON Schema of the ledger. Each message starts with `file`, and names the entry
+ * by its `id` (STO-092), or by `entries/<n>` when the entry has no valid `id`. Messages that repeat are given once.
+ */
+export function checkLedgerSchema(schema: object, data: unknown, file = LEDGER_FILE): string[] {
+  const validate = new Ajv({ allErrors: true, strict: false }).compile(schema);
+  if (validate(data)) return [];
+  const entries = (data as { entries?: unknown } | null)?.entries;
+  const out = new Set<string>();
+  for (const error of validate.errors ?? []) {
+    const m = /^\/entries\/(\d+)(.*)$/.exec(error.instancePath);
+    if (m === null) {
+      out.add(`${file}: ${error.instancePath || "/"} ${error.message}`);
+      continue;
+    }
+    const id = Array.isArray(entries) ? (entries[Number(m[1])] as { id?: unknown } | null)?.id : undefined;
+    const name = typeof id === "string" && /^D-[0-9]{3}$/.test(id) ? id : `entries/${m[1]}`;
+    out.add(`${file}: ${name}: ${m[2] ? `${m[2]} ` : ""}${error.message}`);
+  }
+  return [...out];
+}
+
+/**
+ * Parses the ledger text and checks it against the JSON Schema. A missing file, a YAML error (also a repeated key)
+ * or a schema failure gives failures and no ledger.
+ */
+export function parseLedger(text: string | undefined, schema: object): { ledger?: Ledger; failures: string[] } {
+  if (text === undefined) return { failures: [`${LEDGER_FILE} is missing`] };
+  let data: unknown;
+  try {
+    data = YAML.parse(text);
+  } catch (error) {
+    return { failures: [`${LEDGER_FILE}: ${(error as Error).message}`] };
+  }
+  const failures = checkLedgerSchema(schema, data);
+  return failures.length ? { failures } : { ledger: data as Ledger, failures };
+}
+
+/** What the rules outside the JSON Schema read from the repository. */
+export interface Resolver {
+  /** Whether `metaschema/<release>/` exists (STO-094). */
+  vendored(release: string): boolean;
+  /** The constraints of the release, as rows of the identity check of `check-constraint-exclusions.ts`. */
+  constraints(release: string): Row[];
+  /** The JSON Schema `schemas/<release>/oscal_complete_schema.json`. */
+  schema(release: string): Json;
+  /** The top-level definitions of the release, as module and `<kind>:<name>`. */
+  definitions(release: string): Array<{ module: string; definition: string }>;
+}
+
+/** The resolver of the repository at `root`. It loads the metaschema of a release once. */
+export function storeResolver(root = "."): Resolver {
+  const models = new Map<string, ReturnType<typeof loadModel>>();
+  const model = (release: string) => {
+    let m = models.get(release);
+    if (m === undefined) {
+      m = loadModel(release, `${root}/metaschema/${release}`);
+      models.set(release, m);
+    }
+    return m;
+  };
+  const schemas = new Map<string, Json>();
+  return {
+    vendored: (release) => fs.existsSync(`${root}/metaschema/${release}`),
+    constraints: (release) => rows(model(release).constraints),
+    schema: (release) => {
+      let s = schemas.get(release);
+      if (s === undefined) {
+        s = JSON.parse(fs.readFileSync(`${root}/schemas/${release}/oscal_complete_schema.json`, "utf8")) as Json;
+        schemas.set(release, s);
+      }
+      return s;
+    },
+    definitions: (release) =>
+      model(release)
+        .defs.filter((d) => !d.inline)
+        .map((d) => ({ module: d.module, definition: `${d.kind}:${d.name}` })),
+  };
+}
+
+/** The form and the value of a source, for a message. */
+function describeSource(source: Source): string {
+  const [form, value] = Object.entries(source)[0] as [string, unknown];
+  return `${form} ${JSON.stringify(value)}`;
+}
+
+/**
+ * The failure of one source of the forms that the store holds (STO-099), or undefined. A `constraint`, a `schema` and
+ * a `metaschema` source must identify exactly one thing in the release. A `nist-requirement` and a `url` source are
+ * not resolved, because the store does not vendor what they name.
+ */
+export function resolveSource(source: Source, release: string, resolver: Resolver): string | undefined {
+  let count: number;
+  if ("constraint" in source) {
+    const ref = source.constraint;
+    const all = resolver.constraints(release);
+    if (typeof ref === "string") count = identify({ id: ref }, all).length;
+    else if ("module" in ref) count = identify(ref, all).length;
+    else count = identify({ id: ref.id }, all).filter((c) => c.kind === ref.kind).length;
+  } else if ("schema" in source) {
+    count = resolvePointer(resolver.schema(release), source.schema) === undefined ? 0 : 1;
+  } else if ("metaschema" in source) {
+    const want = source.metaschema;
+    count = resolver.definitions(release).filter((d) => d.module === want.module && d.definition === want.definition).length;
+  } else {
+    return undefined;
+  }
+  return count === 1 ? undefined : `${describeSource(source)} identifies ${count} things, not 1`;
+}
+
+/**
+ * The failures of the rules that the JSON Schema cannot state: an `id` that two entries share (STO-094), an
+ * `oscal-release` that `metaschema/` does not hold (STO-094), and a source that the store holds and that does not
+ * resolve (STO-099). Each message starts with the file and the `id` of the entry.
+ */
+export function checkEntries(ledger: Ledger, resolver: Resolver): string[] {
+  const failures: string[] = [];
+  const seen = new Set<string>();
+  for (const entry of ledger.entries) {
+    const fail = (message: string) => failures.push(`${LEDGER_FILE}: ${entry.id}: ${message}`);
+    if (seen.has(entry.id)) fail("the id is used by more than one entry");
+    seen.add(entry.id);
+    const release = entry["oscal-release"];
+    if (!resolver.vendored(release)) {
+      fail(`oscal-release ${release} has no directory in metaschema/`);
+      continue;
+    }
+    for (const list of ["nist-source", "follows"] as const) {
+      entry[list].forEach((source, i) => {
+        const failure = resolveSource(source, release, resolver);
+        if (failure !== undefined) fail(`${list}[${i}] ${failure}`);
+      });
+    }
+  }
+  return failures;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The constraint items of the ledger, for the generator of the constraint manifest
+
+/** `manifest/<release>/constraint-exclusions.json` in format 2 (STO-097): only the `cannot-fail` items. */
+export interface ExclusionList {
+  format: 2;
+  "oscal-release": string;
+  "cannot-fail": Array<Identity & { reason: string }>;
+}
+
+/** The identity members of a constraint item, without the `effect`. */
+const identityOf = (item: ConstraintItem): Identity => {
+  const { effect: _effect, ...identity } = item;
+  return identity;
+};
+
+/**
+ * The constraint items that the generator reads (STO-097), as the `Exclusions` value that `Generator.select()` uses.
+ *
+ * `excluded` and `corrected` hold the items of each `open` entry of `release`, in ledger order, and each item gets
+ * the `upstream` of its entry as `issue`. `cannot-fail` holds the items of those entries, each with the `reason` of
+ * its entry, and then the items of `list`. An entry with another status has no effect (STO-009.03).
+ */
+export function exclusionsFrom(ledger: Ledger, list: ExclusionList, release: string): Exclusions {
+  const out: Exclusions = { excluded: [], corrected: [], "cannot-fail": [] };
+  for (const entry of ledger.entries) {
+    if (entry.status !== "open" || entry["oscal-release"] !== release) continue;
+    for (const item of entry.constraints ?? []) {
+      if (item.effect === "cannot-fail") out["cannot-fail"].push({ ...identityOf(item), reason: entry.reason });
+      else out[item.effect].push({ ...identityOf(item), issue: entry.upstream });
+    }
+  }
+  out["cannot-fail"].push(...list["cannot-fail"]);
+  return out;
+}
+
+/**
+ * The ledger of the repository at `root`. It throws an `Error` that holds each failure when the ledger is missing,
+ * is not valid YAML, or does not conform to its JSON Schema.
+ */
+export function readLedger(root = "."): Ledger {
+  const schema = JSON.parse(fs.readFileSync(path.join(root, SCHEMA_FILE), "utf8")) as object;
+  const { ledger, failures } = parseLedger(readText(root, LEDGER_FILE), schema);
+  if (ledger === undefined) throw new Error(failures.join("\n"));
+  return ledger;
+}
+
+/**
+ * The constraint items of `release` in the repository at `root`: the ledger and the exclusion list, merged by
+ * `exclusionsFrom`. It throws an `Error` when `readLedger` does, or when the exclusion list is missing. It does not
+ * resolve the items: `checkItems` does.
+ */
+export function constraintExclusions(release: string, root = "."): Exclusions {
+  const list = JSON.parse(fs.readFileSync(`${root}/manifest/${release}/constraint-exclusions.json`, "utf8")) as ExclusionList;
+  return exclusionsFrom(readLedger(root), list, release);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The identifier check and the ratchet: the ledger and the classification against the base ref
+
+/** The files that the base-ref checks read at the base ref. */
+export interface BaseTexts {
+  ref: string;
+  /** Set when the ref does not resolve. */
+  failure?: string;
+  ledger?: string;
+  classification?: string;
+}
+
+/**
+ * Reads the ledger and the classification file at `ref` with `resolves` and `show` of the `realGit` of
+ * `scripts/coverage.ts`. A ref that does not resolve is a failure. A ref without a file gives no text for it.
+ */
+export function readBaseTexts(g: CoverageGit, ref: string): BaseTexts {
+  if (!g.resolves(ref)) {
+    return {
+      ref,
+      failure: `[base] SPEC_IDS_BASE "${ref}" does not name a commit, so the ledger and the list missing-source cannot be compared with it.`,
+    };
+  }
+  return { ref, ledger: g.show(ref, LEDGER_FILE), classification: g.show(ref, CLASSIFICATION_FILE) };
+}
+
+/**
+ * The failures of the identifier check (STO-096): an `id` that the ledger at the base ref holds and the ledger does
+ * not hold. A base ref without a ledger passes. A change of status passes.
+ */
+export function checkIdentifiers(baseText: string | undefined, ledger: Ledger): string[] {
+  if (baseText === undefined) return [];
+  let base: { entries?: Array<{ id?: unknown }> };
+  try {
+    base = YAML.parse(baseText) as typeof base;
+  } catch (error) {
+    return [`${LEDGER_FILE} at the base ref is not valid YAML: ${(error as Error).message}`];
+  }
+  const now = new Set(ledger.entries.map((e) => e.id));
+  return (base?.entries ?? [])
+    .map((e) => e.id)
+    .filter((id): id is string => typeof id === "string" && !now.has(id))
+    .map((id) => `${LEDGER_FILE}: ${id} is in the ledger at the base ref and is not in the ledger`);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The classification of the requirements
+
+/** The content of `openspec/oscal-classification.yaml` (STO-100, STO-101). */
+export interface Classification {
+  /** Each requirement identifier with `true` (OSCAL defines the behavior) or `false`. */
+  classification: Record<string, boolean>;
+  /** The requirements that have no Source line yet, in identifier order. */
+  "missing-source": string[];
+}
+
+/** Prefix in code-point order, then number, as `scripts/requirements.ts` orders the index. */
+function compareIds(a: string, b: string): number {
+  const [, pa, na] = ID.exec(a)!;
+  const [, pb, nb] = ID.exec(b)!;
+  if (pa !== pb) return pa < pb ? -1 : 1;
+  return Number(na) - Number(nb);
+}
+
+/**
+ * Parses the classification file. A missing file, a YAML error (also a repeated key), a member of another type, an
+ * identifier that is not well formed, a value that is not a boolean, or a list that is not unique and in identifier
+ * order gives failures and no value.
+ */
+export function parseClassification(text: string | undefined): { value?: Classification; failures: string[] } {
+  if (text === undefined) return { failures: [`${CLASSIFICATION_FILE} is missing`] };
+  let data: unknown;
+  try {
+    data = YAML.parse(text);
+  } catch (error) {
+    return { failures: [`${CLASSIFICATION_FILE}: ${(error as Error).message}`] };
+  }
+  const failures: string[] = [];
+  const fail = (message: string) => failures.push(`${CLASSIFICATION_FILE}: ${message}`);
+  const map = (data as { classification?: unknown } | null)?.classification;
+  const list = (data as { "missing-source"?: unknown } | null)?.["missing-source"];
+  if (typeof map !== "object" || map === null || Array.isArray(map)) fail("classification is not a mapping");
+  if (!Array.isArray(list)) fail("missing-source is not a sequence");
+  if (failures.length) return { failures };
+  for (const [id, value] of Object.entries(map as Record<string, unknown>)) {
+    if (!ID.test(id) || id.includes(".")) fail(`${id} is not a requirement identifier`);
+    else if (typeof value !== "boolean") fail(`${id} has a value that is not true or false`);
+  }
+  const ids = list as unknown[];
+  ids.forEach((id, i) => {
+    if (typeof id !== "string" || !ID.test(id)) fail(`missing-source[${i}] is not a requirement identifier`);
+    else if (i > 0 && typeof ids[i - 1] === "string" && ID.test(ids[i - 1] as string) && compareIds(ids[i - 1] as string, id) >= 0) {
+      fail(`missing-source: ${id} is not above ${ids[i - 1]}, so the list is not unique and in identifier order`);
+    }
+  });
+  return failures.length ? { failures } : { value: data as Classification, failures };
+}
+
+/**
+ * The requirements of the main specs in `files` that have a Source line (STO-101): a line that matches `^Source: \S`
+ * after the heading of the requirement and before its first scenario. The set holds rendered identifiers, such as
+ * `PRS-017`.
+ */
+export function sourcedRequirements(files: Files): Set<string> {
+  const sourced = new Set<string>();
+  for (const file of Object.keys(files).filter((f) => SPEC_PATH.test(f))) {
+    let current: string | undefined;
+    for (const [, line] of proseLines(files[file])) {
+      const req = REQUIREMENT.exec(line);
+      if (req) {
+        const m = REQUIREMENT_ID.exec(req[1]);
+        current = m ? render(`${m[1]}-${Number(m[2])}`) : undefined;
+      } else if (SCENARIO.test(line)) {
+        current = undefined;
+      } else if (current !== undefined && /^Source: \S/.test(line)) {
+        sourced.add(current);
+      }
+    }
+  }
+  return sourced;
+}
+
+/** What the classification checks compare. */
+export interface ClassificationInputs {
+  /** The identifiers of the requirement index. */
+  requirements: string[];
+  /** The requirements with a Source line. */
+  sourced: Set<string>;
+  value: Classification;
+  /** The list `missing-source` at the base ref, or undefined when the base ref has no classification file. */
+  baseMissing?: string[];
+}
+
+/**
+ * The failures of STO-100 (a value for each requirement of the index, and no other identifier), STO-101 (a Source
+ * line or a place on `missing-source` for each `true` requirement, and no other name on the list) and STO-102 (no
+ * name on `missing-source` that the base list lacks).
+ */
+export function checkClassification(inputs: ClassificationInputs): string[] {
+  const failures: string[] = [];
+  const fail = (message: string) => failures.push(`${CLASSIFICATION_FILE}: ${message}`);
+  const index = new Set(inputs.requirements);
+  const { classification } = inputs.value;
+  const missing = new Set(inputs.value["missing-source"]);
+  for (const id of inputs.requirements) if (!Object.hasOwn(classification, id)) fail(`${id} has no value in classification`);
+  for (const id of Object.keys(classification)) if (!index.has(id)) fail(`${id} is in classification and is not in the requirement index`);
+  for (const id of inputs.requirements) {
+    if (classification[id] === true && !inputs.sourced.has(id) && !missing.has(id)) {
+      fail(`${id} has the value true and no Source line, and is not on missing-source`);
+    }
+  }
+  for (const id of missing) {
+    if (!index.has(id)) fail(`missing-source: ${id} is not in the requirement index`);
+    else if (classification[id] === false) fail(`missing-source: ${id} has the value false`);
+    else if (inputs.sourced.has(id)) fail(`missing-source: ${id} has a Source line`);
+  }
+  if (inputs.baseMissing !== undefined) {
+    const base = new Set(inputs.baseMissing);
+    for (const id of missing) if (!base.has(id)) fail(`missing-source: ${id} is not on the list at the base ref`);
+  }
+  return failures;
+}
+
+/**
+ * The failures of STO-103: an entry names a requirement that the index does not hold, or one with the value `false`.
+ * A requirement with no value fails the check of STO-100 instead.
+ */
+export function checkEntryRequirements(ledger: Ledger, requirements: string[], classification: Classification): string[] {
+  const index = new Set(requirements);
+  const failures: string[] = [];
+  for (const entry of ledger.entries) {
+    for (const id of entry.requirements) {
+      if (!index.has(id)) failures.push(`${LEDGER_FILE}: ${entry.id}: ${id} is not in the requirement index`);
+      else if (classification.classification[id] === false) failures.push(`${LEDGER_FILE}: ${entry.id}: ${id} has the value false in the classification`);
+    }
+  }
+  return failures;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The report
+
+/** Where a requirement is: its capability and the link to it, relative to `docs/`. */
+export interface RequirementInfo {
+  capability: string;
+  /** The path of the spec file from `docs/`, and the anchor of the requirement heading. */
+  link: string;
+}
+
+/** An entry of `docs/oscal-departures.json`: the members of the ledger entry, and the capabilities of its requirements. */
+export type ReportEntry = Entry & { capabilities: string[] };
+
+/** `docs/oscal-departures.json`. */
+export interface Report {
+  format: 1;
+  entries: ReportEntry[];
+}
+
+/**
+ * The requirements of the index with their capability and link (STO-105). The anchor is the `github-slugger` anchor of
+ * the heading `Requirement: <identifier> <title>` in the main spec of the capability. The requirements are those of
+ * the requirement index, so a requirement of a capability that the contract store runs is not in the map.
+ */
+export function requirementInfo(files: Files): Map<string, RequirementInfo> {
+  const built = buildIndex(files);
+  const out = new Map<string, RequirementInfo>();
+  if (built.output === undefined) return out;
+  const index = JSON.parse(built.output) as { requirements: Array<{ id: string; capability: string }> };
+  const anchors = new Map<string, string>();
+  for (const file of Object.keys(files).filter((f) => SPEC_PATH.test(f))) {
+    const slugger = new GithubSlugger();
+    for (const heading of parseSpec(file, files[file]).headings) {
+      const slug = slugger.slug(`Requirement: ${heading.text}`.replace(/`/g, ""));
+      if (heading.kind === "requirement" && heading.id !== undefined) anchors.set(render(heading.id), `../${file}#${slug}`);
+    }
+  }
+  for (const { id, capability } of index.requirements) {
+    out.set(id, { capability, link: anchors.get(id) ?? `../openspec/specs/${capability}/spec.md` });
+  }
+  return out;
+}
+
+/** The `ReportEntry` of an entry: the members of the ledger in the order of the table of the design, and the capabilities. */
+function reportEntry(entry: Entry, info: Map<string, RequirementInfo>): ReportEntry {
+  const requirements = [...entry.requirements].sort(compareIds);
+  const capabilities = [...new Set(requirements.map((id) => info.get(id)?.capability).filter((c): c is string => c !== undefined))];
+  const out: Partial<ReportEntry> = {
+    id: entry.id,
+    requirements: entry.requirements,
+    kind: entry.kind,
+    "oscal-release": entry["oscal-release"],
+    "nist-source": entry["nist-source"],
+    follows: entry.follows,
+    difference: entry.difference,
+    reason: entry.reason,
+    upstream: entry.upstream,
+  };
+  if (entry["upstream-reason"] !== undefined) out["upstream-reason"] = entry["upstream-reason"];
+  out.status = entry.status;
+  if (entry.constraints !== undefined) out.constraints = entry.constraints;
+  out.capabilities = capabilities;
+  return out as ReportEntry;
+}
+
+/** The report of the ledger: each entry in `id` order, and no other entry (STO-104). */
+export function buildReport(ledger: Ledger, info: Map<string, RequirementInfo>): Report {
+  const entries = [...ledger.entries].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)).map((e) => reportEntry(e, info));
+  return { format: FORMAT, entries };
+}
+
+/** The text of the JSON report file: two-space indentation and a final line feed, as `requirements.ts` writes the index. */
+export const reportJson = (report: Report): string => `${JSON.stringify(report, null, 2)}\n`;
+
+/** The anchor of the section `### <id>`. */
+const entryLink = (id: string) => `[${id}](#${id.toLowerCase()})`;
+
+/** A source for a report line. */
+function sourceText(source: Source): string {
+  if ("constraint" in source) {
+    const ref = source.constraint;
+    if (typeof ref === "string") return `constraint \`${ref}\``;
+    if ("module" in ref) return `constraint \`${ref.definition}\` of \`${ref.module}\`, kind \`${ref.kind}\``;
+    return `constraint \`${ref.id}\`, kind \`${ref.kind}\``;
+  }
+  if ("schema" in source) return `JSON Schema pointer \`${source.schema}\``;
+  if ("metaschema" in source) return `Metaschema definition \`${source.metaschema.definition}\` of \`${source.metaschema.module}\``;
+  if ("nist-requirement" in source) return `NIST requirement \`${source["nist-requirement"]}\``;
+  return `<${source.url}>`;
+}
+
+/** The identity of a constraint item for a report line. */
+function itemText(item: ConstraintItem): string {
+  const what = item.id !== undefined ? `\`${item.id}\`` : `\`${item.definition}\` of \`${item.module}\`, kind \`${item.kind}\``;
+  return `${item.effect}: ${what}`;
+}
+
+/** The sources of a list, joined for one line. */
+const sourcesText = (sources: Source[]) => sources.map(sourceText).join("; ");
+
+/**
+ * The Markdown report from the entries of the JSON report (STO-105). `info` gives the link of each requirement. The
+ * order is: a comment line, the title, the summary, the tables by kind, by requirement and by capability, the `open`
+ * entries, and the other entries. A requirement that `info` lacks is written without a link.
+ */
+export function reportMarkdown(report: Report, info: Map<string, RequirementInfo>): string {
+  const lines: string[] = [];
+  const entries = report.entries;
+  const reqLink = (id: string) => (info.has(id) ? `[${id}](${info.get(id)!.link})` : id);
+  const sectionLinks = (list: ReportEntry[]) => list.map((e) => entryLink(e.id)).join(", ");
+  lines.push(`<!-- Generated from ${LEDGER_FILE} by \`npm run departures:write\`. Do not edit this file. -->`, "", "# Departures from OSCAL", "");
+
+  lines.push("## Summary", "", "| Kind | Entries |", "|---|---|");
+  for (const kind of KINDS) lines.push(`| \`${kind}\` | ${entries.filter((e) => e.kind === kind).length} |`);
+  lines.push("", "| Status | Entries |", "|---|---|");
+  for (const status of STATUSES) lines.push(`| \`${status}\` | ${entries.filter((e) => e.status === status).length} |`);
+  lines.push("", `Entries with the upstream \`none\`: ${entries.filter((e) => e.upstream === "none").length}.`, "");
+
+  lines.push("## By kind", "", "| Kind | Entry | Status | Requirements |", "|---|---|---|---|");
+  for (const kind of KINDS) {
+    for (const e of entries.filter((x) => x.kind === kind)) {
+      lines.push(`| \`${kind}\` | ${entryLink(e.id)} | \`${e.status}\` | ${e.requirements.map(reqLink).join(", ")} |`);
+    }
+  }
+  lines.push("");
+
+  const byRequirement = new Map<string, ReportEntry[]>();
+  for (const e of entries) for (const id of e.requirements) byRequirement.set(id, [...(byRequirement.get(id) ?? []), e]);
+  lines.push("## By requirement", "", "| Requirement | Entries |", "|---|---|");
+  for (const id of [...byRequirement.keys()].sort(compareIds)) lines.push(`| ${reqLink(id)} | ${sectionLinks(byRequirement.get(id)!)} |`);
+  lines.push("");
+
+  const byCapability = new Map<string, ReportEntry[]>();
+  for (const e of entries) for (const c of e.capabilities) byCapability.set(c, [...(byCapability.get(c) ?? []), e]);
+  lines.push("## By capability", "", "| Capability | Entries |", "|---|---|");
+  for (const c of [...byCapability.keys()].sort()) lines.push(`| \`${c}\` | ${sectionLinks(byCapability.get(c)!)} |`);
+  lines.push("");
+
+  const body = (e: ReportEntry): string[] => {
+    const items: string[] = [`Kind: \`${e.kind}\`.`, `Status: \`${e.status}\`.`, `OSCAL release: ${e["oscal-release"]}.`, `Requirements: ${e.requirements.map(reqLink).join(", ")}.`];
+    if (e.kind === "chooses-between-sources") {
+      items.push(`The contract follows ${sourcesText(e.follows)}. A tool that follows ${sourcesText(e["nist-source"])} gets another result.`);
+    } else {
+      items.push(`NIST sources: ${sourcesText(e["nist-source"])}.`);
+      if (e.follows.length) items.push(`The contract follows: ${sourcesText(e.follows)}.`);
+    }
+    items.push(e.upstream === "none" ? `Upstream: none. ${e["upstream-reason"]}` : `Upstream: <${e.upstream}>.`);
+    if (e.constraints !== undefined) items.push(`Constraint items: ${e.constraints.map(itemText).join("; ")}.`);
+    items.push(`Difference: ${e.difference}`, `Reason: ${e.reason}`);
+    return [`### ${e.id}`, "", ...items.map((text, i) => `${i + 1}. ${text}`), ""];
+  };
+  lines.push("## Entries", "");
+  for (const e of entries.filter((x) => x.status === "open")) lines.push(...body(e));
+  lines.push("## Resolved and retired entries", "");
+  for (const e of entries.filter((x) => x.status !== "open")) lines.push(...body(e));
+  return `${lines.join("\n").replace(/\n+$/, "")}\n`;
+}
+
+/**
+ * The failures of the comparison of the committed report files with the generator output (STO-104). A missing or
+ * different file fails, names the file, and says to run `npm run departures:write`.
+ */
+export function compareReport(committed: Record<string, string | undefined>, generated: Record<string, string>): string[] {
+  const failures: string[] = [];
+  for (const file of Object.keys(generated)) {
+    if (committed[file] === undefined) failures.push(`${file} does not exist. Run \`npm run departures:write\`.`);
+    else if (committed[file] !== generated[file]) failures.push(`${file} differs from the generator output. Run \`npm run departures:write\` and commit it.`);
+  }
+  return failures;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The release notes section
+
+/**
+ * The base tag of the release notes (STO-106): the release tag on the main branch with the highest precedence below
+ * `version`. It throws an `Error` when the clone is shallow, because a shallow clone can lack the tags.
+ */
+export function baseTag(git: ReleaseGit, version: Version): Version | undefined {
+  if (git.isShallow()) throw new Error("the clone is shallow, so the release tags cannot be read");
+  return git
+    .tags()
+    .map((tag) => (tag.startsWith("v") ? parseVersion(tag.slice(1)) : undefined))
+    .filter((v): v is Version => v !== undefined && precedence(v, version) < 0)
+    .filter((v) => git.onMain(`v${v.text}`))
+    .sort((a, b) => precedence(b, a))[0];
+}
+
+/**
+ * The text of the section "Departures from OSCAL" (STO-106): each entry of `ledger` that is new against `base`, has
+ * another `status`, or has another `difference`, `reason` or `upstream`. `tag` is the base tag, or undefined when
+ * there is none. `base` is undefined when the tag has no ledger, so each entry is new.
+ */
+export function releaseNotes(ledger: Ledger, base: Ledger | undefined, tag: string | undefined): string {
+  const lines = ["## Departures from OSCAL", ""];
+  lines.push(tag === undefined ? "No earlier release exists." : `Compared with the ledger at the release \`${tag}\`.`, "");
+  const before = new Map((base?.entries ?? []).map((e) => [e.id, e]));
+  const items: string[] = [];
+  for (const entry of [...ledger.entries].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))) {
+    const old = before.get(entry.id);
+    if (old === undefined) {
+      items.push(`\`${entry.id}\` is new (${entry.kind}, ${entry.requirements.join(", ")}).`);
+      continue;
+    }
+    const changes: string[] = [];
+    if (old.status !== entry.status) changes.push(`The status changed from \`${old.status}\` to \`${entry.status}\`.`);
+    if (old.difference !== entry.difference) changes.push("The difference changed.");
+    if (old.reason !== entry.reason) changes.push("The reason changed.");
+    if (old.upstream !== entry.upstream) changes.push("The upstream changed.");
+    if (changes.length) items.push(`\`${entry.id}\`:\n${changes.map((c, i) => `   ${i + 1}. ${c}`).join("\n")}`);
+  }
+  if (items.length === 0) lines.push("No departure changed.");
+  else lines.push(...items.map((item, i) => `${i + 1}. ${item}`));
+  return `${lines.join("\n")}\n`;
+}
+
+/**
+ * The notes section of the repository at `root` against the tags of `git`. It reads `VERSION`, and the ledger at the
+ * base tag. It throws an `Error` when `VERSION` is not a version, the clone is shallow, git fails, or the ledger at the
+ * tag is not valid YAML with a sequence `entries`.
+ */
+export function notesFor(git: ReleaseGit, versionText: string, ledger: Ledger): string {
+  const version = parseVersion(versionText);
+  if (version === undefined) throw new Error(`VERSION "${versionText.trim()}" is not a version`);
+  const tag = baseTag(git, version);
+  if (tag === undefined) return releaseNotes(ledger, undefined, undefined);
+  const text = git.show(`v${tag.text}`, LEDGER_FILE)?.toString("utf8");
+  if (text === undefined) return releaseNotes(ledger, undefined, `v${tag.text}`);
+  let base: Ledger;
+  try {
+    base = YAML.parse(text) as Ledger;
+  } catch (error) {
+    throw new Error(`${LEDGER_FILE} at v${tag.text} is not valid YAML: ${(error as Error).message}`);
+  }
+  if (!Array.isArray(base?.entries)) throw new Error(`${LEDGER_FILE} at v${tag.text} has no sequence entries`);
+  return releaseNotes(ledger, base, `v${tag.text}`);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The command
+
+/** The inputs that the checks read from the repository at `root`. */
+interface Repository {
+  ledger?: Ledger;
+  failures: string[];
+  files: Files;
+  schema: object;
+}
+
+/** Reads the ledger and the main specs. A ledger failure leaves `ledger` unset. */
+function readRepositoryInputs(root: string): Repository {
+  const schema = JSON.parse(fs.readFileSync(path.join(root, SCHEMA_FILE), "utf8")) as object;
+  const { ledger, failures } = parseLedger(readText(root, LEDGER_FILE), schema);
+  return { ledger, failures, files: readRepository(root, [SPEC_IDS, CONDITIONAL]), schema };
+}
+
+/** The output of each check and the report files that the checks give. */
+interface Checked {
+  failures: string[];
+  ledger?: Ledger;
+  report?: { json: string; markdown: string };
+}
+
+/** Runs each check of the script against the repository at `root`, with the base ref `ref`. */
+function runChecks(root: string, ref: string): Checked {
+  const input = readRepositoryInputs(root);
+  const failures = [...input.failures];
+  if (input.ledger === undefined) return { failures };
+  failures.push(...checkEntries(input.ledger, storeResolver(root)));
+  const base = readBaseTexts(realCoverageGit, ref);
+  if (base.failure !== undefined) failures.push(base.failure);
+  else failures.push(...checkIdentifiers(base.ledger, input.ledger));
+  const built = buildIndex(input.files);
+  if (built.output === undefined) return { failures: [...failures, ...built.failures], ledger: input.ledger };
+  const requirements = (JSON.parse(built.output) as { requirements: Array<{ id: string }> }).requirements.map((r) => r.id);
+  const parsed = parseClassification(readText(root, CLASSIFICATION_FILE));
+  if (parsed.value === undefined) return { failures: [...failures, ...parsed.failures], ledger: input.ledger };
+  let baseMissing: string[] | undefined;
+  if (base.failure === undefined && base.classification !== undefined) {
+    const baseParsed = parseClassification(base.classification);
+    if (baseParsed.value === undefined) failures.push(...baseParsed.failures.map((f) => `at the base ref: ${f}`));
+    else baseMissing = baseParsed.value["missing-source"];
+  }
+  failures.push(...checkClassification({ requirements, sourced: sourcedRequirements(input.files), value: parsed.value, baseMissing }));
+  failures.push(...checkEntryRequirements(input.ledger, requirements, parsed.value));
+  if (failures.length) return { failures, ledger: input.ledger };
+  const info = requirementInfo(input.files);
+  const report = buildReport(input.ledger, info);
+  return { failures, ledger: input.ledger, report: { json: reportJson(report), markdown: reportMarkdown(report, info) } };
+}
+
+/** Prints the failures and a count. Returns the exit code. */
+function finish(failures: string[], ok: string): number {
+  for (const failure of failures) console.error(failure);
+  console.log(failures.length ? `\n${failures.length} departure failure(s)` : ok);
+  return failures.length ? 1 : 0;
+}
+
+/** `npm run departures:check`. */
+function check(): number {
+  const root = process.cwd();
+  const { failures, ledger, report } = runChecks(root, process.env.SPEC_IDS_BASE || "HEAD");
+  if (report !== undefined) {
+    failures.push(...compareReport({ [REPORT_JSON]: readText(root, REPORT_JSON), [REPORT_MD]: readText(root, REPORT_MD) }, { [REPORT_JSON]: report.json, [REPORT_MD]: report.markdown }));
+  }
+  return finish(failures, `departures: ok (${ledger?.entries.length ?? 0} entries)`);
+}
+
+/** `npm run departures:write`. Writes nothing when a check fails. */
+function write(): number {
+  const root = process.cwd();
+  const { failures, report } = runChecks(root, process.env.SPEC_IDS_BASE || "HEAD");
+  if (report === undefined) return finish(failures, "");
+  fs.writeFileSync(path.join(root, REPORT_JSON), report.json);
+  fs.writeFileSync(path.join(root, REPORT_MD), report.markdown);
+  console.log(`wrote ${REPORT_JSON} and ${REPORT_MD}`);
+  return 0;
+}
+
+/** `npm run departures:notes -- --out <file>`. */
+function notes(out: string | undefined): number {
+  if (out === undefined) {
+    console.error("usage: departures.ts --notes --out <file>");
+    return 1;
+  }
+  const root = process.cwd();
+  const input = readRepositoryInputs(root);
+  if (input.ledger === undefined) return finish(input.failures, "");
+  try {
+    const text = notesFor(realReleaseGit, fs.readFileSync(path.join(root, "VERSION"), "utf8"), input.ledger);
+    fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
+    fs.writeFileSync(out, text);
+  } catch (error) {
+    console.error(`departures notes: ${(error as Error).message}`);
+    return 1;
+  }
+  console.log(`wrote ${out}`);
+  return 0;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Self-tests
+
+function selfTest(): number {
+  const root = ".";
+  const schema = JSON.parse(fs.readFileSync(SCHEMA_FILE, "utf8")) as object;
+  const resolver = storeResolver(root);
+  const cases: Array<[string, () => boolean | string]> = [];
+  const test = (name: string, fn: () => boolean | string) => cases.push([name, fn]);
+  const oscalIssue = "https://github.com/usnistgov/OSCAL/issues/1";
+
+  /** A valid entry of the kind `restricts` with no constraint items. */
+  const entry = (patch: Record<string, unknown> = {}): Record<string, unknown> => ({
+    id: "D-001",
+    requirements: ["PRS-017"],
+    kind: "restricts",
+    "oscal-release": "1.2.3",
+    "nist-source": [{ schema: "#/definitions/URIReferenceDatatype" }],
+    follows: [{ url: "https://www.rfc-editor.org/rfc/rfc3986" }],
+    difference: "The difference.",
+    reason: "The reason.",
+    upstream: "none",
+    "upstream-reason": "No report exists.",
+    status: "open",
+    ...patch,
+  });
+  const without = (e: Record<string, unknown>, key: string) => {
+    const { [key]: _removed, ...rest } = e;
+    return rest;
+  };
+  const doc = (...entries: Array<Record<string, unknown>>) => ({ format: 1, entries });
+  const schemaFailures = (...entries: Array<Record<string, unknown>>) => checkLedgerSchema(schema, doc(...entries));
+  const failsWith = (failures: string[], id: string) => (failures.length > 0 && failures.every((f) => f.includes(`: ${id}: `))) || JSON.stringify(failures);
+  const ledgerOf = (...entries: Array<Record<string, unknown>>) => doc(...entries) as unknown as Ledger;
+
+  test("STO-092: a valid entry passes the schema", () => schemaFailures(entry()).length === 0 || JSON.stringify(schemaFailures(entry())));
+  test("STO-092: the entry of the design with a constraint item passes the schema", () => {
+    const e = entry({ constraints: [{ effect: "cannot-fail", id: "oscal-diagram-datatype-uri-reference" }] });
+    return schemaFailures(e).length === 0 || JSON.stringify(schemaFailures(e));
+  });
+  test("STO-092.01: an entry without a reason fails and names its id", () => failsWith(schemaFailures(without(entry(), "reason")), "D-001"));
+  test("STO-092.02: an entry with an unknown member fails and names its id", () => failsWith(schemaFailures(entry({ extra: 1 })), "D-001"));
+  test("STO-092: an entry without a valid id is named by its position", () => {
+    const failures = schemaFailures(entry({ id: "X-1" }));
+    return (failures.length > 0 && failures.every((f) => f.includes(": entries/0: "))) || JSON.stringify(failures);
+  });
+  test("STO-092: a text of more than 500 characters fails", () => failsWith(schemaFailures(entry({ difference: "x".repeat(501) })), "D-001"));
+  test("STO-092: a ledger with a repeated YAML key fails to parse", () => parseLedger("format: 1\nformat: 1\nentries: []\n", schema).failures.length === 1);
+  test("STO-092: a missing ledger fails", () => parseLedger(undefined, schema).failures[0] === `${LEDGER_FILE} is missing`);
+  test("STO-093.01: an unknown kind fails and names the entry", () => failsWith(schemaFailures(entry({ kind: "extends" })), "D-001"));
+  test("STO-093: each of the five kinds passes", () =>
+    KINDS.every((kind) => schemaFailures(entry({ kind, follows: [{ url: "https://example.org/x" }] })).length === 0));
+  test("STO-094.01: two entries with the same identifier fail and name it", () => {
+    const failures = checkEntries(ledgerOf(entry({ id: "D-004" }), entry({ id: "D-004" })), resolver);
+    return (failures.length === 1 && failures[0].includes("D-004")) || JSON.stringify(failures);
+  });
+  test("STO-094.02: a choice between sources with an empty follows fails and names the entry", () =>
+    failsWith(schemaFailures(entry({ kind: "chooses-between-sources", follows: [] })), "D-001"));
+  test("STO-094.02: a restriction with an empty follows passes", () => schemaFailures(entry({ follows: [] })).length === 0);
+  test("STO-094.03: a release that the store does not vendor fails and names the entry", () => {
+    const failures = checkEntries(ledgerOf(entry({ "oscal-release": "1.0.0" })), resolver);
+    return (failures.length === 1 && failures[0].includes("D-001") && failures[0].includes("1.0.0")) || JSON.stringify(failures);
+  });
+  test("STO-094: an entry without nist-source fails the schema", () => failsWith(schemaFailures(entry({ "nist-source": [] })), "D-001"));
+  test("STO-094: a requirement identifier that repeats fails the schema", () =>
+    failsWith(schemaFailures(entry({ requirements: ["PRS-017", "PRS-017"] })), "D-001"));
+  test("STO-095.01: a link to another repository fails and names the entry", () =>
+    failsWith(schemaFailures(entry({ upstream: "https://github.com/other/repo/issues/1", "upstream-reason": undefined })), "D-001"));
+  test("STO-095.02: no upstream report and no reason fail and name the entry", () =>
+    failsWith(schemaFailures(without(entry(), "upstream-reason")), "D-001"));
+  test("STO-095: a reason beside an upstream link fails", () => failsWith(schemaFailures(entry({ upstream: oscalIssue })), "D-001"));
+  test("STO-095.03: a discussion of the metaschema repository passes", () =>
+    schemaFailures(without(entry({ upstream: "https://github.com/usnistgov/metaschema/discussions/7" }), "upstream-reason")).length === 0);
+  test("STO-008.02: an excluded item with an issue of usnistgov/OSCAL passes", () =>
+    schemaFailures(without(entry({ upstream: oscalIssue, constraints: [{ effect: "excluded", id: "x" }] }), "upstream-reason")).length === 0);
+  test("STO-008.02: an excluded item with an issue outside usnistgov/OSCAL fails", () =>
+    failsWith(schemaFailures(without(entry({ upstream: "https://github.com/usnistgov/metaschema/issues/1", constraints: [{ effect: "excluded", id: "x" }] }), "upstream-reason")), "D-001"));
+  test("STO-008.03: an excluded constraint without an upstream issue fails and names the entry", () =>
+    failsWith(schemaFailures(entry({ constraints: [{ effect: "excluded", id: "x" }] })), "D-001"));
+  test("STO-090: a corrected item without an upstream issue fails and names the entry", () =>
+    failsWith(schemaFailures(entry({ constraints: [{ effect: "corrected", id: "x" }] })), "D-001"));
+  test("STO-090: a corrected item with the module form and another kind fails the schema", () =>
+    failsWith(schemaFailures(without(entry({ upstream: oscalIssue, constraints: [{ effect: "corrected", module: "m", definition: "flag:g", kind: "allowed-values" }] }), "upstream-reason")), "D-001"));
+  test("STO-097: a constraint item with an id and a module fails the schema", () =>
+    failsWith(schemaFailures(entry({ constraints: [{ effect: "cannot-fail", id: "x", module: "m", definition: "flag:g", kind: "expect" }] })), "D-001"));
+  test("STO-099: a source with two forms fails the schema", () =>
+    failsWith(schemaFailures(entry({ "nist-source": [{ url: "https://example.org/x", schema: "#/definitions/X" }] })), "D-001"));
+
+  const withSource = (source: Source) => ledgerOf(entry({ "nist-source": [source] }));
+  test("STO-099.01: a JSON pointer that does not resolve fails and names the entry and the pointer", () => {
+    const failures = checkEntries(withSource({ schema: "#/definitions/NoSuchDatatype" }), resolver);
+    return (failures.length === 1 && failures[0].includes("D-001") && failures[0].includes("#/definitions/NoSuchDatatype")) || JSON.stringify(failures);
+  });
+  test("STO-099.02: a definition that no module holds fails and names the entry and the definition", () => {
+    const failures = checkEntries(withSource({ metaschema: { module: "oscal-metadata", definition: "assembly:no-such-assembly" } }), resolver);
+    return (failures.length === 1 && failures[0].includes("D-001") && failures[0].includes("assembly:no-such-assembly")) || JSON.stringify(failures);
+  });
+  test("STO-099.03: a url that the store does not hold passes without resolution", () =>
+    checkEntries(ledgerOf(entry({ follows: [{ url: "https://www.rfc-editor.org/rfc/rfc3986" }] })), resolver).length === 0);
+  test("STO-099: a nist-requirement passes without resolution", () => checkEntries(withSource({ "nist-requirement": "req-merge-keep" }), resolver).length === 0);
+  test("STO-099: a pointer, a definition and a constraint that exist resolve", () =>
+    [
+      { schema: "#/definitions/URIReferenceDatatype" },
+      { metaschema: { module: "oscal-profile", definition: "assembly:merge" } },
+      { constraint: "oscal-diagram-datatype-uri-reference" },
+      { constraint: { module: "oscal-mapping-common", definition: "field:relationship", kind: "allowed-values" } },
+    ].every((s) => checkEntries(withSource(s), resolver).length === 0));
+  test("STO-099: a constraint id that no module holds fails", () => checkEntries(withSource({ constraint: "no-such-constraint" }), resolver).length === 1);
+  test("STO-099: an id that an index and an index-has-key constraint share fails, and {id, kind} names one of them", () => {
+    const id = "oscal-index-system-implementation-component-uuid-service";
+    const bare = checkEntries(withSource({ constraint: id }), resolver);
+    const named = checkEntries(withSource({ constraint: { id, kind: "index-has-key" } }), resolver);
+    return (bare.length === 1 && bare[0].includes("identifies 2 things") && named.length === 0) || JSON.stringify([bare, named]);
+  });
+
+  // The constraint items for the generator.
+  const list: ExclusionList = { format: 2, "oscal-release": "1.2.3", "cannot-fail": [{ id: "listed", reason: "The JSON Schema decides." }] };
+  const items = [
+    { effect: "excluded", id: "a" },
+    { effect: "corrected", id: "b" },
+    { effect: "cannot-fail", id: "c" },
+  ];
+  test("STO-097: the generator gets the open items of the release, and the items of the exclusion list", () => {
+    const out = exclusionsFrom(ledgerOf(entry({ upstream: oscalIssue, constraints: items })), list, "1.2.3");
+    return (
+      (JSON.stringify(out.excluded) === JSON.stringify([{ id: "a", issue: oscalIssue }]) &&
+        JSON.stringify(out.corrected) === JSON.stringify([{ id: "b", issue: oscalIssue }]) &&
+        JSON.stringify(out["cannot-fail"]) === JSON.stringify([{ id: "c", reason: "The reason." }, ...list["cannot-fail"]])) ||
+      JSON.stringify(out)
+    );
+  });
+  test("STO-009.03: an entry with another status or another release has no effect", () => {
+    const retired = exclusionsFrom(ledgerOf(entry({ upstream: oscalIssue, status: "retired", constraints: items })), list, "1.2.3");
+    const other = exclusionsFrom(ledgerOf(entry({ upstream: oscalIssue, "oscal-release": "9.9.9", constraints: items })), list, "1.2.3");
+    return [retired, other].every((o) => o.excluded.length === 0 && o.corrected.length === 0 && o["cannot-fail"].length === 1) || JSON.stringify([retired, other]);
+  });
+  test("STO-097: the ledger of the repository gives the 8 excluded, 3 corrected and 6 cannot-fail items of the former list", () => {
+    const out = constraintExclusions("1.2.3");
+    return (out.excluded.length === 8 && out.corrected.length === 3 && out["cannot-fail"].length === 6) || JSON.stringify([out.excluded.length, out.corrected.length, out["cannot-fail"].length]);
+  });
+  test("STO-097: each item of the ledger of the repository identifies one constraint", () => {
+    const failures = checkItems(constraintExclusions("1.2.3"), resolver.constraints("1.2.3"));
+    return failures.length === 0 || JSON.stringify(failures);
+  });
+  test("STO-098: a constraint that the ledger and the exclusion list both name fails", () => {
+    const out = exclusionsFrom(ledgerOf(entry({ constraints: [{ effect: "cannot-fail", id: "oscal-diagram-datatype-uri-reference" }] })), {
+      ...list,
+      "cannot-fail": [{ id: "oscal-diagram-datatype-uri-reference", reason: "r" }],
+    }, "1.2.3");
+    return checkItems(out, resolver.constraints("1.2.3")).some((f) => f.includes("oscal-diagram-datatype-uri-reference"));
+  });
+
+  // The identifier check and the ratchet.
+  const baseLedger = YAML.stringify(doc(entry({ id: "D-003" }), entry({ id: "D-004" })));
+  const fakeGit = (refs: Record<string, Record<string, string | undefined>>): CoverageGit => ({
+    resolves: (ref) => Object.hasOwn(refs, ref),
+    show: (ref, file) => refs[ref]?.[file],
+  });
+  test("STO-096.01: a removed entry fails and names its identifier", () => {
+    const failures = checkIdentifiers(baseLedger, ledgerOf(entry({ id: "D-004" })));
+    return (failures.length === 1 && failures[0].includes("D-003")) || JSON.stringify(failures);
+  });
+  test("STO-096.02: a changed status passes", () =>
+    checkIdentifiers(baseLedger, ledgerOf(entry({ id: "D-003", status: "retired" }), entry({ id: "D-004" }))).length === 0);
+  test("STO-096: a base ref without a ledger passes", () => checkIdentifiers(undefined, ledgerOf()).length === 0);
+  test("STO-096: a base ref that does not resolve gives the [base] failure", () => {
+    const base = readBaseTexts(fakeGit({ main: {} }), "no-such-ref");
+    return (base.failure?.startsWith('[base] SPEC_IDS_BASE "no-such-ref" does not name a commit') === true && base.ledger === undefined) || JSON.stringify(base);
+  });
+  test("STO-096: a base ref that resolves reads the ledger and the classification at it", () => {
+    const base = readBaseTexts(fakeGit({ main: { [LEDGER_FILE]: "L", [CLASSIFICATION_FILE]: "C" } }), "main");
+    return (base.failure === undefined && base.ledger === "L" && base.classification === "C") || JSON.stringify(base);
+  });
+
+  // The classification.
+  const value = (classification: Record<string, boolean>, missing: string[] = []): Classification => ({ classification, "missing-source": missing });
+  const inputs = (classification: Record<string, boolean>, over: Partial<ClassificationInputs> = {}): ClassificationInputs => ({
+    requirements: ["BMB-001", "PRS-001", "PRS-017"],
+    sourced: new Set<string>(),
+    value: value(classification),
+    ...over,
+  });
+  const all = { "BMB-001": false, "PRS-001": false, "PRS-017": false };
+  test("STO-100.01: a requirement without a value fails and names it", () => {
+    const failures = checkClassification(inputs({ "BMB-001": false, "PRS-017": false }));
+    return (failures.length === 1 && failures[0].includes("PRS-001")) || JSON.stringify(failures);
+  });
+  test("STO-100.02: an identifier that the index does not hold fails and names it", () => {
+    const failures = checkClassification(inputs({ ...all, "STO-053": true }));
+    return (failures.length === 1 && failures[0].includes("STO-053")) || JSON.stringify(failures);
+  });
+  test("STO-100: a classification of each requirement of the index passes", () => checkClassification(inputs(all)).length === 0);
+  test("STO-101.01: a true requirement without a Source line and not listed fails and names it", () => {
+    const failures = checkClassification(inputs({ ...all, "PRS-017": true }));
+    return (failures.length === 1 && failures[0].includes("PRS-017")) || JSON.stringify(failures);
+  });
+  test("STO-101.01: a true requirement on the list passes", () => checkClassification(inputs({ ...all, "PRS-017": true }, { value: value({ ...all, "PRS-017": true }, ["PRS-017"]) })).length === 0);
+  test("STO-101.02: a listed requirement that has a Source line fails and names it", () => {
+    const failures = checkClassification(inputs({ ...all, "PRS-001": true }, { sourced: new Set(["PRS-001"]), value: value({ ...all, "PRS-001": true }, ["PRS-001"]) }));
+    return (failures.length === 1 && failures[0].includes("PRS-001")) || JSON.stringify(failures);
+  });
+  test("STO-101: a listed requirement with the value false fails", () =>
+    checkClassification(inputs(all, { value: value(all, ["PRS-001"]) })).some((f) => f.includes("PRS-001")));
+  test("STO-101: a listed identifier that the index does not hold fails", () =>
+    checkClassification(inputs(all, { value: value(all, ["STO-053"]) })).some((f) => f.includes("STO-053")));
+  test("STO-101.03: a requirement outside OSCAL without a Source line passes", () => checkClassification(inputs(all)).length === 0);
+  test("STO-101: a true requirement with a Source line passes", () =>
+    checkClassification(inputs({ ...all, "PRS-017": true }, { sourced: new Set(["PRS-017"]) })).length === 0);
+  test("STO-102.01: a new name on the list fails and names it", () => {
+    const failures = checkClassification(inputs({ ...all, "PRS-001": true }, { value: value({ ...all, "PRS-001": true }, ["PRS-001"]), baseMissing: [] }));
+    return (failures.length === 1 && failures[0].includes("PRS-001")) || JSON.stringify(failures);
+  });
+  test("STO-102.02: a shorter list passes", () =>
+    checkClassification(inputs({ ...all, "PRS-001": true, "PRS-017": true }, { sourced: new Set(["PRS-001"]), value: value({ ...all, "PRS-001": true, "PRS-017": true }, ["PRS-017"]), baseMissing: ["PRS-001", "PRS-017"] })).length === 0);
+  test("STO-102: a base ref without a classification file passes", () =>
+    checkClassification(inputs({ ...all, "PRS-001": true }, { value: value({ ...all, "PRS-001": true }, ["PRS-001"]) })).length === 0);
+  const names = (classification: Record<string, boolean>, ...ids: string[]) =>
+    checkEntryRequirements(ledgerOf(entry({ requirements: ids })), ["BMB-001", "PRS-017"], value(classification));
+  test("STO-103.01: a requirement that the index does not hold fails and names the entry and the requirement", () => {
+    const failures = names({ "BMB-001": false, "PRS-017": true }, "STO-008");
+    return (failures.length === 1 && failures[0].includes("D-001") && failures[0].includes("STO-008")) || JSON.stringify(failures);
+  });
+  test("STO-103.02: a requirement with the value false fails and names the entry and the requirement", () => {
+    const failures = names({ "BMB-001": false, "PRS-017": true }, "BMB-001");
+    return (failures.length === 1 && failures[0].includes("D-001") && failures[0].includes("BMB-001")) || JSON.stringify(failures);
+  });
+  test("STO-103: a requirement with the value true passes", () => names({ "BMB-001": false, "PRS-017": true }, "PRS-017").length === 0);
+  test("STO-100: a classification file with a value that is not a boolean fails", () =>
+    parseClassification("classification:\n  PRS-017: yes please\nmissing-source: []\n").failures.length === 1);
+  test("STO-100: a classification file with a repeated key fails", () =>
+    parseClassification("classification:\n  PRS-017: true\n  PRS-017: false\nmissing-source: []\n").failures.length === 1);
+  test("STO-101: a list that is not in identifier order fails", () =>
+    parseClassification("classification: {}\nmissing-source: [PRS-017, PRS-001]\n").failures.length === 1);
+  test("STO-101: a well-formed classification file parses", () => parseClassification("classification:\n  PRS-017: true\nmissing-source: [PRS-017]\n").value !== undefined);
+
+  // The Source line of a requirement, on in-memory specs.
+  const specs = (): Files => ({
+    [SPEC_IDS]: [
+      "prefixes:",
+      "  PRS: { capability: document-parsing, next: 3, implemented-by: binding }",
+      "  CNS: { capability: constraint-validation, next: 3, implemented-by: binding }",
+      "  ELV: { capability: element-validation, next: 3, implemented-by: binding }",
+      "retired: []",
+      "",
+    ].join("\n"),
+    [CONDITIONAL]: "[]\n",
+    "openspec/specs/document-parsing/spec.md": [
+      "### Requirement: PRS-001 A first one",
+      "",
+      "The text. Source: NIST sets no rule.",
+      "",
+      "Source: NIST `x`.",
+      "",
+      "#### Scenario: PRS-001.01 A scenario",
+      "",
+      "- **WHEN** a",
+      "- **THEN** b",
+      "",
+      "### Requirement: PRS-002 A second one",
+      "",
+      "The text.",
+      "",
+      "#### Scenario: PRS-002.01 A scenario",
+      "",
+      "Source: not a source line",
+      "- **WHEN** a",
+      "- **THEN** b",
+      "",
+    ].join("\n"),
+    "openspec/specs/constraint-validation/spec.md": ["### Requirement: CNS-001 Constraints `hold`", "", "The text.", "", "#### Scenario: CNS-001.01 S", "", "- **WHEN** a", "- **THEN** b", ""].join("\n"),
+    "openspec/specs/element-validation/spec.md": ["### Requirement: ELV-001 Elements", "", "The text.", "", "#### Scenario: ELV-001.01 S", "", "- **WHEN** a", "- **THEN** b", ""].join("\n"),
+  });
+  test("STO-101: a Source line above the first scenario counts, and a line below it does not", () => {
+    const sourced = sourcedRequirements(specs());
+    return (sourced.has("PRS-001") && !sourced.has("PRS-002") && sourced.size === 1) || JSON.stringify([...sourced]);
+  });
+  test("STO-101.01: the check reads the requirement index and the Source lines of the specs", () => {
+    const files = specs();
+    const requirements = (JSON.parse(buildIndex(files).output!) as { requirements: Array<{ id: string }> }).requirements.map((r) => r.id);
+    const classified = Object.fromEntries(requirements.map((id) => [id, true]));
+    const failures = checkClassification({ requirements, sourced: sourcedRequirements(files), value: value(classified) });
+    return (failures.length === 3 && !failures.some((f) => f.includes("PRS-001"))) || JSON.stringify(failures);
+  });
+
+  // The report.
+  const info = requirementInfo(specs());
+  const e1 = entry({ id: "D-002", requirements: ["CNS-001", "ELV-001"], upstream: oscalIssue, "upstream-reason": undefined, kind: "corrects-defect", follows: [] });
+  const e2 = entry({ id: "D-001", requirements: ["PRS-001"], status: "retired" });
+  const e3 = entry({ id: "D-003", requirements: ["PRS-002"], kind: "chooses-between-sources" });
+  const clean = (e: Record<string, unknown>) => Object.fromEntries(Object.entries(e).filter(([, v]) => v !== undefined));
+  const report = (...entries: Array<Record<string, unknown>>) => buildReport(ledgerOf(...entries.map(clean)), info);
+  const markdown = (...entries: Array<Record<string, unknown>>) => reportMarkdown(report(...entries), info);
+  test("STO-104: the report holds each entry in id order and no other entry", () => {
+    const r = report(e1, e2, e3);
+    return r.entries.map((e) => e.id).join() === "D-001,D-002,D-003" || JSON.stringify(r.entries.map((e) => e.id));
+  });
+  test("STO-104: an entry of the report holds the members of the ledger in order, then the capabilities", () => {
+    const keys = Object.keys(report(e2).entries[0]).join();
+    return keys === "id,requirements,kind,oscal-release,nist-source,follows,difference,reason,upstream,upstream-reason,status,capabilities" || keys;
+  });
+  test("STO-104.01: a ledger edit without a new report fails and names docs/oscal-departures.json", () => {
+    const committed = { [REPORT_JSON]: reportJson(report(e2)), [REPORT_MD]: markdown(e2) };
+    const edited = { ...e2, reason: "Another reason." };
+    const failures = compareReport(committed, { [REPORT_JSON]: reportJson(report(edited)), [REPORT_MD]: markdown(edited) });
+    return failures.some((f) => f.startsWith(REPORT_JSON)) || JSON.stringify(failures);
+  });
+  test("STO-104.02: a report edit by hand fails and names docs/oscal-departures.md", () => {
+    const generated = { [REPORT_JSON]: reportJson(report(e2)), [REPORT_MD]: markdown(e2) };
+    const failures = compareReport({ ...generated, [REPORT_MD]: `${generated[REPORT_MD]}Extra line.\n` }, generated);
+    return (failures.length === 1 && failures[0].startsWith(REPORT_MD)) || JSON.stringify(failures);
+  });
+  test("STO-104: a report file that does not exist fails", () => compareReport({}, { [REPORT_JSON]: "{}" })[0].includes("does not exist"));
+  test("STO-104: the generator gives the same bytes for the same ledger", () => markdown(e1, e2, e3) === markdown(e3, e2, e1));
+  test("STO-105.01: an entry of two capabilities is in the row of each capability", () => {
+    const md = markdown(e1);
+    return (md.includes("| `constraint-validation` | [D-002](#d-002) |") && md.includes("| `element-validation` | [D-002](#d-002) |")) || md;
+  });
+  test("STO-105.02: a retired entry is in the closing section, and the summary counts it", () => {
+    const md = markdown(e1, e2);
+    const closing = md.slice(md.indexOf("## Resolved and retired entries"));
+    const open = md.slice(md.indexOf("## Entries"), md.indexOf("## Resolved and retired entries"));
+    return (closing.includes("### D-001") && !open.includes("### D-001") && open.includes("### D-002") && md.includes("| `retired` | 1 |")) || md;
+  });
+  test("STO-105.03: a choice between sources names the followed source and the sources that give another result", () => {
+    const md = markdown({ ...e3, follows: [{ url: "https://example.org/followed" }], "nist-source": [{ "nist-requirement": "req-other" }] });
+    return md.includes("The contract follows <https://example.org/followed>. A tool that follows NIST requirement `req-other` gets another result.") || md;
+  });
+  test("STO-105: the summary counts the kinds, the statuses and the entries without an upstream report", () => {
+    const md = markdown(e1, e2, e3);
+    return (md.includes("| `corrects-defect` | 1 |") && md.includes("| `omits` | 0 |") && md.includes("| `open` | 2 |") && md.includes("Entries with the upstream `none`: 2.")) || md;
+  });
+  test("STO-105: the sections are in the order of the requirement", () => {
+    const md = markdown(e1, e2);
+    const at = ["## Summary", "## By kind", "## By requirement", "## By capability", "## Entries", "## Resolved and retired entries"].map((h) => md.indexOf(h));
+    return at.every((n, i) => n >= 0 && (i === 0 || n > at[i - 1])) || JSON.stringify(at);
+  });
+  test("STO-105: a requirement links to its heading in its spec", () =>
+    markdown(e1).includes("[CNS-001](../openspec/specs/constraint-validation/spec.md#requirement-cns-001-constraints-hold)"));
+
+  // The release notes.
+  const noteLedger = (...entries: Array<Record<string, unknown>>) => ledgerOf(...entries.map(clean));
+  const fakeReleaseGit = (over: Partial<ReleaseGit> & { files?: Record<string, string> }): ReleaseGit => ({
+    isShallow: () => false,
+    tags: () => ["v0.1.0+oscal.1.2.3", "v0.2.0+oscal.1.2.3"],
+    onMain: () => true,
+    show: (ref, file) => (over.files?.[`${ref}:${file}`] === undefined ? undefined : Buffer.from(over.files[`${ref}:${file}`])),
+    list: () => [],
+    ...over,
+  });
+  const baseFile = (...entries: Array<Record<string, unknown>>) => ({ [`v0.2.0+oscal.1.2.3:${LEDGER_FILE}`]: YAML.stringify(doc(...entries.map(clean))) });
+  test("STO-106.01: a new entry and a changed status are listed", () => {
+    const git = fakeReleaseGit({ files: baseFile(entry({ id: "D-001" })) });
+    const text = notesFor(git, "0.3.0+oscal.1.2.3", noteLedger(entry({ id: "D-001", status: "resolved-upstream" }), entry({ id: "D-009", requirements: ["PRR-012"] })));
+    return (
+      (text.includes("1. `D-001`:\n   1. The status changed from `open` to `resolved-upstream`.") &&
+        text.includes("2. `D-009` is new (restricts, PRR-012).") &&
+        text.includes("`v0.2.0+oscal.1.2.3`")) ||
+      text
+    );
+  });
+  test("STO-106.01: a changed difference, reason and upstream are listed", () => {
+    const git = fakeReleaseGit({ files: baseFile(entry()) });
+    const text = notesFor(git, "0.3.0+oscal.1.2.3", noteLedger(entry({ difference: "d", reason: "r", upstream: oscalIssue, "upstream-reason": undefined })));
+    return (text.includes("The difference changed.") && text.includes("The reason changed.") && text.includes("The upstream changed.")) || text;
+  });
+  test("STO-106.02: a ledger with no change gives the sentence that no departure changed", () => {
+    const git = fakeReleaseGit({ files: baseFile(entry()) });
+    return notesFor(git, "0.3.0+oscal.1.2.3", noteLedger(entry())).endsWith("No departure changed.\n");
+  });
+  test("STO-106.03: a shallow clone fails and does not list each entry as new", () => {
+    try {
+      notesFor(fakeReleaseGit({ isShallow: () => true }), "0.3.0+oscal.1.2.3", noteLedger(entry()));
+      return false;
+    } catch (error) {
+      return (error as Error).message.includes("shallow") || (error as Error).message;
+    }
+  });
+  test("STO-106: the base tag has the highest precedence below VERSION, on main", () => {
+    const git = fakeReleaseGit({
+      tags: () => ["v0.3.0+oscal.1.2.3", "v0.2.0+oscal.1.2.3", "v0.2.5+oscal.1.2.3", "v0.2.9+oscal.1.2.3", "not-a-tag"],
+      onMain: (tag) => tag !== "v0.2.9+oscal.1.2.3",
+    });
+    return baseTag(git, parseVersion("0.3.0+oscal.1.2.3")!)?.text === "0.2.5+oscal.1.2.3";
+  });
+  test("STO-106: without a base tag or a ledger at it, each entry is new", () => {
+    const none = notesFor(fakeReleaseGit({ tags: () => [] }), "0.1.0+oscal.1.2.3", noteLedger(entry()));
+    const noFile = notesFor(fakeReleaseGit({}), "0.3.0+oscal.1.2.3", noteLedger(entry()));
+    return (none.includes("No earlier release exists.") && none.includes("`D-001` is new") && noFile.includes("`D-001` is new") && noFile.includes("v0.2.0+oscal.1.2.3")) || JSON.stringify([none, noFile]);
+  });
+
+  let failed = 0;
+  for (const [name, fn] of cases) {
+    let out: boolean | string;
+    try {
+      out = fn();
+    } catch (error) {
+      out = `threw ${(error as Error).message}`;
+    }
+    const ok = out === true;
+    if (!ok) failed++;
+    console.log(`${ok ? "PASS" : "FAIL"}  ${name}${ok || out === false ? "" : `\n      ${out}`}`);
+  }
+  console.log(`\n${cases.length - failed}/${cases.length} passed`);
+  return failed ? 1 : 0;
+}
+
+if (process.argv[1] !== undefined && path.basename(process.argv[1]) === "departures.ts") {
+  const args = process.argv.slice(2);
+  const outAt = args.indexOf("--out");
+  if (args.includes("--self-test")) process.exit(selfTest());
+  else if (args.includes("--write")) process.exit(write());
+  else if (args.includes("--notes")) process.exit(notes(outAt >= 0 ? args[outAt + 1] : undefined));
+  else process.exit(check());
+}

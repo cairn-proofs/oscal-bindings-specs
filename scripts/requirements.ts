@@ -368,5 +368,7 @@ function recordSchemaSelfTest(): number {
   return failed;
 }
 
-if (process.argv.includes("--self-test")) process.exit(selfTest());
-else process.exit(main(process.argv.includes("--write") ? "write" : "check"));
+if (process.argv[1] !== undefined && path.basename(process.argv[1]) === "requirements.ts") {
+  if (process.argv.includes("--self-test")) process.exit(selfTest());
+  else process.exit(main(process.argv.includes("--write") ? "write" : "check"));
+}

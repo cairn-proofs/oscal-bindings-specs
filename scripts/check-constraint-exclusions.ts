@@ -1,12 +1,17 @@
 /**
- * Checks the exclusion list of each OSCAL release in the contract store (openspec/specs/contract-store, STO-008):
+ * Checks the constraint items of each OSCAL release in the contract store (openspec/specs/contract-store, STO-008,
+ * STO-090, STO-097 and STO-098). The items are the merged value of `constraintExclusions` of scripts/departures.ts:
+ * the constraint items of the ledger openspec/oscal-departures.yaml, and the list `cannot-fail` of
+ * manifest/<release>/constraint-exclusions.json.
  *
- * 1. manifest/<release>/constraint-exclusions.json conforms to manifest/constraint-exclusions.schema.json.
+ * 1. manifest/<release>/constraint-exclusions.json conforms to manifest/constraint-exclusions.schema.json (format 2:
+ *    only the list `cannot-fail`).
  * 2. Each item of the lists `excluded` and `cannot-fail` identifies exactly one constraint of metaschema/<release>/.
  *    An item identifies a constraint by its `id`, or, for a constraint without an `id`, by its module, its declaring
  *    definition (`kind:name`) and its kind.
  * 3. Each item of the list `corrected` (STO-090) identifies exactly one `index-has-key` constraint, that constraint has
  *    the level ERROR or CRITICAL (STO-089) and a key field without a pattern, and no item of `excluded` identifies it.
+ * 4. No two items of the three lists identify the same constraint (STO-098).
  *
  *   npm run exclusions:check
  *   npm run exclusions:self-test
@@ -14,20 +19,27 @@
 import fs from "node:fs";
 import path from "node:path";
 import { Ajv } from "ajv";
+import { constraintExclusions } from "./departures.js";
 import { loadModel, type Constraint } from "./metaschema.js";
 import { storeReleases } from "./names-lib.js";
 
+/** The members that identify a constraint, and the issue or reason that the ledger gives the item. */
 export interface Identity {
   id?: string;
   module?: string;
   definition?: string;
   kind?: string;
+  /** The upstream issue of the ledger entry of an `excluded` or `corrected` item. */
+  issue?: string;
+  /** The reason of a `cannot-fail` item. */
+  reason?: string;
 }
 export type Row = Pick<Constraint, "id" | "module" | "kind" | "level"> & {
   definition: string;
   /** True when a key field of the constraint has no pattern, so the key keeps the whole value of its target. */
   hasOpenKeyField: boolean;
 };
+/** The constraint items of one release, as `constraintExclusions` merges them (STO-097). */
 export interface Exclusions {
   excluded: Identity[];
   /** The constraints that the manifest corrects instead of excluding (STO-090). */
@@ -79,6 +91,11 @@ export function checkCorrectedItem(item: Identity, excluded: Identity[], all: Ro
   return failures;
 }
 
+/**
+ * The failures of the three lists: an item of `excluded` or `cannot-fail` that does not identify one constraint, a
+ * failure of `checkCorrectedItem`, and two items that identify the same constraint (STO-098). The duplicate message
+ * names the constraint and the two lists. An item that does not identify one constraint is not compared.
+ */
 export function checkItems(data: Exclusions, all: Row[]): string[] {
   const failures: string[] = [];
   for (const item of data.corrected) failures.push(...checkCorrectedItem(item, data.excluded, all));
@@ -88,9 +105,20 @@ export function checkItems(data: Exclusions, all: Row[]): string[] {
       if (n !== 1) failures.push(`[${list}] ${describe(item)} identifies ${n} constraints, not 1`);
     }
   }
+  const named = new Map<Row, string>();
+  for (const list of ["excluded", "corrected", "cannot-fail"] as const) {
+    for (const item of data[list]) {
+      const found = list === "corrected" ? identifyCorrected(item, all) : identify(item, all);
+      if (found.length !== 1) continue;
+      const earlier = named.get(found[0]);
+      if (earlier !== undefined) failures.push(`[duplicate] ${describe(item)} is named by an item of ${earlier} and an item of ${list}`);
+      else named.set(found[0], list);
+    }
+  }
   return failures;
 }
 
+/** The failures of `data` against the JSON Schema of the exclusion list. */
 export function checkSchema(schema: object, data: unknown): string[] {
   const ajv = new Ajv({ allErrors: true, strict: false });
   const validate = ajv.compile(schema);
@@ -110,7 +138,11 @@ function main(): number {
     const schemaFailures = checkSchema(schema, data);
     failures = failures.concat(schemaFailures.map((f) => `${file}: ${f}`));
     if (schemaFailures.length) continue;
-    failures = failures.concat(checkItems(data as Exclusions, rows(loadModel(release).constraints)).map((f) => `${file}: ${f}`));
+    try {
+      failures = failures.concat(checkItems(constraintExclusions(release), rows(loadModel(release).constraints)).map((f) => `${file}: ${f}`));
+    } catch (error) {
+      failures.push((error as Error).message);
+    }
   }
   for (const f of failures) console.error(f);
   console.log(failures.length ? `\n${failures.length} exclusion list failure(s)` : "constraint exclusions: ok");
@@ -134,67 +166,73 @@ function selfTest(): number {
   ];
   const schema = readJson(SCHEMA_FILE) as object;
   const issue = "https://github.com/usnistgov/OSCAL/issues/1";
-  const doc = (excluded: object[], cannotFail: object[] = [], corrected: object[] = []) => ({
-    format: 1,
-    "oscal-release": "1.2.3",
-    excluded,
-    corrected,
-    "cannot-fail": cannotFail,
-  });
+  /** The merged value of the constraint items, as `constraintExclusions` gives it. */
+  const doc = (excluded: object[], cannotFail: object[] = [], corrected: object[] = []) =>
+    ({ excluded, corrected, "cannot-fail": cannotFail }) as Exclusions;
+  /** A file of format 2. */
+  const file = (cannotFail: object[]) => ({ format: 2, "oscal-release": "1.2.3", "cannot-fail": cannotFail });
   const cases: Array<[string, () => boolean | string]> = [];
   const test = (name: string, fn: () => boolean | string) => cases.push([name, fn]);
   test("STO-008: items that identify one constraint each pass", () => {
-    const d = doc([{ id: "b", issue }, { module: "m", definition: "field:f", kind: "allowed-values", issue }], [{ id: "b", reason: "r" }]);
-    return (checkSchema(schema, d).length === 0 && checkItems(d, all).length === 0) || JSON.stringify([checkSchema(schema, d), checkItems(d, all)]);
+    const d = doc([{ id: "b", issue }, { module: "m", definition: "field:f", kind: "allowed-values", issue }], [{ id: "p", reason: "r" }]);
+    const failures = checkItems(d, all);
+    return failures.length === 0 || JSON.stringify(failures);
   });
-  test("STO-008.01: an unknown id fails", () => checkItems(doc([{ id: "zz", issue }]) as Exclusions, all).some((f) => f.includes("identifies 0")));
-  test("STO-008: an unknown id in cannot-fail fails", () => checkItems(doc([], [{ id: "zz", reason: "r" }]) as Exclusions, all).some((f) => f.includes("[cannot-fail]")));
-  test("STO-008: an id that two constraints share fails", () => checkItems(doc([{ id: "a", issue }]) as Exclusions, all).some((f) => f.includes("identifies 2")));
+  test("STO-008.01: an unknown id fails", () => checkItems(doc([{ id: "zz", issue }]), all).some((f) => f.includes("identifies 0")));
+  test("STO-008: an unknown id in cannot-fail fails", () => checkItems(doc([], [{ id: "zz", reason: "r" }]), all).some((f) => f.includes("[cannot-fail]")));
+  test("STO-008: an id that two constraints share fails", () => checkItems(doc([{ id: "a", issue }]), all).some((f) => f.includes("identifies 2")));
   test("STO-008: a module, definition and kind that two constraints share fails", () =>
-    checkItems(doc([{ module: "m", definition: "flag:g", kind: "allowed-values", issue }]) as Exclusions, all).some((f) => f.includes("identifies 2")));
+    checkItems(doc([{ module: "m", definition: "flag:g", kind: "allowed-values", issue }]), all).some((f) => f.includes("identifies 2")));
   test("STO-008: a module, definition and kind never identify a constraint that has an id", () =>
-    checkItems(doc([{ module: "m", definition: "assembly:x", kind: "expect", issue }]) as Exclusions, all).some((f) => f.includes("identifies 0")));
-  test("STO-008.02: an item without an issue fails the schema", () => checkSchema(schema, doc([{ id: "b" }])).length > 0);
-  test("STO-008.02: an issue outside usnistgov/OSCAL fails the schema", () =>
-    checkSchema(schema, doc([{ id: "b", issue: "https://github.com/other/repo/issues/1" }])).length > 0);
-  test("STO-011: a cannot-fail item without a reason fails the schema", () => checkSchema(schema, doc([], [{ id: "b" }])).length > 0);
-  test("an item with an id and a module fails the schema", () => checkSchema(schema, doc([{ id: "b", module: "m", definition: "flag:g", kind: "expect", issue }])).length > 0);
+    checkItems(doc([{ module: "m", definition: "assembly:x", kind: "expect", issue }]), all).some((f) => f.includes("identifies 0")));
+  test("STO-011: a cannot-fail item without a reason fails the schema", () => checkSchema(schema, file([{ id: "b" }])).length > 0);
+  test("STO-097.02: a file of format 2 with a cannot-fail item passes the schema", () => checkSchema(schema, file([{ id: "b", reason: "r" }])).length === 0);
+  test("STO-097: a file of format 2 with the list excluded fails the schema", () =>
+    checkSchema(schema, { ...file([]), excluded: [] }).length > 0);
+  test("STO-097: a file of format 2 with the list corrected fails the schema", () =>
+    checkSchema(schema, { ...file([]), corrected: [] }).length > 0);
+  test("STO-097: a file of format 1 fails the schema", () => checkSchema(schema, { ...file([]), format: 1 }).length > 0);
+  test("an item with an id and a module fails the schema", () =>
+    checkSchema(schema, file([{ id: "b", module: "m", definition: "flag:g", kind: "expect", reason: "r" }])).length > 0);
+  test("STO-098.01: a constraint in the ledger and in the exclusion list fails and is named", () => {
+    const failures = checkItems(doc([], [{ id: "b", reason: "ledger" }, { id: "b", reason: "list" }]), all);
+    return (failures.length === 1 && failures[0].startsWith("[duplicate] id b ")) || JSON.stringify(failures);
+  });
+  test("STO-098.02: a constraint in two ledger entries fails and is named", () => {
+    const failures = checkItems(doc([{ id: "b", issue }, { id: "b", issue }]), all);
+    return (failures.length === 1 && failures[0].startsWith("[duplicate] id b ")) || JSON.stringify(failures);
+  });
+  test("STO-098: two items of different lists that identify one constraint fail", () => {
+    const failures = checkItems(doc([{ id: "b", issue }], [{ id: "b", reason: "r" }]), all);
+    return (failures.length === 1 && failures[0] === "[duplicate] id b is named by an item of excluded and an item of cannot-fail") || JSON.stringify(failures);
+  });
+  test("STO-098: items that identify different constraints pass", () => checkItems(doc([{ id: "b", issue }], [{ id: "p", reason: "r" }]), all).length === 0);
   test("STO-090.01: an item that excluded also names fails", () => {
-    const d = doc([{ id: "k", issue }], [], [{ id: "k", issue }]) as Exclusions;
+    const d = doc([{ id: "k", issue }], [], [{ id: "k", issue }]);
     return checkItems(d, all).some((f) => f === "[corrected] id k is also in excluded");
   });
   test("STO-090.02: an item whose key fields all have a pattern fails", () => {
-    const d = doc([], [], [{ id: "p", issue }]) as Exclusions;
+    const d = doc([], [], [{ id: "p", issue }]);
     return checkItems(d, all).some((f) => f === "[corrected] id p has no key field without a pattern");
   });
   test("STO-090: an item that an index and an index-has-key constraint share passes", () => {
-    const d = doc([], [], [{ id: "k", issue }]);
-    return (checkSchema(schema, d).length === 0 && checkItems(d as Exclusions, all).length === 0) || JSON.stringify([checkSchema(schema, d), checkItems(d as Exclusions, all)]);
+    const failures = checkItems(doc([], [], [{ id: "k", issue }]), all);
+    return failures.length === 0 || JSON.stringify(failures);
   });
   test("STO-090: an item that identifies no index-has-key constraint fails", () => {
-    const d = doc([], [], [{ id: "b", issue }, { id: "zz", issue }]) as Exclusions;
-    const failures = checkItems(d, all);
+    const failures = checkItems(doc([], [], [{ id: "b", issue }, { id: "zz", issue }]), all);
     return failures.includes("[corrected] id b identifies 0 index-has-key constraints, not 1") && failures.includes("[corrected] id zz identifies 0 index-has-key constraints, not 1");
   });
   test("STO-090: an item that identifies two index-has-key constraints fails", () => {
-    const d = doc([], [], [{ id: "d", issue }]) as Exclusions;
-    const failures = checkItems(d, all);
+    const failures = checkItems(doc([], [], [{ id: "d", issue }]), all);
     const expected = "[corrected] id d identifies 2 index-has-key constraints, not 1";
     return (failures.length === 1 && failures[0] === expected) || JSON.stringify(failures);
   });
   test("STO-090: an item of a constraint with the level WARNING fails", () => {
-    const failures = checkItems(doc([], [], [{ id: "w", issue }]) as Exclusions, all);
+    const failures = checkItems(doc([], [], [{ id: "w", issue }]), all);
     const expected = "[corrected] id w has the level WARNING, not ERROR or CRITICAL";
     return (failures.length === 1 && failures[0] === expected) || JSON.stringify(failures);
   });
-  test("STO-090: an item of corrected without an issue fails the schema", () => checkSchema(schema, doc([], [], [{ id: "k" }])).length > 0);
-  test("STO-090: a corrected item with an issue outside usnistgov/OSCAL fails the schema", () =>
-    checkSchema(schema, doc([], [], [{ id: "k", issue: "https://github.com/other/repo/issues/1" }])).length > 0);
-  test("STO-090: a corrected item with an unknown member fails the schema", () =>
-    checkSchema(schema, doc([], [], [{ id: "k", issue, prefix: "#" }])).length > 0);
-  test("STO-090: an item of corrected with a module form and another kind fails the schema", () =>
-    checkSchema(schema, doc([], [], [{ module: "m", definition: "flag:g", kind: "allowed-values", issue }])).length > 0);
-  test("STO-090: a list without corrected fails the schema", () => checkSchema(schema, { format: 1, "oscal-release": "1.2.3", excluded: [], "cannot-fail": [] }).length > 0);
   let failed = 0;
   for (const [name, fn] of cases) {
     let out: boolean | string;
