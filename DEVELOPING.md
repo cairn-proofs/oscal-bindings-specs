@@ -74,9 +74,12 @@ and `--deny-warnings` fails the step on any finding. Generated files are not lin
 and always runs it on a push to main.
 
 CI runs three groups as three jobs. The longest group sets the wall time of CI. The job `build` passes only when the
-three jobs pass, and the main ruleset requires it. The one exception is a pull request whose diff leaves `formal/`
-unchanged: the job `formal-changed` finds that, `dafny-proofs` is skipped, and `build` accepts the skip only on that
-positive result. If the diff fails, the proofs run.
+three jobs pass, and the main ruleset requires it. A pull request can skip two of them, and the job `changes` decides
+that from the diff against the base branch. `dafny-proofs` is skipped when the diff leaves `formal/` unchanged.
+`evaluator-time-limit` is skipped when the diff leaves unchanged all of `evaluator/`, `formal/`, `scripts/`,
+`manifest/`, `mise.toml`, `mise.lock`, `.mise/`, `package.json`, `package-lock.json` and `.github/workflows/build.yml`.
+`build` accepts a skip only on that positive result. If a diff fails, the job runs. A push to main and a manual run
+always run both jobs.
 
 1. `--group contract-checks`: all steps except the two below.
 2. `--group dafny-proofs`: `npm run formal:check`.
