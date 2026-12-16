@@ -129,7 +129,7 @@ The release steps are in [DEVELOPING.md, Release](DEVELOPING.md#release).
 | `manifest/<release>/overrides.json` | Naming input | Yes |
 | `manifest/<release>/names.json` | Naming manifest | No. Run `npm run names:write` |
 | `manifest/<release>/constraints.json` | Constraints | No. `npm run constraints:write` |
-| `manifest/<release>/constraint-exclusions.json` | Excluded and cannot-fail constraints | Yes |
+| `manifest/<release>/constraint-exclusions.json` | Excluded, corrected and cannot-fail constraints | Yes |
 | `corpus/<release>/cases.json` | Cases | Yes, except generated constraint cases |
 | `corpus/<release>/documents/`, `elements/` | Inputs | Yes, except generated constraint inputs |
 | `corpus/<release>/required-keys.json` | Key pairs ([STO-005]) | Yes |

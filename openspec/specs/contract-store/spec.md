@@ -280,7 +280,8 @@ contract store checks SHALL fail for an item that does not. Each item SHALL hold
 
 The manifest entry of each constraint that the list `corrected` of [STO-090] names SHALL give the
 prefix `#` of [CNS-012] to each key field without a pattern. The entry keeps each other member that
-the constraint as written gives it.
+the constraint as written gives it. The reference evaluator of the contract store checks SHALL
+apply the same prefix to that constraint.
 
 #### Scenario: STO-091.01 A depends-on link to a component that exists
 

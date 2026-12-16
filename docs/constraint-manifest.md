@@ -83,9 +83,10 @@ For each item of `corrected`, the generator gives each key field without a patte
 entries have. The reference evaluator applies the same pattern, so the checks of the manifest cover
 the corrected entries. A link whose `href` has no `#` has no key and gives no failure.
 
-An item of `corrected` identifies one `index-has-key` constraint that has a key field without a
-pattern. The item is not in `excluded`. `exclusions:check` and the generator fail for an item that
-does not meet these rules. Remove an item when NIST fixes the constraint.
+An item of `corrected` identifies one `index-has-key` constraint of level `ERROR` or `CRITICAL`
+that has a key field without a pattern. The item is not in `excluded`. `exclusions:check` and the
+generator fail for an item that does not meet these rules. Remove an item when NIST fixes the
+constraint.
 
 ## Change the manifest
 

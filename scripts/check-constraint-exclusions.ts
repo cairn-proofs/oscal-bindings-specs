@@ -1,12 +1,12 @@
 /**
- * Checks the exclusion list of each OSCAL release in the contract store (openspec/specs/constraint-validation, STO-008):
+ * Checks the exclusion list of each OSCAL release in the contract store (openspec/specs/contract-store, STO-008):
  *
  * 1. manifest/<release>/constraint-exclusions.json conforms to manifest/constraint-exclusions.schema.json.
  * 2. Each item of the lists `excluded` and `cannot-fail` identifies exactly one constraint of metaschema/<release>/.
  *    An item identifies a constraint by its `id`, or, for a constraint without an `id`, by its module, its declaring
  *    definition (`kind:name`) and its kind.
  * 3. Each item of the list `corrected` (STO-090) identifies exactly one `index-has-key` constraint, that constraint has
- *    a key field without a pattern, and no item of `excluded` identifies it.
+ *    the level ERROR or CRITICAL (STO-089) and a key field without a pattern, and no item of `excluded` identifies it.
  *
  *   npm run exclusions:check
  *   npm run exclusions:self-test
@@ -23,7 +23,7 @@ export interface Identity {
   definition?: string;
   kind?: string;
 }
-export type Row = Pick<Constraint, "id" | "module" | "kind"> & {
+export type Row = Pick<Constraint, "id" | "module" | "kind" | "level"> & {
   definition: string;
   /** True when a key field of the constraint has no pattern, so the key keeps the whole value of its target. */
   hasOpenKeyField: boolean;
@@ -43,6 +43,7 @@ export const rows = (constraints: Constraint[]): Row[] =>
     id: c.id,
     module: c.module,
     kind: c.kind,
+    level: c.level,
     definition: `${c.def.kind}:${c.def.name}`,
     hasOpenKeyField: (c.keyFields ?? []).some((k) => k.pattern === undefined),
   }));
@@ -62,7 +63,8 @@ const describe = (item: Identity) => (item.id !== undefined ? `id ${item.id}` : 
 
 /**
  * The failures of one item of the list `corrected` (STO-090): it does not identify one `index-has-key` constraint,
- * the constraint has no key field without a pattern, or an item of `excluded` identifies the same constraint.
+ * the level of the constraint is not ERROR or CRITICAL, the constraint has no key field without a pattern, or an item
+ * of `excluded` identifies the same constraint.
  * The message names the list and the item, and has no file prefix.
  */
 export function checkCorrectedItem(item: Identity, excluded: Identity[], all: Row[]): string[] {
@@ -71,6 +73,7 @@ export function checkCorrectedItem(item: Identity, excluded: Identity[], all: Ro
   if (matches.length !== 1) return [`[corrected] ${description} identifies ${matches.length} index-has-key constraints, not 1`];
   const [match] = matches;
   const failures: string[] = [];
+  if (match.level !== "ERROR" && match.level !== "CRITICAL") failures.push(`[corrected] ${description} has the level ${match.level}, not ERROR or CRITICAL`);
   if (!match.hasOpenKeyField) failures.push(`[corrected] ${description} has no key field without a pattern`);
   if (excluded.some((e) => identify(e, all).includes(match))) failures.push(`[corrected] ${description} is also in excluded`);
   return failures;
@@ -116,17 +119,18 @@ function main(): number {
 
 function selfTest(): number {
   const all: Row[] = [
-    { id: "a", module: "m", kind: "matches", definition: "assembly:x", hasOpenKeyField: false },
-    { id: "a", module: "m", kind: "matches", definition: "assembly:y", hasOpenKeyField: false },
-    { id: "b", module: "m", kind: "expect", definition: "assembly:x", hasOpenKeyField: false },
-    { id: null, module: "m", kind: "allowed-values", definition: "field:f", hasOpenKeyField: false },
-    { id: null, module: "m", kind: "allowed-values", definition: "flag:g", hasOpenKeyField: false },
-    { id: null, module: "m", kind: "allowed-values", definition: "flag:g", hasOpenKeyField: false },
-    { id: "k", module: "m", kind: "index-has-key", definition: "assembly:x", hasOpenKeyField: true },
-    { id: "k", module: "m", kind: "index", definition: "assembly:x", hasOpenKeyField: false },
-    { id: "p", module: "m", kind: "index-has-key", definition: "assembly:x", hasOpenKeyField: false },
-    { id: "d", module: "m", kind: "index-has-key", definition: "assembly:x", hasOpenKeyField: true },
-    { id: "d", module: "m", kind: "index-has-key", definition: "assembly:y", hasOpenKeyField: true },
+    { id: "a", module: "m", kind: "matches", level: "ERROR", definition: "assembly:x", hasOpenKeyField: false },
+    { id: "a", module: "m", kind: "matches", level: "ERROR", definition: "assembly:y", hasOpenKeyField: false },
+    { id: "b", module: "m", kind: "expect", level: "ERROR", definition: "assembly:x", hasOpenKeyField: false },
+    { id: null, module: "m", kind: "allowed-values", level: "ERROR", definition: "field:f", hasOpenKeyField: false },
+    { id: null, module: "m", kind: "allowed-values", level: "ERROR", definition: "flag:g", hasOpenKeyField: false },
+    { id: null, module: "m", kind: "allowed-values", level: "ERROR", definition: "flag:g", hasOpenKeyField: false },
+    { id: "k", module: "m", kind: "index-has-key", level: "ERROR", definition: "assembly:x", hasOpenKeyField: true },
+    { id: "k", module: "m", kind: "index", level: "ERROR", definition: "assembly:x", hasOpenKeyField: false },
+    { id: "p", module: "m", kind: "index-has-key", level: "ERROR", definition: "assembly:x", hasOpenKeyField: false },
+    { id: "d", module: "m", kind: "index-has-key", level: "ERROR", definition: "assembly:x", hasOpenKeyField: true },
+    { id: "d", module: "m", kind: "index-has-key", level: "ERROR", definition: "assembly:y", hasOpenKeyField: true },
+    { id: "w", module: "m", kind: "index-has-key", level: "WARNING", definition: "assembly:x", hasOpenKeyField: true },
   ];
   const schema = readJson(SCHEMA_FILE) as object;
   const issue = "https://github.com/usnistgov/OSCAL/issues/1";
@@ -176,6 +180,11 @@ function selfTest(): number {
     const d = doc([], [], [{ id: "d", issue }]) as Exclusions;
     const failures = checkItems(d, all);
     const expected = "[corrected] id d identifies 2 index-has-key constraints, not 1";
+    return (failures.length === 1 && failures[0] === expected) || JSON.stringify(failures);
+  });
+  test("STO-090: an item of a constraint with the level WARNING fails", () => {
+    const failures = checkItems(doc([], [], [{ id: "w", issue }]) as Exclusions, all);
+    const expected = "[corrected] id w has the level WARNING, not ERROR or CRITICAL";
     return (failures.length === 1 && failures[0] === expected) || JSON.stringify(failures);
   });
   test("STO-090: an item of corrected without an issue fails the schema", () => checkSchema(schema, doc([], [], [{ id: "k" }])).length > 0);
