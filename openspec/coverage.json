@@ -5458,12 +5458,12 @@
       "id": "STO-008.02",
       "self-test": [
         {
-          "script": "scripts/check-constraint-exclusions.ts",
-          "test": "STO-008.02: an issue outside usnistgov/OSCAL fails the schema"
+          "script": "scripts/departures.ts",
+          "test": "STO-008.02: an excluded item with an issue of usnistgov/OSCAL passes"
         },
         {
-          "script": "scripts/check-constraint-exclusions.ts",
-          "test": "STO-008.02: an item without an issue fails the schema"
+          "script": "scripts/departures.ts",
+          "test": "STO-008.02: an excluded item with an issue outside usnistgov/OSCAL fails"
         }
       ]
     },

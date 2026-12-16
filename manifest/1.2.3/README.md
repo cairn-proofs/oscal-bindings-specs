@@ -20,13 +20,14 @@ constraint-validation capability in `openspec/specs/` defines it, and `constrain
 1. `constraints.json` is the generated constraint manifest: one entry for each constraint of
    `metaschema/1.2.3/`, with its kind, its queries, and whether a binding reports its failure. Do not edit it. A
    binding reads only this file.
-2. `constraint-exclusions.json` is the list of constraints that the manifest leaves out. `excluded` holds each
-   defective constraint with its issue in `usnistgov/OSCAL`. `corrected` holds each defective `index-has-key`
-   constraint that the manifest keeps with a correction: the key field prefix `#`. It also holds the issue.
-   `cannot-fail` holds each constraint that no document can fail, with the reason. A person edits this file, and
-   `constraint-exclusions.schema.json` is its JSON Schema.
+2. `constraint-exclusions.json` holds each constraint that no document can fail because the JSON Schema guarantees
+   its test, with the reason. A person edits this file, and `constraint-exclusions.schema.json` is its JSON Schema.
+   The constraints that the manifest leaves out or corrects are in the departure ledger
+   `openspec/oscal-departures.yaml` of the contract store repository, which this archive does not hold. Each
+   defective constraint has an entry with its issue in `usnistgov/OSCAL`. A defective `index-has-key` constraint
+   that the manifest keeps with a correction (the key field prefix `#`) has an item with the effect `corrected`.
 [docs/constraint-manifest.md](../../docs/constraint-manifest.md) explains how the generator builds the manifest and how
 the contract store checks it.
 
-To change the constraint manifest, edit `constraint-exclusions.json` if needed, run `npm run constraints:write`, and
-commit both files. `npm run constraints:check` fails when `constraints.json` differs from the generator output.
+To change the constraint manifest, edit the ledger or `constraint-exclusions.json` if needed, run
+`npm run constraints:write`, and commit the files. `npm run constraints:check` fails when `constraints.json` differs from the generator output.

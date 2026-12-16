@@ -77,23 +77,23 @@
 
 ## 6. Archive and release notes
 
-- [ ] 6.1 Add the two exclude pathspecs of [decision 12](design.md#12-the-archive-leaves-out-the-report)
+- [x] 6.1 Add the two exclude pathspecs of [decision 12](design.md#12-the-archive-leaves-out-the-report)
   to `CONTENTS` in `scripts/build-archive.ts`, and the self-tests STO-104.03 and STO-100.03.
   Verify that `npm run archive:self-test` passes, and that `bash -n scripts/verify-release.sh`
   passes.
-- [ ] 6.2 Add the `--notes --out <file>` mode of [decision 13](design.md#13-the-release-notes-section)
+- [x] 6.2 Add the `--notes --out <file>` mode of [decision 13](design.md#13-the-release-notes-section)
   to `scripts/departures.ts`, with the self-tests STO-106.01 to STO-106.03 on a fake `Git`. Verify
   that the self-tests pass and that `npm run departures:notes -- --out /tmp/departures.md` writes a
   section against the base tag `v0.13.0+oscal.1.2.3` (below the new `VERSION`) that lists D-001 to D-011 as new.
-- [ ] 6.2a Set `VERSION` to `0.13.1+oscal.1.2.3` (design decision 18). Verify that `npm run
+- [x] 6.2a Set `VERSION` to `0.13.1+oscal.1.2.3` (design decision 18). Verify that `npm run
   releases:check` passes.
-- [ ] 6.3 Add the two steps of decision 13 to the `package` job and the download and append steps
+- [x] 6.3 Add the two steps of decision 13 to the `package` job and the download and append steps
   to the `promote` job of `.github/workflows/build.yml`. Verify that the `promote` job runs no
   `npm` command, and that `actionlint` passes when it is installed.
 
 ## 7. Documents
 
-- [ ] 7.1 Change `CONTRIBUTING.md`, `openspec/config.yaml`, `AGENTS.md`, `DEVELOPING.md`,
+- [x] 7.1 Change `CONTRIBUTING.md`, `openspec/config.yaml`, `AGENTS.md`, `DEVELOPING.md`,
   `docs/constraint-manifest.md` and `manifest/1.2.3/README.md` as
   [decision 15](design.md#15-the-authoring-rules) states. Verify that `npm run tenets:check`,
   `npm run shipped:check` and `npm run binding-links:check` pass, and that no changed file names
@@ -101,7 +101,7 @@
 
 ## 8. Follow-up issue
 
-- [ ] 8.1 Open the issue of [decision 17](design.md#17-the-follow-up-issue) in
+- [x] 8.1 Open the issue of [decision 17](design.md#17-the-follow-up-issue) in
   `cairn-proofs/oscal-bindings-specs`. Verify that its body states the five properties of item 3
   of the fourth decision comment of #264, and link it in the pull request description.
 
