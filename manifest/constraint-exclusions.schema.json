@@ -1,16 +1,14 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://github.com/cairn-proofs/oscal-bindings-specs/manifest/constraint-exclusions.schema.json",
-  "title": "OSCAL constraint exclusion list, format 1",
-  "description": "The constraints of one OSCAL release that the constraint manifest leaves out as defective, the constraints that the manifest corrects, and the entries that cannot fail. See docs/constraint-manifest.md.",
+  "title": "OSCAL constraint exclusion list, format 2",
+  "description": "The constraints of one OSCAL release that cannot fail because the JSON Schema guarantees their test. A departure from OSCAL is not in this list: it is an entry of openspec/oscal-departures.yaml in the contract store repository. See docs/constraint-manifest.md.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["format", "oscal-release", "excluded", "corrected", "cannot-fail"],
+  "required": ["format", "oscal-release", "cannot-fail"],
   "properties": {
-    "format": { "const": 1 },
+    "format": { "const": 2 },
     "oscal-release": { "type": "string", "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$" },
-    "excluded": { "type": "array", "items": { "$ref": "#/definitions/excluded-item" } },
-    "corrected": { "type": "array", "items": { "$ref": "#/definitions/corrected-item" } },
     "cannot-fail": { "type": "array", "items": { "$ref": "#/definitions/cannot-fail-item" } }
   },
   "definitions": {
@@ -18,41 +16,28 @@
     "module": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
     "definition": { "type": "string", "pattern": "^(assembly|field|flag):[a-z][a-z0-9-]*$" },
     "kind": { "enum": ["allowed-values", "matches", "has-cardinality", "is-unique", "index", "index-has-key", "expect"] },
-    "issue": { "type": "string", "pattern": "^https://github\\.com/usnistgov/OSCAL/issues/[1-9][0-9]*$" },
     "reason": { "type": "string", "minLength": 1 },
     "identity": {
       "oneOf": [
-        { "required": ["id"], "properties": { "id": { "$ref": "#/definitions/constraint-id" } } },
+        {
+          "required": ["id"],
+          "properties": {
+            "id": { "$ref": "#/definitions/constraint-id" },
+            "module": false,
+            "definition": false,
+            "kind": false
+          }
+        },
         {
           "required": ["module", "definition", "kind"],
           "properties": {
+            "id": false,
             "module": { "$ref": "#/definitions/module" },
             "definition": { "$ref": "#/definitions/definition" },
             "kind": { "$ref": "#/definitions/kind" }
           }
         }
       ]
-    },
-    "excluded-item": {
-      "allOf": [{ "$ref": "#/definitions/identity" }],
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["issue"],
-      "properties": {
-        "id": true, "module": true, "definition": true, "kind": true,
-        "issue": { "$ref": "#/definitions/issue" }
-      }
-    },
-    "corrected-item": {
-      "allOf": [{ "$ref": "#/definitions/identity" }],
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["issue"],
-      "properties": {
-        "id": true, "module": true, "definition": true,
-        "kind": { "const": "index-has-key" },
-        "issue": { "$ref": "#/definitions/issue" }
-      }
     },
     "cannot-fail-item": {
       "allOf": [{ "$ref": "#/definitions/identity" }],

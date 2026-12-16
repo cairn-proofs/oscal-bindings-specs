@@ -14,14 +14,15 @@ A generator in the contract store writes the manifest. Nobody edits it by hand.
 | `metaschema/<release>/` | The constraints, each with its kind, level, Metapath expressions and declaring definition |
 | `manifest/<release>/names.json` | The JSON keys and canonical type names that the queries use |
 | `schemas/<release>/oscal_complete_schema.json` | The shape of a valid document, so a query selects only nodes that can exist |
-| `manifest/<release>/constraint-exclusions.json` | The constraints to leave out or to correct, and the entries that cannot fail |
+| The departure ledger `openspec/oscal-departures.yaml` of the contract store repository | The constraints to leave out, to correct, or that cannot fail because a requirement is stricter than NIST |
+| `manifest/<release>/constraint-exclusions.json` | The constraints that cannot fail because the JSON Schema guarantees their test |
 
 The generator does these steps:
 
 1. **Select.** It keeps each constraint of level `ERROR` or `CRITICAL`. A constraint with no level has the level
    `ERROR`. Constraints of lower levels do not decide validity, so they are not in the manifest. It drops each
-   constraint that `excluded` lists. It corrects each constraint that `corrected` lists (see
-   [Corrected constraints](#corrected-constraints)).
+   constraint that an `open` entry of the ledger names with the effect `excluded`. It corrects each constraint that
+   such an entry names with the effect `corrected` (see [Corrected constraints](#corrected-constraints)).
 2. **Translate the queries.** A Metapath expression becomes RFC 9535 (JSONPath) queries over the JSON keys of OSCAL.
    Each entry has three groups: the context queries for a whole document, the context queries for each type of element
    that can hold a context node, and the target queries. A key field of a uniqueness or index entry has its own target
@@ -30,8 +31,8 @@ The generator does these steps:
    of RFC 9485. Each pattern in the manifest is an I-Regexp.
 4. **Set `reportable`.** An entry is reportable unless no document can fail it. This is the case for an
    `allowed-values` entry that allows other values, for one that the JSON Schema already enforces, and for an
-   `index-has-key` entry whose index is partial. It is also the case for each constraint of `cannot-fail`, which gives a
-   reason. A reportable entry has an `id`.
+   `index-has-key` entry whose index is partial. It is also the case for each constraint with the effect `cannot-fail`,
+   in an entry of the ledger or in `constraint-exclusions.json`, which gives a reason. A reportable entry has an `id`.
 5. **Compile.** Each query must compile under RFC 9535.
 
 If any constraint cannot be translated exactly, the generation fails and writes no manifest. It never skips a
@@ -41,8 +42,8 @@ in the manifest.
 ## What is not in the manifest
 
 1. **Constraints of level `WARNING` or lower.**
-2. **Defective constraints.** The `excluded` list names each one with the issue that reports the defect to NIST.
-   A defective constraint that the `corrected` list names is in the manifest, with its correction.
+2. **Defective constraints.** An entry of the ledger names each one, with the issue that reports the defect to NIST.
+   A defective constraint that an entry names with the effect `corrected` is in the manifest, with its correction.
 3. **Constraints that no query can state.** A target that only a `doc()` path selects has no local part, so the
    generator reports it instead of guessing.
 
@@ -75,22 +76,25 @@ pattern, and a binding checks them with its own code.
 
 An `index-has-key` constraint can be defective because its index holds bare UUIDs, and its key field
 `@href` has no pattern. The key of a link `#<uuid>` keeps the `#`, so the key never matches a key of
-the index. The `corrected` list names each such constraint with the issue that reports the defect to
-NIST.
+the index. An entry of the ledger names each such constraint with the effect `corrected`, and with the issue that
+reports the defect to NIST.
 
-For each item of `corrected`, the generator gives each key field without a pattern the pattern
+For each item with the effect `corrected`, the generator gives each key field without a pattern the pattern
 `#(.*)`. The manifest entry then has the key field prefix `#`, as the other prefixed `index-has-key`
 entries have. The reference evaluator applies the same pattern, so the checks of the manifest cover
 the corrected entries. A link whose `href` has no `#` has no key and gives no failure.
 
-An item of `corrected` identifies one `index-has-key` constraint of level `ERROR` or `CRITICAL`
-that has a key field without a pattern. The item is not in `excluded`. `exclusions:check` and the
-generator fail for an item that does not meet these rules. Remove an item when NIST fixes the
-constraint.
+An item with the effect `corrected` identifies one `index-has-key` constraint of level `ERROR` or
+`CRITICAL` that has a key field without a pattern. No item with the effect `excluded` names the same
+constraint. `exclusions:check` and the generator fail for an item that does not meet these rules.
+When NIST fixes the constraint, set the `status` of the entry to `resolved-upstream`. The entry stays in the
+ledger.
 
 ## Change the manifest
 
-Edit `constraint-exclusions.json` when a constraint is defective, needs a correction, or cannot fail, and give
-the reason or the NIST issue. Then regenerate and commit both files. The commands are in `DEVELOPING.md` in the
+Edit the departure ledger `openspec/oscal-departures.yaml` when a constraint is defective, needs a correction,
+or cannot fail because a requirement is stricter than NIST. Give the reason and the NIST issue in the entry. Edit
+`constraint-exclusions.json` only for a constraint that the JSON Schema guarantees cannot fail, and give the reason.
+Then regenerate and commit the generated files. The commands are in `DEVELOPING.md` in the
 contract store repository. A change to `names.json` or to the Metaschema also changes the manifest, because the
 queries use the canonical names.

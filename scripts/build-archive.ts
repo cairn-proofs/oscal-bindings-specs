@@ -24,6 +24,8 @@ export const CONTENTS = [
   "VERSION",
   "corpus",
   "docs",
+  ":(exclude)docs/oscal-departures.json",
+  ":(exclude)docs/oscal-departures.md",
   "evaluator",
   "manifest",
   "metaschema",
@@ -156,6 +158,20 @@ function selfTest(): number {
   });
   test("STO-053.04 the spec artifact holds the requirement index", () => inArchive.includes("openspec/requirements.json"));
   test("STO-054.03 the spec artifact holds the traceability JSON Schema", () => inArchive.includes("openspec/traceability.schema.json"));
+  const tracked = (file: string) => git("ls-files", file).trim() === file;
+  test("STO-104.03 the spec artifact holds the other files of docs/, and holds neither departure report file", () => {
+    const report = ["docs/oscal-departures.json", "docs/oscal-departures.md"];
+    const untracked = report.filter((f) => !tracked(f));
+    if (untracked.length) return `${untracked.join(", ")} is not committed. Commit the report before the self-test, because it reads HEAD.`;
+    return (inArchive.includes("docs/constraint-manifest.md") && report.every((f) => !inArchive.includes(f))) || `the archive holds ${report.filter((f) => inArchive.includes(f)).join(", ")}`;
+  });
+  test("STO-100.03 the spec artifact holds no classification, and the requirement index holds none", () => {
+    if (!tracked("openspec/oscal-classification.yaml")) return "openspec/oscal-classification.yaml is not committed. Commit it before the self-test, because it reads HEAD.";
+    // The member names, not the text: a requirement title can hold the word.
+    const index = JSON.parse(fs.readFileSync("openspec/requirements.json", "utf8")) as { requirements: object[] };
+    const members = [index, ...index.requirements].flatMap((o) => Object.keys(o));
+    return (!inArchive.includes("openspec/oscal-classification.yaml") && !members.some((m) => /classif/i.test(m))) || "the archive or the index holds the classification";
+  });
   test("STO-062.01 the spec artifact holds the sticker file", () => inArchive.includes("docs/sticker.md"));
   test("STO-062.02 the sticker file holds one badge that reads the record", () => {
     const sticker = fs.readFileSync("docs/sticker.md", "utf8");

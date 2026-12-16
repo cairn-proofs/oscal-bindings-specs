@@ -1,7 +1,8 @@
 /**
  * Generates and checks the constraint manifest of each OSCAL release in the contract store (openspec/specs/constraint-validation,
  * STO-009). The inputs of manifest/<release>/constraints.json are metaschema/<release>/, manifest/<release>/names.json,
- * schemas/<release>/oscal_complete_schema.json and manifest/<release>/constraint-exclusions.json.
+ * schemas/<release>/oscal_complete_schema.json, the constraint items of openspec/oscal-departures.yaml and the list `cannot-fail`
+ * of manifest/<release>/constraint-exclusions.json (`constraintExclusions` of scripts/departures.ts).
  *
  *   npm run constraints:write       regenerate each constraints.json
  *   npm run constraints:check       validate each file, regenerate in memory, and compare with the committed file
@@ -16,6 +17,7 @@ import { corpusDocuments, elementsOf, generatedDocuments } from "./constraints-d
 import { Generator, serializeManifest, type ConstraintManifest, type Entry } from "./constraints-lib.js";
 import { evaluateRemote, evaluateManifest } from "./constraints-manifest.js";
 import { evaluate, evaluateWithRemote } from "./constraint-reference.js";
+import { exclusionsFrom, readLedger, type ExclusionList, type Ledger } from "./departures.js";
 import { documentLinkPatterns, type ResolverTable } from "./reference-resolver.js";
 import { GenerationError, toIRegexp, datatypeIRegexp } from "./constraints-regex.js";
 import { compile, run, runOnce } from "./jsonpath.js";
@@ -193,12 +195,30 @@ function selfTest(): number {
   test("STO-010.02: the manifest holds no excluded constraint", () =>
     gen.exclusions.excluded.every((x) => !("id" in x) || byId(x.id!).length === 0) && byId("oscal-metadata-action-type-values").length === 0);
   test("STO-010: two entries can have the same id", () => byId("oscal-metadata-prop-name-values").length === 2);
+  test("STO-009.03: a retired entry has no effect, so the manifest holds an entry for its constraint", () => {
+    const id = "oscal-metadata-action-type-values";
+    const retired = { id: "D-001", requirements: ["CNS-017"], kind: "corrects-defect", "oscal-release": "1.2.3", "nist-source": [{ constraint: id }], follows: [], difference: "d", reason: "r", upstream: "https://github.com/usnistgov/OSCAL/issues/2301", status: "retired", constraints: [{ effect: "excluded", id }] };
+    const none = exclusionsFrom({ format: 1, entries: [retired] } as unknown as Ledger, { format: 2, "oscal-release": "1.2.3", "cannot-fail": [] }, "1.2.3");
+    const model = gen.model.constraints.find((c) => c.id === id)!;
+    return (none.excluded.length === 0 && model.level === "ERROR" && withExclusions(none.excluded, none.corrected, () => gen.select().selected.some((c) => c.id === id))) || JSON.stringify(none);
+  });
 
   // STO-011
   test("STO-011.01: an open allowed-values entry is not reportable", () => !one("oscal-assessment-part-values").reportable);
   test("STO-011: an allowed-values entry that the JSON Schema enforces is not reportable", () => !one("oscal-timing-unit-values").reportable);
   test("STO-011: a closed allowed-values entry that the schema does not enforce is reportable", () => one("oscal-control-prop-name").reportable);
-  test("STO-011.02: an entry that the list cannot-fail names is not reportable", () => !one("oscal-profile-req-merge-combine").reportable && !one("oscal-diagram-datatype-uri-reference").reportable);
+  test("STO-011.02: an entry that the list cannot-fail names is not reportable", () => !one("oscal-profile-req-merge-combine").reportable && !one("oscal-unique-resource-base64-filename").reportable);
+  const URI_CONSTRAINT = "oscal-diagram-datatype-uri-reference";
+  const exclusionFile = readJson("manifest/1.2.3/constraint-exclusions.json") as ExclusionList;
+  const ledgerItems = (effect: string) => readLedger().entries.flatMap((e) => (e.constraints ?? []).filter((i) => i.effect === effect));
+  test("STO-011.03: a pattern that a stricter requirement makes unable to fail is not reportable, and a ledger entry names it", () =>
+    (!one(URI_CONSTRAINT).reportable && ledgerItems("cannot-fail").some((i) => i.id === URI_CONSTRAINT)) || JSON.stringify(ledgerItems("cannot-fail")));
+  test("STO-097.01: a constraint that a stricter requirement makes unable to fail is in the ledger, and not in the exclusion list", () =>
+    (ledgerItems("cannot-fail").some((i) => i.id === URI_CONSTRAINT) && !exclusionFile["cannot-fail"].some((i) => i.id === URI_CONSTRAINT)) || JSON.stringify([ledgerItems("cannot-fail"), exclusionFile]));
+  test("STO-097.02: a constraint that the JSON Schema makes unable to fail is in the list cannot-fail with its reason, and not in the ledger", () => {
+    const item = exclusionFile["cannot-fail"].find((i) => i.id === "oscal-unique-resource-base64-filename");
+    return (item !== undefined && item.reason.includes("at most one `base64` member") && !ledgerItems("cannot-fail").some((i) => i.id === item.id)) || JSON.stringify(item);
+  });
   test("STO-011: an index-has-key entry with a partial index is not reportable", () => !one("oscal-by-component-uuid-index").reportable);
   test("STO-011: the entries without an id are not reportable", () => entries.filter((e) => e.id === null).every((e) => !e.reportable) && entries.filter((e) => e.id === null).length === 9);
   test("STO-011: the generation fails for a reportable entry without an id", () => failsBuild(custom("oscal-parameter-depends-on-deprecated", { id: null }), "no id"));
@@ -400,10 +420,10 @@ function selfTest(): number {
       gen.exclusions.corrected = oldCorrected;
     }
   };
-  const generationFailure = (excluded: TestIdentity[], corrected: TestIdentity[], expected: string) =>
+  const generationFailure = (excluded: TestIdentity[], corrected: TestIdentity[], ...expected: string[]) =>
     withExclusions(excluded, corrected, () => {
       const out = gen.generate();
-      return (out.manifest === undefined && same(out.failures, [expected]) === true) || JSON.stringify(out);
+      return (out.manifest === undefined && same(out.failures, expected) === true) || JSON.stringify(out);
     });
   test("STO-090: generation fails for a corrected item that identifies no index-has-key constraint", () =>
     generationFailure(
@@ -419,7 +439,12 @@ function selfTest(): number {
     ));
   test("STO-090: generation fails for a corrected item that excluded also names", () => {
     const item = { id: DEPENDS_ON, issue: "https://github.com/usnistgov/OSCAL/issues/2303" };
-    return generationFailure([...gen.exclusions.excluded, item], [item], `[corrected] id ${DEPENDS_ON} is also in excluded`);
+    return generationFailure(
+      [...gen.exclusions.excluded, item],
+      [item],
+      `[corrected] id ${DEPENDS_ON} is also in excluded`,
+      `[duplicate] id ${DEPENDS_ON} is named by an item of excluded and an item of corrected`,
+    );
   });
   test("STO-091: the correction changes only open key fields and leaves the model unchanged", () => {
     const template = model.constraints.find((c) => c.id === DEPENDS_ON && c.kind === "index-has-key")!;
@@ -456,7 +481,7 @@ function selfTest(): number {
         const cannotFailCopy = [...out.cannotFail].find((c) => c.id === DEPENDS_ON && c.kind === "index-has-key");
         const written = model.constraints.find((c) => c.id === DEPENDS_ON && c.kind === "index-has-key");
         return (
-          out.failures.length === 0 &&
+          same(out.failures, [`[duplicate] id ${DEPENDS_ON} is named by an item of corrected and an item of cannot-fail`]) === true &&
           selectedCopy !== undefined &&
           selectedCopy !== written &&
           cannotFailCopy === selectedCopy

@@ -295,7 +295,7 @@ The operation SHALL keep each included control, also when two included controls 
 `id`, except a control that no `insert-controls` selects under `custom`. A `combine` object has
 no member in OSCAL 1.2.3 and SHALL NOT change the result.
 
-Source: NIST `req-merge-keep`. The vendored schema gives `merge.combine` no member.
+Source: NIST `req-merge-keep`.
 
 #### Scenario: PRR-012.01 Two imports hold one control
 
@@ -314,8 +314,7 @@ Each control keeps its nested controls, in their order. The controls appear in t
 imports, depth-first. The directive SHALL discard each group, also a group with a `prop` of name
 `keep` and value `always`.
 
-Source: NIST `merge-flat`. The contract follows the reference output of
-`req-with-parent-controls-none`, which keeps nesting, over the text of `req-merge-flat`.
+Source: NIST `merge-flat`.
 
 #### Scenario: PRR-013.01 A grouped catalog becomes flat
 
@@ -928,7 +927,7 @@ resolution-error category of [ERR-016]. This holds also when the parse of the im
 fails for another reason than [PRS-010], [PRS-020] or [PRS-023]. The operation SHALL NOT report the parse
 error.
 
-Source: NIST `req-meta-oscalversion-error`, which says SHOULD. The contract makes it a SHALL.
+Source: NIST `req-meta-oscalversion-error`.
 
 #### Scenario: PRR-041.01 Another major version
 

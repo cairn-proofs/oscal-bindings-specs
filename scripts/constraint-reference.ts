@@ -9,6 +9,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { datatypePattern, loadModel, metaschemaDir, readModuleText, type Constraint, type Def, type KeyField } from "./metaschema.js";
+import { constraintExclusions } from "./departures.js";
 import { CorpusConstraints } from "./corpus-constraints.js";
 import { inLocationOrder } from "./location-order.js";
 import { isUri, resolveDocumentLink, type Category, type Resolution, type ResolverTable } from "./reference-resolver.js";
@@ -431,8 +432,8 @@ function selfTest(): number {
   test("CNS-016.01: a parameter with the flag depends-on gives one failure", () =>
     same(run(byId("oscal-parameter-depends-on-deprecated"), catalog({ params: [{ id: "a", "depends-on": "b" }, { id: "b" }] })).failures.map((f) => f.location), ["$['catalog']['params'][0]"]));
 
-  // STO-007: the defective constraints of the exclusion list show each rule.
-  const excluded = (JSON.parse(fs.readFileSync("manifest/1.2.3/constraint-exclusions.json", "utf8")) as { excluded: Array<{ id?: string }> }).excluded.map((x) => x.id);
+  // STO-007: the defective constraints that the departure ledger excludes show each rule.
+  const excluded = constraintExclusions("1.2.3").excluded.map((x) => x.id);
   test("STO-007.01: a constraint that targets a child `type` of `action`, where `type` is a flag, selects nothing and is excluded", () => {
     const c = byId("oscal-metadata-action-type-values")[0];
     const json = catalog({ metadata: { actions: [{ uuid: "u", date: "2020-01-01T00:00:00Z", type: "bogus", system: "s" }] } });
@@ -492,7 +493,7 @@ function selfTest(): number {
 
   // STO-089: a key field without a pattern keeps the `#` of a fragment reference, so a constraint of the list `corrected`
   // fails for a link to a component that exists. The tests read each constraint as the metaschema writes it.
-  const corrected = (JSON.parse(fs.readFileSync("manifest/1.2.3/constraint-exclusions.json", "utf8")) as { corrected: Array<{ id: string }> }).corrected.map((x) => x.id);
+  const corrected = constraintExclusions("1.2.3").corrected.map((x) => x.id!);
   const component = (n: number, fields: object = {}) => ({ uuid: `22222222-0000-4000-a000-00000000000${n}`, type: "software", title: "t", description: "d", status: { state: "operational" }, ...fields });
   const fragmentLinks = {
     "system-security-plan": {

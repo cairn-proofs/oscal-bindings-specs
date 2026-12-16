@@ -13,6 +13,10 @@ When a commit adds, renames, or removes a requirement in the main specs, do thes
 
 1. Run `npm run requirements:write`.
 2. Commit `openspec/requirements.json` with the specs.
+3. For a requirement that you add to or remove from the index, add or remove its value in
+   [openspec/oscal-classification.yaml](openspec/oscal-classification.yaml). A new requirement with the value `true`
+   needs a `Source:` line above its first scenario.
+4. Run `npm run departures:write`. Commit the report in `docs/` when it changes.
 
 `npm run check` fails when the index differs from the main specs ([STO-053]). The index lists only the requirements of
 the capabilities that the ledger gives `implemented-by` `binding`. A new capability needs that value in
@@ -145,7 +149,8 @@ These are not sources:
    a machine-readable artifact, or name the prose source and let the scenarios show the rule by
    example.
 2. **NIST is silent.** The contract states a rule only when bindings would otherwise give different
-   results for the same input. Say in the requirement that NIST sets no rule. A silence that lets
+   results for the same input. Write `Source: NIST sets no rule.` in the requirement, and add a
+   ledger entry of the kind `fills-silence` (item 5 of this step). A silence that lets
    two tools read the same input differently is also an upstream defect. Report it, in the form that
    fits:
    1. NIST states no rule: report the omission.
@@ -156,19 +161,27 @@ These are not sources:
 3. **The sources disagree.** The disagreement is an upstream defect:
    1. Name the two sources and quote each.
    2. Decide by the intent of the standard. Use D, E and F as evidence of intent.
-   3. In the requirement, name the source that the contract follows and the source that it departs
-      from.
+   3. In a ledger entry, name the source that the contract follows and the source that it departs
+      from. The requirement keeps one `Source:` line that points to NIST.
    4. Report the defect upstream, then close the gap in the contract. Do not wait for upstream.
 4. **The decision conflicts with an earlier decision of the contract.** Ask a maintainer. Name the
    tenet and the earlier decision.
+5. **A departure.** When the NIST sources disagree or are silent, or the contract is stricter than
+   NIST or does not enforce a NIST rule, add an entry to the ledger
+   [`openspec/oscal-departures.yaml`](openspec/oscal-departures.yaml) in the same change. Its
+   schema is [`openspec/oscal-departures.schema.json`](openspec/oscal-departures.schema.json). The
+   `difference` points to the NIST source and states the delta. It does not copy NIST text, and
+   no script can check that. Run `npm run departures:write` and commit the report in `docs/`
+   ([`oscal-departures.md`](docs/oscal-departures.md)).
 
 ### 5. Record
 
-1. In a requirement: the NIST source, and each departure from a NIST source. A spec does not cite an
-   issue.
+1. In a requirement: one `Source:` line that points to NIST. A spec does not cite an issue, and
+   the line does not state a departure.
 2. In the proposal or design of the change: the sources that you read, the quotes, and the URL of
    each upstream report.
-3. In an exclusion list of `manifest/<release>/`: the URL of the upstream report, beside the reason.
+3. In the ledger `openspec/oscal-departures.yaml`: each departure, with the URL of the upstream
+   report, or `none` and the reason that no report exists.
 
 ## Version
 
