@@ -51,12 +51,12 @@
 
 ## 4. Classification and ratchet
 
-- [ ] 4.1 Add the classification checks of STO-100 to STO-103 to `scripts/departures.ts`, with
+- [x] 4.1 Add the classification checks of STO-100 to STO-103 to `scripts/departures.ts`, with
   `buildIndex` of `scripts/requirements.ts` and the Source line rule of
   [decision 9](design.md#9-the-classification-file). Add the self-tests of each scenario of
   STO-100 to STO-103 (except STO-100.03, task 6.1) on in-memory specs and a fake `Git`. Verify
   that the self-tests pass.
-- [ ] 4.2 Write `openspec/oscal-classification.yaml`. Give each requirement of
+- [x] 4.2 Write `openspec/oscal-classification.yaml`. Give each requirement of
   `openspec/requirements.json` `true` or `false` by the rule of STO-100, with `true` when in doubt.
   Put each `true` requirement without a Source line on `missing-source`, in identifier order.
   Verify that `npx tsx scripts/departures.ts` reports no classification failure, and list the
@@ -64,12 +64,12 @@
 
 ## 5. Report
 
-- [ ] 5.1 Add the report generator of [decision 11](design.md#11-the-report) and the `--write`
+- [x] 5.1 Add the report generator of [decision 11](design.md#11-the-report) and the `--write`
   mode to `scripts/departures.ts`, with the self-tests of STO-104 and STO-105. Run
   `npx tsx scripts/departures.ts --write`. Verify that `docs/oscal-departures.json` and
   `docs/oscal-departures.md` exist, hold D-001 to D-011 and no other entry, and that each link of
   the Markdown file resolves.
-- [ ] 5.2 Add `departures:check`, `departures:write`, `departures:notes` and
+- [x] 5.2 Add `departures:check`, `departures:write`, `departures:notes` and
   `departures:self-test` to `package.json`, and add `npm run departures:self-test && npm run
   departures:check` after `npm run requirements:check` in `check:serial`. Verify that
   `npm run departures:self-test`, `npm run departures:check` and `npm run check:parallel:self-test`
