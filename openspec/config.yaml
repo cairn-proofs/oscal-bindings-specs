@@ -9,6 +9,7 @@ context: |
   Add line breaks to Markdown at 100 columns, not 80.
   List style: prefer NUMBERED lists (`1.`, `2.`) over bullets for any enumerable prose so each item is referenceable.
   Proposals and designs cite GitHub issues, discussions, etc. Specs do not.
+  To find what OSCAL says about a subject, follow `CONTRIBUTING.md`, section "Find OSCAL facts".
   In every phase (explore, propose, design, apply), do not ask for a decision if your recommendation is a logical
    conclusion of a decision already made. Escalate decisions to the user only when a conflict arises between
    precedents, tenets, etc.

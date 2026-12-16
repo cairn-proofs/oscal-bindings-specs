@@ -38,6 +38,138 @@ One pull request carries a change from proposal to archive:
    follow-up issues in binding repos, go in the `## Workflow follow-up` section of `tasks.md`, not in tracked tasks.
 3. After the merge, tag the release on `main`. Record the archive `sha256` in the release notes.
 
+## Find OSCAL facts
+
+Use this process to find what OSCAL says about a subject, and what to do when the NIST sources
+disagree or are silent. Use it before you write or change a requirement that touches an OSCAL rule,
+and before you ask a maintainer a question about OSCAL. The [tenets](README.md#tenets) decide what
+the contract does with the answer.
+
+### 1. Fix the release
+
+Read each source at the OSCAL release that the store vendors, for example `1.2.3`:
+
+1. The files in `schemas/<release>/` and `metaschema/<release>/`.
+2. The files of `usnistgov/OSCAL` at the tag `v<release>`, not the default branch.
+3. Other material at a version that targets the release. Record the version that you read.
+
+### 2. Know the sources
+
+The links name OSCAL `v1.2.3`, the release that the store vendors. For another release, use its tag.
+The `SOURCE.md` file of each vendored directory records the exact upstream commits.
+
+| Tier | Source | Vendored copy | Upstream |
+|---|---|---|---|
+| A | Metaschema modules | [`metaschema/1.2.3/`](metaschema/1.2.3/) | [OSCAL `src/metaschema` at v1.2.3](https://github.com/usnistgov/OSCAL/tree/v1.2.3/src/metaschema), [release assets](https://github.com/usnistgov/OSCAL/releases/tag/v1.2.3) |
+| A | JSON Schema and XSD | [`schemas/1.2.3/`](schemas/1.2.3/) | [release assets v1.2.3](https://github.com/usnistgov/OSCAL/releases/tag/v1.2.3) |
+| A | Datatypes XSD | [`metaschema/1.2.3/metaschema-datatypes.xsd`](metaschema/1.2.3/metaschema-datatypes.xsd) | [metaschema `v0.9.1`](https://github.com/usnistgov/metaschema/blob/v0.9.1/schema/xml/metaschema-datatypes.xsd) |
+| B | Named standards, for example | none | [RFC 3986](https://www.rfc-editor.org/rfc/rfc3986), [RFC 6531](https://www.rfc-editor.org/rfc/rfc6531) |
+| B | Declared standards | none | [JSON Schema draft-07 validation](https://json-schema.org/draft-07/json-schema-validation), which reaches [RFC 3339](https://www.rfc-editor.org/rfc/rfc3339) |
+| B | Format standards | none | [RFC 8259](https://www.rfc-editor.org/rfc/rfc8259), [YAML 1.2.2](https://yaml.org/spec/1.2.2/), [RFC 3629](https://www.rfc-editor.org/rfc/rfc3629) |
+| C | Profile resolution specification | none | [`profile-resolution-specml.xml` at v1.2.3](https://github.com/usnistgov/OSCAL/blob/v1.2.3/src/specifications/profile-resolution/profile-resolution-specml.xml) |
+| D1 | Spec test suite | none | [`spec-tests.json` at v1.2.3](https://github.com/usnistgov/OSCAL/blob/v1.2.3/src/specifications/profile-resolution/spec-tests.json) |
+| D2 | Expected outputs | none | [`requirement-tests/` at v1.2.3](https://github.com/usnistgov/OSCAL/tree/v1.2.3/src/specifications/profile-resolution/requirement-tests) |
+| D3 | NIST implementation | none | [`resolver-pipeline` at v1.2.3](https://github.com/usnistgov/OSCAL/tree/v1.2.3/src/utils/resolver-pipeline) |
+| E | NIST content | none | [oscal-content](https://github.com/usnistgov/oscal-content). Its tags are content versions, not OSCAL releases: record the tag that you read |
+| F | Issues and discussions | none | [OSCAL issues](https://github.com/usnistgov/OSCAL/issues), [OSCAL discussions](https://github.com/usnistgov/OSCAL/discussions), [metaschema issues](https://github.com/usnistgov/metaschema/issues) |
+| none | Rendered pages, to find a source | none | [OSCAL-Reference](https://pages.nist.gov/OSCAL-Reference/) (per release), [OSCAL site](https://pages.nist.gov/OSCAL/) (from [OSCAL-Pages](https://github.com/usnistgov/OSCAL-Pages), no release tag) |
+
+Read the sources in this order. The order is the order to read and to cite. It does not decide a
+disagreement between two sources: step 4 does.
+
+The rule sources:
+
+1. **Tier A. Machine-readable NIST artifacts, vendored and pinned.**
+   1. `metaschema/<release>/*_RESOLVED.xml`: the model, its constraints, and the descriptions and
+      remarks of each assembly, field and flag. Read the flag-level text, not only the one-line
+      description of an assembly.
+   2. `schemas/<release>/*.json`: what JSON validation enforces.
+   3. `metaschema/<release>/metaschema-datatypes.xsd`: the patterns and descriptions of the
+      datatypes.
+2. **Tier B. Applicable standards.** Each standard that a NIST source reaches:
+   1. Named: a NIST description or remark names it, for example RFC 3986 or RFC 6531.
+   2. Declared: a vendored artifact declares a standard that defines the rule. For example, the
+      schema declares JSON Schema draft-07, and draft-07 defines `format: date-time` by RFC 3339.
+   3. Format: it defines the format of the input, for example RFC 8259 (JSON), YAML 1.2 or UTF-8.
+3. **Tier C. NIST prose at the tag.** The specification source in `usnistgov/OSCAL`, for example
+   `src/specifications/profile-resolution/profile-resolution-specml.xml`. Cite a requirement by its
+   `id`.
+
+The evidence of intent. These sources show how NIST reads a rule. They do not state the rule:
+
+1. **Tier D. NIST tests.** In order of weight:
+   1. A scenario of a NIST spec test suite, for example `spec-tests.json` of profile resolution. It
+      shows only what its selections check.
+   2. A NIST expected output that no requirement or test binds, for example a `*_RESOLVED.xml` file
+      of profile resolution. It shows the reading of its authors.
+   3. The behavior of a NIST implementation, for example `src/utils/resolver-pipeline/`. It shows
+      one implementation, which can be wrong.
+
+   Where NIST publishes the tests in XML only, read them for the model content, not for the
+   serialization.
+2. **Tier E. NIST content.** The documents in `usnistgov/oscal-content`. They show what NIST
+   publishes, and what a rule must accept.
+3. **Tier F. NIST issues and discussions.** Open and closed items in `usnistgov/OSCAL` and
+   `usnistgov/metaschema`. They show intent and known defects. A change that is not in a release is
+   not a rule.
+
+These are not sources:
+
+1. The rendered pages of pages.nist.gov. NIST generates them from the source, so they are a view of
+   a source, not a separate one. Two things can make a page show another version:
+   1. The model reference (pages.nist.gov/OSCAL-Reference) has one set of pages for each release,
+      for the `develop` branch and for prototype branches. Read the page of the vendored release.
+   2. The profile resolution page of pages.nist.gov/OSCAL is an HTML file in
+      `usnistgov/OSCAL-Pages`, which no release tag of `usnistgov/OSCAL` fixes.
+
+   Cite the source at the tag, not the page.
+2. The files of `manifest/<release>/`. The store generates them, so a citation of them is circular.
+   Cite the metaschema that they come from.
+3. A standard that the contract chose for itself, for example RFC 9535 or RFC 9485. The tenets
+   govern it as a decision of the contract.
+4. An implementation that NIST does not publish.
+5. A tool that gives access to a source, for example the
+   [OSCAL MCP server](https://pypi.org/project/mcp-server-for-oscal/). Confirm the release that it
+   serves, and cite the source, not the tool.
+
+### 3. Collect
+
+1. Read A, then the standards of B that A reaches, then C.
+2. Read D and E to see how NIST applies the rule.
+3. Search F when the sources disagree, when they are silent, or when a rule looks wrong.
+4. For each source that you use, record the path or the identifier and a short exact quote.
+
+### 4. Compare and decide
+
+1. **The sources agree.** Cite the first source in the order of step 2. Do not restate it: point to
+   a machine-readable artifact, or name the prose source and let the scenarios show the rule by
+   example.
+2. **NIST is silent.** The contract states a rule only when bindings would otherwise give different
+   results for the same input. Say in the requirement that NIST sets no rule. A silence that lets
+   two tools read the same input differently is also an upstream defect. Report it, in the form that
+   fits:
+   1. NIST states no rule: report the omission.
+   2. NIST leaves the choice open on purpose, for example with MAY or SHOULD: ask NIST to state one
+      result.
+   3. NIST leaves the point to an underlying standard that leaves it open, for example RFC 8259 for
+      a duplicate key: ask NIST to state the result for OSCAL.
+3. **The sources disagree.** The disagreement is an upstream defect:
+   1. Name the two sources and quote each.
+   2. Decide by the intent of the standard. Use D, E and F as evidence of intent.
+   3. In the requirement, name the source that the contract follows and the source that it departs
+      from.
+   4. Report the defect upstream, then close the gap in the contract. Do not wait for upstream.
+4. **The decision conflicts with an earlier decision of the contract.** Ask a maintainer. Name the
+   tenet and the earlier decision.
+
+### 5. Record
+
+1. In a requirement: the NIST source, and each departure from a NIST source. A spec does not cite an
+   issue.
+2. In the proposal or design of the change: the sources that you read, the quotes, and the URL of
+   each upstream report.
+3. In an exclusion list of `manifest/<release>/`: the URL of the upstream report, beside the reason.
+
 ## Version
 
 `VERSION` holds the spec artifact version. The version is `MAJOR.MINOR.PATCH+oscal.<release>`, for example
