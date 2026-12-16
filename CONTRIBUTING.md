@@ -38,7 +38,7 @@ One pull request carries a change from proposal to archive:
    follow-up issues in binding repos, go in the `## Workflow follow-up` section of `tasks.md`, not in tracked tasks.
 3. After the merge, tag the release on `main`. Record the archive `sha256` in the release notes.
 
-## Find what OSCAL says
+## Find OSCAL facts
 
 Use this process to find what OSCAL says about a subject, and what to do when the NIST sources
 disagree or are silent. Use it before you write or change a requirement that touches an OSCAL rule,
@@ -79,25 +79,25 @@ disagreement between two sources: step 4 does.
 
 The rule sources:
 
-1. **A. Machine-readable NIST artifacts, vendored and pinned.**
+1. **Tier A. Machine-readable NIST artifacts, vendored and pinned.**
    1. `metaschema/<release>/*_RESOLVED.xml`: the model, its constraints, and the descriptions and
       remarks of each assembly, field and flag. Read the flag-level text, not only the one-line
       description of an assembly.
    2. `schemas/<release>/*.json`: what JSON validation enforces.
    3. `metaschema/<release>/metaschema-datatypes.xsd`: the patterns and descriptions of the
       datatypes.
-2. **B. Applicable standards.** Each standard that a NIST source reaches:
+2. **Tier B. Applicable standards.** Each standard that a NIST source reaches:
    1. Named: a NIST description or remark names it, for example RFC 3986 or RFC 6531.
    2. Declared: a vendored artifact declares a standard that defines the rule. For example, the
       schema declares JSON Schema draft-07, and draft-07 defines `format: date-time` by RFC 3339.
    3. Format: it defines the format of the input, for example RFC 8259 (JSON), YAML 1.2 or UTF-8.
-3. **C. NIST prose at the tag.** The specification source in `usnistgov/OSCAL`, for example
+3. **Tier C. NIST prose at the tag.** The specification source in `usnistgov/OSCAL`, for example
    `src/specifications/profile-resolution/profile-resolution-specml.xml`. Cite a requirement by its
    `id`.
 
 The evidence of intent. These sources show how NIST reads a rule. They do not state the rule:
 
-1. **D. NIST tests.** In order of weight:
+1. **Tier D. NIST tests.** In order of weight:
    1. A scenario of a NIST spec test suite, for example `spec-tests.json` of profile resolution. It
       shows only what its selections check.
    2. A NIST expected output that no requirement or test binds, for example a `*_RESOLVED.xml` file
@@ -107,9 +107,9 @@ The evidence of intent. These sources show how NIST reads a rule. They do not st
 
    Where NIST publishes the tests in XML only, read them for the model content, not for the
    serialization.
-2. **E. NIST content.** The documents in `usnistgov/oscal-content`. They show what NIST publishes,
-   and what a rule must accept.
-3. **F. NIST issues and discussions.** Open and closed items in `usnistgov/OSCAL` and
+2. **Tier E. NIST content.** The documents in `usnistgov/oscal-content`. They show what NIST
+   publishes, and what a rule must accept.
+3. **Tier F. NIST issues and discussions.** Open and closed items in `usnistgov/OSCAL` and
    `usnistgov/metaschema`. They show intent and known defects. A change that is not in a release is
    not a rule.
 
@@ -128,8 +128,9 @@ These are not sources:
 3. A standard that the contract chose for itself, for example RFC 9535 or RFC 9485. The tenets
    govern it as a decision of the contract.
 4. An implementation that NIST does not publish.
-5. A tool that gives access to a source, for example an OSCAL MCP server. Confirm the release that
-   it serves, and cite the source, not the tool.
+5. A tool that gives access to a source, for example the
+   [OSCAL MCP server](https://pypi.org/project/mcp-server-for-oscal/). Confirm the release that it
+   serves, and cite the source, not the tool.
 
 ### 3. Collect
 
