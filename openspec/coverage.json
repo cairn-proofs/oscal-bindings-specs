@@ -114,6 +114,116 @@
       "id": "BMB-005.02"
     },
     {
+      "by-design": "The rule applies to the command-line validator of a binding, which no store script can observe.",
+      "capability": "command-line-validator",
+      "id": "CLI-001.01"
+    },
+    {
+      "by-design": "The rule applies to the command-line validator of a binding, which no store script can observe.",
+      "capability": "command-line-validator",
+      "id": "CLI-001.02"
+    },
+    {
+      "by-design": "The rule applies to the command-line validator of a binding, which no store script can observe.",
+      "capability": "command-line-validator",
+      "id": "CLI-001.03"
+    },
+    {
+      "by-design": "The rule applies to the command-line validator of a binding, which no store script can observe.",
+      "capability": "command-line-validator",
+      "id": "CLI-002.01"
+    },
+    {
+      "by-design": "The rule applies to the command-line validator of a binding, which no store script can observe.",
+      "capability": "command-line-validator",
+      "id": "CLI-002.02"
+    },
+    {
+      "by-design": "The rule applies to the command-line validator of a binding, which no store script can observe.",
+      "capability": "command-line-validator",
+      "id": "CLI-003.01"
+    },
+    {
+      "by-design": "The rule applies to the command-line validator of a binding, which no store script can observe.",
+      "capability": "command-line-validator",
+      "id": "CLI-003.02"
+    },
+    {
+      "by-design": "The rule applies to the command-line validator of a binding, which no store script can observe.",
+      "capability": "command-line-validator",
+      "id": "CLI-003.03"
+    },
+    {
+      "by-design": "The rule applies to the command-line validator of a binding, which no store script can observe.",
+      "capability": "command-line-validator",
+      "id": "CLI-003.04"
+    },
+    {
+      "by-design": "The rule applies to the command-line validator of a binding, which no store script can observe.",
+      "capability": "command-line-validator",
+      "id": "CLI-003.05"
+    },
+    {
+      "by-design": "The rule applies to the command-line validator of a binding, which no store script can observe.",
+      "capability": "command-line-validator",
+      "id": "CLI-003.06"
+    },
+    {
+      "by-design": "The rule applies to the command-line validator of a binding, which no store script can observe.",
+      "capability": "command-line-validator",
+      "id": "CLI-004.01"
+    },
+    {
+      "by-design": "The rule applies to the command-line validator of a binding, which no store script can observe.",
+      "capability": "command-line-validator",
+      "id": "CLI-004.02"
+    },
+    {
+      "by-design": "The rule applies to the command-line validator of a binding, which no store script can observe.",
+      "capability": "command-line-validator",
+      "id": "CLI-004.03"
+    },
+    {
+      "by-design": "The rule applies to the command-line validator of a binding, which no store script can observe.",
+      "capability": "command-line-validator",
+      "id": "CLI-004.04"
+    },
+    {
+      "by-design": "The rule applies to the command-line validator of a binding, which no store script can observe.",
+      "capability": "command-line-validator",
+      "id": "CLI-004.05"
+    },
+    {
+      "by-design": "The rule applies to the command-line validator of a binding, which no store script can observe.",
+      "capability": "command-line-validator",
+      "id": "CLI-005.01"
+    },
+    {
+      "by-design": "The rule applies to the command-line validator of a binding, which no store script can observe.",
+      "capability": "command-line-validator",
+      "id": "CLI-005.02"
+    },
+    {
+      "by-design": "The rule applies to the command-line validator of a binding, which no store script can observe.",
+      "capability": "command-line-validator",
+      "id": "CLI-006.01"
+    },
+    {
+      "by-design": "The rule applies to the command-line validator of a binding, which no store script can observe.",
+      "capability": "command-line-validator",
+      "id": "CLI-007.01"
+    },
+    {
+      "by-design": "The rule applies to the command-line validator of a binding, which no store script can observe.",
+      "capability": "command-line-validator",
+      "id": "CLI-007.02"
+    },
+    {
+      "by-design": "The rule applies to the command-line validator of a binding, which no store script can observe.",
+      "capability": "command-line-validator",
+      "id": "CLI-007.03"
+    },
+    {
       "capability": "constraint-validation",
       "id": "CNS-006.01",
       "self-test": [

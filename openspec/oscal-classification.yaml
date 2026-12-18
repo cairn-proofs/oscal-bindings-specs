@@ -10,6 +10,13 @@ classification:
   BMB-003: false
   BMB-004: false
   BMB-005: false
+  CLI-001: false
+  CLI-002: false
+  CLI-003: false
+  CLI-004: false
+  CLI-005: false
+  CLI-006: false
+  CLI-007: false
   CNS-006: true
   CNS-007: true
   CNS-008: true

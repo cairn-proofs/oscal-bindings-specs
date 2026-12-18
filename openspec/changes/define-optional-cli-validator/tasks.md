@@ -15,21 +15,21 @@
 
 ## 2. Requirement index and lists
 
-- [ ] 2.1 Add `CLI-001` to `CLI-007` to `openspec/conditional-requirements.yaml`, in identifier
+- [x] 2.1 Add `CLI-001` to `CLI-007` to `openspec/conditional-requirements.yaml`, in identifier
   order before `REF-012` (decision 2). Run `npm run requirements:write`. Verify that
   `git diff openspec/requirements.json` shows seven new entries with `"conditional": true` and no
   other change, and that `npm run requirements:check` passes.
-- [ ] 2.2 Add `CLI-001: false` to `CLI-007: false` to `classification` in
+- [x] 2.2 Add `CLI-001: false` to `CLI-007: false` to `classification` in
   `openspec/oscal-classification.yaml`, after `BMB-005` (decision 14). Do not change
   `missing-source`. Verify that `npm run departures:check` passes.
-- [ ] 2.3 Add `CLI-001.01` to `CLI-007.03` (the 22 scenarios of the spec) to `by-design` in
+- [x] 2.3 Add `CLI-001.01` to `CLI-007.03` (the 22 scenarios of the spec) to `by-design` in
   `openspec/scenario-checks.yaml`, each with the reason of decision 13. Run
   `npm run coverage:write`. Verify that `openspec/coverage.json` gives `by-design` for each of
   the 22 scenarios and that `npm run coverage:check` passes.
 
 ## 3. Version
 
-- [ ] 3.1 Set `VERSION` to `0.14.0+oscal.1.2.3` (decision 16). Verify that
+- [x] 3.1 Set `VERSION` to `0.14.0+oscal.1.2.3` (decision 16). Verify that
   `npm run version:check` and `npm run releases:check` pass.
 
 ## Workflow follow-up

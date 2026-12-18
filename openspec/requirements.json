@@ -27,6 +27,48 @@
       "title": "A builder input is invalid when its element fails the constraint manifest"
     },
     {
+      "id": "CLI-001",
+      "capability": "command-line-validator",
+      "title": "A command-line validator validates each file with a parse operation",
+      "conditional": true
+    },
+    {
+      "id": "CLI-002",
+      "capability": "command-line-validator",
+      "title": "The command-line validator is not a public operation",
+      "conditional": true
+    },
+    {
+      "id": "CLI-003",
+      "capability": "command-line-validator",
+      "title": "The exit status of the command-line validator",
+      "conditional": true
+    },
+    {
+      "id": "CLI-004",
+      "capability": "command-line-validator",
+      "title": "The option `--json` prints a report of the files that are not valid",
+      "conditional": true
+    },
+    {
+      "id": "CLI-005",
+      "capability": "command-line-validator",
+      "title": "Each failure of the report holds one structured entry",
+      "conditional": true
+    },
+    {
+      "id": "CLI-006",
+      "capability": "command-line-validator",
+      "title": "A binding can add options to the command-line validator",
+      "conditional": true
+    },
+    {
+      "id": "CLI-007",
+      "capability": "command-line-validator",
+      "title": "Each file object of the report states a limit and an incomplete list",
+      "conditional": true
+    },
+    {
       "id": "CNS-006",
       "capability": "constraint-validation",
       "title": "A binding evaluates the queries of the manifest as RFC 9535 defines"
