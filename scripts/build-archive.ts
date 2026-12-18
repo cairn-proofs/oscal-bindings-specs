@@ -1,7 +1,7 @@
 /**
  * Builds the spec artifact: a .tar.gz of the contract at a git ref, plus SHA256SUMS. The archive holds the main specs of
  * the capabilities that a binding implements (STO-066), the requirement index, the traceability record JSON Schema, the
- * vendored schemas and metaschema, the manifest, the corpus, the shared rule documents, VERSION, and LICENSE, under one
+ * vendored schemas and metaschema, the manifest, the corpus, the shared rule documents, VERSION, LICENSE, and NOTICE, under one
  * directory named for the artifact version.
  *
  *   npm run archive              build from HEAD into dist/
@@ -21,6 +21,7 @@ import { LEDGER, parseLedger } from "./spec-ids.js";
  */
 export const CONTENTS = [
   "LICENSE",
+  "NOTICE",
   "VERSION",
   "corpus",
   "docs",
@@ -212,8 +213,14 @@ function selfTest(): number {
     const lacking = files.filter((f) => !inArchive.includes(f));
     return (files.length > 0 && lacking.length === 0) || `the archive lacks ${lacking.join(", ") || "templates/binding/"}. Commit the templates before the self-test, because it reads HEAD.`;
   });
-  test("the archive holds VERSION, LICENSE, the specs, the schemas, the manifest and the corpus", () =>
-    ["VERSION", "LICENSE"].every((f) => inArchive.includes(f)) && ["openspec/specs/", "schemas/", "manifest/", "corpus/"].every((d) => inArchive.some((p) => p.startsWith(d))));
+  test("the archive holds VERSION, LICENSE, NOTICE, the specs, the schemas, the manifest and the corpus", () => {
+    const rootFiles = ["VERSION", "LICENSE", "NOTICE"];
+    const untracked = rootFiles.filter((f) => !tracked(f));
+    if (untracked.length) return `${untracked.join(", ")} is not committed. Commit it before the self-test, because it reads HEAD.`;
+    const lacking = rootFiles.filter((f) => !inArchive.includes(f));
+    if (lacking.length) return `the archive lacks ${lacking.join(", ")} at its root`;
+    return ["openspec/specs/", "schemas/", "manifest/", "corpus/"].every((d) => inArchive.some((p) => p.startsWith(d))) || "the archive lacks a specs, schemas, manifest or corpus directory";
+  });
   let failed = 0;
   for (const [name, fn] of cases) {
     let out: boolean | string;

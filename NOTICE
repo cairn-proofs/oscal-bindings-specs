@@ -1,0 +1,64 @@
+oscal-bindings-specs
+Copyright 2026 Always August, LLC
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+NIST OSCAL materials
+
+The following content comes from the National Institute of Standards and
+Technology (NIST) OSCAL project, https://github.com/usnistgov/OSCAL, or from
+the NIST OSCAL example content, https://github.com/usnistgov/oscal-content:
+
+- schemas/ (the OSCAL JSON Schema files of release 1.2.3)
+- metaschema/ (the OSCAL Metaschema modules of release 1.2.3 and the
+  Metaschema datatypes XSD)
+- The NIST example documents of corpus/1.2.3/, which cases.json marks with a
+  "source" entry that names the NIST file and its sha256:
+  - documents/valid/: the catalog, profile, component-definition,
+    system-security-plan, assessment-plan, assessment-results and
+    plan-of-action-and-milestones examples, each in a .json and a .yaml file
+  - documents/resolution/profile-nist-sp800-53-rev5-low-baseline.json
+- Derived from those examples: the seven files of corpus/1.2.3/expected/ that
+  are named like the example documents, and the files observation-valid.json,
+  observation-missing-collected.json and back-matter-valid.json in
+  corpus/1.2.3/elements/, which hold parts of the assessment-results and
+  system-security-plan examples
+
+The other files of corpus/1.2.3/ were written for this repository and belong
+to Always August, LLC.
+
+As a work of the United States government, the NIST OSCAL materials are in the
+public domain within the United States and are made available worldwide under
+the CC0 1.0 Universal public domain dedication. NIST is acknowledged as the
+source of these materials; see https://www.nist.gov/open/license.
+
+Third-party works quoted in the NIST examples
+
+The NIST catalog example (corpus/1.2.3/documents/valid/catalog.json and
+catalog.yaml, and the derived corpus/1.2.3/expected/catalog.json) quotes a
+short excerpt from ISO/IEC 27002:2013, "Information technology - Security
+techniques - Code of practice for information security controls". The
+International Organization for Standardization (ISO) holds the copyright for
+that excerpt. The remarks of the catalog state that the excerpt is provided
+under copyright "fair use" for non-profit, educational purposes only. The
+public-domain and CC0 1.0 status above does not apply to that excerpt, and the
+Apache License of this product does not cover it.
+
+Third-party software
+
+Dafny runtime
+  Paths: evaluator/go/dafny/ and evaluator/python/_dafny/. The JavaScript
+  runtime is the _dafny object at the start of evaluator/javascript/index.js,
+  which carries the same copyright and license lines.
+  Copyright: the contributors to the Dafny Project,
+  https://github.com/dafny-lang/dafny (the upstream license text names
+  Microsoft Corporation)
+  License: MIT
+  License text: licenses/dafny-runtime-MIT.txt
+  The Dafny compiler writes these runtime files into evaluator/ as part of its
+  translation of formal/.
+
+bignumber.js
+  Paths: evaluator/javascript/bignumber.js and evaluator/javascript/LICENCE.md
+  Copyright: Michael Mclaughlin
+  License: MIT
+  License text: evaluator/javascript/LICENCE.md
