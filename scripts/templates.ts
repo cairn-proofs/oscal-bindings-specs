@@ -21,6 +21,7 @@ import { build } from "esbuild";
 import YAML from "yaml";
 
 import { type StoreSpecs, storeSpecs } from "./check-spec-ids.js";
+import { check as checkHeader, render as renderHeader } from "./headers.js";
 import { canonical, CITATION, isRetired, LEDGER, render } from "./spec-ids.js";
 import { proseLines, readRepository, withoutCode } from "./spec-markdown.js";
 
@@ -47,8 +48,11 @@ export async function generateBundle(root: string): Promise<{ output: string; pa
     format: "esm",
     target: "node22",
     legalComments: "inline",
-    // The node build of yaml is CommonJS and calls require(), which an ES module does not have.
-    banner: { js: 'import { createRequire } from "node:module";\nconst require = createRequire(import.meta.url);' },
+    // The license header comes first, then one empty line. The node build of yaml is CommonJS and calls require(), which
+    // an ES module does not have.
+    banner: {
+      js: `${renderHeader("slash")}\nimport { createRequire } from "node:module";\nconst require = createRequire(import.meta.url);`,
+    },
     metafile: true,
     write: false,
     logLevel: "silent",
@@ -308,6 +312,14 @@ async function selfTest(): Promise<number> {
     await test("the committed generated files match the generator output", () => {
       const out = compare(files, committed);
       return out.length === 0 || out.join("; ");
+    });
+    await test("the bundle starts with the license header and one empty line, then the createRequire lines", () => {
+      const text = files.get(BUNDLE)!;
+      const header = renderHeader("slash");
+      return (
+        (text.startsWith(`${header}\nimport { createRequire } from "node:module";\n`) && checkHeader(text, "slash")) ||
+        `starts with ${JSON.stringify(text.slice(0, 80))}`
+      );
     });
     await test("STO-055.02 a changed bundle fails the check", () => {
       const out = compare(files, (file) => (file === BUNDLE ? `${committed(file)}\n// changed\n` : committed(file)));
