@@ -16,6 +16,13 @@ records the checksum of each tool, and `package-lock.json` pins the npm dependen
 The evaluator checks need the Go, `goimports`, Python and Node tools of `mise.toml`. They fail on a machine without
 them. `npm run formal:check` needs the pinned Dafny and Z3.
 
+To make local `git blame` skip the commit that inserted the license headers, run this once in your clone. GitHub's
+blame view reads `.git-blame-ignore-revs` without configuration.
+
+```sh
+git config blame.ignoreRevsFile .git-blame-ignore-revs
+```
+
 ## Repository layout
 
 1. `openspec/`: the capability specs (`specs/`), the changes (`changes/`), the config, the identifier ledger
