@@ -319,7 +319,7 @@ function selfTest(): number {
   const leveragedWithComponent = () => {
     const doc = leveraged([KEY_ONLY_REMOTE]);
     const components = doc["system-security-plan"]["system-implementation"].components;
-    components.push({ ...JSON.parse(JSON.stringify(components[0])), uuid: KEY_COMPONENT });
+    components.push({ ...components[0], uuid: KEY_COMPONENT });
     return doc;
   };
   const files: Record<string, unknown> = { "l.json": leveraged([KEY_ONLY_REMOTE]), "l-component.json": leveragedWithComponent(), "l-local.json": leveraged([KEY_LOCAL]), "l-chain.json": leveraged([KEY_ONLY_REMOTE], ["https://example.org/l2/ssp.json"]), "l-schema.json": { $schema: "https://example.org/oscal.json", ...leveraged([KEY_ONLY_REMOTE]) }, "c.json": catalog };
@@ -328,8 +328,7 @@ function selfTest(): number {
   type Outcome = { failures: string[] } | { category: string };
   /**
    * The result of the operation of CNS-028 for the manifest evaluator, which reads `withEntries`, and for the reference
-   * evaluator, which reads `withConstraints`, and the requests of each. The two lists default to the shipped ones; a test
-   * that passes one passes the other for the same rules.
+   * evaluator, which reads `withConstraints`, and the requests of each.
    */
   const operate = (doc: unknown, baseUri: string | undefined, table: ResolverTable, strict: boolean, withEntries: Entry[] = entries, withConstraints: Constraint[] = selected) => {
     const m = evaluateRemote(withEntries, doc, baseUri, table, strict, false, read);
@@ -402,8 +401,7 @@ function selfTest(): number {
   });
   test("CNS-028.04: a document link that two entries with different index names select gives a failure for the first index only", () => {
     const both = withExtra([secondIndex, secondHasKey]);
-    const got = operate(plan([LEVERAGED_URI], KEY_COMPONENT), undefined, { [LEVERAGED_URI]: found("l-component.json") }, false, both.entries, both.constraints);
-    return expectOutcome(got, FAILS);
+    return expectOutcome(operate(plan([LEVERAGED_URI], KEY_COMPONENT), undefined, { [LEVERAGED_URI]: found("l-component.json") }, false, both.entries, both.constraints), FAILS);
   });
   test("CNS-028: a document link that two entries with the same index name select adds the keys of each entry", () => {
     const same = withExtra([sameNameIndex]);
