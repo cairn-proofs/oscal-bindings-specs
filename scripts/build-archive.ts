@@ -49,6 +49,7 @@ export const CONTENTS = [
   "openspec/spec-ids.yaml",
   "openspec/specs/backmatter-builders",
   "openspec/specs/binding-surface",
+  "openspec/specs/command-line-validator",
   "openspec/specs/constraint-validation",
   "openspec/specs/document-facade",
   "openspec/specs/document-parsing",

@@ -318,6 +318,54 @@ function selfTest(): number {
     );
   }
 
+  console.log("\n## command-line validator");
+  {
+    const text = fs.readFileSync("openspec/specs/command-line-validator/spec.md", "utf8");
+    const ids = [...text.matchAll(/^### Requirement: (CLI-\d{3}) /gm)].map((m) => m[1]);
+    const listed = new Set(YAML.parse(fs.readFileSync(CONDITIONAL, "utf8")) as string[]);
+    const unlisted = ids.filter((id) => !listed.has(id));
+    scenario(
+      "extra: STO-087: every command-line-validator requirement is conditional",
+      ids.length > 0 && unlisted.length === 0,
+      { ids, unlisted },
+    );
+    // The text of a requirement is its body: no heading and no scenario. A line break can split the feature name.
+    const requirementText = (source: string, id: string) => {
+      const heading = source.indexOf(`### Requirement: ${id} `);
+      const start = source.indexOf("\n", heading) + 1;
+      const ends = [source.indexOf("\n#### ", start), source.indexOf("\n### ", start)].filter((i) => i >= 0);
+      return source.slice(start, ends.length > 0 ? Math.min(...ends) : source.length).replace(/\s+/g, " ");
+    };
+    const unnamedIn = (source: string) =>
+      [...source.matchAll(/^### Requirement: (CLI-\d{3}) /gm)]
+        .map((m) => m[1])
+        .filter((id) => !requirementText(source, id).includes("command-line validator"));
+    const unnamed = unnamedIn(text);
+    scenario(
+      "extra: SRF-016: each CLI requirement names the command-line validator in its text",
+      unnamed.length === 0,
+      { unnamed },
+    );
+    const withoutFeatureName = text.replace(
+      "Each file object that the command-line validator writes",
+      "Each file object of the report",
+    );
+    const found = unnamedIn(withoutFeatureName);
+    scenario(
+      "extra: SRF-016: the feature-name check finds an unnamed CLI requirement",
+      found.join() === "CLI-007",
+      { found },
+    );
+    const headingOnly = unnamedIn(
+      text.replace("When the command-line validator receives", "When the validator receives"),
+    );
+    scenario(
+      "extra: SRF-016: the heading of a requirement does not name the feature",
+      headingOnly.join() === "CLI-006",
+      { headingOnly },
+    );
+  }
+
   console.log(failed ? `\n${failed} FAILED` : "\nall requirement index scenarios pass");
   return failed + recordSchemaSelfTest() ? 1 : 0;
 }
