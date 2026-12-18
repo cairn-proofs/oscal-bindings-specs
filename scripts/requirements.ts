@@ -318,6 +318,42 @@ function selfTest(): number {
     );
   }
 
+  console.log("\n## command-line validator");
+  {
+    const text = fs.readFileSync("openspec/specs/command-line-validator/spec.md", "utf8");
+    const ids = [...text.matchAll(/^### Requirement: (CLI-\d{3}) /gm)].map((m) => m[1]);
+    const listed = new Set(YAML.parse(fs.readFileSync(CONDITIONAL, "utf8")) as string[]);
+    const unlisted = ids.filter((id) => !listed.has(id));
+    scenario(
+      "extra: STO-087: every command-line-validator requirement is conditional",
+      ids.length > 0 && unlisted.length === 0,
+      { ids, unlisted },
+    );
+    const requirement = (source: string, id: string) => {
+      const start = source.indexOf(`### Requirement: ${id} `);
+      const end = source.indexOf("\n### Requirement: ", start);
+      return source.slice(start, end < 0 ? source.length : end);
+    };
+    const unnamedIn = (source: string) =>
+      [...source.matchAll(/^### Requirement: (CLI-\d{3}) /gm)].map((m) => m[1]).filter((id) => !requirement(source, id).includes("command-line validator"));
+    const unnamed = unnamedIn(text);
+    scenario(
+      "extra: SRF-016: each CLI requirement names the command-line validator",
+      unnamed.length === 0,
+      { unnamed },
+    );
+    const withoutFeatureName = text.replace(
+      "Each file object that the command-line validator writes",
+      "Each file object of the report",
+    );
+    const found = unnamedIn(withoutFeatureName);
+    scenario(
+      "extra: SRF-016: the feature-name check finds an unnamed CLI requirement",
+      found.join() === "CLI-007",
+      { found },
+    );
+  }
+
   console.log(failed ? `\n${failed} FAILED` : "\nall requirement index scenarios pass");
   return failed + recordSchemaSelfTest() ? 1 : 0;
 }
