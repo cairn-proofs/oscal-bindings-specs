@@ -294,6 +294,8 @@ function selfTest(): number {
   const KEY_ONLY_REMOTE = "00000000-0000-4000-8000-0000000000a1";
   const KEY_LOCAL = "00000000-0000-4000-8000-000000000059";
   const KEY_NOWHERE = "00000000-0000-4000-8000-0000000000a9";
+  /** The `uuid` of the one component of `l-component.json`. No component or `by-component` of a plan holds it. */
+  const KEY_COMPONENT = "00000000-0000-4000-8000-0000000000b1";
   /** A plan with the document links `hrefs`, and a `provided-by` link that names `key`. */
   const plan = (hrefs: string[], key: string) => {
     const doc = JSON.parse(JSON.stringify(baseSsp));
@@ -313,14 +315,25 @@ function selfTest(): number {
     return doc;
   };
   const catalog = { catalog: { uuid: "00000000-0000-4000-8000-0000000000c1", metadata: { title: "t", "last-modified": "2024-01-02T03:04:05Z", version: "1", "oscal-version": "1.2.3" } } };
-  const files: Record<string, unknown> = { "l.json": leveraged([KEY_ONLY_REMOTE]), "l-local.json": leveraged([KEY_LOCAL]), "l-chain.json": leveraged([KEY_ONLY_REMOTE], ["https://example.org/l2/ssp.json"]), "l-schema.json": { $schema: "https://example.org/oscal.json", ...leveraged([KEY_ONLY_REMOTE]) }, "c.json": catalog };
+  /** A leveraged system security plan with the by-component object `KEY_ONLY_REMOTE` and one more component, with the `uuid` `KEY_COMPONENT`. */
+  const leveragedWithComponent = () => {
+    const doc = leveraged([KEY_ONLY_REMOTE]);
+    const components = doc["system-security-plan"]["system-implementation"].components;
+    components.push({ ...JSON.parse(JSON.stringify(components[0])), uuid: KEY_COMPONENT });
+    return doc;
+  };
+  const files: Record<string, unknown> = { "l.json": leveraged([KEY_ONLY_REMOTE]), "l-component.json": leveragedWithComponent(), "l-local.json": leveraged([KEY_LOCAL]), "l-chain.json": leveraged([KEY_ONLY_REMOTE], ["https://example.org/l2/ssp.json"]), "l-schema.json": { $schema: "https://example.org/oscal.json", ...leveraged([KEY_ONLY_REMOTE]) }, "c.json": catalog };
   const read = (input: string) => Buffer.from(JSON.stringify(files[input]));
   const found = (input = "l.json") => ({ input });
   type Outcome = { failures: string[] } | { category: string };
-  /** The result of the operation of CNS-028 for the manifest evaluator and for the reference evaluator, and the requests of each. */
-  const operate = (doc: unknown, baseUri: string | undefined, table: ResolverTable, strict: boolean) => {
-    const m = evaluateRemote(entries, doc, baseUri, table, strict, false, read);
-    const r = evaluateWithRemote(selected, gen.model.roots, doc, baseUri, table, strict, false, "1.2.3", read);
+  /**
+   * The result of the operation of CNS-028 for the manifest evaluator, which reads `withEntries`, and for the reference
+   * evaluator, which reads `withConstraints`, and the requests of each. The two lists default to the shipped ones; a test
+   * that passes one passes the other for the same rules.
+   */
+  const operate = (doc: unknown, baseUri: string | undefined, table: ResolverTable, strict: boolean, withEntries: Entry[] = entries, withConstraints: Constraint[] = selected) => {
+    const m = evaluateRemote(withEntries, doc, baseUri, table, strict, false, read);
+    const r = evaluateWithRemote(withConstraints, gen.model.roots, doc, baseUri, table, strict, false, "1.2.3", read);
     const outM: Outcome = m.kind === "error" ? { category: m.category } : { failures: m.failures.map((f) => `${f.id} ${f.location}`) };
     const outR: Outcome = r.kind === "error" ? { category: r.category } : { failures: r.failures.map((f) => `${f.id} ${f.location}`) };
     const agree = JSON.stringify([outM, m.requests]) === JSON.stringify([outR, r.requests]);
@@ -374,6 +387,30 @@ function selfTest(): number {
     const twice = [...entries, { ...remoteEntry(), "index-name": "second" }];
     const got = evaluateRemote(twice, plan([LEVERAGED_URI], KEY_ONLY_REMOTE), undefined, { [LEVERAGED_URI]: found() }, false, false, read);
     return JSON.stringify(got.requests) === JSON.stringify([LEVERAGED_URI]) || JSON.stringify(got.requests);
+  });
+
+  // CNS-028.04: a second index entry with a remote member, and the index-has-key entry of its index. The target queries of
+  // the second entry select components, which the shipped entry does not select. `gen.buildEntry` makes the manifest
+  // entries from the same constraints that the reference evaluator reads.
+  const SECOND_TARGET = "system-implementation/component|doc(system-implementation/leveraged-authorization/link[@rel='system-security-plan']/@href)/system-security-plan/system-implementation/component";
+  const secondIndex = { ...base("oscal-ssp-by-component-uuid-index"), uid: "second-index", id: "second-index", indexName: "second", target: SECOND_TARGET };
+  const secondHasKey = { ...base("oscal-by-component-uuid-index"), uid: "second-has-key", id: "second-has-key", indexName: "second" };
+  const sameNameIndex = { ...secondIndex, uid: "same-name-index", id: "same-name-index", indexName: "by-component-uuid" };
+  const withExtra = (extra: Constraint[]) => ({
+    entries: [...entries, ...extra.map((c) => gen.buildEntry(c, { ...inputs, partial: new Set(["by-component-uuid", "second"]) }))],
+    constraints: [...selected, ...extra],
+  });
+  test("CNS-028.04: a document link that two entries with different index names select gives a failure for the first index only", () => {
+    const both = withExtra([secondIndex, secondHasKey]);
+    const got = operate(plan([LEVERAGED_URI], KEY_COMPONENT), undefined, { [LEVERAGED_URI]: found("l-component.json") }, false, both.entries, both.constraints);
+    return expectOutcome(got, FAILS);
+  });
+  test("CNS-028: a document link that two entries with the same index name select adds the keys of each entry", () => {
+    const same = withExtra([sameNameIndex]);
+    const table = { [LEVERAGED_URI]: found("l-component.json") };
+    const doc = plan([LEVERAGED_URI], KEY_COMPONENT);
+    const withBoth = expectOutcome(operate(doc, undefined, table, false, same.entries, same.constraints), NONE);
+    return withBoth === true ? expectOutcome(operate(doc, undefined, table, false), FAILS) : withBoth;
   });
 
   // STO-091: the entries of the constraints that the list `corrected` names. Each test evaluates the generated entries

@@ -271,7 +271,7 @@ later requirement defines, after it adds the remote target nodes of each documen
 The binding SHALL provide an operation that takes a document that conforms to the schema, a base
 URI or none, a resolver, and a strict flag. For each entry of [CNS-027], it resolves each document
 link that the link queries select, as [REF-016] states, and adds the keys of the remote target
-nodes to the index of the entry. It returns the failures of the `index-has-key` entries of that
+nodes to the index of its name. It returns the failures of the `index-has-key` entries of that
 index, as [CNS-015] states.
 
 #### Scenario: CNS-028.01 A reference that the leveraged SSP satisfies
@@ -292,6 +292,18 @@ index, as [CNS-015] states.
 - **WHEN** a system security plan has no leveraged authorization, and a `provided-by` link names a
   `uuid` that no `by-component` of the plan holds
 - **THEN** the operation returns one failure for that `link`, and it does not call the resolver
+
+#### Scenario: CNS-028.04 A document link that two entries with different index names select
+
+- **WHEN** two entries A and B of [CNS-027] have different `index-name` values, B follows A in the
+  manifest, the link queries of both entries select the same document link, and the resolver gives
+  a document for that link
+- **AND** in that document, the target queries of B select a node with a key K that the target
+  queries of A do not select, and no local target node has K
+- **AND** one node `n` is a target node of an `index-has-key` entry of the index of A and of an
+  `index-has-key` entry of the index of B, and the key fields of `n` give K
+- **THEN** the operation returns one failure at `n` from the `index-has-key` entry of the index of
+  A, and no failure from the `index-has-key` entry of the index of B
 
 ### Requirement: CNS-029 A remote node adds a key and gives no other result
 
