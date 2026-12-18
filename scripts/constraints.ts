@@ -294,7 +294,7 @@ function selfTest(): number {
   const KEY_ONLY_REMOTE = "00000000-0000-4000-8000-0000000000a1";
   const KEY_LOCAL = "00000000-0000-4000-8000-000000000059";
   const KEY_NOWHERE = "00000000-0000-4000-8000-0000000000a9";
-  /** The `uuid` of the one component of `l-component.json`. No component or `by-component` of a plan holds it. */
+  /** The `uuid` of the component that `l-component.json` adds to `l.json`. No component or `by-component` of a plan holds it. */
   const KEY_COMPONENT = "00000000-0000-4000-8000-0000000000b1";
   /** A plan with the document links `hrefs`, and a `provided-by` link that names `key`. */
   const plan = (hrefs: string[], key: string) => {

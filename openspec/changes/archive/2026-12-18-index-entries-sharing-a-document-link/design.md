@@ -9,7 +9,8 @@ selects the reading "per entry" for a document link that two `index` entries wit
 select. This design records how the store states and checks that reading.
 
 1. The change is a contract change. It changes the text of [CNS-028], adds one scenario, and adds
-   two self-tests to the store tooling. It changes no manifest, corpus, evaluator, Dafny source or
+   self-tests to the store tooling: two for the decisions below and three for the failure paths of
+   the scenario. It changes no manifest, corpus, evaluator, Dafny source or
    template. The stack is the existing TypeScript tooling on Node, run with `tsx`. The change adds
    no dependency.
 2. The manifest evaluator, `evaluateRemote` in `scripts/constraints-manifest.ts`, collects the
@@ -150,7 +151,9 @@ spec holds the scenario. The implementation syncs the delta into
 
 ## Testing
 
-1. Unit: the two self-tests of decision 3 in `npm run constraints:self-test`.
+1. Unit: the two self-tests of decision 3 in `npm run constraints:self-test`, and three self-tests
+   of the failure paths: a failure of the second index, a link that the resolver does not find, and
+   an `index` entry whose remote target queries select no node.
 2. Coverage: `npm run coverage:write` lists the self-test for `CNS-028.04`, and
    `npm run coverage:check` passes.
 3. Spec: `npm run spec-ids`, `npm run requirements:check` and `npm run validate` pass after the

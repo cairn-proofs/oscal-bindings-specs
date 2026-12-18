@@ -27,7 +27,8 @@ release can add a second entry.
    not state how many times the operation calls the resolver for that link.
 3. A self-test in `scripts/constraints.ts` checks the scenario on the manifest evaluator and the
    reference evaluator. A second self-test checks the case of two entries with the same
-   `index-name`, which the decision comment also states.
+   `index-name`, which the decision comment also states. Three more self-tests check the failure paths
+   of the scenario.
 
 ## Capabilities
 
@@ -44,8 +45,9 @@ None.
 
 1. `openspec/specs/constraint-validation/spec.md`: the text of [CNS-028] and one new scenario, at
    the sync.
-2. `scripts/constraints.ts`: two new self-tests. `openspec/coverage.json`: regenerated.
-3. `openspec/requirements.json`: regenerated, because the text of [CNS-028] changes.
+2. `scripts/constraints.ts`: five new self-tests. `openspec/coverage.json`: regenerated.
+3. `openspec/requirements.json`: no change, because it holds the identifier and the title of
+   [CNS-028] only.
 4. `VERSION` stays `0.13.1+oscal.1.2.3`. The change makes the prose of [CNS-028] clearer and
    changes no required behavior, so it is a fix ([STO-001]).
 5. No change to the manifest, the corpus, the evaluator, `formal/` or the templates. The two
