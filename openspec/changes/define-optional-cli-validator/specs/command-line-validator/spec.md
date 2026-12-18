@@ -173,7 +173,8 @@ it validates no file, exits with `0`, and [CLI-003] does not apply.
 
 ### Requirement: CLI-007 Each file object of the report states a limit and an incomplete list
 
-Each file object of [CLI-004] SHALL have these members, each a boolean:
+Each file object that the command-line validator writes under [CLI-004] SHALL have these
+members, each a boolean:
 
 1. `limit`: `true` when the parse error carries the limit property of [ERR-010], otherwise
    `false`.
