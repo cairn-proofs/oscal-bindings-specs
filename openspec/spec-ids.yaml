@@ -71,6 +71,10 @@ prefixes:
     capability: profile-resolution
     next: 54
     implemented-by: binding
+  CLI:
+    capability: command-line-validator
+    next: 8
+    implemented-by: binding
 
 # One entry for each retired identifier: id, reason and, for a relocation, replaced_by.
 retired:
