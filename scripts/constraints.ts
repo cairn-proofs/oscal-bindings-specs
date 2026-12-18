@@ -411,6 +411,29 @@ function selfTest(): number {
     return withBoth === true ? expectOutcome(operate(doc, undefined, table, false), FAILS) : withBoth;
   });
 
+  // The error paths of the case of CNS-028.04: the second index gives its own failure, and an index with no remote key
+  // does not lose its failure. The names hold no scenario number, so coverage.json does not change.
+  const SECOND_LINK_LOCATION = "$['system-security-plan']['control-implementation']['implemented-requirements'][0]['by-components'][1]['links'][0]";
+  const EMPTY_REMOTE_TARGET = "system-implementation/component|doc(system-implementation/leveraged-authorization/link[@rel='system-security-plan']/@href)/system-security-plan/system-implementation/user";
+  const emptySecondIndex = { ...secondIndex, uid: "empty-second-index", id: "empty-second-index", target: EMPTY_REMOTE_TARGET };
+  test("CNS-028: a key that the target queries of the first entry alone select gives a failure of the second index", () => {
+    const both = withExtra([secondIndex, secondHasKey]);
+    const doc = plan([LEVERAGED_URI], KEY_COMPONENT);
+    const byComponents = doc["system-security-plan"]["control-implementation"]["implemented-requirements"][0]["by-components"];
+    byComponents.push({ ...byComponents[0], uuid: "00000000-0000-4000-8000-0000000000b2", links: [{ href: `#${KEY_ONLY_REMOTE}`, rel: "provided-by" }] });
+    const expected = { failures: [`oscal-by-component-uuid-index ${LINK_LOCATION}`, `second-has-key ${SECOND_LINK_LOCATION}`] };
+    return expectOutcome(operate(doc, undefined, { [LEVERAGED_URI]: found("l-component.json") }, false, both.entries, both.constraints), expected);
+  });
+  test("CNS-030: a document link that two entries select and the resolver does not find gives no failure", () => {
+    const both = withExtra([secondIndex, secondHasKey]);
+    return expectOutcome(operate(plan([LEVERAGED_URI], KEY_COMPONENT), undefined, { [LEVERAGED_URI]: { category: "not-found" } }, false, both.entries, both.constraints), NONE);
+  });
+  test("CNS-028: an index entry whose remote target queries select no node gives the failure of its index-has-key entry", () => {
+    const empty = withExtra([emptySecondIndex, secondHasKey]);
+    const expected = { failures: [`oscal-by-component-uuid-index ${LINK_LOCATION}`, `second-has-key ${LINK_LOCATION}`] };
+    return expectOutcome(operate(plan([LEVERAGED_URI], KEY_COMPONENT), undefined, { [LEVERAGED_URI]: found("l-component.json") }, false, empty.entries, empty.constraints), expected);
+  });
+
   // STO-091: the entries of the constraints that the list `corrected` names. Each test evaluates the generated entries
   // and, on `selected`, the corrected constraints of the reference evaluator. Both give the failures that the scenario states.
   type FragmentLinks = { "system-security-plan": { "system-implementation": { components: Array<{ uuid: string; links?: Array<{ href: string; rel: string }> }> } } };
