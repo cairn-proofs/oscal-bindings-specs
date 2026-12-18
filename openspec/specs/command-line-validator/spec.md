@@ -27,7 +27,7 @@ A file is valid when the operation returns a document.
 #### Scenario: CLI-001.02 YAML file in a binding without YAML
 
 - **WHEN** the binding offers no YAML operation, and the validator receives the path of a
-  conformant catalog in YAML
+  conformant catalog in YAML that is not valid JSON
 - **THEN** the validator parses the file with the operation of [PRS-002], and the file is not valid
 
 #### Scenario: CLI-001.03 File that fails a constraint
@@ -165,8 +165,9 @@ has these members and no other:
 ### Requirement: CLI-006 A binding can add options to the command-line validator
 
 The contract defines no option other than `--json`. An option that the binding adds SHALL NOT
-change the validity of a file. When the validator receives an option that prints help or a version,
-it validates no file, exits with `0`, and [CLI-003] does not apply.
+change the validity of a file. When the command-line validator receives an option that prints help
+or a version, it validates no file, writes no JSON array, and exits with `0`. [CLI-003] and the
+rule of [CLI-004] about standard output do not apply.
 
 #### Scenario: CLI-006.01 Help option of the binding
 

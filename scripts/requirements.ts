@@ -329,16 +329,20 @@ function selfTest(): number {
       ids.length > 0 && unlisted.length === 0,
       { ids, unlisted },
     );
-    const requirement = (source: string, id: string) => {
-      const start = source.indexOf(`### Requirement: ${id} `);
-      const end = source.indexOf("\n### Requirement: ", start);
-      return source.slice(start, end < 0 ? source.length : end);
+    // The text of a requirement is its body: no heading and no scenario. A line break can split the feature name.
+    const requirementText = (source: string, id: string) => {
+      const heading = source.indexOf(`### Requirement: ${id} `);
+      const start = source.indexOf("\n", heading) + 1;
+      const ends = [source.indexOf("\n#### ", start), source.indexOf("\n### ", start)].filter((i) => i >= 0);
+      return source.slice(start, ends.length > 0 ? Math.min(...ends) : source.length).replace(/\s+/g, " ");
     };
     const unnamedIn = (source: string) =>
-      [...source.matchAll(/^### Requirement: (CLI-\d{3}) /gm)].map((m) => m[1]).filter((id) => !requirement(source, id).includes("command-line validator"));
+      [...source.matchAll(/^### Requirement: (CLI-\d{3}) /gm)]
+        .map((m) => m[1])
+        .filter((id) => !requirementText(source, id).includes("command-line validator"));
     const unnamed = unnamedIn(text);
     scenario(
-      "extra: SRF-016: each CLI requirement names the command-line validator",
+      "extra: SRF-016: each CLI requirement names the command-line validator in its text",
       unnamed.length === 0,
       { unnamed },
     );
@@ -351,6 +355,14 @@ function selfTest(): number {
       "extra: SRF-016: the feature-name check finds an unnamed CLI requirement",
       found.join() === "CLI-007",
       { found },
+    );
+    const headingOnly = unnamedIn(
+      text.replace("When the command-line validator receives", "When the validator receives"),
+    );
+    scenario(
+      "extra: SRF-016: the heading of a requirement does not name the feature",
+      headingOnly.join() === "CLI-006",
+      { headingOnly },
     );
   }
 
