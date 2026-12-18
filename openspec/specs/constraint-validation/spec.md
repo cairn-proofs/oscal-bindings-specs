@@ -244,7 +244,7 @@ For an `index-has-key` entry, a target node SHALL fail when its key is not in th
 with the name of the entry. When a key field selects several values, each value gives one key,
 and each of these keys that is not in the index gives one failure. A target node without a key
 gives no failure. An entry whose index is partial gives no failure, except in an operation that a
-later requirement defines, after it adds the remote target nodes of each document link of
+later requirement defines, after it adds the keys of the remote target nodes of each entry of
 [CNS-027].
 
 #### Scenario: CNS-015.01 A reference to a party that does not exist
@@ -262,8 +262,8 @@ later requirement defines, after it adds the remote target nodes of each documen
 #### Scenario: CNS-015.03 A reference into a leveraged system with the remote keys
 
 - **WHEN** a `provided-by` link of a component names a by-component that only the leveraged
-  system security plan holds, and the operation has added the remote target nodes of each document
-  link to the index
+  system security plan holds, and the operation has added the keys of the remote target nodes of
+  each entry
 - **THEN** the entry gives no failure
 
 ### Requirement: CNS-028 Check the entries that read another document
@@ -307,8 +307,9 @@ index, as [CNS-015] states.
 
 ### Requirement: CNS-029 A remote node adds a key and gives no other result
 
-The operation of [CNS-028] SHALL add the key of each remote target node to the index, and give no
-other result for that node. It SHALL NOT read a document link of a resolved target.
+The operation of [CNS-028] SHALL add the key of each remote target node to the index of the name
+of the entry that selects the node, and give no other result for that node. It SHALL NOT read a
+document link of a resolved target.
 
 #### Scenario: CNS-029.01 A local node with the key of a remote node
 
