@@ -170,6 +170,10 @@ Then `npm run departures:write` regenerates `docs/oscal-departures.json` and
 | `round-trip/leap-day-date` | round-trip | `documents/valid/leap-day-date.json`: a system security plan whose `date-authorized` is `1996-02-29` | PRS-028.02 |
 | `parse/datetime-leap-day-1997` | parse | `documents/invalid/datetime-leap-day-1997.json`: a minimal catalog whose `last-modified` is `1997-02-29T00:00:00Z` | PRS-028.03 |
 | `parse/date-two-digit-year` | parse | `documents/invalid/date-two-digit-year.json`: a system security plan whose `date-authorized` is `19-02-29` | PRS-028.04 |
+| `round-trip/leap-day-date-1904` | round-trip | `documents/valid/leap-day-date-1904.json`: a system security plan whose `date-authorized` is `1904-02-29` | PRS-028.05 |
+| `parse/date-leap-day-1997` | parse | `documents/invalid/date-leap-day-1997.json`: a system security plan whose `date-authorized` is `1997-02-29` | PRS-028.06 |
+| `parse/date-leap-day-1900` | parse | `documents/invalid/date-leap-day-1900.json`: a system security plan whose `date-authorized` is `1900-02-29` | PRS-028.07 |
+| `parse/datetime-leap-day-2100` | parse | `documents/invalid/datetime-leap-day-2100.json`: a catalog whose `last-modified` is `2100-02-29T00:00:00Z` | PRS-028.08 |
 
 Each parse case expects a parse error with one structured entry at the location of the value
 (`$['catalog']['metadata']['last-modified']`, and `$['system-security-plan']['system-characteristics']['date-authorized']`

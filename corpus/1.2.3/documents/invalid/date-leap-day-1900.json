@@ -1,0 +1,67 @@
+{
+  "system-security-plan": {
+    "uuid": "22222222-0000-4000-a000-000000000024",
+    "metadata": {
+      "title": "x",
+      "last-modified": "2024-01-02T03:04:05Z",
+      "version": "1.0",
+      "oscal-version": "1.2.3"
+    },
+    "import-profile": {
+      "href": "https://example.com/x"
+    },
+    "system-characteristics": {
+      "system-ids": [
+        {
+          "id": "x"
+        }
+      ],
+      "system-name": "x",
+      "description": "x",
+      "date-authorized": "1900-02-29",
+      "system-information": {
+        "information-types": [
+          {
+            "title": "x",
+            "description": "x"
+          }
+        ]
+      },
+      "status": {
+        "state": "operational"
+      },
+      "authorization-boundary": {
+        "description": "x"
+      }
+    },
+    "system-implementation": {
+      "components": [
+        {
+          "uuid": "22222222-0000-4000-a000-000000000001",
+          "type": "this-system",
+          "title": "x",
+          "description": "x",
+          "status": {
+            "state": "under-development"
+          }
+        }
+      ]
+    },
+    "control-implementation": {
+      "description": "x",
+      "implemented-requirements": [
+        {
+          "uuid": "22222222-0000-4000-a000-000000000011",
+          "control-id": "x1",
+          "by-components": [
+            {
+              "component-uuid": "22222222-0000-4000-a000-000000000001",
+              "uuid": "22222222-0000-4000-a000-000000000012",
+              "description": "x"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

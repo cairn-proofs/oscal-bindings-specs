@@ -211,6 +211,15 @@
       "notes": "Written for this corpus for issue 243. The date-authorized of the system characteristics is 29 February 1996."
     },
     {
+      "id": "round-trip/leap-day-date-1904",
+      "operation": "round-trip",
+      "input": "documents/valid/leap-day-date-1904.json",
+      "document-type": "system-security-plan",
+      "expected": "expected/leap-day-date-1904.json",
+      "requirements": ["PRS-028.05"],
+      "notes": "Written for this corpus for issue 243. The date-authorized of the system characteristics is 29 February 1904, the first year of the correction."
+    },
+    {
       "id": "round-trip/uri-forms",
       "operation": "round-trip",
       "input": "documents/valid/uri-forms.json",
@@ -684,6 +693,48 @@
       ],
       "requirements": ["PRS-028.04"],
       "notes": "Written for this corpus for issue 243. The vendored pattern accepts the date 19-02-29, and the correction of PRS-028 rejects it."
+    },
+    {
+      "id": "parse/date-leap-day-1997",
+      "operation": "parse",
+      "input": "documents/invalid/date-leap-day-1997.json",
+      "document-type": "system-security-plan",
+      "expected-category": "parse-error",
+      "expected-min-failures": 1,
+      "expected-max-failures": 1,
+      "expected-locations": [
+        "$['system-security-plan']['system-characteristics']['date-authorized']"
+      ],
+      "requirements": ["PRS-028.06"],
+      "notes": "Written for this corpus for issue 243. 1997 is not a leap year, and the field is a date, not a date-time."
+    },
+    {
+      "id": "parse/date-leap-day-1900",
+      "operation": "parse",
+      "input": "documents/invalid/date-leap-day-1900.json",
+      "document-type": "system-security-plan",
+      "expected-category": "parse-error",
+      "expected-min-failures": 1,
+      "expected-max-failures": 1,
+      "expected-locations": [
+        "$['system-security-plan']['system-characteristics']['date-authorized']"
+      ],
+      "requirements": ["PRS-028.07"],
+      "notes": "Written for this corpus for issue 243. 4 divides 1900, but 100 divides it and 400 does not."
+    },
+    {
+      "id": "parse/datetime-leap-day-2100",
+      "operation": "parse",
+      "input": "documents/invalid/datetime-leap-day-2100.json",
+      "document-type": "catalog",
+      "expected-category": "parse-error",
+      "expected-min-failures": 1,
+      "expected-max-failures": 1,
+      "expected-locations": [
+        "$['catalog']['metadata']['last-modified']"
+      ],
+      "requirements": ["PRS-028.08"],
+      "notes": "Written for this corpus for issue 243. 4 and 100 divide 2100, and 400 does not."
     },
     {
       "id": "parse/uri-reference-and-constraint-failure",

@@ -42,7 +42,7 @@
 
 ## 4. Corpus cases
 
-- [x] 4.1 Add the four inputs and the four cases of [D5] to `corpus/1.2.3/`. Put the parse case
+- [x] 4.1 Add the eight inputs and the eight cases of [D5] to `corpus/1.2.3/`. Put the parse case
       directly after `parse/datetime-two-digit-year` in `cases.json`. Run `npm run corpus:write`.
       Verify `corpus/1.2.3/expected/` holds the two canonical forms with the values `1996-02-29`
       and `1996-02-29T00:00:00Z` unchanged, and verify `npm run corpus:check` and

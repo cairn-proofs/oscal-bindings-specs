@@ -4310,6 +4310,34 @@
       "id": "PRS-028.04"
     },
     {
+      "capability": "document-parsing",
+      "corpus": [
+        "round-trip/leap-day-date-1904"
+      ],
+      "id": "PRS-028.05"
+    },
+    {
+      "capability": "document-parsing",
+      "corpus": [
+        "parse/date-leap-day-1997"
+      ],
+      "id": "PRS-028.06"
+    },
+    {
+      "capability": "document-parsing",
+      "corpus": [
+        "parse/date-leap-day-1900"
+      ],
+      "id": "PRS-028.07"
+    },
+    {
+      "capability": "document-parsing",
+      "corpus": [
+        "parse/datetime-leap-day-2100"
+      ],
+      "id": "PRS-028.08"
+    },
+    {
       "capability": "reference-resolution",
       "corpus": [
         "resolve-import/absolute-href",

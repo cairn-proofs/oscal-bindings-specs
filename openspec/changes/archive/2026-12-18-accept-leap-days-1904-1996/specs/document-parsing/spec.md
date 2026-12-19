@@ -34,6 +34,26 @@ Source: NIST `DateDatatype` and `DateTimeWithTimezoneDatatype` in `metaschema-da
 - **WHEN** the caller parses a system security plan whose `date-authorized` is `19-02-29`
 - **THEN** parsing reports a parse error
 
+#### Scenario: PRS-028.05 A date on a leap day of 1904
+
+- **WHEN** the caller parses a system security plan whose `date-authorized` is `1904-02-29`
+- **THEN** parsing accepts the document, and serialization writes the same value
+
+#### Scenario: PRS-028.06 A date on 29 February of a year that is not a leap year
+
+- **WHEN** the caller parses a system security plan whose `date-authorized` is `1997-02-29`
+- **THEN** parsing reports a parse error
+
+#### Scenario: PRS-028.07 A date on 29 February of 1900
+
+- **WHEN** the caller parses a system security plan whose `date-authorized` is `1900-02-29`
+- **THEN** parsing reports a parse error
+
+#### Scenario: PRS-028.08 A date-time on 29 February of 2100
+
+- **WHEN** the caller parses a catalog whose `last-modified` is `2100-02-29T00:00:00Z`
+- **THEN** parsing reports a parse error
+
 ## MODIFIED Requirements
 
 ### Requirement: PRS-007 Regex patterns follow a defined portability rule
