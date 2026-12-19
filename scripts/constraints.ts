@@ -584,14 +584,18 @@ function selfTest(): number {
       datatypeFailures({ catalog: { "back-matter": { resources: [{ uuid: "00000000-0000-4000-8000-0000000000b1", props: [{ name: "published", value: "1997-02-29T00:00:00Z" }] }] } } }, "oscal-back-matter-resource-prop-published-datatype"),
       ["$['catalog']['back-matter']['resources'][0]['props'][0]['value']"],
     ));
-  test("PRS-028: the date entries keep the result of 19-02-29", () =>
+  test("PRS-028: the date entries reject 19-02-29", () =>
     same(
       [
         datatypeFailures({ "system-security-plan": { "system-implementation": { components: [{ props: [{ name: "release-date", value: "19-02-29" }] }] } } }, "oscal-component-release-date-value-datatype"),
         datatypeFailures({ "system-security-plan": { "system-implementation": { components: [{ props: [{ name: "isa-date", value: "19-02-29T00:00:00Z" }] }] } } }, "oscal-component-prop-isa-date-value-datatype"),
         datatypeFailures({ catalog: { "back-matter": { resources: [{ uuid: "00000000-0000-4000-8000-0000000000b1", props: [{ name: "published", value: "19-02-29T00:00:00Z" }] }] } } }, "oscal-back-matter-resource-prop-published-datatype"),
       ],
-      [[], [], []],
+      [
+        ["$['system-security-plan']['system-implementation']['components'][0]['props'][0]['value']"],
+        ["$['system-security-plan']['system-implementation']['components'][0]['props'][0]['value']"],
+        ["$['catalog']['back-matter']['resources'][0]['props'][0]['value']"],
+      ],
     ));
 
   // CNS-007, STO-068, D8

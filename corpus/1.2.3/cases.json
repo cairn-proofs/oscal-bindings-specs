@@ -672,6 +672,20 @@
       "requirements": ["PRS-028.03"]
     },
     {
+      "id": "parse/date-two-digit-year",
+      "operation": "parse",
+      "input": "documents/invalid/date-two-digit-year.json",
+      "document-type": "system-security-plan",
+      "expected-category": "parse-error",
+      "expected-min-failures": 1,
+      "expected-max-failures": 1,
+      "expected-locations": [
+        "$['system-security-plan']['system-characteristics']['date-authorized']"
+      ],
+      "requirements": ["PRS-028.04"],
+      "notes": "Written for this corpus for issue 243. The vendored pattern accepts the date 19-02-29, and the correction of PRS-028 rejects it."
+    },
+    {
       "id": "parse/uri-reference-and-constraint-failure",
       "operation": "parse",
       "input": "documents/invalid/uri-reference-and-constraint-failure.json",

@@ -42,7 +42,7 @@
 
 ## 4. Corpus cases
 
-- [x] 4.1 Add the three inputs and the three cases of [D5] to `corpus/1.2.3/`. Put the parse case
+- [x] 4.1 Add the four inputs and the four cases of [D5] to `corpus/1.2.3/`. Put the parse case
       directly after `parse/datetime-two-digit-year` in `cases.json`. Run `npm run corpus:write`.
       Verify `corpus/1.2.3/expected/` holds the two canonical forms with the values `1996-02-29`
       and `1996-02-29T00:00:00Z` unchanged, and verify `npm run corpus:check` and
@@ -59,7 +59,7 @@
 3. The next release holds this change. `VERSION` stays `0.14.0+oscal.1.2.3`. After the release,
    each binding gets a pin-move issue.
 
-[D1]: design.md#d1-the-corrected-branch-keeps-19-as-a-year
+[D1]: design.md#d1-the-corrected-branch-drops-the-bare-19
 [D3]: design.md#d3-one-correction-function-in-the-store
 [D4]: design.md#d4-the-ledger-entry
 [D5]: design.md#d5-corpus-cases

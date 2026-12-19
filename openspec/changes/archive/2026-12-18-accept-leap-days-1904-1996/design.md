@@ -48,7 +48,8 @@ The sources:
 
 1. Each binding gives the same result for 29 February of 1904 to 1996, in parsing, element
    validation, the builders and the three `matches` constraints.
-2. Each other value keeps the result that it has today.
+2. `19-02-29` is invalid for the date patterns, as the intent of the pattern states. Each other value keeps
+   the result that it has today.
 
 **Non-Goals:**
 
@@ -60,20 +61,24 @@ The sources:
 
 ## Decisions
 
-### D1. The corrected branch keeps `19` as a year
+### D1. The corrected branch drops the bare `19`
 
-The corrected branch is `(19|(19|2[0-9])(0[48]|[2468][048]|[13579][26]))`. A check of each date
+The corrected branch is `((19|2[0-9])(0[48]|[2468][048]|[13579][26]))`. A check of each date
 from `0000-01-01` to `9999-12-31` with `DateDatatype` found that the correction changes the result
-of exactly the 24 dates `1904-02-29` to `1996-02-29`, from invalid to valid. The years 1900 and
-2100 stay invalid.
+of exactly 25 dates. The 24 dates `1904-02-29` to `1996-02-29` change from invalid to valid. The
+date `19-02-29` changes from valid to invalid. The years 1900 and 2100 stay invalid.
 
-The decision of #243 is option 2, "correct only the leap-year branch", and states "Every other value
-keeps its result." Tenets 1 and 3 also apply. The corrected branch therefore keeps the alternative
-`19`, so `19-02-29` keeps its result. That value stays valid for `DateDatatype` and the three
-`matches` constraints, and [PRS-019] still rejects it for `DateTimeWithTimezoneDatatype`. The
-alternative, the branch `(19|2[0-9])(0[48]|[2468][048]|[13579][26])`, also rejects `19-02-29`. It
-makes a stricter rule that the decision does not cover. A NIST fix of the pattern can later change
-the result of `19-02-29`. The store then vendors the new pattern, and the result follows it.
+The bare alternative `19` of the vendored branch is a part of the same grouping defect: `19|2[0-9](...)`
+reads as `19` or `2[0-9](...)`, and the bare `19` is the reason that `19-02-29` matches. The pattern
+writes every other year with four digits, and NIST confirmed the defect on metaschema#849, so the
+intent of the pattern is `(19|2[0-9])` before the two-digit suffix. The correction therefore fixes
+the grouping, and `19-02-29` is invalid for `DateDatatype` and for the three `matches` constraints.
+[PRS-019] already rejects it for `DateTimeWithTimezoneDatatype` through the grammar of RFC 3339.
+The decision of #243 states "Every other value keeps its result". Tenet 4 (close the gap by the
+intent of the standard) takes precedence over that sentence for this one value, because a branch
+that keeps the bare `19` keeps a part of the defect. Tenet 3 does not favor the alternative: the
+stricter branch is the same size of change. A NIST fix is most likely the same branch, and the
+store then vendors the new pattern with the same result.
 
 [PRS-028] states the rule by its result, not by the text of the pattern. A value is valid when its
 date is 29 February of a year from 1904 to 1996 that 4 divides. The pattern must also accept the
@@ -95,7 +100,7 @@ manifest ([STO-107]), with no code of its own.
 `scripts/datatype-rules.ts` gets three exports:
 
 1. `LEAP_YEAR_BRANCH`: the defective branch of [Context](#context) item 1, and its corrected text
-   of [D1](#d1-the-corrected-branch-keeps-19-as-a-year).
+   of [D1](#d1-the-corrected-branch-drops-the-bare-19).
 2. `correctLeapYears(pattern: string): string`: returns the pattern with the corrected branch in
    place of the defective branch. It throws an `Error` when the pattern holds the defective branch
    zero times or more than once. The message names the count and the first 60 characters of the
@@ -144,9 +149,9 @@ change.
 4. `follows: []`.
 5. `difference`: the leap-year branch of the two definitions and of the date datatypes of the XSD
    rejects 29 February of 1904 to 1996. The contract accepts those dates, for the two datatypes and
-   for the three `matches` constraints.
+   for the three `matches` constraints, and rejects `19-02-29`.
 6. `reason`: NIST confirmed the defect on metaschema#849, and metaschema-xslt#125 reports it too.
-   The correction changes no other value.
+   The correction changes no other value than the 24 leap days and `19-02-29`.
 7. `upstream: https://github.com/usnistgov/metaschema/issues/849`. The schema of the ledger allows
    one URL of `usnistgov/OSCAL` or `usnistgov/metaschema`, so `reason` names
    metaschema-xslt#125.
@@ -164,9 +169,11 @@ Then `npm run departures:write` regenerates `docs/oscal-departures.json` and
 | `round-trip/leap-day-date-time` | round-trip | `documents/valid/leap-day-date-time.json`: a catalog whose `last-modified` is `1996-02-29T00:00:00Z`, with a back-matter resource that has the property `published` with the value `1996-02-29T00:00:00Z` | PRS-028.01 |
 | `round-trip/leap-day-date` | round-trip | `documents/valid/leap-day-date.json`: a system security plan whose `date-authorized` is `1996-02-29` | PRS-028.02 |
 | `parse/datetime-leap-day-1997` | parse | `documents/invalid/datetime-leap-day-1997.json`: a minimal catalog whose `last-modified` is `1997-02-29T00:00:00Z` | PRS-028.03 |
+| `parse/date-two-digit-year` | parse | `documents/invalid/date-two-digit-year.json`: a system security plan whose `date-authorized` is `19-02-29` | PRS-028.04 |
 
-The parse case expects a parse error with one structured entry at
-`$['catalog']['metadata']['last-modified']`, so it sets `expected-min-failures` and
+Each parse case expects a parse error with one structured entry at the location of the value
+(`$['catalog']['metadata']['last-modified']`, and `$['system-security-plan']['system-characteristics']['date-authorized']`
+for the second), so it sets `expected-min-failures` and
 `expected-max-failures` to 1, as the cases of the archived change
 `2026-11-18-define-datatype-format-rules` do. A round-trip parses the document with the constraint
 manifest ([PRS-015]), so the first case also shows that the entry
@@ -184,8 +191,8 @@ because their failing values are not leap days.
       `1900-02-29`, `1997-02-29` and `2100-02-29`.
    2. For each date from `1900-01-01` to `2999-12-31`, the corrected `DateDatatype` pattern gives
       the result of the vendored pattern, except for the 24 dates of
-      [D1](#d1-the-corrected-branch-keeps-19-as-a-year).
-   3. `19-02-29` gives the same result before and after the correction.
+      [D1](#d1-the-corrected-branch-drops-the-bare-19).
+   3. `19-02-29` is valid for the vendored pattern and invalid for the corrected pattern.
    4. A pattern without the branch, and a pattern with the branch twice, throw.
    5. `correctDatePatterns` throws for a schema without `DateDatatype`.
 2. Unit, in the self-test of `scripts/constraints.ts`, with names that start with the scenario
@@ -194,6 +201,7 @@ because their failing values are not leap days.
       failure for `1996-02-29T00:00:00Z`.
    2. `STO-107.02`: the manifest entry `oscal-component-release-date-value-datatype` gives one
       failure for `1997-02-29`.
+   3. `PRS-028`: the three date entries give one failure each for `19-02-29`.
 3. Integration: `corpus:check` runs the cases of [D5](#d5-corpus-cases), and `constraints:check`
    compares the manifest with the reference evaluator ([STO-013]).
 
@@ -216,9 +224,8 @@ the conflict of the NIST sources for `EmailAddressDatatype`. [PRS-018] does not 
 
 1. [Risk] A binding compiles the vendored schema and does not apply the correction. → The cases
    `round-trip/leap-day-date-time` and `round-trip/leap-day-date` fail for that binding.
-2. [Risk] A binding corrects the branch as NIST will most likely fix it, and rejects `19-02-29`
-   for `DateDatatype`. → No corpus case detects it. The decision of #243 asks for no case for that
-   value, and a NIST fix can change its result.
+2. [Risk] A binding keeps the bare `19` of the vendored branch, and accepts `19-02-29` for
+   `DateDatatype`. → The case `parse/date-two-digit-year` fails for that binding.
 3. [Trade-off] The store corrects a copy of the schema in memory, so the schema file and the
    validator of the store differ. → `correctDatePatterns` is the one place that does it, and the
    ledger entry `D-012` records it.

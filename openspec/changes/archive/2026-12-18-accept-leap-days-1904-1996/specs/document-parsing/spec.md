@@ -4,13 +4,13 @@
 
 ### Requirement: PRS-028 A leap day from 1904 to 1996 is a valid date
 
-The pattern of the schema for `DateDatatype` and for `DateTimeWithTimezoneDatatype` SHALL also
-accept a value when both conditions are true:
+The pattern of `DateDatatype` and of `DateTimeWithTimezoneDatatype` SHALL also accept a value when
+both conditions are true:
 
 1. Its date is 29 February of a year from 1904 to 1996 that 4 divides.
 2. The pattern accepts the value with the day `28` in place of `29`.
 
-The pattern SHALL accept or reject each other value as the schema writes it.
+The pattern SHALL reject `19-02-29`. It SHALL treat each other value as the schema writes it.
 
 Source: NIST `DateDatatype` and `DateTimeWithTimezoneDatatype` in `metaschema-datatypes.xsd`.
 
@@ -27,6 +27,11 @@ Source: NIST `DateDatatype` and `DateTimeWithTimezoneDatatype` in `metaschema-da
 #### Scenario: PRS-028.03 A date-time on 29 February of a year that is not a leap year
 
 - **WHEN** the caller parses a catalog whose `last-modified` is `1997-02-29T00:00:00Z`
+- **THEN** parsing reports a parse error
+
+#### Scenario: PRS-028.04 A date with a two-digit year
+
+- **WHEN** the caller parses a system security plan whose `date-authorized` is `19-02-29`
 - **THEN** parsing reports a parse error
 
 ## MODIFIED Requirements

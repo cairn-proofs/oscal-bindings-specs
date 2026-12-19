@@ -132,12 +132,12 @@ export function addDatatypeFormats(ajv: Ajv): Ajv {
 /**
  * The leap-year branch of the NIST date patterns, and its correction. In `defective`, `19|2[0-9](...)` groups as `19`
  * or `2[0-9](...)`, so a year `19xx` never reaches the leap-year check and 29 February of 1904 to 1996 fails. In
- * `corrected`, `(19|2[0-9])` groups both prefixes. The alternative `19` stays, so a value such as `19-02-29` keeps
- * the result that the vendored pattern gives it.
+ * `corrected`, `(19|2[0-9])` groups both prefixes. The bare alternative `19` goes, so `19-02-29` no longer matches
+ * (D-012).
  */
 export const LEAP_YEAR_BRANCH = {
   defective: "(19|2[0-9](0[48]|[2468][048]|[13579][26]))",
-  corrected: "(19|(19|2[0-9])(0[48]|[2468][048]|[13579][26]))",
+  corrected: "((19|2[0-9])(0[48]|[2468][048]|[13579][26]))",
 } as const;
 
 /**
@@ -340,8 +340,8 @@ function selfTestLeapYears(): number {
   for (let year = 1904; year <= 1996; year += 4) expected.push(`${year}-02-29`);
   check(`the correction changes only the 24 leap days of 1904 to 1996 (changed: ${changed.length})`, changed.join() === expected.join());
 
-  // 3. 19-02-29 keeps its result.
-  check("19-02-29 keeps its result", vendored.test("19-02-29") && corrected.test("19-02-29"));
+  // 3. 19-02-29 loses its result: the vendored pattern accepts it, the corrected pattern rejects it.
+  check("19-02-29 is rejected after the correction", vendored.test("19-02-29") && !corrected.test("19-02-29"));
 
   // 4. A pattern without the branch, and a pattern with the branch twice, throw.
   check("a pattern without the branch throws", throws(() => correctLeapYears("^[0-9]+$")));

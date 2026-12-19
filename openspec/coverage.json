@@ -4303,6 +4303,13 @@
       "id": "PRS-028.03"
     },
     {
+      "capability": "document-parsing",
+      "corpus": [
+        "parse/date-two-digit-year"
+      ],
+      "id": "PRS-028.04"
+    },
+    {
       "capability": "reference-resolution",
       "corpus": [
         "resolve-import/absolute-href",

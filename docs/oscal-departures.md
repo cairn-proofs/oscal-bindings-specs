@@ -197,7 +197,7 @@ Entries with the upstream `none`: 2.
 4. Requirements: [PRS-028](../openspec/specs/document-parsing/spec.md#requirement-prs-028-a-leap-day-from-1904-to-1996-is-a-valid-date).
 5. NIST sources: JSON Schema pointer `#/definitions/DateDatatype`; JSON Schema pointer `#/definitions/DateTimeWithTimezoneDatatype`; <https://github.com/usnistgov/metaschema/blob/v0.9.1/schema/xml/metaschema-datatypes.xsd>.
 6. Upstream: <https://github.com/usnistgov/metaschema/issues/849>.
-7. Difference: The leap-year branch of the two definitions and of the date datatypes of `metaschema-datatypes.xsd` groups `19|2[0-9](...)` as `19` or `2[0-9](...)`, so the patterns reject 29 February of 1904 to 1996. The contract accepts those dates, for the two datatypes and for the three `matches` constraints that use the XSD patterns.
-8. Reason: NIST confirmed the defect on metaschema#849, and metaschema-xslt#125 reports it too. The correction changes no other value.
+7. Difference: The leap-year branch of the two definitions and of the date datatypes of `metaschema-datatypes.xsd` groups `19|2[0-9](...)` as `19` or `2[0-9](...)`, so the patterns reject 29 February of 1904 to 1996. The contract accepts those dates, for the two datatypes and for the three `matches` constraints that use the XSD patterns. The same grouping makes the bare `19` a valid year, so the patterns accept `19-02-29` for `DateDatatype`. The contract rejects it.
+8. Reason: NIST confirmed the defect on metaschema#849, and metaschema-xslt#125 reports it too. The correction changes no other value than the 24 leap days and `19-02-29`.
 
 ## Resolved and retired entries
