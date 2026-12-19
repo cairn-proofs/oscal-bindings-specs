@@ -139,7 +139,7 @@ import path from "node:path";
 import { Ajv, type ErrorObject, type ValidateFunction } from "ajv";
 
 import { assertNoDuplicateKeys, canonicalize, findLoneSurrogateEscape, normalizeDatetime, parseStrict } from "./canonical-json.js";
-import { addDatatypeFormats, correctDatePatterns, correctLeapYears } from "./datatype-rules.js";
+import { addDatatypeFormats, correctDatePatterns } from "./datatype-rules.js";
 import { CorpusConstraints, type EntryFailure, type RemoteRun } from "./corpus-constraints.js";
 import type { Entry } from "./constraints-lib.js";
 import { declaredVersion, majorNumber, versionFault } from "./oscal-version.js";
@@ -900,8 +900,12 @@ export function caseBindingData(c: object): string | undefined {
 }
 
 const RESOLUTION_FIELDS = ["reference", "base-uri", "resolver", "yaml", "strict", "timestamp", "expected-base-uri", "expected-requests"] as const;
-/** PRR-001: the timestamp is a `DateTimeWithTimezoneDatatype`: the vendored pattern with the correction of PRS-028. */
-const DATE_TIME_WITH_TIMEZONE = new RegExp(correctLeapYears(String.raw`^(((2000|2400|2800|(19|2[0-9](0[48]|[2468][048]|[13579][26])))-02-29)|(((19|2[0-9])[0-9]{2})-02-(0[1-9]|1[0-9]|2[0-8]))|(((19|2[0-9])[0-9]{2})-(0[13578]|10|12)-(0[1-9]|[12][0-9]|3[01]))|(((19|2[0-9])[0-9]{2})-(0[469]|11)-(0[1-9]|[12][0-9]|30)))T(2[0-3]|[01][0-9]):([0-5][0-9]):([0-5][0-9])(\.[0-9]+)?(Z|(-((0[0-9]|1[0-2]):00|0[39]:30)|\+((0[0-9]|1[0-4]):00|(0[34569]|10):30|(0[58]|12):45)))$`));
+/** PRR-001: the timestamp is a `DateTimeWithTimezoneDatatype`: the pattern of the vendored schema, with the correction of PRS-028. */
+const DATE_TIME_WITH_TIMEZONE = (() => {
+  const schema = JSON.parse(fs.readFileSync(SCHEMA, "utf8")) as { definitions: Record<string, { pattern?: string }> };
+  correctDatePatterns(schema);
+  return new RegExp(schema.definitions.DateTimeWithTimezoneDatatype.pattern as string);
+})();
 /** The `input` of each entry of a resolver table (README, Operations). An entry with a category has none. */
 export function tableInputs(resolver: unknown): string[] {
   return isObject(resolver) ? Object.values(resolver).flatMap((entry) => (isObject(entry) && typeof entry.input === "string" ? [entry.input] : [])) : [];
