@@ -28,7 +28,7 @@
     "badge": { "type": "string", "minLength": 1 },
     "report": {
       "type": "string",
-      "pattern": "^(?:(?:[^./\\\\][^/\\\\]*|\\.[^./\\\\][^/\\\\]*|\\.\\.[^/\\\\]+)/)*conformance\\.md$"
+      "pattern": "^(?!(?:[^/]+/)*\\.[gG][iI][tT]/)(?:(?:[^./\\\\\\n][^/\\\\\\n]*|\\.[^./\\\\\\n][^/\\\\\\n]*|\\.\\.[^/\\\\\\n]+)/)*conformance\\.md(?![\\s\\S])"
     },
     "evaluator": {
       "type": "object",

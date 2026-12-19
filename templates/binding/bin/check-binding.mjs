@@ -14326,8 +14326,10 @@ function readRegularFile(file) {
   try {
     if (!fs.statSync(file).isFile()) return void 0;
     return fs.readFileSync(file, "utf8");
-  } catch {
-    return void 0;
+  } catch (error) {
+    const code = error.code;
+    if (code === "ENOENT" || code === "ELOOP" || code === "ENOTDIR") return void 0;
+    throw error;
   }
 }
 function readRepository(root, extra = []) {
@@ -15285,12 +15287,20 @@ function selfTest2() {
     rule: "record-schema",
     needle: "/report"
   });
+  scenario("STO-108.06 a report path in the .git directory fails the JSON Schema", make([], { report: ".git/conformance.md" }), {
+    rule: "record-schema",
+    needle: "/report"
+  });
+  scenario("STO-108.07 a report path with a line break fails the JSON Schema", make([], { report: "docs/conformance.md\n" }), {
+    rule: "record-schema",
+    needle: "/report"
+  });
   {
-    const accepted = ["conformance.md", "docs/conformance.md", "..vendor/conformance.md", "docs/claims#2026/conformance.md"];
-    const rejected = ["/conformance.md", "a/./conformance.md", "a/../conformance.md", "a//conformance.md", "a\\b/conformance.md", "xconformance.md", ""];
+    const accepted = ["conformance.md", "docs/conformance.md", "..vendor/conformance.md", "docs/claims#2026/conformance.md", "docs/.github/conformance.md", "docs/a.git/conformance.md"];
+    const rejected = ["/conformance.md", "a/./conformance.md", "a/../conformance.md", "a//conformance.md", "a\\b/conformance.md", "xconformance.md", "", ".git/conformance.md", "a/.GIT/conformance.md", "docs/conformance.md\n", "do\nc/conformance.md"];
     const outcome = (report) => checkRecord(make([], { report }), schema, index, files, contractStorePrefixes, cases, version).length === 0;
     check(
-      "the pattern of report accepts a relative path and rejects an absolute path, a dot segment, an empty segment and a backslash",
+      "the pattern of report accepts a relative path and rejects an absolute path, a dot segment, an empty segment, a backslash, a .git segment and a line break",
       accepted.every(outcome) && rejected.every((report) => !outcome(report)),
       { accepted: accepted.filter((r) => !outcome(r)), rejected: rejected.filter(outcome) }
     );
@@ -15543,12 +15553,16 @@ function selfTest2() {
     }
     {
       const sticker = fs3.readFileSync("docs/sticker.md", "utf8");
-      const example = "docs/claims#2026/conformance.md";
-      const encoded = example.split("/").map(encodeURIComponent).join("/");
+      const rule = 'report.split("/").map((s) => encodeURIComponent(s).replace(/[()]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase())).join("/")';
+      const encode = (report2) => report2.split("/").map((s) => encodeURIComponent(s).replace(/[()]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase())).join("/");
+      const examples = [
+        ["docs/claims#2026/conformance.md", "docs/claims%232026/conformance.md"],
+        ["docs/a)b/conformance.md", "docs/a%29b/conformance.md"]
+      ];
       check(
-        "the sticker example of an encoded report path is the percent-encoding of each segment",
-        encoded === "docs/claims%232026/conformance.md" && sticker.includes(`\`${example}\``) && sticker.includes(`\`${encoded}\``) && sticker.includes('`report.split("/").map(encodeURIComponent).join("/")`'),
-        encoded
+        "the sticker examples of an encoded report path are the percent-encoding of each segment, with the parentheses encoded",
+        sticker.includes(`\`${rule}\``) && examples.every(([example, encoded]) => encode(example) === encoded && sticker.includes(`\`${example}\``) && sticker.includes(`\`${encoded}\``)),
+        examples.map(([example]) => encode(example))
       );
     }
     {
@@ -15657,6 +15671,8 @@ function resolveReport(name, cwd) {
     if (!inside(real) || i < parts.length - 1 && !fs4.statSync(real).isDirectory()) return void 0;
     existing = next;
   }
+  const entry = fs4.statSync(file, { throwIfNoEntry: false });
+  if (entry !== void 0 && !entry.isFile()) return void 0;
   return inside(fs4.realpathSync(existing)) ? file : void 0;
 }
 function checkReport(record, index, version, cwd) {

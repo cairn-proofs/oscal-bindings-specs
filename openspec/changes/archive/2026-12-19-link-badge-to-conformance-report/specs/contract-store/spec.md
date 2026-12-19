@@ -7,7 +7,7 @@
 The conformance report of a binding SHALL be a Markdown file `conformance.md` in its repository.
 The member `report` of the traceability record SHALL name its path from the root of the
 repository, and the default is `docs/conformance.md`. The path is relative, has no `.` or `..`
-segment, and stays in the repository.
+segment, has no `.git` segment, has no line break, and stays in the repository.
 
 #### Scenario: STO-108.01 Record without the member
 
@@ -35,6 +35,16 @@ segment, and stays in the repository.
 - **WHEN** `report` of the record is `doc/conformance.md`, and `doc` is a symbolic link to a
   directory outside the repository
 - **THEN** the binding checker fails, names `doc/conformance.md`, and writes no file
+
+#### Scenario: STO-108.06 Path in the version control directory is invalid
+
+- **WHEN** `report` of the record is `.git/conformance.md`
+- **THEN** the record does not conform to the record JSON Schema
+
+#### Scenario: STO-108.07 Path with a line break is invalid
+
+- **WHEN** `report` of the record is `docs/conformance.md` followed by a line feed
+- **THEN** the record does not conform to the record JSON Schema
 
 ### Requirement: STO-109 The conformance report restates the claims of the record
 

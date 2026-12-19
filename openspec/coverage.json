@@ -8563,6 +8563,26 @@
     },
     {
       "capability": "contract-store",
+      "id": "STO-108.06",
+      "self-test": [
+        {
+          "script": "scripts/traceability.ts",
+          "test": "STO-108.06 a report path in the .git directory fails the JSON Schema"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-108.07",
+      "self-test": [
+        {
+          "script": "scripts/traceability.ts",
+          "test": "STO-108.07 a report path with a line break fails the JSON Schema"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
       "id": "STO-109.01",
       "self-test": [
         {

@@ -32,9 +32,11 @@ ran the corpus.
    1. `<owner>/<repo>`: the GitHub owner and the name of the repository of the binding.
    2. `<branch>`: the default branch of the repository.
    3. `docs/conformance.md`: the path of the report. For another path, write the path from `report` in its place.
-      Percent-encode each segment of the path: `report.split("/").map(encodeURIComponent).join("/")`. A segment can
-      hold a character such as `#`, `?` or `%`, which breaks a link. For example, `docs/claims#2026/conformance.md`
-      gives `docs/claims%232026/conformance.md`.
+      Percent-encode each segment of the path:
+      `report.split("/").map((s) => encodeURIComponent(s).replace(/[()]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase())).join("/")`.
+      A segment can hold a character such as `#`, `?`, `%`, `(` or `)`, which breaks a link. For example,
+      `docs/claims#2026/conformance.md` gives `docs/claims%232026/conformance.md`, and `docs/a)b/conformance.md`
+      gives `docs/a%29b/conformance.md`.
 
    ```markdown
    [![oscal-bindings-specs](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2F<owner>%2F<repo>%2F<branch>%2Fopenspec%2Ftraceability.json&query=%24.badge&label=oscal-bindings-specs)](https://github.com/<owner>/<repo>/blob/<branch>/docs/conformance.md)

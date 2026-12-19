@@ -54,14 +54,17 @@ export function anchors(text: string): Set<string> {
   return out;
 }
 
-/** The text of `file` when it is a readable regular file, and `undefined` otherwise. */
+/** The text of `file` when it is a regular file, and `undefined` when it is not one or has no target. Another read failure throws. */
 function readRegularFile(file: string): string | undefined {
   try {
     if (!fs.statSync(file).isFile()) return undefined;
     return fs.readFileSync(file, "utf8");
-  } catch {
-    // A symbolic link whose target is missing or unreadable, or a file that vanished during the scan.
-    return undefined;
+  } catch (error) {
+    // A symbolic link whose target is missing or loops, or a file that vanished during the scan. Any other failure, such as
+    // EACCES or EIO, stops the check: a spec that cannot be read must not drop out of it.
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === "ENOENT" || code === "ELOOP" || code === "ENOTDIR") return undefined;
+    throw error;
   }
 }
 
