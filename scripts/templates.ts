@@ -39,6 +39,7 @@ import { type StoreSpecs, storeSpecs } from "./check-spec-ids.js";
 import { check as checkHeader, render as renderHeader } from "./headers.js";
 import { canonical, CITATION, isRetired, LEDGER, render } from "./spec-ids.js";
 import { proseLines, readRepository, withoutCode } from "./spec-markdown.js";
+import { DEFAULT_REPORT, reportText } from "./traceability.js";
 
 export const DIR = "templates/binding";
 export const BUNDLE = `${DIR}/bin/check-binding.mjs`;
@@ -214,7 +215,10 @@ identifiers must not vanish. The default is \`HEAD\`. Each failure starts with t
 on a failure, 2 on a usage error, and 0 otherwise.
 
 1. The checker fails when \`badge\` differs from the text that the other members of the record give.
-2. The option \`--write\` rewrites \`badge\`. It changes no other member.
+2. The option \`--write\` rewrites \`badge\`. It changes no other member of the record. It also writes the conformance report
+   to \`docs/conformance.md\`, or to the path in the member \`report\` of the record, relative to the root directory of the
+   binding. The report restates the record. The binding commits it. The checker fails when the report is missing or
+   differs from the report that the record gives, and when the path leads out of the repository.
 3. The options \`--write --results <file>\` also rewrite \`corpus\`. The file is a JSON object with the arrays \`failed\` and
    \`expected\` of case identifiers of the corpus of the archive. Any runner can write it. \`cases\` is the number of
    cases of that corpus.
@@ -371,7 +375,28 @@ async function selfTest(): Promise<number> {
     const index = JSON.parse(fs.readFileSync(path.join(root, "openspec/requirements.json"), "utf8"));
     const release = /\+oscal\.(.+)$/.exec(version)![1];
     const corpusIds: string[] = JSON.parse(fs.readFileSync(path.join(root, "corpus", release, "cases.json"), "utf8")).cases.map((c: { id: string }) => c.id);
-    const fixture = (name: string, mutate: (dir: string) => void = () => {}) => {
+    /**
+     * Writes the conformance report that the record of `dir` gives, at the report path of the record. A record that is
+     * not JSON, or not of format 2 with its members, gets no report: the test of such a record names its own failure.
+     */
+    const writeReport = (dir: string) => {
+      let report: { name: string; text: string };
+      try {
+        const record = JSON.parse(fs.readFileSync(path.join(dir, "openspec/traceability.json"), "utf8"));
+        if (record?.format !== 2) return;
+        report = { name: record.report ?? DEFAULT_REPORT, text: reportText(record, index, version) };
+      } catch {
+        return;
+      }
+      fs.mkdirSync(path.dirname(path.join(dir, report.name)), { recursive: true });
+      fs.writeFileSync(path.join(dir, report.name), report.text);
+    };
+    /**
+     * A binding repository in a new directory `name`. `mutate` edits it after the default files exist. The fixture then
+     * writes the report of the final record, so a `mutate` that changes the record leaves no stale report. `noReport`
+     * writes no report, for a test of a missing report.
+     */
+    const fixture = (name: string, mutate: (dir: string) => void = () => {}, options: { noReport?: boolean } = {}) => {
       const dir = path.join(tmp, name);
       fs.mkdirSync(path.join(dir, "openspec/specs/python-api"), { recursive: true });
       fs.copyFileSync(path.join(root, DIR, "openspec/spec-ids.yaml"), path.join(dir, "openspec/spec-ids.yaml"));
@@ -396,6 +421,7 @@ async function selfTest(): Promise<number> {
       record.badge = `${version} | 100% implemented`;
       fs.writeFileSync(path.join(dir, "openspec/traceability.json"), JSON.stringify(record, null, 2) + "\n");
       mutate(dir);
+      if (!options.noReport) writeReport(dir);
       execFileSync("git", ["init", "-q", dir]);
       return dir;
     };
@@ -494,6 +520,27 @@ async function selfTest(): Promise<number> {
       return (r.status === 1 && r.stderr.includes("[evaluator] internal/evaluator/Api/Api.go differs")) || `exit ${r.status}: ${r.stderr}`;
     });
 
+    /** The path and the text of each file in `dir`, and the target of each symbolic link, except the git directory. */
+    const snapshot = (dir: string) => {
+      const out: string[] = [];
+      const walk = (d: string) => {
+        for (const e of fs.readdirSync(d, { withFileTypes: true }).sort((x, y) => x.name.localeCompare(y.name))) {
+          if (e.name === ".git") continue;
+          const file = path.join(d, e.name);
+          if (e.isSymbolicLink()) out.push(`${path.relative(dir, file)}\n-> ${fs.readlinkSync(file)}`);
+          else if (e.isDirectory()) walk(file);
+          else out.push(`${path.relative(dir, file)}\n${fs.readFileSync(file, "utf8")}`);
+        }
+      };
+      walk(dir);
+      return out.join("\0");
+    };
+    const editRecord = (dir: string, change: (record: any) => void) => {
+      const file = path.join(dir, "openspec/traceability.json");
+      const record = JSON.parse(fs.readFileSync(file, "utf8"));
+      change(record);
+      fs.writeFileSync(file, JSON.stringify(record, null, 2) + "\n");
+    };
     const readRecord = (dir: string) => JSON.parse(fs.readFileSync(path.join(dir, "openspec/traceability.json"), "utf8"));
     const write = (dir: string, ...args: string[]) =>
       spawnSync("node", [path.join(bin, "check-binding.mjs"), "--contract-store", root, "--write", ...args], { cwd: dir, encoding: "utf8", env: fixtureEnv });
@@ -536,6 +583,205 @@ async function selfTest(): Promise<number> {
         ["pin", "operations", "requirements"].every((m) => JSON.stringify(before[m]) === JSON.stringify(after[m])) ||
         `before ${JSON.stringify(before)}, after ${JSON.stringify(after)}`
       );
+    });
+    /** The report that the committed record of `dir` gives. */
+    const reportOf = (dir: string) => reportText(readRecord(dir), index, version);
+    /** Sets `report` of the record of `dir`. */
+    const setReport = (dir: string, name: string) => editRecord(dir, (record) => (record.report = name));
+    await test("STO-108.01 a record without report has the report path docs/conformance.md", () => {
+      const dir = fixture("report-default", () => {}, { noReport: true });
+      const missing = run(dir);
+      const w = write(dir);
+      const wrote = fs.existsSync(path.join(dir, "docs/conformance.md")) && !("report" in readRecord(dir));
+      return (
+        (missing.status === 1 && missing.stderr.includes("[report] docs/conformance.md does not exist") && w.status === 0 && wrote) ||
+        `missing ${missing.status}: ${missing.stderr}; write ${w.status}: ${w.stderr}`
+      );
+    });
+    await test("STO-108.05 a symbolic link out of the repository fails, names the path and writes no file", () => {
+      const dir = fixture(
+        "report-link",
+        (d) => {
+          const away = `${d}-away`;
+          fs.mkdirSync(away);
+          fs.symlinkSync(away, path.join(d, "doc"));
+          editRecord(d, (record) => (record.report = "doc/conformance.md"));
+        },
+        { noReport: true },
+      );
+      const before = snapshot(dir);
+      const w = write(dir);
+      const r = run(dir);
+      const same = snapshot(dir) === before && fs.readdirSync(`${dir}-away`).length === 0;
+      return (
+        (w.status === 1 && r.status === 1 && w.stderr.includes("[report] doc/conformance.md is not a file inside") && r.stderr.includes("[report] doc/conformance.md") && same) ||
+        `write ${w.status}: ${w.stderr}; check ${r.status}: ${r.stderr}; unchanged ${same}`
+      );
+    });
+    await test("STO-108: a symbolic link that does not resolve, at the report path, fails and writes no file", () => {
+      const dir = fixture(
+        "report-dangling",
+        (d) => {
+          fs.mkdirSync(path.join(d, "doc"));
+          fs.symlinkSync("missing.md", path.join(d, "doc/conformance.md"));
+          editRecord(d, (record) => (record.report = "doc/conformance.md"));
+        },
+        { noReport: true },
+      );
+      const before = snapshot(dir);
+      const w = write(dir);
+      const r = run(dir);
+      return (
+        (w.status === 1 && r.status === 1 && w.stderr.includes("[report] doc/conformance.md is not a file inside") && snapshot(dir) === before) ||
+        `write ${w.status}: ${w.stderr}; check ${r.status}: ${r.stderr}`
+      );
+    });
+    await test("STO-108: a dangling symbolic link at the default report path fails, names the path and writes no file", () => {
+      const dir = fixture(
+        "report-default-dangling",
+        (d) => {
+          fs.mkdirSync(path.join(d, "docs"));
+          fs.symlinkSync("missing.md", path.join(d, "docs/conformance.md"));
+        },
+        { noReport: true },
+      );
+      const before = snapshot(dir);
+      const w = write(dir);
+      const r = run(dir);
+      const same = snapshot(dir) === before;
+      return (
+        (w.status === 1 &&
+          r.status === 1 &&
+          w.stderr.includes("[report] docs/conformance.md is not a file inside") &&
+          r.stderr.includes("[report] docs/conformance.md is not a file inside") &&
+          !w.stderr.includes("ENOENT") &&
+          !r.stderr.includes("ENOENT") &&
+          same) ||
+        `write ${w.status}: ${w.stderr}; check ${r.status}: ${r.stderr}; unchanged ${same}`
+      );
+    });
+    await test("STO-108: a symbolic link to a directory at the default report path fails, names the path and writes no file", () => {
+      const dir = fixture(
+        "report-default-directory-link",
+        (d) => {
+          const away = `${d}-away`;
+          fs.mkdirSync(away);
+          fs.mkdirSync(path.join(d, "docs"));
+          fs.symlinkSync(away, path.join(d, "docs/conformance.md"));
+        },
+        { noReport: true },
+      );
+      const before = snapshot(dir);
+      const w = write(dir);
+      const r = run(dir);
+      const same = snapshot(dir) === before && fs.readdirSync(`${dir}-away`).length === 0;
+      return (
+        (w.status === 1 &&
+          r.status === 1 &&
+          w.stderr.includes("[report] docs/conformance.md is not a file inside") &&
+          r.stderr.includes("[report] docs/conformance.md is not a file inside") &&
+          !w.stderr.includes("EISDIR") &&
+          !r.stderr.includes("EISDIR") &&
+          same) ||
+        `write ${w.status}: ${w.stderr}; check ${r.status}: ${r.stderr}; unchanged ${same}`
+      );
+    });
+    await test("STO-108: a symbolic link at the default report path to a readable regular file passes", () => {
+      const dir = fixture("report-default-file-link", () => {}, { noReport: true });
+      fs.mkdirSync(path.join(dir, "docs"));
+      const text = reportOf(dir);
+      fs.writeFileSync(path.join(dir, "docs/target.md"), text);
+      fs.symlinkSync("target.md", path.join(dir, "docs/conformance.md"));
+      const loaded = readRepository(dir)["docs/conformance.md"] === text;
+      const r = run(dir);
+      return (loaded && r.status === 0 && !r.stderr.includes("[report]")) || `loaded ${loaded}; exit ${r.status}: ${r.stderr}`;
+    });
+    await test("STO-108: a report path whose parent is a file fails, names the path and writes no file", () => {
+      const dir = fixture(
+        "report-parent-file",
+        (d) => {
+          fs.writeFileSync(path.join(d, "doc"), "not a directory\n");
+          editRecord(d, (record) => (record.report = "doc/conformance.md"));
+        },
+        { noReport: true },
+      );
+      const before = snapshot(dir);
+      const w = write(dir);
+      const r = run(dir);
+      const same = snapshot(dir) === before;
+      return (
+        (w.status === 1 &&
+          r.status === 1 &&
+          w.stderr.includes("[report] doc/conformance.md is not a file inside") &&
+          r.stderr.includes("[report] doc/conformance.md is not a file inside") &&
+          same) ||
+        `write ${w.status}: ${w.stderr}; check ${r.status}: ${r.stderr}; unchanged ${same}`
+      );
+    });
+    await test("STO-108: a missing docs directory is no path failure, because its nearest parent is the repository root", () => {
+      const r = run(fixture("report-no-docs", () => {}, { noReport: true }));
+      return (r.status === 1 && r.stderr.includes("[report] docs/conformance.md does not exist") && !r.stderr.includes("is not a file inside")) || `exit ${r.status}: ${r.stderr}`;
+    });
+    await test("STO-063.04 write creates the report at the default path, and the checker then reports no failure", () => {
+      const dir = fixture("write-report", flip, { noReport: true });
+      const w = write(dir);
+      const text = fs.existsSync(path.join(dir, "docs/conformance.md")) ? fs.readFileSync(path.join(dir, "docs/conformance.md"), "utf8") : "";
+      const after = run(dir);
+      return (w.status === 0 && text === reportOf(dir) && after.status === 0) || `write ${w.status}: ${w.stderr}; after ${after.status}: ${after.stderr}`;
+    });
+    await test("STO-063.05 write uses the report path of the record", () => {
+      const dir = fixture("write-report-path", (d) => setReport(d, "doc/conformance.md"), { noReport: true });
+      const w = write(dir);
+      const text = fs.existsSync(path.join(dir, "doc/conformance.md")) ? fs.readFileSync(path.join(dir, "doc/conformance.md"), "utf8") : "";
+      const after = run(dir);
+      return (
+        (w.status === 0 && text === reportOf(dir) && !fs.existsSync(path.join(dir, "docs/conformance.md")) && after.status === 0) ||
+        `write ${w.status}: ${w.stderr}; after ${after.status}: ${after.stderr}`
+      );
+    });
+    await test("write with --results writes a report that holds the corpus result", () => {
+      const dir = fixture("write-report-results");
+      const results = path.join(tmp, "report-results.json");
+      fs.writeFileSync(results, JSON.stringify({ failed: corpusIds.slice(0, 2), expected: corpusIds.slice(2, 3) }));
+      const w = write(dir, "--results", results);
+      const text = fs.readFileSync(path.join(dir, "docs/conformance.md"), "utf8");
+      return (w.status === 0 && text === reportOf(dir) && text.includes(`Cases: ${corpusIds.length}`) && text.includes(`\`${corpusIds[0]}\``)) || `write ${w.status}: ${w.stderr}`;
+    });
+    await test("write on a record of the wrong shape writes no report", () => {
+      const dir = fixture("write-report-malformed", (d) => fs.writeFileSync(path.join(d, "openspec/traceability.json"), JSON.stringify({ format: 2 })));
+      const w = write(dir);
+      return (w.status === 1 && !fs.existsSync(path.join(dir, "docs/conformance.md")) && !w.stderr.includes("[report]")) || `exit ${w.status}: ${w.stderr}`;
+    });
+    await test("STO-064.06 a missing report fails and names docs/conformance.md", () => {
+      const r = run(fixture("report-missing", () => {}, { noReport: true }));
+      return (r.status === 1 && r.stderr.includes("[report] docs/conformance.md does not exist")) || `exit ${r.status}: ${r.stderr}`;
+    });
+    await test("STO-064.07 a stale report fails and names the report path", () => {
+      const dir = fixture("report-stale");
+      flip(dir);
+      const r = run(dir);
+      return (r.status === 1 && r.stderr.includes("[report] docs/conformance.md differs from the report that the record gives")) || `exit ${r.status}: ${r.stderr}`;
+    });
+    await test("STO-064.08 a report with CRLF line endings passes", () => {
+      const dir = fixture("report-crlf");
+      const file = path.join(dir, "docs/conformance.md");
+      fs.writeFileSync(file, fs.readFileSync(file, "utf8").replace(/\n/g, "\r\n"));
+      const r = run(dir);
+      return (r.status === 0 && !r.stderr.includes("[report]")) || `exit ${r.status}: ${r.stderr}`;
+    });
+    await test("STO-108: a directory at the report path fails on write, names the path and changes no file", () => {
+      const dir = fixture("report-directory-write", (d) => fs.mkdirSync(path.join(d, "docs/conformance.md"), { recursive: true }), { noReport: true });
+      const before = snapshot(dir);
+      const w = write(dir);
+      return (
+        (w.status === 1 && w.stderr.includes("[report] docs/conformance.md is not a file inside") && !w.stderr.includes("EISDIR") && snapshot(dir) === before) ||
+        `write ${w.status}: ${w.stderr}`
+      );
+    });
+    await test("a report path that is a directory fails and names the path", () => {
+      const dir = fixture("report-directory", (d) => fs.mkdirSync(path.join(d, "docs/conformance.md"), { recursive: true }), { noReport: true });
+      const r = run(dir);
+      return (r.status === 1 && r.stderr.includes("[report] docs/conformance.md is not a file inside")) || `exit ${r.status}: ${r.stderr}`;
     });
     await test("the bundle rejects not-offered for an unindexed requirement and names it", () => {
       const dir = fixture("not-offered-unindexed", (d) => {
@@ -672,33 +918,13 @@ async function selfTest(): Promise<number> {
     const install = (dir: string, args: string[] = [], env: Record<string, string> = {}) =>
       spawnSync("sh", [path.join(root, DIR, "bin/install.sh"), ...args], { cwd: dir, encoding: "utf8", env: { ...fixtureEnv, ...env } });
     const pinArgs = (archive: { file: string; sha: string }) => ["--archive", archive.file, "--sha256", archive.sha];
-    const editRecord = (dir: string, change: (record: any) => void) => {
-      const file = path.join(dir, "openspec/traceability.json");
-      const record = JSON.parse(fs.readFileSync(file, "utf8"));
-      change(record);
-      fs.writeFileSync(file, JSON.stringify(record, null, 2) + "\n");
-    };
-    /** The path and the text of each file in `dir`, except the git directory. */
-    const snapshot = (dir: string) => {
-      const out: string[] = [];
-      const walk = (d: string) => {
-        for (const e of fs.readdirSync(d, { withFileTypes: true }).sort((x, y) => x.name.localeCompare(y.name))) {
-          if (e.name === ".git") continue;
-          const file = path.join(d, e.name);
-          if (e.isDirectory()) walk(file);
-          else out.push(`${path.relative(dir, file)}\n${fs.readFileSync(file, "utf8")}`);
-        }
-      };
-      walk(dir);
-      return out.join("\0");
-    };
     const repo = (name: string) => {
       const dir = path.join(tmp, name);
       fs.mkdirSync(dir);
       execFileSync("git", ["init", "-q", dir]);
       return dir;
     };
-    const installed = ["openspec/traceability.json", "AGENTS.md", ".githooks/pre-commit"];
+    const installed = ["openspec/traceability.json", "docs/conformance.md", "AGENTS.md", ".githooks/pre-commit"];
     await test("install: a first install writes each template file and activates the hook", () => {
       const dir = repo("install-first");
       const r = install(dir, pinArgs(first));

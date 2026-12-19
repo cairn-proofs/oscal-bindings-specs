@@ -198,6 +198,13 @@ function selfTest(): number {
       `${badges.length} badges`
     );
   });
+  test("STO-062.03 the badge links to the conformance report", () => {
+    const line = fs.readFileSync("docs/sticker.md", "utf8").split("\n").find((l) => l.includes("https://img.shields.io/")) ?? "";
+    return (
+      (line.endsWith("](https://github.com/<owner>/<repo>/blob/<branch>/docs/conformance.md)") && !line.includes("](https://github.com/cairn-proofs/oscal-bindings-specs)")) ||
+      line
+    );
+  });
   const ledgerText = fs.readFileSync(LEDGER, "utf8");
   const bindingSpecs = [...ledgerText.matchAll(/capability: (\S+)\n\s+next: \d+\n\s+implemented-by: binding/g)].map((m) => m[1]);
   test("STO-066.01 the spec artifact holds the spec of each binding capability", () =>
