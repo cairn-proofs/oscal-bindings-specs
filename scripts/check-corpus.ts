@@ -1770,6 +1770,9 @@ function resolutionSelfTests(): Array<[string, () => boolean | string]> {
       problem(prof({ "expected-requests": undefined })) && problem(prof({ "expected-requests": [1 as unknown as string] })) &&
       problem(prof({ reference: "$['profile']['imports'][0]['href']" })) && problem(prof({ "expected-base-uri": null })) && problem(prof({ "expected-element": {} })) &&
       problem(prof({ "expected-category": undefined })) && problem(prof({ expected: "expected/x.json" }))],
+    ["PRS-028: the timestamp guard accepts a leap day of 1904 to 1996 and rejects each other 29 February", () =>
+      ["1904-02-29T00:00:00Z", "1996-02-29T00:00:00Z"].every((t) => fine(prof({ timestamp: t })) === true) &&
+      ["1900-02-29T00:00:00Z", "1997-02-29T00:00:00Z", "2100-02-29T00:00:00Z"].every((t) => problem(prof({ timestamp: t })))],
     ["resolution: a resolve-profile case runs with each value of the YAML flag, and compares the category, the requests and the catalog", () => {
       const error = (category: "resolution-error" | "parse-error", requests: string[] = []): ProfileResolution => ({ kind: "error", category, message: "m", requests });
       const catalog = (json: string, requests: string[] = []): ProfileResolution => ({ kind: "catalog", catalog: {}, json, requests });

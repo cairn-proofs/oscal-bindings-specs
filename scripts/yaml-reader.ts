@@ -387,6 +387,17 @@ const cases: Array<[string, string | Uint8Array, Expect[]]> = [
   ["empty scalar at a string with a pattern", catalog(`${METADATA}\n${props("      - name: a\n        value:")}`), [{ fault: "schema" }]],
   ["block scalar content", catalog(`${METADATA}\n    remarks: |\n      l1\n      l2`), [{ at: "/catalog/metadata/remarks", is: "l1\nl2\n" }]],
   ["escapes in a quoted scalar", catalog(METADATA.replace("title: t", 'title: "x\\u00e9"')), [{ at: "/catalog/metadata/title", is: "x\u00e9" }]],
+  // PRS-028: the schema check of the reader uses the corrected date patterns.
+  [
+    "PRS-028: a leap day of 1996 in last-modified",
+    catalog(METADATA.replace("2024-01-02T03:04:05Z", "1996-02-29T00:00:00Z")),
+    [{ at: "/catalog/metadata/last-modified", is: "1996-02-29T00:00:00Z" }],
+  ],
+  [
+    "PRS-028: 29 February of 1997 in last-modified",
+    catalog(METADATA.replace("2024-01-02T03:04:05Z", "1997-02-29T00:00:00Z")),
+    [{ fault: "schema", at: "/catalog/metadata/last-modified" }],
+  ],
 ];
 
 function utf16(text: string): Uint8Array {

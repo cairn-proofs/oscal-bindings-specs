@@ -1284,6 +1284,15 @@ function selfTest(): number {
   const excluding = run(profile({ imports: [{ href: "https://example.org/invalid-child.json", "include-all": {}, "exclude-controls": [{ "with-ids": ["ac-1"] }] }] }), { base: "https://example.org/p.json" });
   check("PRR-002.03: an invalid object that the import excludes", excluding.kind === "error" && excluding.category === "resolution-error" ? [] : [JSON.stringify(excluding)]);
 
+  // PRS-028: the schema check of the resolved catalog uses the corrected date patterns.
+  const leapDay = run(profile(), { base: "https://example.org/p.json", timestamp: "1996-02-29T00:00:00Z" });
+  check("PRS-028: a resolved catalog with a leap day of 1996 in last-modified", leapDay.kind === "catalog" ? [] : [JSON.stringify(leapDay)]);
+  const notLeapDay = run(profile(), { base: "https://example.org/p.json", timestamp: "1997-02-29T00:00:00Z" });
+  check(
+    "PRS-028: a resolved catalog with 29 February of 1997 in last-modified is a resolution error",
+    notLeapDay.kind === "error" && notLeapDay.category === "resolution-error" && notLeapDay.message.includes("not schema-valid") ? [] : [JSON.stringify(notLeapDay)],
+  );
+
   // PRR-003.02: profile chaining.
   serve("https://example.org/chain-catalog.json", "chain-catalog", catalog({ controls: [{ id: "ac-1", title: "AC-1" }] }));
   serve("https://example.org/b.json", "chain-b", { profile: profile({ uuid: "00000000-0000-4000-8000-0000000000b1", imports: [{ href: "https://example.org/chain-catalog.json", "include-all": {} }] }, { ...metadata, title: "B" }) });

@@ -554,6 +554,45 @@ function selfTest(): number {
       datatypeFailures({ "system-security-plan": { "system-implementation": { components: [{ props: [{ name: "release-date", value: "1997-02-29" }] }] } } }, "oscal-component-release-date-value-datatype"),
       ["$['system-security-plan']['system-implementation']['components'][0]['props'][0]['value']"],
     ));
+  test("STO-107: the entry of the property release-date of a system component gives no failure for 1996-02-29", () =>
+    same(
+      datatypeFailures({ "system-security-plan": { "system-implementation": { components: [{ props: [{ name: "release-date", value: "1996-02-29" }] }] } } }, "oscal-component-release-date-value-datatype"),
+      [],
+    ));
+  test("STO-107: the entry of the property release-date of a component definition accepts 1996-02-29 and rejects 1997-02-29", () => {
+    const doc = (value: string) => ({ "component-definition": { components: [{ props: [{ name: "release-date", value }] }] } });
+    return same(
+      [
+        datatypeFailures(doc("1996-02-29"), "oscal-component-release-date-value-datatype"),
+        datatypeFailures(doc("1997-02-29"), "oscal-component-release-date-value-datatype"),
+      ],
+      [[], ["$['component-definition']['components'][0]['props'][0]['value']"]],
+    );
+  });
+  test("STO-107: the entry of the property isa-date accepts 1996-02-29T00:00:00Z and rejects 1997-02-29T00:00:00Z", () => {
+    const doc = (value: string) => ({ "system-security-plan": { "system-implementation": { components: [{ props: [{ name: "isa-date", value }] }] } } });
+    return same(
+      [
+        datatypeFailures(doc("1996-02-29T00:00:00Z"), "oscal-component-prop-isa-date-value-datatype"),
+        datatypeFailures(doc("1997-02-29T00:00:00Z"), "oscal-component-prop-isa-date-value-datatype"),
+      ],
+      [[], ["$['system-security-plan']['system-implementation']['components'][0]['props'][0]['value']"]],
+    );
+  });
+  test("STO-107: the entry of the property published gives one failure, at the value, for 1997-02-29T00:00:00Z", () =>
+    same(
+      datatypeFailures({ catalog: { "back-matter": { resources: [{ uuid: "00000000-0000-4000-8000-0000000000b1", props: [{ name: "published", value: "1997-02-29T00:00:00Z" }] }] } } }, "oscal-back-matter-resource-prop-published-datatype"),
+      ["$['catalog']['back-matter']['resources'][0]['props'][0]['value']"],
+    ));
+  test("PRS-028: the date entries keep the result of 19-02-29", () =>
+    same(
+      [
+        datatypeFailures({ "system-security-plan": { "system-implementation": { components: [{ props: [{ name: "release-date", value: "19-02-29" }] }] } } }, "oscal-component-release-date-value-datatype"),
+        datatypeFailures({ "system-security-plan": { "system-implementation": { components: [{ props: [{ name: "isa-date", value: "19-02-29T00:00:00Z" }] }] } } }, "oscal-component-prop-isa-date-value-datatype"),
+        datatypeFailures({ catalog: { "back-matter": { resources: [{ uuid: "00000000-0000-4000-8000-0000000000b1", props: [{ name: "published", value: "19-02-29T00:00:00Z" }] }] } } }, "oscal-back-matter-resource-prop-published-datatype"),
+      ],
+      [[], [], []],
+    ));
 
   // CNS-007, STO-068, D8
   test("CNS-007.02: an element of the type hash has context queries for the hash entries", () => {

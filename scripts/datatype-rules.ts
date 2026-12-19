@@ -308,6 +308,14 @@ function selfTestLeapYears(): number {
       return true;
     }
   };
+  const message = (fn: () => unknown) => {
+    try {
+      fn();
+      return "";
+    } catch (error) {
+      return error instanceof Error ? error.message : String(error);
+    }
+  };
   const schema = JSON.parse(readFileSync("schemas/1.2.3/oscal_complete_schema.json", "utf8")) as {
     definitions: Record<string, { pattern: string }>;
   };
@@ -338,6 +346,15 @@ function selfTestLeapYears(): number {
   // 4. A pattern without the branch, and a pattern with the branch twice, throw.
   check("a pattern without the branch throws", throws(() => correctLeapYears("^[0-9]+$")));
   check("a pattern with the branch twice throws", throws(() => correctLeapYears(LEAP_YEAR_BRANCH.defective.repeat(2))));
+  check(
+    "the error of a pattern without the branch names the count",
+    message(() => correctLeapYears("^[0-9]+$")) === "the pattern holds the leap-year branch 0 times, not once: ^[0-9]+$",
+  );
+  const twice = `${"x".repeat(80)}${LEAP_YEAR_BRANCH.defective.repeat(2)}`;
+  check(
+    "the error of a pattern with the branch twice names the count and the first 60 characters",
+    message(() => correctLeapYears(twice)) === `the pattern holds the leap-year branch 2 times, not once: ${"x".repeat(60)}`,
+  );
 
   // 5. correctDatePatterns changes both definitions, and throws for a schema without one.
   const parsed = structuredClone(schema);
@@ -346,6 +363,15 @@ function selfTestLeapYears(): number {
     check(`correctDatePatterns corrects ${name}`, parsed.definitions[name].pattern.includes(LEAP_YEAR_BRANCH.corrected));
   }
   check("correctDatePatterns throws for a schema without DateDatatype", throws(() => correctDatePatterns({ definitions: {} })));
+  const valid = LEAP_YEAR_BRANCH.defective;
+  check(
+    "the error of correctDatePatterns names the definition without a pattern",
+    message(() => correctDatePatterns({ definitions: {} })) === "the schema has no pattern for definitions.DateDatatype" &&
+      message(() => correctDatePatterns({ definitions: { DateDatatype: { pattern: valid } } })) ===
+        "the schema has no pattern for definitions.DateTimeWithTimezoneDatatype" &&
+      message(() => correctDatePatterns({ definitions: { DateDatatype: { pattern: valid }, DateTimeWithTimezoneDatatype: {} } })) ===
+        "the schema has no pattern for definitions.DateTimeWithTimezoneDatatype",
+  );
   return failed;
 }
 
