@@ -56,7 +56,9 @@
 # 7. It sets core.hooksPath to <hooks-dir> when core.hooksPath is not set. It does not change another value.
 # 8. It writes `pin.archive` on each run: the URL of the release asset for VERSION of the archive. It does not
 #    download the archive.
-# 9. It runs the binding checker of the archive with --write, so that `badge` holds VERSION of the archive.
+# 9. It runs the binding checker of the archive with --write, so that `badge` holds VERSION of the archive. The checker
+#    also writes the conformance report, docs/conformance.md or the path in `report` of the record. The binding commits
+#    the report.
 # 10. With --openspec, when the config of the binding existed before the run and no `references` entry names the store
 #     id, it prints the store id. The script still exits with 0.
 #
@@ -352,7 +354,8 @@ elif [ "$current" != "$hooks_dir" ]; then
   echo "core.hooksPath is $current, so the hook in $hooks_dir is not active. Call it from $current/pre-commit."
 fi
 
-# 5. The badge of the record holds VERSION of the archive. The checker can still report failures, such as a missing status.
+# 5. The badge of the record holds VERSION of the archive, and the conformance report restates the record. The binding
+# commits the report. The checker can still report failures, such as a missing status.
 # It reads the ledger and the specs of the binding, so it runs after the files above.
 store="${1%/}"
 node "$store/templates/binding/bin/check-binding.mjs" --contract-store "$store" --record "$record" --write || \
@@ -379,7 +382,8 @@ again="sh install.sh --archive <file>"
 [ -z "$openspec" ] || again="$again --openspec"
 [ -z "$store_dir_arg" ] || again="$again --store-dir $(quoted "$store_dir_arg")"
 echo "Next: give a status to each requirement in $record. Add the facts of the binding to AGENTS.md outside the contract"
-echo "store block, which the script rewrites on each run. A status changes the implemented share, so then run the"
-echo "script again to refresh badge, and commit: $again"
+echo "store block, which the script rewrites on each run. A status changes the implemented share and the conformance"
+echo "report, so then run the script again to refresh badge and to write the report. Commit the record and the report,"
+echo "docs/conformance.md by default: $again"
 echo "The script reads the archive from OSCAL_SPECS_ARCHIVE when there is no --archive."
 echo "The hook runs the binding checker before each commit."

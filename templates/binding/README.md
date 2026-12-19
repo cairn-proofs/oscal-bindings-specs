@@ -125,7 +125,10 @@ identifiers must not vanish. The default is `HEAD`. Each failure starts with the
 on a failure, 2 on a usage error, and 0 otherwise.
 
 1. The checker fails when `badge` differs from the text that the other members of the record give.
-2. The option `--write` rewrites `badge`. It changes no other member.
+2. The option `--write` rewrites `badge`. It changes no other member of the record. It also writes the conformance report
+   to `docs/conformance.md`, or to the path in the member `report` of the record, relative to the root directory of the
+   binding. The report restates the record. The binding commits it. The checker fails when the report is missing or
+   differs from the report that the record gives, and when the path leads out of the repository.
 3. The options `--write --results <file>` also rewrite `corpus`. The file is a JSON object with the arrays `failed` and
    `expected` of case identifiers of the corpus of the archive. Any runner can write it. `cases` is the number of
    cases of that corpus.

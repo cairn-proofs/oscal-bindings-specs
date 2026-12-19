@@ -70,7 +70,7 @@ spec. Do not cite a requirement that the contract store implements.
    4. Give a status to each new requirement, and apply the requirements of the new release. Give `not-offered`, as
       [SRF-016] states, to each conditional requirement of a feature that this binding does not offer, also when the
       requirement is not new.
-   5. Run the script again to refresh `badge`.
+   5. Run the script again to refresh `badge` and to write the conformance report. Commit the report.
 
 ### Checks before each commit
 
@@ -78,10 +78,11 @@ The pre-commit hook reads `pin.sha256` from the staged record, and verifies the 
 names by that hash. The hook fails when the variable is not set or names no file. Its message holds the `pin.archive`
 URL. Then it runs the binding checker of that archive on the staged files. When the staged files hold
 `openspec/spec-ids.yaml`, it also runs `openspec validate --all --strict`. The binding checker checks the traceability
-record: its contract identifiers, its statuses, its corpus result and its badge. For a binding that has
-`openspec/spec-ids.yaml`, it also applies the identifier rules of the contract store to the specs of this binding. Each
-failure starts with the name of its rule. Fix the cause. Run the checker with `--write` to refresh `badge`. Do not skip
-the hook with `--no-verify`.
+record: its contract identifiers, its statuses, its corpus result and its badge. It also checks the conformance report,
+`docs/conformance.md` by default, which restates the record. For a binding that has `openspec/spec-ids.yaml`, it also
+applies the identifier rules of the contract store to the specs of this binding. Each failure starts with the name of
+its rule. Fix the cause. Run the checker with `--write` to refresh `badge` and to write the report, and commit the
+report with the record. Do not skip the hook with `--no-verify`.
 
 ### When this binding uses OpenSpec
 
