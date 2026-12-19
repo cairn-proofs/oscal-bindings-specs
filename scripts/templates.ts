@@ -380,18 +380,16 @@ async function selfTest(): Promise<number> {
      * not JSON, or not of format 2 with its members, gets no report: the test of such a record names its own failure.
      */
     const writeReport = (dir: string) => {
-      let name: string;
-      let text: string;
+      let report: { name: string; text: string };
       try {
         const record = JSON.parse(fs.readFileSync(path.join(dir, "openspec/traceability.json"), "utf8"));
         if (record?.format !== 2) return;
-        name = record.report ?? DEFAULT_REPORT;
-        text = reportText(record, index, version);
+        report = { name: record.report ?? DEFAULT_REPORT, text: reportText(record, index, version) };
       } catch {
         return;
       }
-      fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
-      fs.writeFileSync(path.join(dir, name), text);
+      fs.mkdirSync(path.dirname(path.join(dir, report.name)), { recursive: true });
+      fs.writeFileSync(path.join(dir, report.name), report.text);
     };
     /**
      * A binding repository in a new directory `name`. `mutate` edits it after the default files exist. The fixture then

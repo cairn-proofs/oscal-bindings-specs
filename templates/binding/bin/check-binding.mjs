@@ -15531,6 +15531,16 @@ function selfTest2() {
       );
     }
     {
+      const sticker = fs3.readFileSync("docs/sticker.md", "utf8");
+      const example = "docs/claims#2026/conformance.md";
+      const encoded = example.split("/").map(encodeURIComponent).join("/");
+      check(
+        "the sticker example of an encoded report path is the percent-encoding of each segment",
+        encoded === "docs/claims%232026/conformance.md" && sticker.includes(`\`${example}\``) && sticker.includes(`\`${encoded}\``) && sticker.includes('`report.split("/").map(encodeURIComponent).join("/")`'),
+        encoded
+      );
+    }
+    {
       const all = report(Object.fromEntries(index.requirements.map((r) => [r.id, "implemented"])));
       const links = [...all.matchAll(/\]\(https:\/\/github\.com\/cairn-proofs\/oscal-bindings-specs\/blob\/[^/]+\/openspec\/specs\/([^/]+)\/spec\.md#([^)]+)\)/g)];
       const known = /* @__PURE__ */ new Map();
