@@ -7,14 +7,14 @@
 | Kind | Entries |
 |---|---|
 | `fills-silence` | 0 |
-| `corrects-defect` | 7 |
+| `corrects-defect` | 8 |
 | `chooses-between-sources` | 2 |
 | `restricts` | 2 |
 | `omits` | 0 |
 
 | Status | Entries |
 |---|---|
-| `open` | 11 |
+| `open` | 12 |
 | `resolved-upstream` | 0 |
 | `retired` | 0 |
 
@@ -31,6 +31,7 @@ Entries with the upstream `none`: 2.
 | `corrects-defect` | [D-005](#d-005) | `open` | [CNS-017](../openspec/specs/constraint-validation/spec.md#requirement-cns-017-a-document-meets-the-manifest-when-no-entry-fails-for-it), [CNS-018](../openspec/specs/constraint-validation/spec.md#requirement-cns-018-an-element-meets-the-manifest-when-no-entry-that-it-can-decide-fails) |
 | `corrects-defect` | [D-006](#d-006) | `open` | [CNS-017](../openspec/specs/constraint-validation/spec.md#requirement-cns-017-a-document-meets-the-manifest-when-no-entry-fails-for-it), [CNS-018](../openspec/specs/constraint-validation/spec.md#requirement-cns-018-an-element-meets-the-manifest-when-no-entry-that-it-can-decide-fails) |
 | `corrects-defect` | [D-007](#d-007) | `open` | [CNS-017](../openspec/specs/constraint-validation/spec.md#requirement-cns-017-a-document-meets-the-manifest-when-no-entry-fails-for-it), [CNS-018](../openspec/specs/constraint-validation/spec.md#requirement-cns-018-an-element-meets-the-manifest-when-no-entry-that-it-can-decide-fails) |
+| `corrects-defect` | [D-012](#d-012) | `open` | [PRS-028](../openspec/specs/document-parsing/spec.md#requirement-prs-028-a-leap-day-from-1904-to-1996-is-a-valid-date) |
 | `chooses-between-sources` | [D-009](#d-009) | `open` | [PRR-012](../openspec/specs/profile-resolution/spec.md#requirement-prr-012-keep-is-the-combination-rule) |
 | `chooses-between-sources` | [D-010](#d-010) | `open` | [PRR-013](../openspec/specs/profile-resolution/spec.md#requirement-prr-013-flat-structuring) |
 | `restricts` | [D-008](#d-008) | `open` | [PRS-017](../openspec/specs/document-parsing/spec.md#requirement-prs-017-a-uri-value-matches-the-grammar-of-rfc-3986) |
@@ -46,13 +47,14 @@ Entries with the upstream `none`: 2.
 | [PRR-013](../openspec/specs/profile-resolution/spec.md#requirement-prr-013-flat-structuring) | [D-010](#d-010) |
 | [PRR-041](../openspec/specs/profile-resolution/spec.md#requirement-prr-041-a-major-version-that-differs) | [D-011](#d-011) |
 | [PRS-017](../openspec/specs/document-parsing/spec.md#requirement-prs-017-a-uri-value-matches-the-grammar-of-rfc-3986) | [D-008](#d-008) |
+| [PRS-028](../openspec/specs/document-parsing/spec.md#requirement-prs-028-a-leap-day-from-1904-to-1996-is-a-valid-date) | [D-012](#d-012) |
 
 ## By capability
 
 | Capability | Entries |
 |---|---|
 | `constraint-validation` | [D-001](#d-001), [D-002](#d-002), [D-003](#d-003), [D-004](#d-004), [D-005](#d-005), [D-006](#d-006), [D-007](#d-007) |
-| `document-parsing` | [D-008](#d-008) |
+| `document-parsing` | [D-008](#d-008), [D-012](#d-012) |
 | `profile-resolution` | [D-009](#d-009), [D-010](#d-010), [D-011](#d-011) |
 
 ## Entries
@@ -186,5 +188,16 @@ Entries with the upstream `none`: 2.
 6. Upstream: none. No issue or discussion of usnistgov/OSCAL or usnistgov/metaschema reports that the requirement says SHOULD.
 7. Difference: The requirement `req-meta-oscalversion-error` says that a tool SHOULD give an error and stop when the major versions differ. The contract says that the operation SHALL report the resolution error.
 8. Reason: A binding that treats the SHOULD as optional gives a resolved catalog for an input that another binding rejects.
+
+### D-012
+
+1. Kind: `corrects-defect`.
+2. Status: `open`.
+3. OSCAL release: 1.2.3.
+4. Requirements: [PRS-028](../openspec/specs/document-parsing/spec.md#requirement-prs-028-a-leap-day-from-1904-to-1996-is-a-valid-date).
+5. NIST sources: JSON Schema pointer `#/definitions/DateDatatype`; JSON Schema pointer `#/definitions/DateTimeWithTimezoneDatatype`; <https://github.com/usnistgov/metaschema/blob/v0.9.1/schema/xml/metaschema-datatypes.xsd>.
+6. Upstream: <https://github.com/usnistgov/metaschema/issues/849>.
+7. Difference: The leap-year branch of the two definitions and of the date datatypes of `metaschema-datatypes.xsd` groups `19|2[0-9](...)` as `19` or `2[0-9](...)`, so the patterns reject 29 February of 1904 to 1996. The contract accepts those dates, for the two datatypes and for the three `matches` constraints that use the XSD patterns. The same grouping makes the bare `19` a valid year, so the patterns accept `19-02-29` for `DateDatatype`. The contract rejects it.
+8. Reason: NIST confirmed the defect on metaschema#849, and metaschema-xslt#125 reports it too. The correction changes no other value than the 24 leap days and `19-02-29`.
 
 ## Resolved and retired entries

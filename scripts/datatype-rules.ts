@@ -14,8 +14,8 @@
 // limitations under the License.
 
 /**
- * The reference check for the datatype rules of the document-parsing capability (PRS-017, PRS-018, PRS-019). The
- * corpus checker, the constraint scripts and the YAML reader register these four formats on their ajv instance, in
+ * The reference check for the datatype rules of the document-parsing capability (PRS-017, PRS-018, PRS-019, PRS-028).
+ * The corpus checker, the constraint scripts and the YAML reader register these four formats on their ajv instance, in
  * place of a format library. The contract does not require a binding to implement the rules this way (design.md of
  * the define-datatype-format-rules change, D2).
  *
@@ -27,8 +27,12 @@
  * Each regular expression composes the productions of the ABNF in appendix A of RFC 3986. The script adds no
  * dependency. A library for this check would be another approximation.
  *
+ * The script also holds the one correction of the vendored date patterns (PRS-028): `correctLeapYears` for a pattern
+ * text, and `correctDatePatterns` for a parsed schema. The vendored files stay as NIST wrote them.
+ *
  *   npm run datatype-rules:self-test     run the self-test
  */
+import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 import type { Ajv } from "ajv";
@@ -120,6 +124,54 @@ export const datatypeRules: Record<"uri" | "uri-reference" | "email" | "date-tim
 export function addDatatypeFormats(ajv: Ajv): Ajv {
   for (const [name, validate] of Object.entries(datatypeRules)) ajv.addFormat(name, { type: "string", validate });
   return ajv;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// PRS-028: the leap-year branch of the date patterns
+
+/**
+ * The leap-year branch of the NIST date patterns, and its correction. In `defective`, `19|2[0-9](...)` groups as `19`
+ * or `2[0-9](...)`, so a year `19xx` never reaches the leap-year check and 29 February of 1904 to 1996 fails. In
+ * `corrected`, `(19|2[0-9])` groups both prefixes. The bare alternative `19` goes, so `19-02-29` no longer matches
+ * (D-012).
+ */
+export const LEAP_YEAR_BRANCH = {
+  defective: "(19|2[0-9](0[48]|[2468][048]|[13579][26]))",
+  corrected: "((19|2[0-9])(0[48]|[2468][048]|[13579][26]))",
+} as const;
+
+/**
+ * Returns `pattern` with `LEAP_YEAR_BRANCH.corrected` in place of `LEAP_YEAR_BRANCH.defective`.
+ *
+ * @throws Error when the pattern holds the defective branch zero times or more than once. A pattern that does not
+ *   hold it means that the vendored release fixed the defect, so the correction must go. A silent no-op would keep a
+ *   correction that no longer applies. The message names the count and the first 60 characters of the pattern.
+ */
+export function correctLeapYears(pattern: string): string {
+  const count = pattern.split(LEAP_YEAR_BRANCH.defective).length - 1;
+  if (count !== 1) {
+    throw new Error(`the pattern holds the leap-year branch ${count} times, not once: ${pattern.slice(0, 60)}`);
+  }
+  return pattern.replace(LEAP_YEAR_BRANCH.defective, () => LEAP_YEAR_BRANCH.corrected);
+}
+
+/** The definitions of the JSON Schema that hold the leap-year branch (PRS-028). */
+const DATE_DEFINITIONS = ["DateDatatype", "DateTimeWithTimezoneDatatype"] as const;
+
+/**
+ * Replaces the `pattern` of `definitions.DateDatatype` and `definitions.DateTimeWithTimezoneDatatype` of a parsed
+ * schema with `correctLeapYears` of that pattern (PRS-028). It changes the parsed object, not the file. Call it before
+ * `ajv.addSchema`.
+ *
+ * @throws Error that names the definition when the definition or its `pattern` string is absent, and any error of
+ *   `correctLeapYears`.
+ */
+export function correctDatePatterns(schema: { definitions?: Record<string, unknown> }): void {
+  for (const name of DATE_DEFINITIONS) {
+    const definition = schema.definitions?.[name] as { pattern?: unknown } | undefined;
+    if (typeof definition?.pattern !== "string") throw new Error(`the schema has no pattern for definitions.${name}`);
+    definition.pattern = correctLeapYears(definition.pattern);
+  }
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -239,8 +291,92 @@ const cases: Array<[Format, string, boolean]> = [
   ].map((value): [Format, string, boolean] => ["date-time", value, false]),
 ];
 
-function selfTest(): number {
+/** PRS-028: checks of `correctLeapYears` and `correctDatePatterns`. Returns the number of failures. */
+function selfTestLeapYears(): number {
   let failed = 0;
+  const check = (name: string, ok: boolean) => {
+    if (!ok) {
+      failed++;
+      console.log(`FAIL  ${name}`);
+    }
+  };
+  const throws = (fn: () => unknown) => {
+    try {
+      fn();
+      return false;
+    } catch {
+      return true;
+    }
+  };
+  const message = (fn: () => unknown) => {
+    try {
+      fn();
+      return "";
+    } catch (error) {
+      return error instanceof Error ? error.message : String(error);
+    }
+  };
+  const schema = JSON.parse(readFileSync("schemas/1.2.3/oscal_complete_schema.json", "utf8")) as {
+    definitions: Record<string, { pattern: string }>;
+  };
+  const vendored = new RegExp(schema.definitions.DateDatatype.pattern);
+  const corrected = new RegExp(correctLeapYears(schema.definitions.DateDatatype.pattern));
+
+  // 1. The corrected pattern accepts 1904 and 1996, and rejects the years that 4 does not divide, and 1900 and 2100.
+  for (const date of ["1904-02-29", "1996-02-29"]) check(`${date} is accepted`, corrected.test(date));
+  for (const date of ["1900-02-29", "1997-02-29", "2100-02-29"]) check(`${date} is rejected`, !corrected.test(date));
+
+  // 2. Each date from 1900-01-01 to 2999-12-31 keeps its result, except 1904-02-29 to 1996-02-29.
+  const changed: string[] = [];
+  for (let year = 1900; year <= 2999; year++) {
+    for (let month = 1; month <= 12; month++) {
+      for (let day = 1; day <= 31; day++) {
+        const date = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+        if (vendored.test(date) !== corrected.test(date)) changed.push(date);
+      }
+    }
+  }
+  const expected: string[] = [];
+  for (let year = 1904; year <= 1996; year += 4) expected.push(`${year}-02-29`);
+  check(`the correction changes only the 24 leap days of 1904 to 1996 (changed: ${changed.length})`, changed.join() === expected.join());
+
+  // 3. 19-02-29 loses its result: the vendored pattern accepts it, the corrected pattern rejects it.
+  check("19-02-29 is rejected after the correction", vendored.test("19-02-29") && !corrected.test("19-02-29"));
+
+  // 4. A pattern without the branch, and a pattern with the branch twice, throw.
+  check("a pattern without the branch throws", throws(() => correctLeapYears("^[0-9]+$")));
+  check("a pattern with the branch twice throws", throws(() => correctLeapYears(LEAP_YEAR_BRANCH.defective.repeat(2))));
+  check(
+    "the error of a pattern without the branch names the count",
+    message(() => correctLeapYears("^[0-9]+$")) === "the pattern holds the leap-year branch 0 times, not once: ^[0-9]+$",
+  );
+  const twice = `${"x".repeat(80)}${LEAP_YEAR_BRANCH.defective.repeat(2)}`;
+  check(
+    "the error of a pattern with the branch twice names the count and the first 60 characters",
+    message(() => correctLeapYears(twice)) === `the pattern holds the leap-year branch 2 times, not once: ${"x".repeat(60)}`,
+  );
+
+  // 5. correctDatePatterns changes both definitions, and throws for a schema without one.
+  const parsed = structuredClone(schema);
+  correctDatePatterns(parsed);
+  for (const name of DATE_DEFINITIONS) {
+    check(`correctDatePatterns corrects ${name}`, parsed.definitions[name].pattern.includes(LEAP_YEAR_BRANCH.corrected));
+  }
+  check("correctDatePatterns throws for a schema without DateDatatype", throws(() => correctDatePatterns({ definitions: {} })));
+  const valid = LEAP_YEAR_BRANCH.defective;
+  check(
+    "the error of correctDatePatterns names the definition without a pattern",
+    message(() => correctDatePatterns({ definitions: {} })) === "the schema has no pattern for definitions.DateDatatype" &&
+      message(() => correctDatePatterns({ definitions: { DateDatatype: { pattern: valid } } })) ===
+        "the schema has no pattern for definitions.DateTimeWithTimezoneDatatype" &&
+      message(() => correctDatePatterns({ definitions: { DateDatatype: { pattern: valid }, DateTimeWithTimezoneDatatype: {} } })) ===
+        "the schema has no pattern for definitions.DateTimeWithTimezoneDatatype",
+  );
+  return failed;
+}
+
+function selfTest(): number {
+  let failed = selfTestLeapYears();
   for (const [format, value, want] of cases) {
     const got = datatypeRules[format](value);
     if (got !== want) {
@@ -248,7 +384,7 @@ function selfTest(): number {
       console.log(`FAIL  ${format} ${JSON.stringify(value)}: want ${want ? "accept" : "reject"}, got ${got ? "accept" : "reject"}`);
     }
   }
-  console.log(failed ? `\n${failed} FAILED of ${cases.length}` : `all ${cases.length} datatype-rules cases pass`);
+  console.log(failed ? `\n${failed} FAILED` : `all ${cases.length} datatype-rules cases pass`);
   return failed ? 1 : 0;
 }
 

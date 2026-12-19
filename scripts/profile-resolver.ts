@@ -41,7 +41,7 @@ import { pathToFileURL } from "node:url";
 import { Ajv } from "ajv";
 
 import { canonicalize } from "./canonical-json.js";
-import { addDatatypeFormats } from "./datatype-rules.js";
+import { addDatatypeFormats, correctDatePatterns } from "./datatype-rules.js";
 import { compareNames } from "./location-order.js";
 import { majorNumber } from "./oscal-version.js";
 import { isUri, resolveReference, type Category, type Resolution, type ResolverTable } from "./reference-resolver.js";
@@ -1106,7 +1106,8 @@ let validateCatalog: ((catalog: unknown) => string | undefined) | undefined;
 /** PRR-002: the schema check of a resolved catalog. */
 function schemaProblem(catalog: unknown): string | undefined {
   if (validateCatalog === undefined) {
-    const schema = JSON.parse(fs.readFileSync(`schemas/${RELEASE}/oscal_complete_schema.json`, "utf8")) as { $id: string };
+    const schema = JSON.parse(fs.readFileSync(`schemas/${RELEASE}/oscal_complete_schema.json`, "utf8")) as { $id: string; definitions?: Record<string, unknown> };
+    correctDatePatterns(schema);
     const ajv = new Ajv({ allErrors: true, strict: false });
     addDatatypeFormats(ajv);
     ajv.addSchema(schema);
@@ -1282,6 +1283,15 @@ function selfTest(): number {
   serve("https://example.org/invalid-child.json", "invalid-child", { profile: { ...invalidParam, uuid: "00000000-0000-4000-8000-0000000000b2" } });
   const excluding = run(profile({ imports: [{ href: "https://example.org/invalid-child.json", "include-all": {}, "exclude-controls": [{ "with-ids": ["ac-1"] }] }] }), { base: "https://example.org/p.json" });
   check("PRR-002.03: an invalid object that the import excludes", excluding.kind === "error" && excluding.category === "resolution-error" ? [] : [JSON.stringify(excluding)]);
+
+  // PRS-028: the schema check of the resolved catalog uses the corrected date patterns.
+  const leapDay = run(profile(), { base: "https://example.org/p.json", timestamp: "1996-02-29T00:00:00Z" });
+  check("PRS-028: a resolved catalog with a leap day of 1996 in last-modified", leapDay.kind === "catalog" ? [] : [JSON.stringify(leapDay)]);
+  const notLeapDay = run(profile(), { base: "https://example.org/p.json", timestamp: "1997-02-29T00:00:00Z" });
+  check(
+    "PRS-028: a resolved catalog with 29 February of 1997 in last-modified is a resolution error",
+    notLeapDay.kind === "error" && notLeapDay.category === "resolution-error" && notLeapDay.message.includes("not schema-valid") ? [] : [JSON.stringify(notLeapDay)],
+  );
 
   // PRR-003.02: profile chaining.
   serve("https://example.org/chain-catalog.json", "chain-catalog", catalog({ controls: [{ id: "ac-1", title: "AC-1" }] }));

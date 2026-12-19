@@ -744,6 +744,11 @@
       "title": "A parse error carries the version property of another release"
     },
     {
+      "id": "PRS-028",
+      "capability": "document-parsing",
+      "title": "A leap day from 1904 to 1996 is a valid date"
+    },
+    {
       "id": "REF-001",
       "capability": "reference-resolution",
       "title": "A resolver from the caller reads each target"

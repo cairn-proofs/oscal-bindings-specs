@@ -4292,6 +4292,62 @@
       "id": "PRS-027.06"
     },
     {
+      "capability": "document-parsing",
+      "corpus": [
+        "round-trip/leap-day-date-time"
+      ],
+      "id": "PRS-028.01"
+    },
+    {
+      "capability": "document-parsing",
+      "corpus": [
+        "round-trip/leap-day-date"
+      ],
+      "id": "PRS-028.02"
+    },
+    {
+      "capability": "document-parsing",
+      "corpus": [
+        "parse/datetime-leap-day-1997"
+      ],
+      "id": "PRS-028.03"
+    },
+    {
+      "capability": "document-parsing",
+      "corpus": [
+        "parse/date-two-digit-year"
+      ],
+      "id": "PRS-028.04"
+    },
+    {
+      "capability": "document-parsing",
+      "corpus": [
+        "round-trip/leap-day-date-1904"
+      ],
+      "id": "PRS-028.05"
+    },
+    {
+      "capability": "document-parsing",
+      "corpus": [
+        "parse/date-leap-day-1997"
+      ],
+      "id": "PRS-028.06"
+    },
+    {
+      "capability": "document-parsing",
+      "corpus": [
+        "parse/date-leap-day-1900"
+      ],
+      "id": "PRS-028.07"
+    },
+    {
+      "capability": "document-parsing",
+      "corpus": [
+        "parse/datetime-leap-day-2100"
+      ],
+      "id": "PRS-028.08"
+    },
+    {
       "capability": "reference-resolution",
       "corpus": [
         "resolve-import/absolute-href",
@@ -8372,6 +8428,26 @@
         {
           "script": "scripts/departures.ts",
           "test": "STO-106.03: a shallow clone fails and does not list each entry as new"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-107.01",
+      "self-test": [
+        {
+          "script": "scripts/constraints.ts",
+          "test": "STO-107.01: the entry of the property published gives no failure for 1996-02-29T00:00:00Z"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-107.02",
+      "self-test": [
+        {
+          "script": "scripts/constraints.ts",
+          "test": "STO-107.02: the entry of the property release-date gives one failure, at the value, for 1997-02-29"
         }
       ]
     },
