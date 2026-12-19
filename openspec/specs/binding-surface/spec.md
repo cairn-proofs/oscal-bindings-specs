@@ -5,7 +5,8 @@
 Defines which public operations a binding can expose, and how a binding records the requirement that covers each one.
 A binding is an
 implementation of the OSCAL bindings contract in one programming language. A public operation is a function, a type, or
-a member of a type that the binding exports in its public API. A contract requirement is a requirement in the main
+a member of a type that the binding exports in its public API. The entry-point function of a command-line validator
+is not a public operation ([CLI-002]). A contract requirement is a requirement in the main
 specs of the contract store. A binding-local requirement is a requirement in the specs of one binding.
 
 ## Requirements

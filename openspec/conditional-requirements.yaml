@@ -5,6 +5,13 @@
 # Each element is the identifier of a requirement of the requirement index. Keep the list in identifier order.
 # YML-001 is not in the list, because its scenario YML-001.01 applies to each binding.
 
+- CLI-001
+- CLI-002
+- CLI-003
+- CLI-004
+- CLI-005
+- CLI-006
+- CLI-007
 - REF-012
 - SRF-020
 - YML-002
