@@ -888,6 +888,16 @@
     },
     {
       "capability": "constraint-validation",
+      "id": "CNS-028.04",
+      "self-test": [
+        {
+          "script": "scripts/constraints.ts",
+          "test": "CNS-028.04: a document link that two entries with different index names select gives a failure for the first index only"
+        }
+      ]
+    },
+    {
+      "capability": "constraint-validation",
       "corpus": [
         "check-remote-constraints/local-key-and-remote-key"
       ],
