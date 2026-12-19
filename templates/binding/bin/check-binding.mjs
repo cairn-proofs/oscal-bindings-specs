@@ -14322,13 +14322,24 @@ function anchors(text) {
   }
   return out;
 }
+function readRegularFile(file) {
+  try {
+    if (!fs.statSync(file).isFile()) return void 0;
+    return fs.readFileSync(file, "utf8");
+  } catch {
+    return void 0;
+  }
+}
 function readRepository(root, extra = []) {
   const files = {};
   const walk = (dir) => {
     for (const entry of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) {
       const rel = path.posix.join(dir, entry.name);
       if (entry.isDirectory()) walk(rel);
-      else if (rel.endsWith(".md")) files[rel] = fs.readFileSync(path.join(root, rel), "utf8");
+      else if (rel.endsWith(".md")) {
+        const text = readRegularFile(path.join(root, rel));
+        if (text !== void 0) files[rel] = text;
+      }
     }
   };
   for (const dir of ["openspec", "docs"]) if (fs.existsSync(path.join(root, dir))) walk(dir);

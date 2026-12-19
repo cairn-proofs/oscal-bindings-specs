@@ -54,14 +54,28 @@ export function anchors(text: string): Set<string> {
   return out;
 }
 
-/** Every Markdown file under openspec/ and docs/, plus each of `extra` that exists. */
+/** The text of `file` when it is a readable regular file, and `undefined` otherwise. */
+function readRegularFile(file: string): string | undefined {
+  try {
+    if (!fs.statSync(file).isFile()) return undefined;
+    return fs.readFileSync(file, "utf8");
+  } catch {
+    // A symbolic link whose target is missing or unreadable, or a file that vanished during the scan.
+    return undefined;
+  }
+}
+
+/** Every readable Markdown file under openspec/ and docs/, plus each of `extra` that exists. */
 export function readRepository(root: string, extra: string[] = []): Files {
   const files: Files = {};
   const walk = (dir: string) => {
     for (const entry of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) {
       const rel = path.posix.join(dir, entry.name);
       if (entry.isDirectory()) walk(rel);
-      else if (rel.endsWith(".md")) files[rel] = fs.readFileSync(path.join(root, rel), "utf8");
+      else if (rel.endsWith(".md")) {
+        const text = readRegularFile(path.join(root, rel));
+        if (text !== undefined) files[rel] = text;
+      }
     }
   };
   for (const dir of ["openspec", "docs"]) if (fs.existsSync(path.join(root, dir))) walk(dir);
