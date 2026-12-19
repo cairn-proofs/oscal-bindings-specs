@@ -636,6 +636,88 @@ async function selfTest(): Promise<number> {
         `write ${w.status}: ${w.stderr}; check ${r.status}: ${r.stderr}`
       );
     });
+    await test("STO-108: a dangling symbolic link at the default report path fails, names the path and writes no file", () => {
+      const dir = fixture(
+        "report-default-dangling",
+        (d) => {
+          fs.mkdirSync(path.join(d, "docs"));
+          fs.symlinkSync("missing.md", path.join(d, "docs/conformance.md"));
+        },
+        { noReport: true },
+      );
+      const before = snapshot(dir);
+      const w = write(dir);
+      const r = run(dir);
+      const same = snapshot(dir) === before;
+      return (
+        (w.status === 1 &&
+          r.status === 1 &&
+          w.stderr.includes("[report] docs/conformance.md is not a file inside") &&
+          r.stderr.includes("[report] docs/conformance.md is not a file inside") &&
+          !w.stderr.includes("ENOENT") &&
+          !r.stderr.includes("ENOENT") &&
+          same) ||
+        `write ${w.status}: ${w.stderr}; check ${r.status}: ${r.stderr}; unchanged ${same}`
+      );
+    });
+    await test("STO-108: a symbolic link to a directory at the default report path fails, names the path and writes no file", () => {
+      const dir = fixture(
+        "report-default-directory-link",
+        (d) => {
+          const away = `${d}-away`;
+          fs.mkdirSync(away);
+          fs.mkdirSync(path.join(d, "docs"));
+          fs.symlinkSync(away, path.join(d, "docs/conformance.md"));
+        },
+        { noReport: true },
+      );
+      const before = snapshot(dir);
+      const w = write(dir);
+      const r = run(dir);
+      const same = snapshot(dir) === before && fs.readdirSync(`${dir}-away`).length === 0;
+      return (
+        (w.status === 1 &&
+          r.status === 1 &&
+          w.stderr.includes("[report] docs/conformance.md is not a file inside") &&
+          r.stderr.includes("[report] docs/conformance.md is not a file inside") &&
+          !w.stderr.includes("EISDIR") &&
+          !r.stderr.includes("EISDIR") &&
+          same) ||
+        `write ${w.status}: ${w.stderr}; check ${r.status}: ${r.stderr}; unchanged ${same}`
+      );
+    });
+    await test("STO-108: a symbolic link at the default report path to a readable regular file passes", () => {
+      const dir = fixture("report-default-file-link", () => {}, { noReport: true });
+      fs.mkdirSync(path.join(dir, "docs"));
+      const text = reportOf(dir);
+      fs.writeFileSync(path.join(dir, "docs/target.md"), text);
+      fs.symlinkSync("target.md", path.join(dir, "docs/conformance.md"));
+      const loaded = readRepository(dir)["docs/conformance.md"] === text;
+      const r = run(dir);
+      return (loaded && r.status === 0 && !r.stderr.includes("[report]")) || `loaded ${loaded}; exit ${r.status}: ${r.stderr}`;
+    });
+    await test("STO-108: a report path whose parent is a file fails, names the path and writes no file", () => {
+      const dir = fixture(
+        "report-parent-file",
+        (d) => {
+          fs.writeFileSync(path.join(d, "doc"), "not a directory\n");
+          editRecord(d, (record) => (record.report = "doc/conformance.md"));
+        },
+        { noReport: true },
+      );
+      const before = snapshot(dir);
+      const w = write(dir);
+      const r = run(dir);
+      const same = snapshot(dir) === before;
+      return (
+        (w.status === 1 &&
+          r.status === 1 &&
+          w.stderr.includes("[report] doc/conformance.md is not a file inside") &&
+          r.stderr.includes("[report] doc/conformance.md is not a file inside") &&
+          same) ||
+        `write ${w.status}: ${w.stderr}; check ${r.status}: ${r.stderr}; unchanged ${same}`
+      );
+    });
     await test("STO-108: a missing docs directory is no path failure, because its nearest parent is the repository root", () => {
       const r = run(fixture("report-no-docs", () => {}, { noReport: true }));
       return (r.status === 1 && r.stderr.includes("[report] docs/conformance.md does not exist") && !r.stderr.includes("is not a file inside")) || `exit ${r.status}: ${r.stderr}`;
