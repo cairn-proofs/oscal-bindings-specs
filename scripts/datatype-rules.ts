@@ -140,11 +140,6 @@ export const LEAP_YEAR_BRANCH = {
   corrected: "(19|(19|2[0-9])(0[48]|[2468][048]|[13579][26]))",
 } as const;
 
-/** The number of non-overlapping occurrences of `needle` in `text`. */
-function occurrences(text: string, needle: string): number {
-  return text.split(needle).length - 1;
-}
-
 /**
  * Returns `pattern` with `LEAP_YEAR_BRANCH.corrected` in place of `LEAP_YEAR_BRANCH.defective`.
  *
@@ -153,7 +148,7 @@ function occurrences(text: string, needle: string): number {
  *   correction that no longer applies. The message names the count and the first 60 characters of the pattern.
  */
 export function correctLeapYears(pattern: string): string {
-  const count = occurrences(pattern, LEAP_YEAR_BRANCH.defective);
+  const count = pattern.split(LEAP_YEAR_BRANCH.defective).length - 1;
   if (count !== 1) {
     throw new Error(`the pattern holds the leap-year branch ${count} times, not once: ${pattern.slice(0, 60)}`);
   }
