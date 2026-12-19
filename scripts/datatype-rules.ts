@@ -384,7 +384,7 @@ function selfTest(): number {
       console.log(`FAIL  ${format} ${JSON.stringify(value)}: want ${want ? "accept" : "reject"}, got ${got ? "accept" : "reject"}`);
     }
   }
-  console.log(failed ? `\n${failed} FAILED of ${cases.length}` : `all ${cases.length} datatype-rules cases pass`);
+  console.log(failed ? `\n${failed} FAILED` : `all ${cases.length} datatype-rules cases pass`);
   return failed ? 1 : 0;
 }
 
