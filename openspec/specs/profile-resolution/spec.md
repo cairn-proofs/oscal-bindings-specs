@@ -12,8 +12,9 @@ the same profile, imports, base URI, resolver, and timestamp.
 
 The binding SHALL provide an operation that resolves a profile to a catalog. The operation takes
 the profile, a base URI or none, a resolver of [REF-001], and a timestamp. The timestamp is a
-value of `DateTimeWithTimezoneDatatype`. The check of the base URI in [REF-002] comes first. A
-document of another type SHALL report the access-error category of [ERR-001].
+value of `DateTimeWithTimezoneDatatype`, with the correction of [PRS-028]. The check of the base
+URI in [REF-002] comes first. A document of another type SHALL report the access-error category of
+[ERR-001].
 
 #### Scenario: PRR-001.01 A profile resolves
 
@@ -32,8 +33,8 @@ document of another type SHALL report the access-error category of [ERR-001].
 
 ### Requirement: PRR-002 The resolved catalog is schema-valid
 
-The catalog that the operation returns SHALL conform to the schema of the active release. The
-catalog that an imported profile resolves to SHALL conform too, even when the returned catalog
+The catalog that the operation returns SHALL conform to the schema of the active release, with the
+correction of [PRS-028]. The catalog that an imported profile resolves to SHALL conform too, even when the returned catalog
 would not hold the invalid object. Each of these catalogs can fail the constraint manifest. A
 catalog that would not conform to the schema SHALL report the resolution-error category of
 [ERR-016].
@@ -1208,6 +1209,7 @@ Source: NIST `req-modify-alter-remove-item-name-array`.
 
 [ERR-001]: ../../specs/error-model/spec.md#requirement-err-001-error-situations-map-to-a-fixed-taxonomy
 [ERR-016]: ../../specs/error-model/spec.md#requirement-err-016-a-resolution-error-has-no-parent-category
+[PRS-028]: ../../specs/document-parsing/spec.md#requirement-prs-028-a-leap-day-from-1904-to-1996-is-a-valid-date
 [REF-001]: ../../specs/reference-resolution/spec.md#requirement-ref-001-a-resolver-from-the-caller-reads-each-target
 [REF-002]: ../../specs/reference-resolution/spec.md#requirement-ref-002-the-caller-gives-the-base-uri-of-a-document
 [REF-004]: ../../specs/reference-resolution/spec.md#requirement-ref-004-each-import-reference-allows-document-types
