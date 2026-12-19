@@ -141,8 +141,8 @@ function reportPath(record: unknown): string {
  * inside the repository (STO-108). The checker reads and writes only a path that this function returns.
  *
  * The path fails when it leaves the repository by `..` or by an absolute path, when an existing component is a symbolic
- * link whose target does not resolve or lies outside the repository, and when an existing component above the file is
- * not a directory. The file itself and its parent directories need not exist. The nearest existing parent must then lie
+ * link whose target does not resolve or lies outside the repository, when an existing component above the file is
+ * not a directory, and when the file exists and is not a regular file. The file itself and its parent directories need not exist. The nearest existing parent must then lie
  * inside the repository or be its root: with no `docs/` directory, that parent is the root.
  */
 function resolveReport(name: string, cwd: string): string | undefined {
@@ -167,6 +167,9 @@ function resolveReport(name: string, cwd: string): string | undefined {
     if (!inside(real) || (i < parts.length - 1 && !fs.statSync(real).isDirectory())) return undefined;
     existing = next;
   }
+  // A directory, or another entry that is not a file, at the report path: the write would fail after it changed the record.
+  const entry = fs.statSync(file, { throwIfNoEntry: false });
+  if (entry !== undefined && !entry.isFile()) return undefined;
   return inside(fs.realpathSync(existing)) ? file : undefined;
 }
 

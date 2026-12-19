@@ -769,6 +769,15 @@ async function selfTest(): Promise<number> {
       const r = run(dir);
       return (r.status === 0 && !r.stderr.includes("[report]")) || `exit ${r.status}: ${r.stderr}`;
     });
+    await test("STO-108: a directory at the report path fails on write, names the path and changes no file", () => {
+      const dir = fixture("report-directory-write", (d) => fs.mkdirSync(path.join(d, "docs/conformance.md"), { recursive: true }), { noReport: true });
+      const before = snapshot(dir);
+      const w = write(dir);
+      return (
+        (w.status === 1 && w.stderr.includes("[report] docs/conformance.md is not a file inside") && !w.stderr.includes("EISDIR") && snapshot(dir) === before) ||
+        `write ${w.status}: ${w.stderr}`
+      );
+    });
     await test("a report path that is a directory fails and names the path", () => {
       const dir = fixture("report-directory", (d) => fs.mkdirSync(path.join(d, "docs/conformance.md"), { recursive: true }), { noReport: true });
       const r = run(dir);
