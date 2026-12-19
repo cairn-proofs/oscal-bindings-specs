@@ -361,6 +361,33 @@
       "capabilities": [
         "profile-resolution"
       ]
+    },
+    {
+      "id": "D-012",
+      "requirements": [
+        "PRS-028"
+      ],
+      "kind": "corrects-defect",
+      "oscal-release": "1.2.3",
+      "nist-source": [
+        {
+          "schema": "#/definitions/DateDatatype"
+        },
+        {
+          "schema": "#/definitions/DateTimeWithTimezoneDatatype"
+        },
+        {
+          "url": "https://github.com/usnistgov/metaschema/blob/v0.9.1/schema/xml/metaschema-datatypes.xsd"
+        }
+      ],
+      "follows": [],
+      "difference": "The leap-year branch of the two definitions and of the date datatypes of `metaschema-datatypes.xsd` groups `19|2[0-9](...)` as `19` or `2[0-9](...)`, so the patterns reject 29 February of 1904 to 1996. The contract accepts those dates, for the two datatypes and for the three `matches` constraints that use the XSD patterns.",
+      "reason": "NIST confirmed the defect on metaschema#849, and metaschema-xslt#125 reports it too. The correction changes no other value.",
+      "upstream": "https://github.com/usnistgov/metaschema/issues/849",
+      "status": "open",
+      "capabilities": [
+        "document-parsing"
+      ]
     }
   ]
 }

@@ -193,6 +193,24 @@
       "notes": "Written for this corpus. The title of the metadata is the escape \\ud83d and then the escape \\ude00, which are the one character U+1F600."
     },
     {
+      "id": "round-trip/leap-day-date-time",
+      "operation": "round-trip",
+      "input": "documents/valid/leap-day-date-time.json",
+      "document-type": "catalog",
+      "expected": "expected/leap-day-date-time.json",
+      "requirements": ["PRS-028.01"],
+      "notes": "Written for this corpus for issue 243. The last-modified of the metadata and the property published of a back-matter resource are 29 February 1996."
+    },
+    {
+      "id": "round-trip/leap-day-date",
+      "operation": "round-trip",
+      "input": "documents/valid/leap-day-date.json",
+      "document-type": "system-security-plan",
+      "expected": "expected/leap-day-date.json",
+      "requirements": ["PRS-028.02"],
+      "notes": "Written for this corpus for issue 243. The date-authorized of the system characteristics is 29 February 1996."
+    },
+    {
       "id": "round-trip/uri-forms",
       "operation": "round-trip",
       "input": "documents/valid/uri-forms.json",
@@ -640,6 +658,18 @@
         "$['catalog']['metadata']['last-modified']"
       ],
       "requirements": ["PRS-019.01"]
+    },
+    {
+      "id": "parse/datetime-leap-day-1997",
+      "operation": "parse",
+      "input": "documents/invalid/datetime-leap-day-1997.json",
+      "expected-category": "parse-error",
+      "expected-min-failures": 1,
+      "expected-max-failures": 1,
+      "expected-locations": [
+        "$['catalog']['metadata']['last-modified']"
+      ],
+      "requirements": ["PRS-028.03"]
     },
     {
       "id": "parse/uri-reference-and-constraint-failure",

@@ -21,6 +21,8 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { DOMParser } from "@xmldom/xmldom";
 
+import { correctLeapYears } from "./datatype-rules.js";
+
 export const metaschemaDir = (release: string) => `metaschema/${release}`;
 
 export type DefKind = "assembly" | "field" | "flag";
@@ -116,13 +118,23 @@ const DATATYPE_TYPES: Record<string, string> = {
   "uri-reference": "URIReferenceDatatype",
 };
 
-/** The first `xs:pattern` of the datatype in `metaschema-datatypes.xsd`, as written there, or undefined when it has none. */
+/** The datatypes whose pattern holds the leap-year branch that `correctLeapYears` corrects (PRS-028, STO-107). */
+const LEAP_YEAR_DATATYPES = new Set(["date", "date-time", "date-time-with-timezone"]);
+
+/**
+ * The first `xs:pattern` of the datatype in `metaschema-datatypes.xsd`, or undefined when it has none. The pattern is as
+ * written there, except for the datatypes `date`, `date-time` and `date-time-with-timezone`, which get the correction of
+ * the leap-year branch (STO-107). The manifest and the reference evaluator both read patterns here, so they agree.
+ *
+ * @throws Error from `correctLeapYears` when the pattern of one of those datatypes does not hold the branch exactly once.
+ */
 export function datatypePattern(release: string, datatype: string): string | undefined {
   const type = DATATYPE_TYPES[datatype];
   if (type === undefined) return undefined;
   const doc = new DOMParser().parseFromString(readFileSync(join(metaschemaDir(release), "metaschema-datatypes.xsd"), "utf8"), "text/xml");
   const simple = Array.from(doc.getElementsByTagNameNS("http://www.w3.org/2001/XMLSchema", "simpleType")).find((e) => e.getAttribute("name") === type);
-  return simple?.getElementsByTagNameNS("http://www.w3.org/2001/XMLSchema", "pattern")[0]?.getAttribute("value") ?? undefined;
+  const pattern = simple?.getElementsByTagNameNS("http://www.w3.org/2001/XMLSchema", "pattern")[0]?.getAttribute("value") ?? undefined;
+  return pattern !== undefined && LEAP_YEAR_DATATYPES.has(datatype) ? correctLeapYears(pattern) : pattern;
 }
 
 export interface Model {

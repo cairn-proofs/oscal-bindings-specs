@@ -537,6 +537,24 @@ function selfTest(): number {
     return matchAll(e.pattern!, ["a".repeat(64), "a".repeat(63), "a".repeat(65), `${"a".repeat(63)}g`]).length === 1;
   });
 
+  // STO-107: the entries of the date datatypes hold the pattern of the XSD with the correction of PRS-028
+  /** The locations of the failures that the manifest entry and the reference evaluator give for `id` on `doc`. They must be equal, or the two lists. */
+  const datatypeFailures = (doc: unknown, id: string): string[] | string => {
+    const manifestLocations = evaluateManifest(entries, doc, { document: true }).filter((f) => f.id === id).map((f) => f.location);
+    const referenceLocations = evaluate(selected, loadDoc(doc, gen.model.roots)).failures.filter((f) => f.constraint.id === id).map((f) => f.location);
+    return JSON.stringify(manifestLocations) === JSON.stringify(referenceLocations) ? manifestLocations : JSON.stringify({ manifestLocations, referenceLocations });
+  };
+  test("STO-107.01: the entry of the property published gives no failure for 1996-02-29T00:00:00Z", () =>
+    same(
+      datatypeFailures({ catalog: { "back-matter": { resources: [{ uuid: "00000000-0000-4000-8000-0000000000b1", props: [{ name: "published", value: "1996-02-29T00:00:00Z" }] }] } } }, "oscal-back-matter-resource-prop-published-datatype"),
+      [],
+    ));
+  test("STO-107.02: the entry of the property release-date gives one failure, at the value, for 1997-02-29", () =>
+    same(
+      datatypeFailures({ "system-security-plan": { "system-implementation": { components: [{ props: [{ name: "release-date", value: "1997-02-29" }] }] } } }, "oscal-component-release-date-value-datatype"),
+      ["$['system-security-plan']['system-implementation']['components'][0]['props'][0]['value']"],
+    ));
+
   // CNS-007, STO-068, D8
   test("CNS-007.02: an element of the type hash has context queries for the hash entries", () => {
     const e = one("oscal-check-hash-length-SHA2-3-256");

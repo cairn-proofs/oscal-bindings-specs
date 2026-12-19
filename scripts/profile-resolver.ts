@@ -41,7 +41,7 @@ import { pathToFileURL } from "node:url";
 import { Ajv } from "ajv";
 
 import { canonicalize } from "./canonical-json.js";
-import { addDatatypeFormats } from "./datatype-rules.js";
+import { addDatatypeFormats, correctDatePatterns } from "./datatype-rules.js";
 import { compareNames } from "./location-order.js";
 import { majorNumber } from "./oscal-version.js";
 import { isUri, resolveReference, type Category, type Resolution, type ResolverTable } from "./reference-resolver.js";
@@ -1106,7 +1106,8 @@ let validateCatalog: ((catalog: unknown) => string | undefined) | undefined;
 /** PRR-002: the schema check of a resolved catalog. */
 function schemaProblem(catalog: unknown): string | undefined {
   if (validateCatalog === undefined) {
-    const schema = JSON.parse(fs.readFileSync(`schemas/${RELEASE}/oscal_complete_schema.json`, "utf8")) as { $id: string };
+    const schema = JSON.parse(fs.readFileSync(`schemas/${RELEASE}/oscal_complete_schema.json`, "utf8")) as { $id: string; definitions?: Record<string, unknown> };
+    correctDatePatterns(schema);
     const ajv = new Ajv({ allErrors: true, strict: false });
     addDatatypeFormats(ajv);
     ajv.addSchema(schema);
