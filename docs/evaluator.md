@@ -131,6 +131,26 @@ The binding builds the entries of the seven kinds once, from the manifest, and t
 `CheckCardinality`, `CheckIsUnique`, `CheckIndexes`, `CheckExpect` and `CheckMatches` for each
 document. The binding does not give `CheckMatches` an entry for which the builder returns `Err`.
 
+## The manifest entry of a failure
+
+A constraint failure of a parse error carries the `departure` of its manifest entry when that entry
+has one (PRS-029). A `Spec.Failure` holds the `id` of its entry and a location, and no other member
+of the entry. Two entries can have the same `id`. In release 1.2.3, an `index` entry and an
+`index-has-key` entry have the `id` `oscal-index-system-implementation-component-uuid-service`, and
+only the `index-has-key` entry has `departure`. A binding that finds the entry of a failure by its
+`id` alone gives a wrong departure to the failures of one of the two entries. The binding finds the
+entry in one of these ways:
+
+1. The binding keeps the function that returned each failure, and finds the entry by its kind and
+   its `id`. `Api.CheckIndexes` returns the failures of the `index` entries first, then those of the
+   `index-has-key` entries (`Spec.IndexFailures`). When a call with the `index` entries and an empty
+   list of `index-has-key` entries returns n failures, the first n failures of the call with both
+   lists are failures of `index` entries.
+2. The binding gives each builder a text of its own as the `id`, for example the position of the
+   entry in the manifest. The evaluator copies the `id` of an entry to each failure of the entry,
+   and the `id` decides no failure. The binding then reads the `id` and the `departure` of the
+   manifest entry at that position. This way also tells apart entries without an `id`.
+
 ## Supported patterns
 
 `Parser.BuildMatchesEntry` accepts three forms of pattern. It returns `Err(message)` for each other

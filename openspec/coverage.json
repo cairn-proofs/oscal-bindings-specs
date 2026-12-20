@@ -224,6 +224,16 @@
       "id": "CLI-007.03"
     },
     {
+      "by-design": "The rule applies to the command-line validator of a binding, which no store script can observe.",
+      "capability": "command-line-validator",
+      "id": "CLI-008.01"
+    },
+    {
+      "by-design": "The rule applies to the command-line validator of a binding, which no store script can observe.",
+      "capability": "command-line-validator",
+      "id": "CLI-008.02"
+    },
+    {
       "capability": "constraint-validation",
       "id": "CNS-006.01",
       "self-test": [
@@ -1327,6 +1337,20 @@
         "resolve-profile/self-cycle"
       ],
       "id": "ERR-016.01"
+    },
+    {
+      "capability": "error-model",
+      "corpus": [
+        "parse/unknown-field-top"
+      ],
+      "id": "ERR-017.01"
+    },
+    {
+      "capability": "error-model",
+      "corpus": [
+        "parse/datetime-two-digit-year"
+      ],
+      "id": "ERR-017.02"
     },
     {
       "capability": "document-facade",
@@ -4346,6 +4370,97 @@
         "parse/datetime-leap-day-2100"
       ],
       "id": "PRS-028.08"
+    },
+    {
+      "capability": "document-parsing",
+      "corpus": [
+        "parse/constraint/oscal-back-matter-resource-prop-published-datatype",
+        "parse/constraint/oscal-component-prop-isa-date-value-datatype",
+        "parse/constraint/oscal-component-release-date-value-datatype-defined-component",
+        "parse/constraint/oscal-component-release-date-value-datatype-system-component",
+        "parse/constraint/oscal-index-system-implementation-component-uuid-service-system-implementation-index-has-key",
+        "parse/constraint/oscal-system-implementation-component-depends-on-link-index",
+        "parse/constraint/oscal-system-implementation-validation-index"
+      ],
+      "id": "PRS-029.01"
+    },
+    {
+      "capability": "document-parsing",
+      "id": "PRS-029.02",
+      "self-test": [
+        {
+          "script": "scripts/check-corpus.ts",
+          "test": "PRS-029.02: a failure of a manifest entry without a departure carries none"
+        }
+      ]
+    },
+    {
+      "capability": "document-parsing",
+      "id": "PRS-029.03",
+      "self-test": [
+        {
+          "script": "scripts/check-corpus.ts",
+          "test": "PRS-029.03: a value that the pattern as written also rejects carries the departure of the manifest entry"
+        }
+      ]
+    },
+    {
+      "capability": "document-parsing",
+      "corpus": [
+        "parse/datetime-two-digit-year"
+      ],
+      "id": "PRS-030.01"
+    },
+    {
+      "capability": "document-parsing",
+      "corpus": [
+        "parse/uri-reference-space"
+      ],
+      "id": "PRS-030.02"
+    },
+    {
+      "capability": "document-parsing",
+      "id": "PRS-030.03",
+      "self-test": [
+        {
+          "script": "scripts/check-corpus.ts",
+          "test": "PRS-030.03: a fault of a requirement without departures carries none"
+        }
+      ]
+    },
+    {
+      "capability": "document-parsing",
+      "corpus": [
+        "parse/datetime-leap-day-1997"
+      ],
+      "id": "PRS-030.04"
+    },
+    {
+      "capability": "document-parsing",
+      "corpus": [
+        "parse/departures-three-faults"
+      ],
+      "id": "PRS-030.05"
+    },
+    {
+      "capability": "document-parsing",
+      "id": "PRS-030.06",
+      "self-test": [
+        {
+          "script": "scripts/check-corpus.ts",
+          "test": "PRS-030.06: two requirements with other departures give the first id"
+        }
+      ]
+    },
+    {
+      "capability": "document-parsing",
+      "id": "PRS-030.07",
+      "self-test": [
+        {
+          "script": "scripts/check-corpus.ts",
+          "test": "PRS-030.07: one requirement with two departures gives the first id"
+        }
+      ]
     },
     {
       "capability": "reference-resolution",
@@ -8043,6 +8158,46 @@
     },
     {
       "capability": "contract-store",
+      "id": "STO-090.03",
+      "self-test": [
+        {
+          "script": "scripts/check-constraint-exclusions.ts",
+          "test": "STO-090.03: a corrected matches constraint that no item names fails and names the constraint"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-090.04",
+      "self-test": [
+        {
+          "script": "scripts/check-constraint-exclusions.ts",
+          "test": "STO-090.04: an item for a matches constraint that the contract does not correct fails and names the constraint"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-090.05",
+      "self-test": [
+        {
+          "script": "scripts/departures.ts",
+          "test": "STO-090.05: an item of an entry with a metaschema issue passes the schema"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-090.06",
+      "self-test": [
+        {
+          "script": "scripts/check-constraint-exclusions.ts",
+          "test": "STO-090.06: a corrected matches constraint that a cannot-fail item names needs no corrected item"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
       "id": "STO-091.01",
       "self-test": [
         {
@@ -8648,6 +8803,166 @@
         {
           "script": "scripts/traceability.ts",
           "test": "STO-109.07 an empty group says so"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-110.01",
+      "self-test": [
+        {
+          "script": "scripts/requirements.ts",
+          "test": "STO-110.01: a requirement that one open entry names holds its id, and no other entry holds departures"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-110.02",
+      "self-test": [
+        {
+          "script": "scripts/requirements.ts",
+          "test": "STO-110.02: a requirement that two open entries name holds both ids, in id order"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-110.03",
+      "self-test": [
+        {
+          "script": "scripts/requirements.ts",
+          "test": "STO-110.03: a requirement that only an ended entry names has no departures member"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-110.04",
+      "self-test": [
+        {
+          "script": "scripts/requirements.ts",
+          "test": "STO-110.04: a ledger edit without a new index fails the check"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-110.05",
+      "self-test": [
+        {
+          "script": "scripts/requirements.ts",
+          "test": "STO-110.05: an entry that a later change adds gives departures in the regenerated index, and the check passes for it"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-111.01",
+      "self-test": [
+        {
+          "script": "scripts/constraints.ts",
+          "test": "STO-111.01: a corrected constraint has the departure of the open entry that names it"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-111.02",
+      "self-test": [
+        {
+          "script": "scripts/constraints.ts",
+          "test": "STO-111.02: an item with a kind gives the departure to the entry of that kind only"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-111.03",
+      "self-test": [
+        {
+          "script": "scripts/constraints.ts",
+          "test": "STO-111.03: an item without a kind gives the departure to each entry that has its id"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-111.04",
+      "self-test": [
+        {
+          "script": "scripts/constraints.ts",
+          "test": "STO-111.04: a constraint that a retired entry names has no departure"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-111.05",
+      "self-test": [
+        {
+          "script": "scripts/constraints.ts",
+          "test": "STO-111.05: a constraint that only the exclusion list names has no departure"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-111.06",
+      "self-test": [
+        {
+          "script": "scripts/constraints.ts",
+          "test": "STO-111.06: an item that a later change adds gives its entry the departure"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-111.07",
+      "self-test": [
+        {
+          "script": "scripts/constraints.ts",
+          "test": "STO-111.07: two corrected items for an id that two constraints share fail with [duplicate]"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-112.01",
+      "self-test": [
+        {
+          "script": "scripts/check-corpus.ts",
+          "test": "STO-112.01: a fault of the schema without its departure fails the check, and the departure passes it"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-112.02",
+      "self-test": [
+        {
+          "script": "scripts/check-corpus.ts",
+          "test": "STO-112.02: a departure for a value that the vendored schema also rejects fails the check"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-112.03",
+      "self-test": [
+        {
+          "script": "scripts/check-corpus.ts",
+          "test": "STO-112.03: a constraint failure without the departure of its manifest entry fails the check, and the departure passes it"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-112.04",
+      "self-test": [
+        {
+          "script": "scripts/check-corpus.ts",
+          "test": "STO-112.04: a ledger entry that a later change adds fails the check for each parse case that lacks its departure"
         }
       ]
     },

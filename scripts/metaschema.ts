@@ -122,18 +122,28 @@ const DATATYPE_TYPES: Record<string, string> = {
 const LEAP_YEAR_DATATYPES = new Set(["date", "date-time", "date-time-with-timezone"]);
 
 /**
- * The first `xs:pattern` of the datatype in `metaschema-datatypes.xsd`, or undefined when it has none. The pattern is as
- * written there, except for the datatypes `date`, `date-time` and `date-time-with-timezone`, which get the correction of
- * the leap-year branch (STO-107). The manifest and the reference evaluator both read patterns here, so they agree.
- *
- * @throws Error from `correctLeapYears` when the pattern of one of those datatypes does not hold the branch exactly once.
+ * The first `xs:pattern` of the datatype in `metaschema-datatypes.xsd` exactly as NIST writes it, or undefined when the
+ * datatype has none or is not in `DATATYPE_TYPES`. It applies no correction, so a caller can tell a pattern that the
+ * contract corrects from one that it keeps (STO-090).
  */
-export function datatypePattern(release: string, datatype: string): string | undefined {
+export function datatypePatternAsWritten(release: string, datatype: string): string | undefined {
   const type = DATATYPE_TYPES[datatype];
   if (type === undefined) return undefined;
   const doc = new DOMParser().parseFromString(readFileSync(join(metaschemaDir(release), "metaschema-datatypes.xsd"), "utf8"), "text/xml");
   const simple = Array.from(doc.getElementsByTagNameNS("http://www.w3.org/2001/XMLSchema", "simpleType")).find((e) => e.getAttribute("name") === type);
-  const pattern = simple?.getElementsByTagNameNS("http://www.w3.org/2001/XMLSchema", "pattern")[0]?.getAttribute("value") ?? undefined;
+  return simple?.getElementsByTagNameNS("http://www.w3.org/2001/XMLSchema", "pattern")[0]?.getAttribute("value") ?? undefined;
+}
+
+/**
+ * The pattern of the datatype that the manifest and the reference evaluator use, or undefined when the datatype has
+ * none. It is `datatypePatternAsWritten`, except for the datatypes `date`, `date-time` and `date-time-with-timezone`,
+ * which get the correction of the leap-year branch (STO-107). The manifest and the reference evaluator both read
+ * patterns here, so they agree.
+ *
+ * @throws Error from `correctLeapYears` when the pattern of one of those datatypes does not hold the branch exactly once.
+ */
+export function datatypePattern(release: string, datatype: string): string | undefined {
+  const pattern = datatypePatternAsWritten(release, datatype);
   return pattern !== undefined && LEAP_YEAR_DATATYPES.has(datatype) ? correctLeapYears(pattern) : pattern;
 }
 

@@ -19,7 +19,7 @@
  * and the constraint items of the release (STO-097): those of the departure ledger and of the exclusion list.
  */
 import fs from "node:fs";
-import { checkItems, identify, identifyCorrected, rows, type Exclusions } from "./check-constraint-exclusions.js";
+import { checkItems, identify, identifyCorrected, rows, type Exclusions, type Row } from "./check-constraint-exclusions.js";
 import { constraintExclusions } from "./departures.js";
 import { datatypeIRegexp, GenerationError, toIRegexp } from "./constraints-regex.js";
 import { findAnchors, qk, synthDoc, Translator, Unsupported, unwrap, wrongNodes, type SynthDoc, type TQuery } from "./constraints-translate.js";
@@ -57,6 +57,11 @@ export interface Entry {
   "key-fields"?: KeyFieldEntry[];
   "index-name"?: string;
   partial?: boolean;
+  /**
+   * The `id` of the open ledger entry with a constraint item that identifies the constraint of this entry (STO-111).
+   * `generate()` sets it after `buildEntry`. An entry that no such item identifies has no member.
+   */
+  departure?: string;
   /** CNS-027: the queries of the part of a partial index that selects nodes in another document. */
   remote?: { link: string[]; target: string[] };
   test?: string;
@@ -137,29 +142,45 @@ export class Generator {
   /**
    * The constraints that the manifest holds (STO-010), and the failures of the constraint items (`checkItems`).
    *
-   * A constraint that the list `corrected` names (STO-091) is a copy in `selected` and in `cannotFail`: each of its key
-   * fields without a pattern has the pattern `#(.*)`, so the entry gets the prefix `#` and the reference evaluator
-   * applies the same pattern. The model keeps the constraint as written. `failures` holds the failures of STO-090.
+   * An `index-has-key` constraint that the list `corrected` names (STO-091) is a copy in `selected` and in
+   * `cannotFail`: each of its key fields without a pattern has the pattern `#(.*)`, so the entry gets the prefix `#` and
+   * the reference evaluator applies the same pattern. Another constraint that the list names keeps its object, because
+   * its correction is in `datatypePattern` (STO-107). The model keeps the constraint as written. `failures` holds the
+   * failures of STO-090.
+   *
+   * `departures` maps each constraint of `selected` to the `departure` of the item of the list `corrected` or
+   * `cannot-fail` that identifies it (STO-111). An item of `excluded` leaves no constraint in `selected`, and an item
+   * without a `departure`, as those of the exclusion list, adds no mapping. When two items identify one constraint,
+   * `failures` holds the duplicate (STO-098) and the mapping is not used.
    */
-  select(): { selected: Constraint[]; cannotFail: Set<Constraint>; failures: string[] } {
-    const all = rows(this.model.constraints);
+  select(): { selected: Constraint[]; cannotFail: Set<Constraint>; departures: Map<Constraint, string>; failures: string[] } {
+    const all = rows(this.model.constraints, this.release);
     const failures = checkItems(this.exclusions, all);
+    const constraintOf = (row: Row): Constraint => this.model.constraints[all.indexOf(row)];
     const lookup = (item: Exclusions["excluded"][number]): Constraint | undefined => {
       const found = identify(item, all);
-      return found.length === 1 ? this.model.constraints[all.indexOf(found[0])] : undefined;
+      return found.length === 1 ? constraintOf(found[0]) : undefined;
     };
     const excluded = new Set(this.exclusions.excluded.map(lookup));
     const cannotFail = new Set(this.exclusions["cannot-fail"].map(lookup).filter((c): c is Constraint => c !== undefined));
     const corrections = new Map<Constraint, Constraint>();
     for (const item of this.exclusions.corrected) {
-      const found = identifyCorrected(item, all);
-      if (found.length !== 1) continue;
-      const c = this.model.constraints[all.indexOf(found[0])];
-      corrections.set(c, { ...c, keyFields: c.keyFields?.map((k) => (k.pattern === undefined ? { ...k, pattern: "#(.*)" } : k)) });
+      for (const found of identifyCorrected(item, all)) {
+        if (found.kind !== "index-has-key") continue;
+        const c = constraintOf(found);
+        corrections.set(c, { ...c, keyFields: c.keyFields?.map((k) => (k.pattern === undefined ? { ...k, pattern: "#(.*)" } : k)) });
+      }
     }
     const corrected = (c: Constraint): Constraint => corrections.get(c) ?? c;
+    const departures = new Map<Constraint, string>();
+    const record = (item: Exclusions["excluded"][number], found: Row[]) => {
+      if (item.departure === undefined) return;
+      for (const row of found) departures.set(corrected(constraintOf(row)), item.departure);
+    };
+    for (const item of this.exclusions.corrected) record(item, identifyCorrected(item, all));
+    for (const item of this.exclusions["cannot-fail"]) record(item, identify(item, all));
     const selected = this.model.constraints.filter((c) => (c.level === "ERROR" || c.level === "CRITICAL") && !excluded.has(c)).map(corrected);
-    return { selected, cannotFail: new Set([...cannotFail].map(corrected)), failures };
+    return { selected, cannotFail: new Set([...cannotFail].map(corrected)), departures, failures };
   }
 
   // -------------------------------------------------------------------------------------------------------------
@@ -545,7 +566,7 @@ export class Generator {
 
   /** The manifest, or the failures of the generation. */
   generate(): { manifest?: ConstraintManifest; failures: string[] } {
-    const { selected, cannotFail, failures } = this.select();
+    const { selected, cannotFail, departures, failures } = this.select();
     if (failures.length) return { failures };
     const partial = new Set<string>();
     for (const c of selected) if (c.kind === "index" && localPart(this.parse(c.target)).dropped) partial.add(c.indexName!);
@@ -553,7 +574,10 @@ export class Generator {
     const entries: Entry[] = [];
     for (const c of selected) {
       try {
-        entries.push(this.buildEntry(c, inputs));
+        const entry = this.buildEntry(c, inputs);
+        const departure = departures.get(c);
+        if (departure !== undefined) entry.departure = departure;
+        entries.push(entry);
       } catch (error) {
         if (!(error instanceof GenerationError)) throw error;
         failures.push(`${label(c)}: ${error.message}`);

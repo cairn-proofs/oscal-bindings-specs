@@ -49,6 +49,11 @@
         "expect"
       ]
     },
+    "departure": {
+      "description": "The id of the entry of openspec/oscal-departures.yaml with the status open that names the constraint of this entry in a constraint item (STO-111).",
+      "type": "string",
+      "pattern": "^D-[0-9]{3}$"
+    },
     "index-name": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9-]*$"
@@ -160,6 +165,9 @@
             "reportable": {
               "type": "boolean"
             },
+            "departure": {
+              "$ref": "#/definitions/departure"
+            },
             "module": {
               "$ref": "#/definitions/module"
             },
@@ -220,6 +228,9 @@
             "reportable": {
               "type": "boolean"
             },
+            "departure": {
+              "$ref": "#/definitions/departure"
+            },
             "module": {
               "$ref": "#/definitions/module"
             },
@@ -273,6 +284,9 @@
             },
             "reportable": {
               "type": "boolean"
+            },
+            "departure": {
+              "$ref": "#/definitions/departure"
             },
             "module": {
               "$ref": "#/definitions/module"
@@ -345,6 +359,9 @@
             "reportable": {
               "type": "boolean"
             },
+            "departure": {
+              "$ref": "#/definitions/departure"
+            },
             "module": {
               "$ref": "#/definitions/module"
             },
@@ -400,6 +417,9 @@
             },
             "reportable": {
               "type": "boolean"
+            },
+            "departure": {
+              "$ref": "#/definitions/departure"
             },
             "module": {
               "$ref": "#/definitions/module"
@@ -485,6 +505,9 @@
             "reportable": {
               "type": "boolean"
             },
+            "departure": {
+              "$ref": "#/definitions/departure"
+            },
             "module": {
               "$ref": "#/definitions/module"
             },
@@ -544,6 +567,9 @@
             },
             "reportable": {
               "type": "boolean"
+            },
+            "departure": {
+              "$ref": "#/definitions/departure"
             },
             "module": {
               "$ref": "#/definitions/module"

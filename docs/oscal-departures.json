@@ -229,7 +229,8 @@
         },
         {
           "effect": "corrected",
-          "id": "oscal-index-system-implementation-component-uuid-service"
+          "id": "oscal-index-system-implementation-component-uuid-service",
+          "kind": "index-has-key"
         },
         {
           "effect": "corrected",
@@ -250,6 +251,9 @@
       "nist-source": [
         {
           "schema": "#/definitions/URIReferenceDatatype"
+        },
+        {
+          "schema": "#/definitions/URIDatatype"
         }
       ],
       "follows": [
@@ -257,10 +261,10 @@
           "url": "https://www.rfc-editor.org/rfc/rfc3986#section-4.1"
         }
       ],
-      "difference": "The pattern of the datatype `uri-reference` in `metaschema-datatypes.xsd` rejects only a value with white space at an end or a line break. PRS-017 requires the production `URI-reference` of RFC 3986, which allows no white space. A value that the pattern rejects does not conform to the schema, so the four constraints on the datatype cannot fail.",
-      "reason": "The description of the datatype names RFC 3986. Bindings that apply only the pattern give different results for the same value.",
+      "difference": "The pattern of the datatype `uri-reference` in `metaschema-datatypes.xsd` rejects only a value with white space at an end or a line break, and the pattern of `uri` accepts a value with a space, such as `http://a b`. PRS-017 requires the productions `URI-reference` and `URI` of RFC 3986, which allow no white space. A value that the `uri-reference` pattern rejects does not conform to the schema, so the four constraints on that datatype cannot fail.",
+      "reason": "The descriptions of both datatypes name RFC 3986. Bindings that apply only the patterns give different results for the same value.",
       "upstream": "none",
-      "upstream-reason": "No issue or discussion of usnistgov/OSCAL or usnistgov/metaschema reports the gap between the pattern and RFC 3986.",
+      "upstream-reason": "No issue or discussion of usnistgov/OSCAL or usnistgov/metaschema reports the gap between the patterns of the two datatypes and RFC 3986.",
       "status": "open",
       "constraints": [
         {
@@ -365,6 +369,7 @@
     {
       "id": "D-012",
       "requirements": [
+        "PRS-019",
         "PRS-028"
       ],
       "kind": "corrects-defect",
@@ -384,6 +389,64 @@
       "difference": "The leap-year branch of the two definitions and of the date datatypes of `metaschema-datatypes.xsd` groups `19|2[0-9](...)` as `19` or `2[0-9](...)`, so the patterns reject 29 February of 1904 to 1996. The contract accepts those dates, for the two datatypes and for the three `matches` constraints that use the XSD patterns. The same grouping makes the bare `19` a valid year, so the patterns accept `19-02-29` for `DateDatatype`. The contract rejects it.",
       "reason": "NIST confirmed the defect on metaschema#849, and metaschema-xslt#125 reports it too. The correction changes no other value than the 24 leap days and `19-02-29`.",
       "upstream": "https://github.com/usnistgov/metaschema/issues/849",
+      "status": "open",
+      "constraints": [
+        {
+          "effect": "corrected",
+          "id": "oscal-component-release-date-value-datatype"
+        },
+        {
+          "effect": "corrected",
+          "id": "oscal-component-prop-isa-date-value-datatype"
+        },
+        {
+          "effect": "corrected",
+          "id": "oscal-back-matter-resource-prop-published-datatype"
+        }
+      ],
+      "capabilities": [
+        "document-parsing"
+      ]
+    },
+    {
+      "id": "D-013",
+      "requirements": [
+        "PRS-018"
+      ],
+      "kind": "restricts",
+      "oscal-release": "1.2.3",
+      "nist-source": [
+        {
+          "schema": "#/definitions/EmailAddressDatatype"
+        }
+      ],
+      "follows": [],
+      "difference": "The pattern of `EmailAddressDatatype` is `^.+@.+$`, which accepts a value with an ASCII control character, such as `a@b`, U+0001 and `.org`. PRS-018 rejects such a value.",
+      "reason": "Bindings that apply only the pattern give another result for the same value than bindings that apply PRS-018.",
+      "upstream": "none",
+      "upstream-reason": "No issue or discussion of usnistgov/OSCAL or usnistgov/metaschema reports that the pattern accepts a control character.",
+      "status": "open",
+      "capabilities": [
+        "document-parsing"
+      ]
+    },
+    {
+      "id": "D-014",
+      "requirements": [
+        "PRS-026"
+      ],
+      "kind": "fills-silence",
+      "oscal-release": "1.2.3",
+      "nist-source": [
+        {
+          "schema": "#/definitions/oscal-complete-oscal-metadata:oscal-version"
+        }
+      ],
+      "follows": [],
+      "difference": "NIST sets no rule for the value of `oscal-version` beyond `StringDatatype`. PRS-026 rejects a value of another major version than the release, such as `2.0.0`.",
+      "reason": "A binding that applies only the schema accepts `2.0.0` and parses a document that another binding rejects.",
+      "upstream": "none",
+      "upstream-reason": "No issue or discussion of usnistgov/OSCAL or usnistgov/metaschema reports that the schema gives no rule for the value.",
       "status": "open",
       "capabilities": [
         "document-parsing"

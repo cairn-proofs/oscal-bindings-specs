@@ -17,6 +17,10 @@
     "definition": { "type": "string", "pattern": "^(assembly|field|flag):[a-z][a-z0-9-]*$" },
     "constraint-kind": { "enum": ["allowed-values", "matches", "has-cardinality", "is-unique", "index", "index-has-key", "expect"] },
     "oscal-issue": { "type": "string", "pattern": "^https://github\\.com/usnistgov/OSCAL/issues/[1-9][0-9]*$" },
+    "oscal-or-metaschema-issue": {
+      "type": "string",
+      "pattern": "^https://github\\.com/usnistgov/(OSCAL|metaschema)/issues/[1-9][0-9]*$"
+    },
     "source": {
       "type": "object",
       "additionalProperties": false,
@@ -76,9 +80,8 @@
         { "required": ["id"], "properties": { "module": false, "definition": false } },
         { "required": ["module", "definition", "kind"], "properties": { "id": false } }
       ],
-      "if": { "required": ["effect"], "properties": { "effect": { "const": "corrected" } } },
-      "then": { "properties": { "kind": { "const": "index-has-key" } } },
-      "else": { "if": { "required": ["id"] }, "then": { "properties": { "kind": false } } }
+      "if": { "required": ["effect", "id"], "properties": { "effect": { "enum": ["excluded", "cannot-fail"] } } },
+      "then": { "properties": { "kind": false } }
     },
     "entry": {
       "type": "object",
@@ -121,11 +124,22 @@
             "required": ["constraints"],
             "properties": {
               "constraints": {
-                "contains": { "required": ["effect"], "properties": { "effect": { "enum": ["excluded", "corrected"] } } }
+                "contains": { "required": ["effect"], "properties": { "effect": { "const": "excluded" } } }
               }
             }
           },
           "then": { "properties": { "upstream": { "$ref": "#/definitions/oscal-issue" } } }
+        },
+        {
+          "if": {
+            "required": ["constraints"],
+            "properties": {
+              "constraints": {
+                "contains": { "required": ["effect"], "properties": { "effect": { "const": "corrected" } } }
+              }
+            }
+          },
+          "then": { "properties": { "upstream": { "$ref": "#/definitions/oscal-or-metaschema-issue" } } }
         }
       ]
     }

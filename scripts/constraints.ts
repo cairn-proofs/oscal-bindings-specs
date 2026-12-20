@@ -27,12 +27,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { Ajv } from "ajv";
 import { check } from "iregexp-check";
+import { identify, identifyCorrected, rows, type Row } from "./check-constraint-exclusions.js";
 import { checkFailures, checkQueries, unitsOf } from "./constraints-check.js";
 import { corpusDocuments, elementsOf, generatedDocuments } from "./constraints-docs.js";
 import { Generator, serializeManifest, type ConstraintManifest, type Entry } from "./constraints-lib.js";
 import { evaluateRemote, evaluateManifest } from "./constraints-manifest.js";
 import { evaluate, evaluateWithRemote } from "./constraint-reference.js";
-import { exclusionsFrom, readLedger, type ExclusionList, type Ledger } from "./departures.js";
+import { exclusionsFrom, readLedger, type ConstraintItem, type ExclusionList, type Ledger } from "./departures.js";
 import { documentLinkPatterns, type ResolverTable } from "./reference-resolver.js";
 import { GenerationError, toIRegexp, datatypeIRegexp } from "./constraints-regex.js";
 import { compile, run, runOnce } from "./jsonpath.js";
@@ -498,23 +499,25 @@ function selfTest(): number {
       const out = gen.generate();
       return (out.manifest === undefined && same(out.failures, expected) === true) || JSON.stringify(out);
     });
-  test("STO-090: generation fails for a corrected item that identifies no index-has-key constraint", () =>
+  /** The items of the ledger without the one for `id`, so that a test can add its own item for `id`. */
+  const correctedWithout = (id: string) => gen.exclusions.corrected.filter((i) => i.id !== id);
+  test("STO-090: generation fails for a corrected item that identifies no constraint", () =>
     generationFailure(
       gen.exclusions.excluded,
-      [{ id: "no-such-constraint", issue: "https://github.com/usnistgov/OSCAL/issues/2303" }],
-      "[corrected] id no-such-constraint identifies 0 index-has-key constraints, not 1",
+      [...gen.exclusions.corrected, { id: "no-such-constraint", issue: "https://github.com/usnistgov/OSCAL/issues/2303" }],
+      "[corrected] id no-such-constraint identifies no constraint",
     ));
   test("STO-090: generation fails for a corrected item whose key fields all have a pattern", () =>
     generationFailure(
       gen.exclusions.excluded,
-      [{ id: "oscal-leveraged-authorization-index-back-matter-resource-ssp", issue: "https://github.com/usnistgov/OSCAL/issues/2303" }],
+      [...gen.exclusions.corrected, { id: "oscal-leveraged-authorization-index-back-matter-resource-ssp", issue: "https://github.com/usnistgov/OSCAL/issues/2303" }],
       "[corrected] id oscal-leveraged-authorization-index-back-matter-resource-ssp has no key field without a pattern",
     ));
   test("STO-090: generation fails for a corrected item that excluded also names", () => {
     const item = { id: DEPENDS_ON, issue: "https://github.com/usnistgov/OSCAL/issues/2303" };
     return generationFailure(
       [...gen.exclusions.excluded, item],
-      [item],
+      [...correctedWithout(DEPENDS_ON), item],
       `[corrected] id ${DEPENDS_ON} is also in excluded`,
       `[duplicate] id ${DEPENDS_ON} is named by an item of excluded and an item of corrected`,
     );
@@ -544,7 +547,7 @@ function selfTest(): number {
   });
   test("STO-091: the cannot-fail set holds the corrected copy", () => {
     const item = { id: DEPENDS_ON, issue: "https://github.com/usnistgov/OSCAL/issues/2303" };
-    return withExclusions(gen.exclusions.excluded, [item], () => {
+    return withExclusions(gen.exclusions.excluded, [...correctedWithout(DEPENDS_ON), item], () => {
       const oldCannotFail = gen.exclusions["cannot-fail"];
       const cannotFail = [{ id: DEPENDS_ON, reason: "test" }];
       try {
@@ -563,6 +566,80 @@ function selfTest(): number {
         gen.exclusions["cannot-fail"] = oldCannotFail;
       }
     });
+  });
+
+  // STO-111: the manifest entry of a constraint that an open ledger entry identifies holds the id of that entry. The tests
+  // use synthetic ledger entries with ids from D-901, so that they prove the rule and not the ledger of the repository.
+  type LedgerEntry = Ledger["entries"][number];
+  const repositoryLedger = readLedger();
+  const repositoryList = readJson("manifest/1.2.3/constraint-exclusions.json") as ExclusionList;
+  /** A ledger entry for the generator, which reads only `id`, `status`, `oscal-release`, `reason`, `upstream` and `constraints`. */
+  const ledgerEntry = (id: string, status: string, constraints: ConstraintItem[]) =>
+    ({ id, status, "oscal-release": "1.2.3", reason: "r", upstream: "https://github.com/usnistgov/OSCAL/issues/2303", constraints }) as unknown as LedgerEntry;
+  /**
+   * The generation when the items for the constraint ids `strip` are removed from the ledger of the repository and the
+   * entries `add` follow the others. The tests name no entry of the ledger of the repository.
+   */
+  const generateWithLedger = (strip: string[], add: LedgerEntry[]) => {
+    const kept = repositoryLedger.entries.map((e) => ({ ...e, constraints: e.constraints?.filter((i) => i.id === undefined || !strip.includes(i.id)) }));
+    const ledger: Ledger = { ...repositoryLedger, entries: [...kept, ...add] };
+    const old = { excluded: gen.exclusions.excluded, corrected: gen.exclusions.corrected, "cannot-fail": gen.exclusions["cannot-fail"] };
+    try {
+      Object.assign(gen.exclusions, exclusionsFrom(ledger, repositoryList, "1.2.3"));
+      return gen.generate();
+    } finally {
+      Object.assign(gen.exclusions, old);
+    }
+  };
+  const RELEASE_DATE = "oscal-component-release-date-value-datatype";
+  const departureEntries = (() => {
+    let result: ReturnType<typeof generateWithLedger> | undefined;
+    // D-901 and D-902 name the constraints of the tests in place of the items of the repository. D-903 is retired. D-904
+    // adds an item for a constraint that no other item names.
+    return () =>
+      (result ??= generateWithLedger(
+        [DEPENDS_ON, USES_SERVICE, RELEASE_DATE, "oscal-catalog-parts", "oscal-control-prop-name"],
+        [
+          ledgerEntry("D-901", "open", [{ effect: "corrected", id: DEPENDS_ON }, { effect: "corrected", id: USES_SERVICE, kind: "index-has-key" }]),
+          ledgerEntry("D-902", "open", [{ effect: "corrected", id: RELEASE_DATE }]),
+          ledgerEntry("D-903", "retired", [{ effect: "cannot-fail", id: "oscal-catalog-parts" }]),
+          ledgerEntry("D-904", "open", [{ effect: "cannot-fail", id: "oscal-control-prop-name" }]),
+        ],
+      )).manifest?.entries ?? [];
+  })();
+  const departureOf = (id: string, kind?: string) => departureEntries().filter((e) => e.id === id && (kind === undefined || e.kind === kind)).map((e) => ("departure" in e ? e.departure : "none"));
+  test("STO-111.01: a corrected constraint has the departure of the open entry that names it", () => same(departureOf(DEPENDS_ON, "index-has-key"), ["D-901"]));
+  test("STO-111.02: an item with a kind gives the departure to the entry of that kind only", () =>
+    same([departureOf(USES_SERVICE, "index-has-key"), departureOf(USES_SERVICE, "index")], [["D-901"], ["none"]]));
+  test("STO-111.03: an item without a kind gives the departure to each entry that has its id", () => same(departureOf(RELEASE_DATE), ["D-902", "D-902"]));
+  test("STO-111.04: a constraint that a retired entry names has no departure", () => same(departureOf("oscal-catalog-parts"), ["none"]));
+  test("STO-111.05: a constraint that only the exclusion list names has no departure", () => {
+    const id = "oscal-unique-resource-base64-filename";
+    const inLedger = repositoryLedger.entries.some((e) => (e.constraints ?? []).some((i) => i.id === id));
+    return (repositoryList["cannot-fail"].some((i) => i.id === id) && !inLedger && same(byId(id).map((e) => ("departure" in e ? e.departure : "none")), ["none"]) === true) || "the entry has a departure";
+  });
+  test("STO-111.06: an item that a later change adds gives its entry the departure", () => same(departureOf("oscal-control-prop-name"), ["D-904"]));
+  test("STO-111.07: two corrected items for an id that two constraints share fail with [duplicate]", () => {
+    const out = generateWithLedger([RELEASE_DATE], [ledgerEntry("D-902", "open", [{ effect: "corrected", id: RELEASE_DATE }]), ledgerEntry("D-905", "open", [{ effect: "corrected", id: RELEASE_DATE }])]);
+    return (out.manifest === undefined && same(out.failures, [`[duplicate] id ${RELEASE_DATE} is named by an item of corrected and an item of corrected`]) === true) || JSON.stringify(out.failures);
+  });
+  test("STO-111: the manifest of the repository gives the departure of each open item, and only to the entry of its constraint", () => {
+    // The expected entries follow from the ledger by the rule of STO-111, so a ledger edit and a regeneration keep this test passing.
+    const all = rows(model.constraints, "1.2.3");
+    const items = exclusionsFrom(repositoryLedger, repositoryList, "1.2.3");
+    const inManifest = (c: Row) => c.level === "ERROR" || c.level === "CRITICAL";
+    const key = (c: Pick<Entry, "id" | "kind" | "module" | "definition">, departure?: string) => `${c.id}:${c.kind}:${c.module}:${c.definition}:${departure}`;
+    const expected = [
+      ...items.corrected.flatMap((item) => identifyCorrected(item, all).filter(inManifest).map((c) => key(c, item.departure))),
+      ...items["cannot-fail"].filter((item) => item.departure !== undefined).flatMap((item) => identify(item, all).filter(inManifest).map((c) => key(c, item.departure))),
+    ].sort();
+    const named = entries.filter((e) => "departure" in e).map((e) => key(e, e.departure)).sort();
+    return (expected.length > 0 && same(named, expected)) || JSON.stringify({ named, expected });
+  });
+  test("STO-111: the manifest schema accepts a departure of the form D-nnn and rejects another value", () => {
+    const failures = (value: unknown) =>
+      checkManifest(schema, edited((m) => ((m.entries[0] as unknown as Record<string, unknown>).departure = value))).length;
+    return (failures("D-123") === 0 && failures("D-12") > 0 && failures("x") > 0 && failures(7) > 0) || "the schema does not check the form of departure";
   });
 
   // D7, CNS-012, CNS-013
