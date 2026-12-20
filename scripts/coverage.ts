@@ -736,6 +736,14 @@ function selfTest(): number {
       const b = out.find((s) => s.id === "WID-002.02");
       return (a?.["by-design"] === "The reason." && b?.gap === 71 && !out.some((s) => s.id === "WID-077.01")) || JSON.stringify(out);
     }],
+    ["the synced VER-009 block keeps the citations that spec-ids checks", () => {
+      // A sync can drop the brackets. The citation checks then see no dependency.
+      const spec = fs.readFileSync("openspec/specs/schema-versioning/spec.md", "utf8");
+      const block = spec.split(/^### Requirement: /m).find((part) => part.startsWith("VER-009 ")) ?? "";
+      const required = ["pins [VER-005]", "release of [VER-002]", "operation for [SRF-003]"];
+      const missing = required.filter((text) => !block.includes(text));
+      return missing.length === 0 || `missing ${missing.join("; ")}`;
+    }],
     ["a missing YAML file gives no entry, and an invalid YAML file is a failure", () => {
       const bad = buildCoverage(inputs({ checks: "gap: [\n" }));
       const none = buildCoverage(inputs());

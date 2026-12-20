@@ -1009,6 +1009,11 @@
       "title": "Each binding keeps its own expected conformance failures"
     },
     {
+      "id": "VER-009",
+      "capability": "schema-versioning",
+      "title": "A binding exposes the spec artifact version that it pins"
+    },
+    {
       "id": "YML-001",
       "capability": "yaml-documents",
       "title": "YAML support is optional, and a binding that offers it conforms in full"

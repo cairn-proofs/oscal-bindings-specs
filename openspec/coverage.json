@@ -9002,6 +9002,26 @@
       "id": "VER-007.01"
     },
     {
+      "by-design": "The rule applies to the runtime value of a binding, which no store script can observe.",
+      "capability": "schema-versioning",
+      "id": "VER-009.01"
+    },
+    {
+      "by-design": "The rule applies to the runtime value of a binding, which no store script can observe.",
+      "capability": "schema-versioning",
+      "id": "VER-009.02"
+    },
+    {
+      "by-design": "The rule applies to the runtime value of a binding, which no store script can observe.",
+      "capability": "schema-versioning",
+      "id": "VER-009.03"
+    },
+    {
+      "by-design": "The rule applies to the runtime value of a binding, which no store script can observe.",
+      "capability": "schema-versioning",
+      "id": "VER-009.04"
+    },
+    {
       "by-design": "The rule applies to the process of a binding repository, which no store script can observe.",
       "capability": "yaml-documents",
       "id": "YML-001.01"

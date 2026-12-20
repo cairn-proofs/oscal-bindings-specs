@@ -98,6 +98,10 @@ by-design:
   VER-005.01: The rule applies to the process of a binding repository, which no store script can observe.
   VER-005.02: The rule applies to the process of a binding repository, which no store script can observe.
   VER-007.01: The rule applies to the process of a binding repository, which no store script can observe.
+  VER-009.01: The rule applies to the runtime value of a binding, which no store script can observe.
+  VER-009.02: The rule applies to the runtime value of a binding, which no store script can observe.
+  VER-009.03: The rule applies to the runtime value of a binding, which no store script can observe.
+  VER-009.04: The rule applies to the runtime value of a binding, which no store script can observe.
   YML-001.01: The rule applies to the process of a binding repository, which no store script can observe.
   YML-001.02: The rule applies to the process of a binding repository, which no store script can observe.
   YML-005.05: Each binding sets and documents its own limit, so no store script can observe the rule.

@@ -37,7 +37,7 @@ prefixes:
     implemented-by: contract-store
   VER:
     capability: schema-versioning
-    next: 9
+    next: 10
     implemented-by: binding
   SER:
     capability: serialization
