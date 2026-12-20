@@ -337,7 +337,7 @@
       "capability": "document-facade",
       "title": "The assessment period of Assessment Results aggregates result dates",
       "departures": [
-        "D-015"
+        "D-016"
       ]
     },
     {
@@ -852,7 +852,10 @@
     {
       "id": "REF-008",
       "capability": "reference-resolution",
-      "title": "The binding checks each hash of an rlink"
+      "title": "The binding checks each hash of an rlink",
+      "departures": [
+        "D-015"
+      ]
     },
     {
       "id": "REF-009",

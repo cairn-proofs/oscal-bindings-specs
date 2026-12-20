@@ -2230,8 +2230,8 @@
       },
       "expected-category": "integrity-error",
       "expected-requests": ["https://example.org/c/catalog.json"],
-      "requirements": ["REF-008.02", "ERR-015.01"],
-      "notes": "The rlink has a SHA-256 hash, and the resolver gives the bytes of another file. The binding checks the hash before it parses the bytes, so the resolution reports an integrity error, which is not a parse error and not a reference error (REF-008, ERR-015). The hash is the output of `sha256sum documents/valid/catalog.json`, run in corpus/1.2.3."
+      "requirements": ["REF-008.02"],
+      "notes": "The rlink has a SHA-256 hash, and the resolver gives the bytes of another file. The binding checks the hash before it parses the bytes, so the resolution reports an integrity error (REF-008). The hash is the output of `sha256sum documents/valid/catalog.json`, run in corpus/1.2.3."
     },
     {
       "id": "resolve-import/hash-uppercase",
@@ -2247,6 +2247,34 @@
       "expected-requests": ["https://example.org/c/catalog.json"],
       "requirements": ["REF-008.03"],
       "notes": "The value of the hash has uppercase hexadecimal digits. The comparison ignores the case of the digits (REF-008). The hash is the output of `sha256sum documents/valid/catalog.json`, run in corpus/1.2.3. The value is that output in uppercase."
+    },
+    {
+      "id": "resolve-import/hash-algorithm-unsupported",
+      "operation": "resolve-import",
+      "input": "documents/resolution/profile-fragments.json",
+      "reference": "$['profile']['imports'][17]['href']",
+      "base-uri": "https://example.org/p/profile.json",
+      "resolver": {
+        "https://example.org/c/catalog.json": { "input": "documents/valid/catalog.json" }
+      },
+      "expected-category": "integrity-error",
+      "expected-requests": ["https://example.org/c/catalog.json"],
+      "requirements": ["REF-008.04", "ERR-015.01"],
+      "notes": "The rlink has one hash of the algorithm SHA-999, which names no digest method, so no binding supports it and the case has one result for every binding (VER-007). The binding reads the bytes from the resolver, and then reports an integrity error because it cannot check the hash, which is not a parse error and not a reference error (REF-008, ERR-015). The value of the hash is the SHA-256 value of the bytes, so only the algorithm decides the result."
+    },
+    {
+      "id": "resolve-import/hash-matches-and-unsupported",
+      "operation": "resolve-import",
+      "input": "documents/resolution/profile-fragments.json",
+      "reference": "$['profile']['imports'][18]['href']",
+      "base-uri": "https://example.org/p/profile.json",
+      "resolver": {
+        "https://example.org/c/catalog.json": { "input": "documents/valid/catalog.json" }
+      },
+      "expected-category": "integrity-error",
+      "expected-requests": ["https://example.org/c/catalog.json"],
+      "requirements": ["REF-008.05"],
+      "notes": "The rlink has a SHA-256 hash of the bytes that the resolver gives, and then a hash of the algorithm SHA-999, which names no digest method, so no binding supports it (VER-007). The verified hash does not make the rlink pass: the hash that the binding cannot check fails it (REF-008). The value of the SHA-999 hash is the SHA-256 value of the bytes."
     },
     {
       "id": "resolve-import/media-type-with-parameter",

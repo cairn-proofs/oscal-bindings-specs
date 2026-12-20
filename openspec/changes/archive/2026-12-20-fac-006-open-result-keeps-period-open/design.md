@@ -127,7 +127,7 @@ check for these cases.
 
 ### D4. The ledger entry
 
-`openspec/oscal-departures.yaml` gets the entry `D-015` after `D-014`:
+`openspec/oscal-departures.yaml` gets the entry `D-016` after `D-015`:
 
 1. `requirements: [FAC-006]`.
 2. `kind: fills-silence`.
@@ -194,7 +194,7 @@ The change adds no runtime operation. The checks that it changes fail as they do
    the person fixes the input.
 2. `npm run corpus:self-test` exits 1 and names the test when `assessmentPeriod` returns another
    result.
-3. `npm run departures:check` exits 1 and names `D-015` when the `schema` pointer does not
+3. `npm run departures:check` exits 1 and names `D-016` when the `schema` pointer does not
    resolve, and names `FAC-006` when the classification and the `Source:` line disagree.
 
 ### D7. Tests

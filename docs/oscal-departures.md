@@ -6,7 +6,7 @@
 
 | Kind | Entries |
 |---|---|
-| `fills-silence` | 2 |
+| `fills-silence` | 3 |
 | `corrects-defect` | 8 |
 | `chooses-between-sources` | 2 |
 | `restricts` | 3 |
@@ -14,18 +14,19 @@
 
 | Status | Entries |
 |---|---|
-| `open` | 15 |
+| `open` | 16 |
 | `resolved-upstream` | 0 |
 | `retired` | 0 |
 
-Entries with the upstream `none`: 5.
+Entries with the upstream `none`: 6.
 
 ## By kind
 
 | Kind | Entry | Status | Requirements |
 |---|---|---|---|
 | `fills-silence` | [D-014](#d-014) | `open` | [PRS-026](../openspec/specs/document-parsing/spec.md#requirement-prs-026-a-document-of-another-oscal-major-version-is-a-parse-error) |
-| `fills-silence` | [D-015](#d-015) | `open` | [FAC-006](../openspec/specs/document-facade/spec.md#requirement-fac-006-the-assessment-period-of-assessment-results-aggregates-result-dates) |
+| `fills-silence` | [D-015](#d-015) | `open` | [REF-008](../openspec/specs/reference-resolution/spec.md#requirement-ref-008-the-binding-checks-each-hash-of-an-rlink) |
+| `fills-silence` | [D-016](#d-016) | `open` | [FAC-006](../openspec/specs/document-facade/spec.md#requirement-fac-006-the-assessment-period-of-assessment-results-aggregates-result-dates) |
 | `corrects-defect` | [D-001](#d-001) | `open` | [CNS-017](../openspec/specs/constraint-validation/spec.md#requirement-cns-017-a-document-meets-the-manifest-when-no-entry-fails-for-it), [CNS-018](../openspec/specs/constraint-validation/spec.md#requirement-cns-018-an-element-meets-the-manifest-when-no-entry-that-it-can-decide-fails) |
 | `corrects-defect` | [D-002](#d-002) | `open` | [CNS-017](../openspec/specs/constraint-validation/spec.md#requirement-cns-017-a-document-meets-the-manifest-when-no-entry-fails-for-it), [CNS-018](../openspec/specs/constraint-validation/spec.md#requirement-cns-018-an-element-meets-the-manifest-when-no-entry-that-it-can-decide-fails) |
 | `corrects-defect` | [D-003](#d-003) | `open` | [CNS-017](../openspec/specs/constraint-validation/spec.md#requirement-cns-017-a-document-meets-the-manifest-when-no-entry-fails-for-it), [CNS-018](../openspec/specs/constraint-validation/spec.md#requirement-cns-018-an-element-meets-the-manifest-when-no-entry-that-it-can-decide-fails) |
@@ -46,7 +47,7 @@ Entries with the upstream `none`: 5.
 |---|---|
 | [CNS-017](../openspec/specs/constraint-validation/spec.md#requirement-cns-017-a-document-meets-the-manifest-when-no-entry-fails-for-it) | [D-001](#d-001), [D-002](#d-002), [D-003](#d-003), [D-004](#d-004), [D-005](#d-005), [D-006](#d-006), [D-007](#d-007) |
 | [CNS-018](../openspec/specs/constraint-validation/spec.md#requirement-cns-018-an-element-meets-the-manifest-when-no-entry-that-it-can-decide-fails) | [D-001](#d-001), [D-002](#d-002), [D-003](#d-003), [D-004](#d-004), [D-005](#d-005), [D-006](#d-006), [D-007](#d-007) |
-| [FAC-006](../openspec/specs/document-facade/spec.md#requirement-fac-006-the-assessment-period-of-assessment-results-aggregates-result-dates) | [D-015](#d-015) |
+| [FAC-006](../openspec/specs/document-facade/spec.md#requirement-fac-006-the-assessment-period-of-assessment-results-aggregates-result-dates) | [D-016](#d-016) |
 | [PRR-012](../openspec/specs/profile-resolution/spec.md#requirement-prr-012-keep-is-the-combination-rule) | [D-009](#d-009) |
 | [PRR-013](../openspec/specs/profile-resolution/spec.md#requirement-prr-013-flat-structuring) | [D-010](#d-010) |
 | [PRR-041](../openspec/specs/profile-resolution/spec.md#requirement-prr-041-a-major-version-that-differs) | [D-011](#d-011) |
@@ -55,15 +56,17 @@ Entries with the upstream `none`: 5.
 | [PRS-019](../openspec/specs/document-parsing/spec.md#requirement-prs-019-a-date-time-value-matches-the-grammar-of-rfc-3339) | [D-012](#d-012) |
 | [PRS-026](../openspec/specs/document-parsing/spec.md#requirement-prs-026-a-document-of-another-oscal-major-version-is-a-parse-error) | [D-014](#d-014) |
 | [PRS-028](../openspec/specs/document-parsing/spec.md#requirement-prs-028-a-leap-day-from-1904-to-1996-is-a-valid-date) | [D-012](#d-012) |
+| [REF-008](../openspec/specs/reference-resolution/spec.md#requirement-ref-008-the-binding-checks-each-hash-of-an-rlink) | [D-015](#d-015) |
 
 ## By capability
 
 | Capability | Entries |
 |---|---|
 | `constraint-validation` | [D-001](#d-001), [D-002](#d-002), [D-003](#d-003), [D-004](#d-004), [D-005](#d-005), [D-006](#d-006), [D-007](#d-007) |
-| `document-facade` | [D-015](#d-015) |
+| `document-facade` | [D-016](#d-016) |
 | `document-parsing` | [D-008](#d-008), [D-012](#d-012), [D-013](#d-013), [D-014](#d-014) |
 | `profile-resolution` | [D-009](#d-009), [D-010](#d-010), [D-011](#d-011) |
+| `reference-resolution` | [D-015](#d-015) |
 
 ## Entries
 
@@ -232,6 +235,17 @@ Entries with the upstream `none`: 5.
 8. Reason: A binding that applies only the schema accepts `2.0.0` and parses a document that another binding rejects.
 
 ### D-015
+
+1. Kind: `fills-silence`.
+2. Status: `open`.
+3. OSCAL release: 1.2.3.
+4. Requirements: [REF-008](../openspec/specs/reference-resolution/spec.md#requirement-ref-008-the-binding-checks-each-hash-of-an-rlink).
+5. NIST sources: Metaschema definition `field:hash` of `oscal-metadata`.
+6. Upstream: none. No issue or discussion of usnistgov/OSCAL or usnistgov/metaschema states which hash algorithms a tool must check.
+7. Difference: NIST describes the check of a `hash` and lists eight algorithms with `allow-other`. It states no algorithm that a tool must check, and no result for a `hash` that a tool cannot check. REF-008 reports an integrity error for a `hash` of an algorithm that the binding does not support.
+8. Reason: A binding that skips a `hash` that it cannot check accepts a document with a wrong `hash` that another binding rejects.
+
+### D-016
 
 1. Kind: `fills-silence`.
 2. Status: `open`.

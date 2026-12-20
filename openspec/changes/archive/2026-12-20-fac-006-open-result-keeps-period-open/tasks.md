@@ -7,12 +7,12 @@
       change adds no requirement. In `openspec/oscal-classification.yaml`, remove `FAC-006` from
       `missing-source` and keep `FAC-006: true` ([D4]). Run `npm run requirements:write`. Verify
       `npm run spec-ids`, `npm run requirements:check` and `npm run validate` pass.
-- [x] 1.2 Add the entry `D-015` to `openspec/oscal-departures.yaml` after `D-014`, as [D4] states.
+- [x] 1.2 Add the entry `D-016` to `openspec/oscal-departures.yaml` after `D-015`, as [D4] states.
       Run `npm run departures:write` and `npm run requirements:write`. Verify
       `npm run departures:self-test`, `npm run departures:check` and `npm run requirements:check`
       pass. Verify that the entry of `FAC-006` in `openspec/requirements.json` has `departures`
-      with the one item `D-015`, and that the summary of `docs/oscal-departures.md` gives 2
-      `fills-silence` entries and 15 `open` entries and lists `D-015`.
+      with the one item `D-016`, and that the summary of `docs/oscal-departures.md` gives 2
+      `fills-silence` entries and 15 `open` entries and lists `D-016`.
 
 ## 2. The reference oracle and the corpus
 
@@ -35,7 +35,7 @@
 ## Workflow follow-up
 
 - Report the omission to `usnistgov/OSCAL`: the `end` of a `result` is optional, and its absence
-  has no stated meaning. Then set the `upstream` of D-015 to the report, remove its
+  has no stated meaning. Then set the `upstream` of D-016 to the report, remove its
   `upstream-reason`, and run `npm run departures:write`.
 - Close #247 with the pull request.
 - The next release holds this change. After the release, each binding gets a pin-move issue.

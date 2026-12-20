@@ -1327,7 +1327,7 @@
     {
       "capability": "error-model",
       "corpus": [
-        "resolve-import/hash-differs"
+        "resolve-import/hash-algorithm-unsupported"
       ],
       "id": "ERR-015.01"
     },
@@ -4772,6 +4772,32 @@
         "resolve-import/hash-uppercase"
       ],
       "id": "REF-008.03"
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/hash-algorithm-unsupported"
+      ],
+      "id": "REF-008.04",
+      "self-test": [
+        {
+          "script": "scripts/reference-resolver.ts",
+          "test": "REF-008.04: a hash of an algorithm that the reference does not support"
+        }
+      ]
+    },
+    {
+      "capability": "reference-resolution",
+      "corpus": [
+        "resolve-import/hash-matches-and-unsupported"
+      ],
+      "id": "REF-008.05",
+      "self-test": [
+        {
+          "script": "scripts/reference-resolver.ts",
+          "test": "REF-008.05: a hash that matches and a hash of SHA-999"
+        }
+      ]
     },
     {
       "capability": "reference-resolution",
