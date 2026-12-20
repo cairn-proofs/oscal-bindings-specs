@@ -78,6 +78,12 @@ Each case has these fields:
       the same location are two objects, because one location can have more than one failure. The runner compares the
       list of pairs with the failures of the binding as multisets. A failure at another location than the list gives
       is a different failure. The field applies to a `parse`, `validate-element`, `check-remote-constraints`, or builder case.
+      An object of a `parse` case has the string `departure` when the manifest entry of the failure has the member
+      `departure`: the `id` of an entry of the departure ledger
+      ([ERR-017](../../openspec/specs/error-model/spec.md#requirement-err-017-a-structured-entry-of-a-parse-error-can-carry-a-departure),
+      [PRS-029](../../openspec/specs/document-parsing/spec.md#requirement-prs-029-a-constraint-failure-carries-the-departure-of-its-manifest-entry)).
+      An object for an entry without that member has no `departure`. The runner compares the triples of `id`, location and
+      departure, as multisets. An object of another operation has no `departure`.
       The location of a failure follows these rules:
       1. For a `parse` case, the location is the Normalized Path in the document, for example
          `$['catalog']['controls'][0]['props'][0]['name']`.
@@ -157,6 +163,15 @@ Each case has these fields:
       The value is `null` when the parse error does not carry it. Otherwise it is an object with the strings `declared`
       and `release`: the declared version of the input and the active release, which is the `oscal-release` of
       `cases.json`. A case without the field does not test the property.
+   20. `expected-departures`: for a `parse` case with `expected-locations`, the departure of each fault of the schema whose
+      structured entry carries one
+      ([PRS-030](../../openspec/specs/document-parsing/spec.md#requirement-prs-030-a-schema-fault-of-a-rule-that-departs-from-oscal-carries-its-departure)).
+      It is a list of objects with two strings: `location` is an item of `expected-locations`, and `departure` is the `id`
+      of an entry of the departure ledger. A fault with another location than the list gives carries no departure, so a
+      case without the field states that no fault of its input carries one. The list is in any order, and the runner
+      compares it with the departures of the structured entries of the binding as multisets. A fault carries a departure
+      only when the vendored schema as NIST writes it, with no `format` check, accepts the value, and the requirement
+      that rejects the value has `departures` in `openspec/requirements.json`.
 
 ## Operations
 
@@ -206,7 +221,11 @@ what each form means for them.
    With `expected-locations`, the locations of the structured entries of the parse error must equal the list, with
    each repeat, in the same way. With `expected-version-property`, a test for the version property of the parse error
    must be false for `null`, and true for an object. For an object, the property must hold the declared version and
-   the active release of the object.
+   the active release of the object. The runner also compares the departure of each structured entry of the parse
+   error. The departure of an entry for a constraint failure is the `departure` of its object in
+   `expected-constraints`, or none. The departure of an entry for a fault of the schema is the `departure` of the object
+   in `expected-departures` with its location, or none. An entry of a location that `expected-departures` does not list
+   carries no departure. A runner that does not support `expected-departures` reports the case as not run.
 3. `parse-typed`: parse the input with the typed parser of `document-type`. The parser must report
    `expected-category`.
 4. `parse-file`: parse the file at the input path. For the not-found category, the path does not exist.
@@ -344,6 +363,11 @@ file is the canonical form of its input. It also runs the reference evaluator of
 2. Each reportable entry of `manifest/1.2.3/constraints.json` has a case whose input fails it.
 3. No input that a case expects to be valid, and no element that a builder case expects, fails an
    entry.
+4. For each `parse` case, the departure of each failure equals the departure that the manifest, the requirement index and
+   the vendored schema give. A constraint failure has the `departure` of its manifest entry, and `expected-constraints`
+   states it. A fault of the schema has the first `id` of the `departures` that `openspec/requirements.json` holds for
+   the requirements whose rules reject the value, when the vendored schema as NIST writes it accepts the value, and
+   `expected-departures` states it. The check fails when a case states another departure, or none where one applies.
 
 For a `resolve-import`, `resolve-link` or `resolve-document-link` case, it runs the reference resolver, `scripts/reference-resolver.ts`. The
 resolver reads the `resolver` table of the case. The checker fails when the result differs from the expected result or

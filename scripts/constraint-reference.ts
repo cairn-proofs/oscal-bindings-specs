@@ -506,9 +506,12 @@ function selfTest(): number {
     return same([run([i, c], doc("#a1b2")).failures.length, run([i, c], doc("#zz")).failures.length, run([i, c], doc("a1b2")).failures.length], [0, 1, 0]);
   });
 
-  // STO-089: a key field without a pattern keeps the `#` of a fragment reference, so a constraint of the list `corrected`
-  // fails for a link to a component that exists. The tests read each constraint as the metaschema writes it.
-  const corrected = constraintExclusions("1.2.3").corrected.map((x) => x.id!);
+  // STO-089: a key field without a pattern keeps the `#` of a fragment reference, so an `index-has-key` constraint of the
+  // list `corrected` fails for a link to a component that exists. The tests read each constraint as the metaschema
+  // writes it, and skip the items of the list for another kind of constraint, such as a `matches` constraint.
+  const corrected = constraintExclusions("1.2.3")
+    .corrected.filter((x) => model.constraints.some((c) => c.id === x.id && c.kind === "index-has-key"))
+    .map((x) => x.id!);
   const component = (n: number, fields: object = {}) => ({ uuid: `22222222-0000-4000-a000-00000000000${n}`, type: "software", title: "t", description: "d", status: { state: "operational" }, ...fields });
   const fragmentLinks = {
     "system-security-plan": {

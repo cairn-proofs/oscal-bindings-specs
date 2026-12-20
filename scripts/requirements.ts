@@ -16,8 +16,10 @@
 /**
  * Generates and checks the requirement index openspec/requirements.json (openspec/specs/binding-surface, STO-053).
  * The index lists each requirement of the main specs with its identifier, capability, and title, and `conditional`
- * for each requirement that openspec/conditional-requirements.yaml lists (STO-087). A binding checks the contract
- * identifiers of its traceability record against the index of the spec artifact version that it pins.
+ * for each requirement that openspec/conditional-requirements.yaml lists (STO-087), and `departures` for each
+ * requirement that an open entry of the departure ledger openspec/oscal-departures.yaml names (STO-110). A binding
+ * checks the contract identifiers of its traceability record against the index of the spec artifact version that it
+ * pins, and reads the departures of a failure from the index.
  *
  *   npm run requirements:write       regenerate openspec/requirements.json
  *   npm run requirements:check       regenerate in memory and compare with the committed file
@@ -37,6 +39,8 @@ export const INDEX = "openspec/requirements.json";
 export const RECORD_SCHEMA = "openspec/traceability.schema.json";
 /** The list of the identifiers of the conditional requirements of SRF-016 (STO-087). A hand-edited YAML sequence. */
 export const CONDITIONAL = "openspec/conditional-requirements.yaml";
+/** The departure ledger of the contract store (STO-092). `buildIndex` reads only the members that STO-110 needs. */
+export const DEPARTURE_LEDGER = "openspec/oscal-departures.yaml";
 export const FORMAT = 1;
 /** The format of the traceability record (SRF-015). The format of the index is FORMAT. */
 export const RECORD_FORMAT = 2;
@@ -47,6 +51,8 @@ export interface IndexEntry {
   title: string;
   /** `true` for each requirement that CONDITIONAL lists, and absent for each other requirement (STO-087). */
   conditional?: true;
+  /** The `id` of each ledger entry with the status `open` that names the requirement, in `id` order (STO-110). */
+  departures?: string[];
 }
 
 /** Prefix in code-point order, then number. */
@@ -56,6 +62,9 @@ function compareIds(a: string, b: string): number {
   if (pa !== pb) return pa < pb ? -1 : 1;
   return Number(na) - Number(nb);
 }
+
+/** True when `value` is an array of strings. */
+const isStringList = (value: unknown): value is string[] => Array.isArray(value) && value.every((item) => typeof item === "string");
 
 /**
  * The identifiers that CONDITIONAL holds in `text`, with a failure for each fault of the list: no file, no YAML
@@ -73,12 +82,12 @@ function readConditional(text: string | undefined, known: Set<string>, failures:
   } catch (error) {
     data = error;
   }
-  if (!Array.isArray(data) || data.some((item) => typeof item !== "string")) {
+  if (!isStringList(data)) {
     const detail = data instanceof Error ? data.message : "the top level is not a sequence of strings";
     failures.push(`[conditional] ${CONDITIONAL} is not a YAML sequence of requirement identifiers: ${detail}.`);
     return listed;
   }
-  for (const id of data as string[]) {
+  for (const id of data) {
     if (!known.has(id)) failures.push(`[conditional] ${id} is not in the requirement index.`);
     else if (listed.has(id)) failures.push(`[conditional] ${id} is in the list more than once.`);
     listed.add(id);
@@ -87,10 +96,53 @@ function readConditional(text: string | undefined, known: Set<string>, failures:
 }
 
 /**
+ * The open ledger entries of the departure ledger in `text`, as the `id` of each entry by the requirement that it
+ * names (STO-110). An entry with another status names no requirement here. Each fault of the file adds a failure with
+ * the prefix `[departures]`, and the `id` of the entry when it has one: no file, text that is not YAML, no sequence
+ * `entries`, or an entry without a string `id`, a string `status` or a list of strings `requirements`. The function
+ * does not apply the JSON Schema of the ledger, because the check of the ledger does (scripts/departures.ts).
+ */
+function readDepartures(text: string | undefined, failures: string[]): Map<string, string[]> {
+  const byRequirement = new Map<string, string[]>();
+  if (text === undefined) {
+    failures.push(`[departures] ${DEPARTURE_LEDGER} does not exist.`);
+    return byRequirement;
+  }
+  let data: unknown;
+  try {
+    data = YAML.parse(text);
+  } catch (error) {
+    failures.push(`[departures] ${DEPARTURE_LEDGER} is not valid YAML: ${(error as Error).message}.`);
+    return byRequirement;
+  }
+  const entries = typeof data === "object" && data !== null ? (data as { entries?: unknown }).entries : undefined;
+  if (!Array.isArray(entries)) {
+    failures.push(`[departures] ${DEPARTURE_LEDGER} has no sequence \`entries\`.`);
+    return byRequirement;
+  }
+  entries.forEach((entry: unknown, position) => {
+    const record = typeof entry === "object" && entry !== null && !Array.isArray(entry) ? (entry as Record<string, unknown>) : {};
+    const { id, status, requirements } = record;
+    const name = typeof id === "string" ? id : `entries[${position}]`;
+    const faults = [
+      typeof id === "string" ? undefined : "the entry has no string `id`",
+      typeof status === "string" ? undefined : "the entry has no string `status`",
+      isStringList(requirements) ? undefined : "the entry has no list of strings `requirements`",
+    ].filter((fault): fault is string => fault !== undefined);
+    for (const fault of faults) failures.push(`[departures] ${name}: ${fault}.`);
+    if (faults.length > 0 || status !== "open") return;
+    for (const requirement of requirements as string[]) byRequirement.set(requirement, [...(byRequirement.get(requirement) ?? []), id as string]);
+  });
+  return byRequirement;
+}
+
+/**
  * The index of the main specs in `files`: the requirements of each capability that the ledger gives `implemented-by`
  * `binding` (STO-053). The entry of each requirement that `files[CONDITIONAL]` lists holds `conditional: true` after
- * `title` (STO-087). No output when a requirement heading has no well-formed identifier, the ledger is not valid, or
- * the list is missing or faulty.
+ * `title` (STO-087). The entry of each requirement that an open entry of `files[DEPARTURE_LEDGER]` names holds
+ * `departures` after that (STO-110). A ledger entry that names a requirement that the index does not hold has no
+ * effect. No output when a requirement heading has no well-formed identifier, the ledger is not valid, the list is
+ * missing or faulty, or the departure ledger is missing or faulty.
  */
 export function buildIndex(files: Files): { output?: string; failures: string[] } {
   const failures: string[] = [];
@@ -111,9 +163,14 @@ export function buildIndex(files: Files): { output?: string; failures: string[] 
   }
   if (failures.length) return { failures };
   const listed = readConditional(files[CONDITIONAL], new Set(entries.map((e) => e.id)), failures);
+  const departing = readDepartures(files[DEPARTURE_LEDGER], failures);
   if (failures.length) return { failures };
   entries.sort((a, b) => compareIds(a.id, b.id));
-  for (const entry of entries) if (listed.has(entry.id)) entry.conditional = true;
+  for (const entry of entries) {
+    if (listed.has(entry.id)) entry.conditional = true;
+    const open = departing.get(entry.id);
+    if (open !== undefined) entry.departures = [...new Set(open)].sort();
+  }
   return { output: `${JSON.stringify({ format: FORMAT, requirements: entries }, null, 2)}\n`, failures };
 }
 
@@ -128,7 +185,7 @@ export function compareIndex(committed: string | undefined, output: string): str
 
 function main(mode: "write" | "check"): number {
   const root = process.cwd();
-  const { output, failures } = buildIndex(readRepository(root, [LEDGER, CONDITIONAL]));
+  const { output, failures } = buildIndex(readRepository(root, [LEDGER, CONDITIONAL, DEPARTURE_LEDGER]));
   if (output === undefined) {
     for (const failure of failures) console.error(failure);
     console.error(`${failures.length} failure(s); ${INDEX} was not ${mode === "write" ? "written" : "checked"}`);
@@ -159,9 +216,13 @@ function selfTest(): number {
     "  CST:\n    capability: widget-store\n    next: 99\n    implemented-by: contract-store\n" +
     store +
     "retired: []\n";
+  /** A departure ledger of the fixture: one entry for each `[id, status, requirements]`. The other members are not read. */
+  const departureLedger = (...entries: Array<[string, string, string[]]>) =>
+    `format: 1\nentries:\n${entries.map(([id, status, names]) => `  - id: ${id}\n    status: ${status}\n    requirements: [${names.join(", ")}]\n`).join("")}${entries.length === 0 ? "  []\n" : ""}`;
   const fixture = (): Files => ({
     [LEDGER]: ledger(),
     [CONDITIONAL]: "# Fixture list.\n- BWD-002\n- WID-010\n",
+    [DEPARTURE_LEDGER]: departureLedger(),
     "openspec/specs/widget-store/spec.md": spec("widget-store", req("CST-001", "Store widgets")),
     "openspec/specs/widget-parsing/spec.md": spec(
       "widget-parsing",
@@ -315,6 +376,102 @@ function selfTest(): number {
       "conditional: a repeated identifier fails",
       repeated.output === undefined && repeated.failures.join() === "[conditional] WID-002 is in the list more than once.",
       repeated,
+    );
+  }
+
+  console.log("\n## departures");
+  {
+    const withLedger = (text: string | undefined) => {
+      const files = fixture();
+      if (text === undefined) delete files[DEPARTURE_LEDGER];
+      else files[DEPARTURE_LEDGER] = text;
+      return buildIndex(files);
+    };
+    const entryOf = (output: string | undefined, id: string) => requirements(output).find((e) => e.id === id);
+    const one = withLedger(departureLedger(["D-901", "open", ["WID-002"]]));
+    scenario(
+      "STO-110.01: a requirement that one open entry names holds its id, and no other entry holds departures",
+      one.failures.length === 0 &&
+        JSON.stringify(entryOf(one.output, "WID-002")) === JSON.stringify({ id: "WID-002", capability: "widget-parsing", title: "Widget key form", departures: ["D-901"] }) &&
+        requirements(one.output).filter((e) => e.departures !== undefined).length === 1,
+      one,
+    );
+    const two = withLedger(departureLedger(["D-902", "open", ["WID-002"]], ["D-901", "open", ["WID-002", "WID-010"]]));
+    scenario(
+      "STO-110.02: a requirement that two open entries name holds both ids, in id order",
+      JSON.stringify(entryOf(two.output, "WID-002")?.departures) === JSON.stringify(["D-901", "D-902"]) &&
+        JSON.stringify(entryOf(two.output, "WID-010")?.departures) === JSON.stringify(["D-901"]),
+      two,
+    );
+    const ended = withLedger(departureLedger(["D-901", "retired", ["WID-005"]], ["D-902", "resolved-upstream", ["WID-005"]]));
+    scenario(
+      "STO-110.03: a requirement that only an ended entry names has no departures member",
+      ended.failures.length === 0 && !("departures" in entryOf(ended.output, "WID-005")!) && requirements(ended.output).every((e) => e.departures === undefined),
+      ended,
+    );
+    const committed = withLedger(departureLedger(["D-901", "open", ["WID-002"]])).output;
+    const edited = withLedger(departureLedger(["D-901", "open", ["WID-002", "WID-005"]])).output!;
+    const stale = compareIndex(committed, edited);
+    scenario("STO-110.04: a ledger edit without a new index fails the check", stale.length === 1 && stale[0].includes("requirements:write"), stale);
+    const added = withLedger(departureLedger(["D-901", "open", ["WID-005"]])).output!;
+    scenario(
+      "STO-110.05: an entry that a later change adds gives departures in the regenerated index, and the check passes for it",
+      JSON.stringify(entryOf(added, "WID-005")?.departures) === JSON.stringify(["D-901"]) &&
+        compareIndex(added, added).length === 0 &&
+        compareIndex(buildIndex(fixture()).output, added).length === 1,
+      added,
+    );
+    scenario(
+      "departures: an open entry that names an identifier that the index does not hold has no effect",
+      JSON.stringify(withLedger(departureLedger(["D-901", "open", ["WID-999"]])).output) === JSON.stringify(buildIndex(fixture()).output),
+      null,
+    );
+    scenario(
+      "departures: an entry that names a requirement twice gives its id once",
+      JSON.stringify(entryOf(withLedger(departureLedger(["D-901", "open", ["WID-002", "WID-002"]])).output, "WID-002")?.departures) === JSON.stringify(["D-901"]),
+      null,
+    );
+    scenario(
+      "departures: a conditional requirement holds the members in the order conditional, departures",
+      JSON.stringify(Object.keys(entryOf(withLedger(departureLedger(["D-901", "open", ["WID-010"]])).output, "WID-010")!)) === JSON.stringify(["id", "capability", "title", "conditional", "departures"]),
+      null,
+    );
+    const missing = withLedger(undefined);
+    scenario(
+      "departures: a missing ledger gives no output and a failure",
+      missing.output === undefined && missing.failures.join() === `[departures] ${DEPARTURE_LEDGER} does not exist.`,
+      missing,
+    );
+    const notYaml = withLedger("entries: [unclosed\n");
+    scenario(
+      "departures: text that is not YAML gives no output and a failure",
+      notYaml.output === undefined && notYaml.failures.length === 1 && notYaml.failures[0].startsWith(`[departures] ${DEPARTURE_LEDGER} is not valid YAML: `),
+      notYaml,
+    );
+    for (const text of ["", "[]\n", "entries: x\n", "entries: {}\n"]) {
+      const bad = withLedger(text);
+      scenario(
+        `departures: the text ${JSON.stringify(text)} has no sequence entries`,
+        bad.output === undefined && bad.failures.join() === `[departures] ${DEPARTURE_LEDGER} has no sequence \`entries\`.`,
+        bad,
+      );
+    }
+    const faulty = withLedger("entries:\n  - id: D-901\n    status: 3\n    requirements: [WID-002]\n  - status: open\n    requirements: [WID-002]\n  - id: D-903\n    status: open\n    requirements: [WID-002, 4]\n  - 5\n  - id: D-904\n    status: 3\n    requirements: [WID-002, 4]\n");
+    scenario(
+      "departures: each faulty entry gives a failure that names its id, or its position when it has none",
+      faulty.output === undefined &&
+        faulty.failures.join("\n") ===
+          [
+            "[departures] D-901: the entry has no string `status`.",
+            "[departures] entries[1]: the entry has no string `id`.",
+            "[departures] D-903: the entry has no list of strings `requirements`.",
+            "[departures] entries[3]: the entry has no string `id`.",
+            "[departures] entries[3]: the entry has no string `status`.",
+            "[departures] entries[3]: the entry has no list of strings `requirements`.",
+            "[departures] D-904: the entry has no string `status`.",
+            "[departures] D-904: the entry has no list of strings `requirements`.",
+          ].join("\n"),
+      faulty,
     );
   }
 
