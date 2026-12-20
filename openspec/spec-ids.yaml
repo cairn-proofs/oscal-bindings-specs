@@ -17,7 +17,7 @@ prefixes:
     implemented-by: binding
   PRS:
     capability: document-parsing
-    next: 29
+    next: 31
     implemented-by: binding
   ELV:
     capability: element-validation
@@ -25,7 +25,7 @@ prefixes:
     implemented-by: binding
   ERR:
     capability: error-model
-    next: 17
+    next: 18
     implemented-by: binding
   MDL:
     capability: model-derivation
@@ -53,7 +53,7 @@ prefixes:
     implemented-by: binding
   STO:
     capability: contract-store
-    next: 110
+    next: 113
     implemented-by: contract-store
   YML:
     capability: yaml-documents
@@ -73,7 +73,7 @@ prefixes:
     implemented-by: binding
   CLI:
     capability: command-line-validator
-    next: 8
+    next: 9
     implemented-by: binding
 
 # One entry for each retired identifier: id, reason and, for a relocation, replaced_by.

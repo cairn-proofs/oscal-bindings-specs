@@ -76,7 +76,8 @@
  * 17. A case field `expected-constraints` (STO-014) applies to a parse, validate-element, check-remote-constraints (rule
  *     22), or builder case. Its input
  *     conforms to the schema, and the reference evaluator (scripts/constraint-reference.ts) gives the failures that the
- *     field lists. Each item is an object with the strings `id` and `location` (CNS-024). The lists of pairs are equal
+ *     field lists. Each item is an object with the strings `id` and `location` (CNS-024), and in a parse case the
+ *     optional string `departure` (check 24). The lists of pairs are equal
  *     as multisets, so a pair that occurs more than once in the failures occurs as often in the field. A parse input that conforms to the schema, a validate-element input
  *     with `expected-valid` false that conforms to it, and a builder element that conforms to it and fails the manifest
  *     need the field. Each reportable entry of the constraint manifest has a case whose input fails it. No input that a
@@ -124,6 +125,17 @@
  *     when the input is not JSON text with no fault of PRS-020 or PRS-023, has no declared version (PRS-025), or declares
  *     the active release. Otherwise `declared` is the declared version of the input.
  *
+ * 24. The departure of each failure of a parse case (STO-112, ERR-017). A constraint failure has the `departure` of the
+ *     entry of the constraint manifest, and an object of `expected-constraints` states it (`departure`), so the triples
+ *     of `id`, `location` and `departure` are equal as multisets. A fault of the schema has a departure when the
+ *     vendored schema as NIST writes it, with no `format` check, accepts the value (PRS-030): the case field
+ *     `expected-departures` lists the `location` and the `departure` of each such fault. The checker derives the list
+ *     (`schemaDepartures`): a fault of the validator of the contract that the schema as NIST writes it does not give is
+ *     the fault of a rule of the contract, and `CONTRACT_RULES` maps each such rule to a requirement. The departure is
+ *     the first `id`, in `id` order, of the `departures` that `openspec/requirements.json` holds for the requirements
+ *     of the fault. A fault that no row of `CONTRACT_RULES` explains fails the case. The field is on a parse case with
+ *     `expected-locations`, and each `location` is an item of `expected-locations`.
+ *
  * The validator of a document (`loadSchema`) also applies PRS-026. A parse input with a declared version of another major
  * version is not valid, and its fault is at the value of `oscal-version`. A parse case lists that location in
  * `expected-locations`.
@@ -150,6 +162,8 @@ import { checkSchemaForReader, readYaml } from "./yaml-reader.js";
 const RELEASE = fs.readFileSync("VERSION", "utf8").trim().split("+oscal.")[1];
 const ROOT = `corpus/${RELEASE}`;
 const SCHEMA = `schemas/${RELEASE}/oscal_complete_schema.json`;
+/** The requirement index of the contract store. Its `departures` members give the departure of a fault of the schema (STO-110). */
+const REQUIREMENT_INDEX = "openspec/requirements.json";
 const DOCUMENT_TYPES = [
   "catalog",
   "profile",
@@ -210,10 +224,14 @@ interface Expectations {
   /** STO-014: an input that the case expects to be valid fails no entry. */
   expectNone: (c: Case, failures: EntryFailure[]) => void;
 }
-function expectations(fail: (id: string, message: string) => void, covered: Set<number>): Expectations {
+/**
+ * `entries` are the entries of the constraint manifest. In a parse case, the departure of a failure is the `departure`
+ * of its entry, and `expected-constraints` states it (STO-112). Another case compares the pairs of `id` and location only.
+ */
+function expectations(fail: (id: string, message: string) => void, covered: Set<number>, entries: Entry[] = []): Expectations {
   return {
     expectFailures: (c, failures) => {
-      const message = constraintMismatch(c["expected-constraints"], failures);
+      const message = constraintMismatch(c["expected-constraints"], failures, c.operation === "parse" ? (entry) => entries[entry]?.departure : undefined);
       if (message) fail(c.id, message);
       for (const f of failures) covered.add(f.entry);
     },
@@ -225,11 +243,23 @@ function expectations(fail: (id: string, message: string) => void, covered: Set<
 /** The element type that each builder makes (ELV-002). */
 const TYPE_OF: Record<string, string> = { "build-hash": "hash", "build-rlink": "back-matter-resource-rlink", "build-resource": "back-matter-resource" };
 const ID = /^[A-Z]{2,5}-\d{3}(?:\.\d{2})?$/;
+/** The `id` of an entry of the departure ledger (ERR-017). */
+const DEPARTURE_ID = /^D-\d{3}$/;
 
-/** STO-014: an expected constraint failure, with the `id` of its entry and its location (CNS-024). */
+/**
+ * STO-014: an expected constraint failure, with the `id` of its entry and its location (CNS-024). A parse case can state
+ * the `departure` that the manifest entry holds (PRS-029, STO-112).
+ */
 export interface ExpectedConstraint {
   id: string;
   location: string;
+  departure?: string;
+}
+
+/** STO-112: the departure of one fault of the schema, at the `location` of the fault (PRS-030). */
+export interface ExpectedDeparture {
+  location: string;
+  departure: string;
 }
 
 export interface Case {
@@ -262,6 +292,11 @@ export interface Case {
   "expected-uuid"?: string;
   "expected-constraints"?: ExpectedConstraint[];
   "expected-locations"?: string[];
+  /**
+   * STO-112: the departure of each fault of the schema that carries one, in a parse case with `expected-locations`. A
+   * fault of another location carries none.
+   */
+  "expected-departures"?: ExpectedDeparture[];
   /**
    * PRS-027: whether the parse error of a `parse` case with `expected-category` carries the version property. `null`
    * means that it does not. An object gives the declared version and the active release that the property holds.
@@ -303,23 +338,40 @@ const sha256 = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex
 const idOf = (id: string | null) => id ?? "(no id)";
 /**
  * STO-014: the pairs of `id` and location of the failures equal the list of the case, as multisets. Undefined when they
- * are equal.
+ * are equal. With `departureOf`, the items are triples of `id`, location and departure (STO-112): `departureOf` gives
+ * the departure of the manifest entry at a position, and an item without `departure` states none.
  */
-export function constraintMismatch(listed: ExpectedConstraint[] | undefined, failures: EntryFailure[]): string | undefined {
-  const pairs = (items: Array<{ id: string; location: string }>) => items.map((x) => JSON.stringify([x.id, x.location])).sort();
-  const got = pairs(failures.map((f) => ({ id: idOf(f.id), location: f.location })));
+export function constraintMismatch(
+  listed: ExpectedConstraint[] | undefined,
+  failures: EntryFailure[],
+  departureOf?: (entry: number) => string | undefined,
+): string | undefined {
+  const members = (x: { id: string; location: string; departure?: string }) => (departureOf === undefined ? [x.id, x.location] : [x.id, x.location, x.departure ?? null]);
+  const pairs = (items: Array<{ id: string; location: string; departure?: string }>) => items.map((x) => JSON.stringify(members(x))).sort();
+  const got = pairs(failures.map((f) => ({ id: idOf(f.id), location: f.location, departure: departureOf?.(f.entry) })));
   const want = pairs(listed ?? []);
   if (JSON.stringify(got) === JSON.stringify(want)) return undefined;
-  const show = (list: string[]) => JSON.stringify(list.map((x) => JSON.parse(x) as [string, string]).map(([id, location]) => ({ id, location })));
+  const show = (list: string[]) =>
+    JSON.stringify(
+      list.map((x) => JSON.parse(x) as [string, string, (string | null)?]).map(([id, location, departure]) => (departure == null ? { id, location } : { id, location, departure })),
+    );
   return `expected-constraints is ${show(want)}, but the reference evaluator gives ${show(got)}`;
 }
-/** STO-014: a message when `listed` is not a list of one or more objects with the strings `id` and `location`. */
-export function expectedConstraintsProblem(listed: unknown, allowEmpty = false): string | undefined {
-  const isItem = (x: unknown) =>
-    typeof x === "object" && x !== null && !Array.isArray(x) && Object.keys(x).sort().join() === "id,location" && typeof (x as ExpectedConstraint).id === "string" && typeof (x as ExpectedConstraint).location === "string";
+/**
+ * STO-014: a message when `listed` is not a list of one or more objects with the strings `id` and `location`. With
+ * `allowDeparture`, an object can also have the string `departure`: `D-` and three digits (STO-112).
+ */
+export function expectedConstraintsProblem(listed: unknown, allowEmpty = false, allowDeparture = false): string | undefined {
+  const isItem = (x: unknown) => {
+    if (typeof x !== "object" || x === null || Array.isArray(x)) return false;
+    const item = x as Record<string, unknown>;
+    const keys = Object.keys(item).sort().join();
+    if (keys !== "id,location" && !(allowDeparture && keys === "departure,id,location")) return false;
+    return typeof item.id === "string" && typeof item.location === "string" && (item.departure === undefined || (typeof item.departure === "string" && DEPARTURE_ID.test(item.departure)));
+  };
   return Array.isArray(listed) && (allowEmpty || listed.length > 0) && listed.every(isItem)
     ? undefined
-    : `expected-constraints is not a list of ${allowEmpty ? "" : "one or more "}objects with the strings id and location`;
+    : `expected-constraints is not a list of ${allowEmpty ? "" : "one or more "}objects with the strings id and location${allowDeparture ? ", and the string departure when the entry has one" : ""}`;
 }
 /** STO-014: a message for each reportable entry that no case fails. */
 export function uncoveredEntries(entries: Entry[], covered: Set<number>): string[] {
@@ -363,9 +415,16 @@ export function normalizedPath(pointer: string, root: unknown, prefix: string): 
 const NORMALIZED_PATH = /^\$(?:\[(?:0|[1-9][0-9]*)\]|\['(?:[^'\\\u0000-\u001f]|\\[bfnrt'\\]|\\u00(?:0[0-7bdef]|1[0-9a-f]))*'\])*$/u;
 /** PRS-021: whether the text is a Normalized Path of RFC 9535, Section 2.7. */
 export const isNormalizedPath = (text: string) => NORMALIZED_PATH.test(text);
+/** One fault of the schema (PRS-022): its Normalized Path, and the errors of the validator that give it. */
+export interface Fault {
+  location: string;
+  errors: ErrorObject[];
+}
 /**
- * PRS-021, PRS-022, ELV-006: the Normalized Path of each fault of the schema, from the errors of the validator of the
- * root key or of the element type. The validator must keep the schema of each error (Ajv option `verbose`).
+ * PRS-021, PRS-022, ELV-006: each fault of the schema, in the order of its location, from the errors of the validator of
+ * the root key or of the element type. The validator must keep the schema of each error (Ajv option `verbose`). The
+ * rules are those of `schemaFaults`. A fault holds each error that gives it, so a caller can tell which rule of the
+ * schema rejected the value (PRS-030).
  *
  * 1. An object that holds the distinguishing property of exactly one branch of a union selects that branch (PRS-014). The
  *    errors at that object from another branch are dropped. A property is distinguishing for a branch when only that
@@ -374,7 +433,7 @@ export const isNormalizedPath = (text: string) => NORMALIZED_PATH.test(text);
  * 3. Each `required` error and each `additionalProperties` error is one fault, at the object. Each other node that has an
  *    error is one fault.
  */
-export function schemaFaults(errors: ErrorObject[], data: unknown, prefix: string): string[] {
+export function faultsOf(errors: ErrorObject[], data: unknown, prefix: string): Fault[] {
   const dropped = new Set<ErrorObject>();
   for (const summary of errors) {
     if (summary.keyword !== "anyOf" && summary.keyword !== "oneOf") continue;
@@ -391,17 +450,24 @@ export function schemaFaults(errors: ErrorObject[], data: unknown, prefix: strin
       if (branch && Number(branch[1]) !== selected) dropped.add(error);
     }
   }
-  const faults = new Map<string, string>();
+  const faults = new Map<string, { pointer: string; errors: ErrorObject[] }>();
   for (const error of errors) {
     if (dropped.has(error) || ["anyOf", "oneOf", "if"].includes(error.keyword)) continue;
     const params = error.params as { missingProperty?: string; additionalProperty?: string };
-    const key =
+    const key = JSON.stringify(
       error.keyword === "required" ? ["required", error.instancePath, params.missingProperty]
       : error.keyword === "additionalProperties" ? ["additionalProperties", error.instancePath, params.additionalProperty]
-      : ["node", error.instancePath];
-    faults.set(JSON.stringify(key), error.instancePath);
+      : ["node", error.instancePath],
+    );
+    const fault = faults.get(key) ?? { pointer: error.instancePath, errors: [] };
+    fault.errors.push(error);
+    faults.set(key, fault);
   }
-  return [...faults.values()].map((pointer) => normalizedPath(pointer, data, prefix)).sort();
+  return [...faults.values()].map((f) => ({ location: normalizedPath(f.pointer, data, prefix), errors: f.errors })).sort((a, b) => (a.location < b.location ? -1 : a.location > b.location ? 1 : 0));
+}
+/** PRS-021, PRS-022, ELV-006: the Normalized Path of each fault of the schema (`faultsOf`), sorted. */
+export function schemaFaults(errors: ErrorObject[], data: unknown, prefix: string): string[] {
+  return faultsOf(errors, data, prefix).map((f) => f.location);
 }
 /**
  * PRS-022, ELV-006: the faults equal the list of the case, as multisets. Undefined when they are equal.
@@ -411,6 +477,120 @@ export function locationsMismatch(listed: string[] | undefined, faults: string[]
   const got = [...faults].sort();
   return JSON.stringify(want) === JSON.stringify(got) ? undefined : `expected-locations is ${JSON.stringify(want)}, but the faults of the schema are at ${JSON.stringify(got)}`;
 }
+/**
+ * One rule of the contract that rejects a value that the vendored schema as NIST writes it accepts (PRS-030): the
+ * requirement that states the rule, and the errors of the validator of the contract that the rule gives.
+ */
+export interface ContractRule {
+  requirement: string;
+  applies: (error: ErrorObject) => boolean;
+}
+const formatOf = (error: ErrorObject) => (error.keyword === "format" ? (error.params as { format?: string }).format : undefined);
+/**
+ * The patterns of `DateDatatype` and `DateTimeWithTimezoneDatatype` with the correction of PRS-028. A `pattern` error
+ * names its pattern in `params`. The `schemaPath` of the error does not name the datatype, because a property such as
+ * `date-authorized` has its own `$id` and refers to the datatype.
+ */
+const CORRECTED_DATE_PATTERNS = (() => {
+  const schema = JSON.parse(fs.readFileSync(SCHEMA, "utf8")) as { definitions: Record<string, { pattern?: string }> };
+  correctDatePatterns(schema);
+  return { date: schema.definitions.DateDatatype.pattern as string, dateTimeWithTimezone: schema.definitions.DateTimeWithTimezoneDatatype.pattern as string };
+})();
+/**
+ * The rules of the contract that add a fault to the faults of the vendored schema: RFC 3986 for `uri` and `uri-reference`
+ * (PRS-017), the control characters of an email address (PRS-018), RFC 3339 for `date-time` (PRS-019), the leap-year
+ * branch of the date patterns (PRS-028), and the major version of `oscal-version` (PRS-026). A fault of the contract
+ * that no row explains makes `schemaDepartures` report it, so a new rule of the contract cannot lack a row.
+ */
+export const CONTRACT_RULES: ContractRule[] = [
+  { requirement: "PRS-017", applies: (e) => formatOf(e) === "uri" || formatOf(e) === "uri-reference" },
+  { requirement: "PRS-018", applies: (e) => formatOf(e) === "email" },
+  { requirement: "PRS-019", applies: (e) => formatOf(e) === "date-time" },
+  {
+    requirement: "PRS-028",
+    applies: (e) => e.keyword === "pattern" && [CORRECTED_DATE_PATTERNS.date, CORRECTED_DATE_PATTERNS.dateTimeWithTimezone].includes((e.params as { pattern?: string }).pattern ?? ""),
+  },
+  { requirement: "PRS-026", applies: (e) => e.keyword === "oscal-version" },
+];
+
+/**
+ * PRS-030: the departure of each fault of the schema that carries one, as `{ location, departure }` in the order of the
+ * location, and the location of each fault that no rule of `rules` explains.
+ *
+ * `errors` are the errors of the validator of the contract for the root key of `data`, with the error of PRS-026 when it
+ * applies, and `nistErrors` are the errors of the vendored schema as NIST writes it, with no `format` check.
+ * `departuresOf` maps a requirement identifier to the `departures` of its entry of `openspec/requirements.json`.
+ *
+ * 1. A candidate is a fault of the contract that has no fault of the other validator at its location. The faults are
+ *    matched as multisets, so a location with two faults of the contract and one of NIST has one candidate.
+ * 2. The requirements of a candidate are those of the rows of `rules` that apply to one of its errors.
+ * 3. The departure of a candidate is the first `id`, in `id` order, of the union of the `departures` of its requirements.
+ *    A candidate whose requirements have no `departures` has no entry in the result.
+ */
+export function schemaDepartures(
+  errors: ErrorObject[],
+  nistErrors: ErrorObject[],
+  data: unknown,
+  departuresOf: Map<string, string[]>,
+  rules: ContractRule[] = CONTRACT_RULES,
+): { departures: ExpectedDeparture[]; unexplained: string[] } {
+  const nist = new Map<string, number>();
+  for (const location of schemaFaults(nistErrors, data, "$")) nist.set(location, (nist.get(location) ?? 0) + 1);
+  const departures: ExpectedDeparture[] = [];
+  const unexplained: string[] = [];
+  for (const fault of faultsOf(errors, data, "$")) {
+    const shared = nist.get(fault.location) ?? 0;
+    if (shared > 0) {
+      nist.set(fault.location, shared - 1);
+      continue;
+    }
+    const requirements = rules.filter((rule) => fault.errors.some(rule.applies)).map((rule) => rule.requirement);
+    if (requirements.length === 0) {
+      unexplained.push(fault.location);
+      continue;
+    }
+    const [first] = [...new Set(requirements.flatMap((requirement) => departuresOf.get(requirement) ?? []))].sort();
+    if (first !== undefined) departures.push({ location: fault.location, departure: first });
+  }
+  return { departures, unexplained };
+}
+/**
+ * The `departures` of each requirement in the text of `openspec/requirements.json` (STO-110), by requirement identifier.
+ * A requirement without the member is not in the map. It throws when the text is not the index.
+ */
+export function departuresIndex(text: string): Map<string, string[]> {
+  const index = JSON.parse(text) as { requirements: Array<{ id: string; departures?: string[] }> };
+  return new Map(index.requirements.flatMap((r) => (r.departures === undefined ? [] : [[r.id, r.departures] as [string, string[]]])));
+}
+/**
+ * STO-112: the departures of the list equal the faults that `schemaDepartures` gives, as multisets. Undefined when they
+ * are equal. A list that is absent states no departure.
+ */
+export function departuresMismatch(listed: ExpectedDeparture[] | undefined, given: ExpectedDeparture[]): string | undefined {
+  const keys = (items: ExpectedDeparture[]) => items.map((x) => JSON.stringify([x.location, x.departure])).sort();
+  const want = keys(listed ?? []);
+  const got = keys(given);
+  if (JSON.stringify(want) === JSON.stringify(got)) return undefined;
+  const show = (list: string[]) => JSON.stringify(list.map((x) => JSON.parse(x) as [string, string]).map(([location, departure]) => ({ location, departure })));
+  return `expected-departures is ${show(want)}, but the requirement index and the vendored schema give ${show(got)}`;
+}
+/**
+ * STO-112: the rules of `expected-departures` that need no validator. The field is on a parse case with
+ * `expected-locations`. It is a list of objects with exactly the strings `location` and `departure`, `departure` is the
+ * `id` of a ledger entry, and each `location` is an item of `expected-locations`. Undefined when the case meets the rules.
+ */
+export function expectedDeparturesProblem(c: Pick<Case, "operation" | "expected-locations" | "expected-departures">): string | undefined {
+  const listed: unknown = c["expected-departures"];
+  if (listed === undefined) return undefined;
+  if (c.operation !== "parse" || c["expected-locations"] === undefined) return "expected-departures applies only to a parse case with expected-locations";
+  const isItem = (x: unknown) =>
+    isObject(x) && Object.keys(x).sort().join() === "departure,location" && typeof x.location === "string" && typeof x.departure === "string" && DEPARTURE_ID.test(x.departure);
+  if (!Array.isArray(listed) || listed.length === 0 || !listed.every(isItem)) return "expected-departures is not a list of one or more objects with the string location and the string departure (D- and three digits)";
+  const locations = c["expected-locations"];
+  const outside = (listed as ExpectedDeparture[]).find((x) => !locations.includes(x.location));
+  return outside === undefined ? undefined : `the location ${outside.location} of expected-departures is not an item of expected-locations`;
+}
+
 /**
  * PRS-021: the rules of `expected-locations` that need no validator. `needed` is true for a case that expects faults of
  * the schema: a parse case with `expected-max-failures` whose input names one document type, or a validate-element case
@@ -685,9 +865,10 @@ export function* documentCases(cases: Case[], validateDocument: ValidateFunction
  * The complete schema, and a validator for a document. The validator applies the schema and then PRS-026: a document
  * with a fault of `versionFault` is not valid. Its `errors` then hold the errors of the schema and one more error with
  * the keyword `oscal-version`, at the instance path of the declared version. It keeps the `schema` property of the
- * schema validator.
+ * schema validator. `asWritten` holds the Ajv instance and the vendored schema with no change, and no `format` check.
  */
 export function loadSchema() {
+  const written = JSON.parse(fs.readFileSync(SCHEMA, "utf8")) as { $id: string; oneOf: { required?: string[] }[] };
   const schema = JSON.parse(fs.readFileSync(SCHEMA, "utf8")) as {
     $id: string;
     definitions: Record<string, unknown>;
@@ -708,19 +889,27 @@ export function loadSchema() {
       if (fault === undefined) return conforms;
       validateDocument.errors = [
         ...(validateSchema.errors ?? []),
-        {
-          keyword: "oscal-version",
-          instancePath: fault.slice(1).replace(/\['([^']*)'\]/g, "/$1"),
-          schemaPath: "#/oscal-version",
-          params: {},
-          message: "the major number differs from the active release",
-        },
+        versionError(fault),
       ];
       return false;
     },
     { schema: validateSchema.schema },
   ) as unknown as ValidateFunction;
-  return { schema, ajv, validateDocument };
+  // The schema as NIST writes it: the patterns are not corrected and `format` is not checked. PRS-030 compares the faults
+  // of this validator with those of `validateDocument` to find the faults that a rule of the contract adds.
+  const writtenAjv = new Ajv({ allErrors: true, strict: false, verbose: true, validateFormats: false });
+  writtenAjv.addSchema(written);
+  return { schema, ajv, validateDocument, asWritten: { schema: written, ajv: writtenAjv } };
+}
+/** The error of PRS-026 for the fault at `location`, a Normalized Path: the keyword `oscal-version` at the declared version. */
+export function versionError(location: string): ErrorObject {
+  return {
+    keyword: "oscal-version",
+    instancePath: location.slice(1).replace(/\['([^']*)'\]/g, "/$1"),
+    schemaPath: "#/oscal-version",
+    params: {},
+    message: "the major number differs from the active release",
+  };
 }
 
 /** The validator of each document type, by root key (PRS-013): each required key of a root `oneOf` branch, other than `$schema`. */
@@ -901,11 +1090,7 @@ export function caseBindingData(c: object): string | undefined {
 
 const RESOLUTION_FIELDS = ["reference", "base-uri", "resolver", "yaml", "strict", "timestamp", "expected-base-uri", "expected-requests"] as const;
 /** PRR-001: the timestamp is a `DateTimeWithTimezoneDatatype`: the pattern of the vendored schema, with the correction of PRS-028. */
-const DATE_TIME_WITH_TIMEZONE = (() => {
-  const schema = JSON.parse(fs.readFileSync(SCHEMA, "utf8")) as { definitions: Record<string, { pattern?: string }> };
-  correctDatePatterns(schema);
-  return new RegExp(schema.definitions.DateTimeWithTimezoneDatatype.pattern as string);
-})();
+const DATE_TIME_WITH_TIMEZONE = new RegExp(CORRECTED_DATE_PATTERNS.dateTimeWithTimezone);
 /** The `input` of each entry of a resolver table (README, Operations). An entry with a category has none. */
 export function tableInputs(resolver: unknown): string[] {
   return isObject(resolver) ? Object.values(resolver).flatMap((entry) => (isObject(entry) && typeof entry.input === "string" ? [entry.input] : [])) : [];
@@ -1065,10 +1250,13 @@ function main(write: boolean): number {
   const fail = (id: string, message: string) => failures.push(`[corpus] ${id}: ${message}`);
   const constraints = CorpusConstraints.load(RELEASE);
   const coveredEntries = new Set<number>();
-  const { expectFailures, expectNone } = expectations(fail, coveredEntries);
+  const { expectFailures, expectNone } = expectations(fail, coveredEntries, constraints.entries);
   const checkBuilder = checkBuilderFactory(constraints, { expectFailures, expectNone }, fail);
 
-  const { schema, ajv, validateDocument } = loadSchema();
+  const { schema, ajv, validateDocument, asWritten } = loadSchema();
+  // STO-112: the departures of the requirements, from the committed index, and the validators of the schema as NIST writes it.
+  const departuresOf = departuresIndex(fs.readFileSync(REQUIREMENT_INDEX, "utf8"));
+  const nistBranchOfRootKey = rootKeyBranches(asWritten.schema, asWritten.ajv);
   const validateResolvedCatalog = ajv.getSchema(`${schema.$id}#/definitions/oscal-complete-oscal-catalog:catalog`) as ValidateFunction;
   // The root keys of PRS-013 select the branch of their document type.
   const branchOfRootKey = rootKeyBranches(schema, ajv);
@@ -1166,11 +1354,14 @@ function main(write: boolean): number {
     if (listed !== undefined) {
       if (c.operation !== "parse" && c.operation !== "validate-element" && c.operation !== "check-remote-constraints" && !isBuilder)
         fail(c.id, "expected-constraints applies only to a parse, validate-element, check-remote-constraints, or builder case");
-      const problem = expectedConstraintsProblem(listed, c.operation === "check-remote-constraints");
+      const problem = expectedConstraintsProblem(listed, c.operation === "check-remote-constraints", c.operation === "parse");
       if (problem) fail(c.id, problem);
     }
     if (c["expected-locations"] !== undefined && c.operation !== "parse" && c.operation !== "validate-element")
       fail(c.id, "expected-locations applies only to a parse or validate-element case");
+    // Check 24: the rules of `expected-departures`. The list against the departures of the faults is compared in the parse case.
+    const departuresProblem = expectedDeparturesProblem(c);
+    if (departuresProblem) fail(c.id, departuresProblem);
     // Check 23: the rules of `expected-version-property`. The input text is read only for a parse case.
     if (c["expected-version-property"] !== undefined) {
       let text: string | undefined;
@@ -1284,6 +1475,7 @@ function main(write: boolean): number {
           fail(c.id, `the schema reports ${validateDocument.errors?.length} failures, fewer than ${min}`);
         // PRS-021, PRS-022: an input that names one document type has faults of that type, and the case lists their locations.
         let faults: string[] | undefined;
+        let departures: ExpectedDeparture[] | undefined;
         if (max !== undefined && doc !== null && typeof doc === "object" && !Array.isArray(doc)) {
           const rootKeys = Object.keys(doc).filter((key) => branchOfRootKey.has(key));
           const branch = branchOfRootKey.get(rootKeys[0]);
@@ -1293,10 +1485,23 @@ function main(write: boolean): number {
             const versionLocation = versionFault(doc, DOCUMENT_TYPES, RELEASE);
             const accepted = branch(doc) as boolean;
             if (accepted && versionLocation === undefined) fail(c.id, `the input is valid against the ${rootKeys[0]} branch, so its fault is not in that type`);
-            else faults = [...(accepted ? [] : schemaFaults(branch.errors ?? [], doc, "$")), ...(versionLocation === undefined ? [] : [versionLocation])];
+            else {
+              faults = [...(accepted ? [] : schemaFaults(branch.errors ?? [], doc, "$")), ...(versionLocation === undefined ? [] : [versionLocation])];
+              // PRS-030, STO-112: the departure of each fault that the vendored schema as NIST writes it does not give.
+              const nistBranch = nistBranchOfRootKey.get(rootKeys[0]) as ValidateFunction;
+              nistBranch(doc);
+              const errors = [...(accepted ? [] : (branch.errors ?? [])), ...(versionLocation === undefined ? [] : [versionError(versionLocation)])];
+              const given = schemaDepartures(errors, nistBranch.errors ?? [], doc, departuresOf);
+              for (const location of given.unexplained) fail(c.id, `the fault at ${location} fails a rule of the contract that CONTRACT_RULES does not name`);
+              departures = given.departures;
+            }
           }
         }
         checkLocations(c, faults !== undefined, faults);
+        if (departuresProblem === undefined && departures !== undefined) {
+          const mismatch = departuresMismatch(c["expected-departures"], departures);
+          if (mismatch) fail(c.id, mismatch);
+        }
         break;
       }
       case "parse-typed": {
@@ -1805,7 +2010,7 @@ function resolutionSelfTests(): Array<[string, () => boolean | string]> {
 /** The rule scenarios of check 17 (STO-014). They run the reference evaluator on documents made for the test. */
 function selfTest(): number {
   const constraints = CorpusConstraints.load(RELEASE);
-  const { schema, ajv, validateDocument } = loadSchema();
+  const { schema, ajv, validateDocument, asWritten } = loadSchema();
   const metadata = { title: "t", "last-modified": "2024-01-02T03:04:05Z", version: "1", "oscal-version": RELEASE };
   // Check 18 (PRS-021, PRS-022, ELV-006): documents with one kind of fault each, and the faults that the checker derives.
   const branches = rootKeyBranches(schema, ajv);
@@ -1846,6 +2051,21 @@ function selfTest(): number {
   const versionText = (version: string, members: object = {}) => JSON.stringify(withVersion(version, members));
   const parseCase = (value: Case["expected-version-property"], extra: Partial<Case> = {}) => ({ operation: "parse", "expected-category": "parse-error", "expected-version-property": value, ...extra });
   const declared2 = { declared: "2.0.0", release: RELEASE };
+  // Check 24: the faults of the contract and of the schema as NIST writes it, for a document of one root key.
+  const nistBranches = rootKeyBranches(asWritten.schema, asWritten.ajv);
+  const departureOfEntry = (entry: number) => constraints.entries[entry].departure;
+  const departuresOf = (doc: object, index: Map<string, string[]>, rules?: ContractRule[]) => {
+    const key = Object.keys(doc)[0];
+    const contract = branches.get(key) as ValidateFunction;
+    const nist = nistBranches.get(key) as ValidateFunction;
+    contract(doc);
+    nist(doc);
+    return schemaDepartures(contract.errors ?? [], nist.errors ?? [], doc, index, rules);
+  };
+  const twoDigitYear = catalogOf({}, { ...metadata, "last-modified": "19-02-29T00:00:00Z" });
+  const leapDay1997 = catalogOf({}, { ...metadata, "last-modified": "1997-02-29T00:00:00Z" });
+  const spaceHref = catalogOf({ "back-matter": { resources: [{ uuid, rlinks: [{ href: "a b" }] }] } });
+  const emailDocument = catalogOf({}, { ...metadata, parties: [{ uuid, type: "person", "email-addresses": ["a@b\u0001.org"] }] });
   const cases: Array<[string, () => boolean | string]> = [
     ["PRS-025.01: the major number of a value", () => ["1.0.0-rc2", "1.2", "2", "2.0.0-rc1", "10.0.0", "0.9.0"].map(majorNumber).join() === "1,1,2,2,10,0" || ["1.0.0-rc2", "1.2", "2", "2.0.0-rc1", "10.0.0", "0.9.0"].map(majorNumber).join()],
     ["PRS-025.01: the major number has no leading zero, and has no limit of digits", () => majorNumber("007.1") === "7" && majorNumber("0") === "0" && majorNumber("99999999999999999999.0.0") === "99999999999999999999"],
@@ -2074,6 +2294,134 @@ function selfTest(): number {
     }],
     ["PRS-021: a case that expects faults of the schema and has no list fails, and a list in a case that expects none fails", () =>
       problemOf({}) !== undefined && problemOf({}, false) === undefined && problemOf({ "expected-locations": ["$['a']"] }, false) !== undefined],
+    // Check 24 (PRS-029, PRS-030, STO-112): the departures. The ledger ids of the fixtures start at D-901, so the tests prove
+    // the rules and not the ledger of the repository.
+    ["PRS-029.02: a failure of a manifest entry without a departure carries none", () => {
+      const noDeparture = constraints.entries.filter((e) => e.id === "oscal-control-prop-name" || e.id === "oscal-metadata-prop-name-values");
+      return (
+        (noDeparture.length === 3 &&
+          noDeparture.every((e) => e.departure === undefined) &&
+          constraintMismatch(both, bad, departureOfEntry) === undefined &&
+          constraintMismatch(both.map((x) => ({ ...x, departure: "D-901" })), bad, departureOfEntry) !== undefined) ||
+        JSON.stringify(noDeparture.map((e) => e.departure))
+      );
+    }],
+    ["PRS-029.03: a value that the pattern as written also rejects carries the departure of the manifest entry", () => {
+      const id = "00000000-0000-4000-8000-000000000002";
+      const document = { "component-definition": { uuid: id, metadata, components: [{ uuid: id, type: "software", title: "t", description: "d", props: [{ name: "release-date", value: "zz-invalid" }] }] } };
+      const failures = constraints.ofDocument(document);
+      const listed = failures.map((f) => ({ id: f.id as string, location: f.location, ...(departureOfEntry(f.entry) === undefined ? {} : { departure: departureOfEntry(f.entry) as string }) }));
+      const dated = listed.filter((x) => x.id === "oscal-component-release-date-value-datatype");
+      return (
+        (validateDocument(document) === true &&
+          dated.length === 1 &&
+          dated[0].departure !== undefined &&
+          constraintMismatch(listed, failures, departureOfEntry) === undefined &&
+          constraintMismatch(listed.map(({ departure: _departure, ...rest }) => rest), failures, departureOfEntry) !== undefined) ||
+        JSON.stringify([ajv.errorsText(validateDocument.errors), listed])
+      );
+    }],
+    ["STO-112.03: a constraint failure without the departure of its manifest entry fails the check, and the departure passes it", () => {
+      const withDeparture = () => "D-901";
+      return (
+        constraintMismatch(both, bad, withDeparture)?.includes("expected-constraints") === true &&
+        constraintMismatch(both.map((x) => ({ ...x, departure: "D-901" })), bad, withDeparture) === undefined &&
+        constraintMismatch(both.map((x) => ({ ...x, departure: "D-902" })), bad, withDeparture) !== undefined
+      );
+    }],
+    ["PRS-030.03: a fault of a requirement without departures carries none", () => {
+      const result = departuresOf(emailDocument, new Map([["PRS-017", ["D-901"]]]));
+      return (result.departures.length === 0 && result.unexplained.length === 0) || JSON.stringify(result);
+    }],
+    ["PRS-030.06: two requirements with other departures give the first id", () => {
+      const result = departuresOf(twoDigitYear, new Map([["PRS-019", ["D-902"]], ["PRS-028", ["D-901"]]]));
+      return (JSON.stringify(result.departures) === JSON.stringify([{ location: lastModified, departure: "D-901" }]) && result.unexplained.length === 0) || JSON.stringify(result);
+    }],
+    ["PRS-030.07: one requirement with two departures gives the first id", () => {
+      const result = departuresOf(twoDigitYear, new Map([["PRS-019", ["D-903", "D-904"]], ["PRS-028", ["D-905"]]]));
+      return JSON.stringify(result.departures) === JSON.stringify([{ location: lastModified, departure: "D-903" }]) || JSON.stringify(result);
+    }],
+    ["extra: PRS-030: a value that the vendored schema as NIST writes it also rejects has no departure", () => {
+      const result = departuresOf(leapDay1997, new Map([["PRS-019", ["D-901"]], ["PRS-028", ["D-901"]]]));
+      return (result.departures.length === 0 && result.unexplained.length === 0) || JSON.stringify(result);
+    }],
+    ["extra: PRS-030: a reference with a space, and a major version of another release, give the departures of PRS-017 and PRS-026", () => {
+      const reference = departuresOf(spaceHref, new Map([["PRS-017", ["D-901"]]]));
+      const version = withVersion("2.0.0");
+      const key = Object.keys(version)[0];
+      const branch = branches.get(key) as ValidateFunction;
+      branch(version);
+      const nist = nistBranches.get(key) as ValidateFunction;
+      nist(version);
+      const location = "$['catalog']['metadata']['oscal-version']";
+      const given = schemaDepartures([...(branch.errors ?? []), versionError(location)], nist.errors ?? [], version, new Map([["PRS-026", ["D-902"]]]));
+      return (
+        (JSON.stringify(reference.departures.map((x) => x.departure)) === '["D-901"]' &&
+          JSON.stringify(given) === JSON.stringify({ departures: [{ location, departure: "D-902" }], unexplained: [] })) ||
+        JSON.stringify([reference, given])
+      );
+    }],
+    ["extra: PRS-030: a fault of the contract that no row of CONTRACT_RULES explains is reported with its location", () => {
+      const result = departuresOf(twoDigitYear, new Map([["PRS-019", ["D-901"]]]), []);
+      return (result.departures.length === 0 && result.unexplained.join() === lastModified) || JSON.stringify(result);
+    }],
+    ["extra: PRS-030: two faults of a rule of the contract at two locations give one departure each", () => {
+      const doc = { catalog: { ...twoDigitYear.catalog, metadata: { ...metadata, "last-modified": "19-02-29T00:00:00Z", revisions: [{ version: "1", "last-modified": "19-02-29T00:00:00Z" }] } } };
+      const result = departuresOf(doc, new Map([["PRS-019", ["D-901"]]]));
+      return (result.departures.length === 2 && new Set(result.departures.map((x) => x.location)).size === 2) || JSON.stringify(result);
+    }],
+    ["STO-112.01: a fault of the schema without its departure fails the check, and the departure passes it", () => {
+      const given = departuresOf(spaceHref, new Map([["PRS-017", ["D-901"]]])).departures;
+      const location = "$['catalog']['back-matter']['resources'][0]['rlinks'][0]['href']";
+      return (
+        given.length === 1 &&
+        given[0].location === location &&
+        departuresMismatch(undefined, given)?.includes("expected-departures") === true &&
+        departuresMismatch([{ location, departure: "D-901" }], given) === undefined
+      ) || JSON.stringify(given);
+    }],
+    ["STO-112.02: a departure for a value that the vendored schema also rejects fails the check", () => {
+      const given = departuresOf(leapDay1997, new Map([["PRS-019", ["D-901"]], ["PRS-028", ["D-901"]]])).departures;
+      return (given.length === 0 && departuresMismatch([{ location: lastModified, departure: "D-901" }], given) !== undefined) || JSON.stringify(given);
+    }],
+    ["STO-112.04: a ledger entry that a later change adds fails the check for each parse case that lacks its departure", () => {
+      const before = departuresOf(emailDocument, new Map()).departures;
+      const after = departuresOf(emailDocument, departuresIndex(JSON.stringify({ requirements: [{ id: "PRS-018", departures: ["D-901"] }, { id: "PRS-017" }] }))).departures;
+      return (before.length === 0 && departuresMismatch(undefined, before) === undefined && after.length === 1 && departuresMismatch(undefined, after) !== undefined) || JSON.stringify([before, after]);
+    }],
+    ["extra: STO-112: the departures of the index are those of its entries, and a requirement without them is absent", () => {
+      const read = departuresIndex(JSON.stringify({ format: 1, requirements: [{ id: "PRS-017", departures: ["D-001", "D-002"] }, { id: "PRS-018" }] }));
+      return (read.size === 1 && read.get("PRS-017")?.join() === "D-001,D-002") || JSON.stringify([...read]);
+    }],
+    ["extra: STO-112: the committed index gives departures to the requirements of CONTRACT_RULES that the ledger names", () => {
+      const read = departuresIndex(fs.readFileSync(REQUIREMENT_INDEX, "utf8"));
+      return CONTRACT_RULES.every((rule) => /^PRS-\d{3}$/.test(rule.requirement)) && [...read.values()].every((ids) => ids.every((id) => DEPARTURE_ID.test(id)));
+    }],
+    ["extra: STO-112: expected-departures is on a parse case with expected-locations, as a list of locations and departures", () => {
+      const ok = { operation: "parse", "expected-locations": [lastModified], "expected-departures": [{ location: lastModified, departure: "D-901" }] };
+      const problem = (patch: object) => expectedDeparturesProblem({ ...ok, ...patch } as never);
+      return (
+        expectedDeparturesProblem({ operation: "parse" }) === undefined &&
+        problem({}) === undefined &&
+        problem({ operation: "validate-element" }) !== undefined &&
+        problem({ "expected-locations": undefined }) !== undefined &&
+        problem({ "expected-departures": [] }) !== undefined &&
+        problem({ "expected-departures": [{ location: lastModified }] }) !== undefined &&
+        problem({ "expected-departures": [{ location: lastModified, departure: "D-1" }] }) !== undefined &&
+        problem({ "expected-departures": [{ location: lastModified, departure: "D-901", extra: 1 }] }) !== undefined &&
+        problem({ "expected-departures": [{ location: "$['other']", departure: "D-901" }] })?.includes("$['other']") === true
+      );
+    }],
+    ["extra: STO-112: an object of expected-constraints has a departure in a parse case only, with the form D-nnn", () => {
+      const item = { id: "a", location: "$", departure: "D-901" };
+      return (
+        expectedConstraintsProblem([item], false, true) === undefined &&
+        expectedConstraintsProblem([item]) !== undefined &&
+        expectedConstraintsProblem([{ ...item, departure: "D-9" }], false, true) !== undefined &&
+        expectedConstraintsProblem([{ ...item, departure: 9 }], false, true) !== undefined &&
+        expectedConstraintsProblem([{ id: "a", location: "$" }], false, true) === undefined
+      );
+    }],
     ...resolutionSelfTests(),
   ];
   let failed = 0;

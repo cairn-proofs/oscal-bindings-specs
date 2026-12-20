@@ -348,7 +348,7 @@
         "$['catalog']"
       ],
       "expected-version-property": null,
-      "requirements": ["PRS-004.01", "PRS-013", "PRS-021.02", "PRS-027.03"]
+      "requirements": ["PRS-004.01", "PRS-013", "PRS-021.02", "PRS-027.03", "ERR-017.01"]
     },
     {
       "id": "parse/oscal-version-major-2",
@@ -358,6 +358,9 @@
       "expected-max-failures": 1,
       "expected-locations": [
         "$['catalog']['metadata']['oscal-version']"
+      ],
+      "expected-departures": [
+        { "location": "$['catalog']['metadata']['oscal-version']", "departure": "D-014" }
       ],
       "expected-version-property": { "declared": "2.0.0", "release": "1.2.3" },
       "requirements": ["PRS-026.01", "PRS-026.05", "PRS-027.01"]
@@ -371,6 +374,9 @@
       "expected-locations": [
         "$['catalog']['metadata']['oscal-version']"
       ],
+      "expected-departures": [
+        { "location": "$['catalog']['metadata']['oscal-version']", "departure": "D-014" }
+      ],
       "expected-version-property": { "declared": "0.9.0", "release": "1.2.3" },
       "requirements": ["PRS-026.02"]
     },
@@ -383,6 +389,9 @@
       "expected-locations": [
         "$['catalog']['metadata']['oscal-version']"
       ],
+      "expected-departures": [
+        { "location": "$['catalog']['metadata']['oscal-version']", "departure": "D-014" }
+      ],
       "expected-version-property": { "declared": "10.0.0", "release": "1.2.3" },
       "requirements": ["PRS-026.02"]
     },
@@ -394,6 +403,9 @@
       "expected-max-failures": 1,
       "expected-locations": [
         "$['catalog']['metadata']['oscal-version']"
+      ],
+      "expected-departures": [
+        { "location": "$['catalog']['metadata']['oscal-version']", "departure": "D-014" }
       ],
       "expected-version-property": { "declared": "2.0.0-rc1", "release": "1.2.3" },
       "requirements": ["PRS-026.02"]
@@ -510,7 +522,10 @@
       "expected-locations": [
         "$['catalog']['back-matter']['resources'][0]['rlinks'][0]['href']"
       ],
-      "requirements": ["PRS-017.01"]
+      "expected-departures": [
+        { "location": "$['catalog']['back-matter']['resources'][0]['rlinks'][0]['href']", "departure": "D-008" }
+      ],
+      "requirements": ["PRS-017.01", "PRS-030.02"]
     },
     {
       "id": "parse/uri-reference-invalid-escape",
@@ -521,6 +536,9 @@
       "expected-max-failures": 1,
       "expected-locations": [
         "$['catalog']['back-matter']['resources'][0]['rlinks'][0]['href']"
+      ],
+      "expected-departures": [
+        { "location": "$['catalog']['back-matter']['resources'][0]['rlinks'][0]['href']", "departure": "D-008" }
       ],
       "requirements": ["PRS-017.02"]
     },
@@ -534,6 +552,9 @@
       "expected-locations": [
         "$['catalog']['back-matter']['resources'][0]['rlinks'][0]['href']"
       ],
+      "expected-departures": [
+        { "location": "$['catalog']['back-matter']['resources'][0]['rlinks'][0]['href']", "departure": "D-008" }
+      ],
       "requirements": ["PRS-017.03"]
     },
     {
@@ -545,6 +566,9 @@
       "expected-max-failures": 1,
       "expected-locations": [
         "$['catalog']['back-matter']['resources'][0]['rlinks'][0]['href']"
+      ],
+      "expected-departures": [
+        { "location": "$['catalog']['back-matter']['resources'][0]['rlinks'][0]['href']", "departure": "D-008" }
       ],
       "requirements": ["PRS-017.04"]
     },
@@ -558,6 +582,9 @@
       "expected-locations": [
         "$['catalog']['back-matter']['resources'][0]['rlinks'][0]['href']"
       ],
+      "expected-departures": [
+        { "location": "$['catalog']['back-matter']['resources'][0]['rlinks'][0]['href']", "departure": "D-008" }
+      ],
       "requirements": ["PRS-017.05"]
     },
     {
@@ -569,6 +596,9 @@
       "expected-max-failures": 1,
       "expected-locations": [
         "$['catalog']['metadata']['props'][0]['ns']"
+      ],
+      "expected-departures": [
+        { "location": "$['catalog']['metadata']['props'][0]['ns']", "departure": "D-008" }
       ],
       "requirements": ["PRS-017.06"]
     },
@@ -594,6 +624,9 @@
       "expected-locations": [
         "$['catalog']['back-matter']['resources'][0]['rlinks'][0]['href']"
       ],
+      "expected-departures": [
+        { "location": "$['catalog']['back-matter']['resources'][0]['rlinks'][0]['href']", "departure": "D-008" }
+      ],
       "requirements": ["PRS-017.10"]
     },
     {
@@ -605,6 +638,9 @@
       "expected-max-failures": 1,
       "expected-locations": [
         "$['catalog']['back-matter']['resources'][0]['rlinks'][0]['href']"
+      ],
+      "expected-departures": [
+        { "location": "$['catalog']['back-matter']['resources'][0]['rlinks'][0]['href']", "departure": "D-008" }
       ],
       "requirements": ["PRS-017.11"]
     },
@@ -618,6 +654,9 @@
       "expected-locations": [
         "$['catalog']['back-matter']['resources'][0]['rlinks'][0]['href']"
       ],
+      "expected-departures": [
+        { "location": "$['catalog']['back-matter']['resources'][0]['rlinks'][0]['href']", "departure": "D-008" }
+      ],
       "requirements": ["PRS-017.12"]
     },
     {
@@ -630,6 +669,9 @@
       "expected-locations": [
         "$['catalog']['metadata']['parties'][0]['email-addresses'][0]"
       ],
+      "expected-departures": [
+        { "location": "$['catalog']['metadata']['parties'][0]['email-addresses'][0]", "departure": "D-013" }
+      ],
       "requirements": ["PRS-018.01"]
     },
     {
@@ -641,6 +683,9 @@
       "expected-max-failures": 1,
       "expected-locations": [
         "$['catalog']['metadata']['parties'][0]['email-addresses'][0]"
+      ],
+      "expected-departures": [
+        { "location": "$['catalog']['metadata']['parties'][0]['email-addresses'][0]", "departure": "D-013" }
       ],
       "requirements": ["PRS-018.03"]
     },
@@ -666,7 +711,10 @@
       "expected-locations": [
         "$['catalog']['metadata']['last-modified']"
       ],
-      "requirements": ["PRS-019.01"]
+      "expected-departures": [
+        { "location": "$['catalog']['metadata']['last-modified']", "departure": "D-012" }
+      ],
+      "requirements": ["PRS-019.01", "ERR-017.02", "PRS-030.01"]
     },
     {
       "id": "parse/datetime-leap-day-1997",
@@ -678,7 +726,27 @@
       "expected-locations": [
         "$['catalog']['metadata']['last-modified']"
       ],
-      "requirements": ["PRS-028.03"]
+      "requirements": ["PRS-028.03", "PRS-030.04"]
+    },
+    {
+      "id": "parse/departures-three-faults",
+      "operation": "parse",
+      "input": "documents/invalid/departures-three-faults.json",
+      "expected-category": "parse-error",
+      "expected-min-failures": 3,
+      "expected-max-failures": 3,
+      "expected-locations": [
+        "$['catalog']",
+        "$['catalog']['metadata']['last-modified']",
+        "$['catalog']['metadata']['links'][0]['href']"
+      ],
+      "expected-departures": [
+        { "location": "$['catalog']['metadata']['last-modified']", "departure": "D-012" },
+        { "location": "$['catalog']['metadata']['links'][0]['href']", "departure": "D-008" }
+      ],
+      "expected-version-property": null,
+      "requirements": ["PRS-030.05"],
+      "notes": "Three faults of one catalog. The date-time with a two-digit year and the reference with a space are faults of rules that the contract adds, so their entries carry a departure. The member that the schema does not define is a fault of the vendored schema, so its entry carries none."
     },
     {
       "id": "parse/date-two-digit-year",
@@ -690,6 +758,9 @@
       "expected-max-failures": 1,
       "expected-locations": [
         "$['system-security-plan']['system-characteristics']['date-authorized']"
+      ],
+      "expected-departures": [
+        { "location": "$['system-security-plan']['system-characteristics']['date-authorized']", "departure": "D-012" }
       ],
       "requirements": ["PRS-028.04"],
       "notes": "Written for this corpus for issue 243. The vendored pattern accepts the date 19-02-29, and the correction of PRS-028 rejects it."
@@ -745,6 +816,9 @@
       "expected-max-failures": 1,
       "expected-locations": [
         "$['catalog']['back-matter']['resources'][0]['rlinks'][0]['href']"
+      ],
+      "expected-departures": [
+        { "location": "$['catalog']['back-matter']['resources'][0]['rlinks'][0]['href']", "departure": "D-008" }
       ],
       "requirements": ["PRS-016.03"],
       "notes": "The href is not a valid URI reference, so the schema reports one failure. The property priority alone gives three constraint failures, which is more than the maximum, so the parse error carries no entry for them."
@@ -3752,9 +3826,9 @@
       "input": "documents/invalid/constraints/oscal-component-release-date-value-datatype-defined-component.json",
       "expected-category": "parse-error",
       "expected-constraints": [
-        { "id": "oscal-component-release-date-value-datatype", "location": "$['component-definition']['components'][0]['props'][0]['value']" }
+        { "id": "oscal-component-release-date-value-datatype", "location": "$['component-definition']['components'][0]['props'][0]['value']", "departure": "D-012" }
       ],
-      "requirements": ["PRS-015.01", "PRS-015.04", "CNS-010.01"]
+      "requirements": ["PRS-015.01", "PRS-015.04", "PRS-029.01", "CNS-010.01"]
     },
     {
       "id": "parse/constraint/oscal-software-component-prop-name",
@@ -3959,9 +4033,9 @@
       "input": "documents/invalid/constraints/oscal-component-release-date-value-datatype-system-component.json",
       "expected-category": "parse-error",
       "expected-constraints": [
-        { "id": "oscal-component-release-date-value-datatype", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['value']" }
+        { "id": "oscal-component-release-date-value-datatype", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['value']", "departure": "D-012" }
       ],
-      "requirements": ["PRS-015.01", "PRS-015.04", "CNS-010.01"]
+      "requirements": ["PRS-015.01", "PRS-015.04", "PRS-029.01", "CNS-010.01"]
     },
     {
       "id": "parse/constraint/oscal-component-hardware-service-software-prop-name-values",
@@ -4036,11 +4110,11 @@
       "input": "documents/invalid/constraints/oscal-component-prop-isa-date-value-datatype.json",
       "expected-category": "parse-error",
       "expected-constraints": [
-        { "id": "oscal-component-prop-isa-date-value-datatype", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['value']" },
+        { "id": "oscal-component-prop-isa-date-value-datatype", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['value']", "departure": "D-012" },
         { "id": "oscal-component-prop-name-values", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['name']" },
         { "id": "oscal-metadata-prop-name-values", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['name']" }
       ],
-      "requirements": ["PRS-015.01", "PRS-015.04", "CNS-010.01"]
+      "requirements": ["PRS-015.01", "PRS-015.04", "PRS-029.01", "CNS-010.01"]
     },
     {
       "id": "parse/constraint/oscal-component-prop-ipv4address-value-datatype",
@@ -4410,9 +4484,9 @@
       "input": "documents/invalid/constraints/oscal-back-matter-resource-prop-published-datatype.json",
       "expected-category": "parse-error",
       "expected-constraints": [
-        { "id": "oscal-back-matter-resource-prop-published-datatype", "location": "$['assessment-plan']['back-matter']['resources'][0]['props'][0]['value']" }
+        { "id": "oscal-back-matter-resource-prop-published-datatype", "location": "$['assessment-plan']['back-matter']['resources'][0]['props'][0]['value']", "departure": "D-012" }
       ],
-      "requirements": ["PRS-015.01", "PRS-015.04", "CNS-010.01"]
+      "requirements": ["PRS-015.01", "PRS-015.04", "PRS-029.01", "CNS-010.01"]
     },
     {
       "id": "parse/constraint/oscal-back-matter-resource-prop-type-values",
@@ -4839,9 +4913,9 @@
       "input": "documents/invalid/constraints/oscal-system-implementation-component-depends-on-link-index.json",
       "expected-category": "parse-error",
       "expected-constraints": [
-        { "id": "oscal-system-implementation-component-depends-on-link-index", "location": "$['system-security-plan']['system-implementation']['components'][0]['links'][0]" }
+        { "id": "oscal-system-implementation-component-depends-on-link-index", "location": "$['system-security-plan']['system-implementation']['components'][0]['links'][0]", "departure": "D-007" }
       ],
-      "requirements": ["PRS-015.01", "PRS-015.04", "CNS-015.01"]
+      "requirements": ["PRS-015.01", "PRS-015.04", "PRS-029.01", "CNS-015.01"]
     },
     {
       "id": "parse/constraint/oscal-system-implementation-component-validation-uuid-index",
@@ -4860,9 +4934,9 @@
       "input": "documents/invalid/constraints/oscal-system-implementation-validation-index.json",
       "expected-category": "parse-error",
       "expected-constraints": [
-        { "id": "oscal-system-implementation-validation-index", "location": "$['system-security-plan']['system-implementation']['components'][0]['links'][0]" }
+        { "id": "oscal-system-implementation-validation-index", "location": "$['system-security-plan']['system-implementation']['components'][0]['links'][0]", "departure": "D-007" }
       ],
-      "requirements": ["PRS-015.01", "PRS-015.04", "CNS-015.01"]
+      "requirements": ["PRS-015.01", "PRS-015.04", "PRS-029.01", "CNS-015.01"]
     },
     {
       "id": "parse/constraint/oscal-index-system-implementation-component-uuid-service-system-implementation-index",
@@ -4881,9 +4955,9 @@
       "input": "documents/invalid/constraints/oscal-index-system-implementation-component-uuid-service-system-implementation-index-has-key.json",
       "expected-category": "parse-error",
       "expected-constraints": [
-        { "id": "oscal-index-system-implementation-component-uuid-service", "location": "$['system-security-plan']['system-implementation']['components'][0]['links'][0]" }
+        { "id": "oscal-index-system-implementation-component-uuid-service", "location": "$['system-security-plan']['system-implementation']['components'][0]['links'][0]", "departure": "D-007" }
       ],
-      "requirements": ["PRS-015.01", "PRS-015.04", "CNS-015.01"]
+      "requirements": ["PRS-015.01", "PRS-015.04", "PRS-029.01", "CNS-015.01"]
     },
     {
       "id": "parse/constraint/oscal-component-inventory-item-allows-authenticated-scan-values",

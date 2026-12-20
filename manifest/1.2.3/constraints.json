@@ -6480,6 +6480,7 @@
         }
       },
       "definition": "assembly:defined-component",
+      "departure": "D-012",
       "id": "oscal-component-release-date-value-datatype",
       "kind": "matches",
       "level": "ERROR",
@@ -8519,6 +8520,7 @@
         }
       },
       "definition": "assembly:system-component",
+      "departure": "D-012",
       "id": "oscal-component-release-date-value-datatype",
       "kind": "matches",
       "level": "ERROR",
@@ -9312,6 +9314,7 @@
         }
       },
       "definition": "assembly:system-component",
+      "departure": "D-012",
       "id": "oscal-component-prop-isa-date-value-datatype",
       "kind": "matches",
       "level": "ERROR",
@@ -13893,6 +13896,7 @@
         }
       },
       "definition": "assembly:resource",
+      "departure": "D-012",
       "id": "oscal-back-matter-resource-prop-published-datatype",
       "kind": "matches",
       "level": "ERROR",
@@ -16276,6 +16280,7 @@
         }
       },
       "definition": "assembly:link",
+      "departure": "D-008",
       "id": "oscal-metadata-link-reference-href-datatype-uri-reference",
       "kind": "matches",
       "level": "ERROR",
@@ -19716,6 +19721,7 @@
         }
       },
       "definition": "assembly:system-information",
+      "departure": "D-008",
       "id": "oscal-system-information-pia-datatype-uri-reference",
       "kind": "matches",
       "level": "ERROR",
@@ -20007,6 +20013,7 @@
         }
       },
       "definition": "assembly:diagram",
+      "departure": "D-008",
       "id": "oscal-diagram-datatype-uri-reference",
       "kind": "matches",
       "level": "ERROR",
@@ -20253,6 +20260,7 @@
         }
       },
       "definition": "assembly:leveraged-authorization",
+      "departure": "D-008",
       "id": "oscal-leveraged-authorization-link-rel-ssp-datatype-uri-reference",
       "kind": "matches",
       "level": "ERROR",
@@ -20478,6 +20486,7 @@
         }
       },
       "definition": "assembly:system-implementation",
+      "departure": "D-007",
       "id": "oscal-system-implementation-component-depends-on-link-index",
       "index-name": "index-system-implementation-component-uuid",
       "key-fields": [
@@ -20557,6 +20566,7 @@
         }
       },
       "definition": "assembly:system-implementation",
+      "departure": "D-007",
       "id": "oscal-system-implementation-validation-index",
       "index-name": "index-system-implementation-component-uuid-validation",
       "key-fields": [
@@ -20636,6 +20646,7 @@
         }
       },
       "definition": "assembly:system-implementation",
+      "departure": "D-007",
       "id": "oscal-index-system-implementation-component-uuid-service",
       "index-name": "index-system-implementation-component-uuid-service",
       "key-fields": [

@@ -630,27 +630,49 @@ function slugs(entries: Entry[], indexes: number[]): Map<number, string> {
   return out;
 }
 
-/** The expected failures of a case: the `id` and the location of each failure (STO-014), sorted by `id`, then by location. */
-export const expectedOf = (failures: EntryFailure[]): Array<{ id: string; location: string }> =>
-  failures
-    .map((f) => ({ id: idOf(f), location: f.location }))
-    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : a.location < b.location ? -1 : a.location > b.location ? 1 : 0));
+/** An expected failure of a generated case: the `id` and the location, and the `departure` of the manifest entry when it has one. */
+export interface ExpectedFailure {
+  id: string;
+  location: string;
+  departure?: string;
+}
 
-const caseText = (slug: string, e: Entry, failures: EntryFailure[]) =>
-  [
+/**
+ * The expected failures of a case: the `id` and the location of each failure (STO-014), and the `departure` of its entry
+ * in `entries`, the entries of the manifest (STO-112). They are sorted by `id`, then by location, then by `departure`.
+ */
+export const expectedOf = (failures: EntryFailure[], entries: Entry[] = []): ExpectedFailure[] => {
+  const order = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+  return failures
+    .map((f): ExpectedFailure => {
+      const departure = entries[f.entry]?.departure;
+      return { id: idOf(f), location: f.location, ...(departure === undefined ? {} : { departure }) };
+    })
+    .sort((a, b) => order(a.id, b.id) || order(a.location, b.location) || order(a.departure ?? "", b.departure ?? ""));
+};
+
+/**
+ * The text of one generated case. A case whose failures carry a departure states it in `expected-constraints` and cites
+ * PRS-029.01, so the case checks that a binding gives the departure of the manifest entry.
+ */
+export const caseText = (slug: string, e: Entry, failures: EntryFailure[], entries: Entry[]) => {
+  const expected = expectedOf(failures, entries);
+  const departing = expected.some((x) => x.departure !== undefined);
+  return [
     "    {",
     `      "id": "parse/constraint/${slug}",`,
     '      "operation": "parse",',
     `      "input": "${OUTPUT}/${slug}.json",`,
     '      "expected-category": "parse-error",',
     '      "expected-constraints": [',
-    expectedOf(failures)
-      .map((x) => `        { "id": ${JSON.stringify(x.id)}, "location": ${JSON.stringify(x.location)} }`)
+    expected
+      .map((x) => `        { "id": ${JSON.stringify(x.id)}, "location": ${JSON.stringify(x.location)}${x.departure === undefined ? "" : `, "departure": ${JSON.stringify(x.departure)}`} }`)
       .join(",\n"),
     "      ],",
-    `      "requirements": ["PRS-015.01", "PRS-015.04", "${SCENARIO[e.kind]}"]`,
+    `      "requirements": ["PRS-015.01", "PRS-015.04", ${departing ? '"PRS-029.01", ' : ""}"${SCENARIO[e.kind]}"]`,
     "    }",
   ].join("\n");
+};
 
 /**
  * The text of cases.json with the generated cases replaced: the run of generated cases from the first to the last. Every
@@ -677,7 +699,7 @@ function write(tool: Tool, results: Map<number, Outcome>): void {
     const out = results.get(i)!;
     const slug = names.get(i)!;
     fs.writeFileSync(`${dir}/${slug}.json`, `${JSON.stringify(out.doc, null, 2)}\n`);
-    cases.push(caseText(slug, tool.entries[i], out.failures));
+    cases.push(caseText(slug, tool.entries[i], out.failures, tool.entries));
   }
   fs.writeFileSync(CASES_FILE, replaceGenerated(fs.readFileSync(CASES_FILE, "utf8"), cases));
 }
@@ -710,9 +732,31 @@ function selfTest(): number {
     ["PRS-015.04: the text of a case lists the id and the location of each failure, and cites PRS-015.04", () => {
       const out = outcome("oscal-control-prop-name");
       if (typeof out === "string") return out;
-      const text = caseText("t", tool.entries[index("oscal-control-prop-name")], out.failures);
+      const text = caseText("t", tool.entries[index("oscal-control-prop-name")], out.failures, tool.entries);
       const parsed = JSON.parse(`[${text}]`)[0] as { "expected-constraints": unknown; requirements: string[] };
-      return (JSON.stringify(parsed["expected-constraints"]) === JSON.stringify(expectedOf(out.failures)) && parsed.requirements.includes("PRS-015.04") && out.failures.every((f) => f.location.startsWith("$['catalog']"))) || text;
+      return (JSON.stringify(parsed["expected-constraints"]) === JSON.stringify(expectedOf(out.failures, tool.entries)) && parsed.requirements.includes("PRS-015.04") && out.failures.every((f) => f.location.startsWith("$['catalog']"))) || text;
+    }],
+    ["extra: PRS-029.01: a case whose entry has no departure has no departure and does not cite PRS-029.01", () => {
+      const out = outcome("oscal-control-prop-name");
+      if (typeof out === "string") return out;
+      const text = caseText("t", tool.entries[index("oscal-control-prop-name")], out.failures, tool.entries);
+      const parsed = JSON.parse(`[${text}]`)[0] as { "expected-constraints": object[]; requirements: string[] };
+      return (parsed["expected-constraints"].every((x) => !("departure" in x)) && !parsed.requirements.includes("PRS-029.01")) || text;
+    }],
+    ["extra: PRS-029.01: a case whose entry has a departure states it and cites PRS-029.01", () => {
+      const depends = "oscal-system-implementation-component-depends-on-link-index";
+      const out = outcome(depends, "index-has-key");
+      if (typeof out === "string") return out;
+      const entry = tool.entries[index(depends, "index-has-key")];
+      const text = caseText("t", entry, out.failures, tool.entries);
+      const parsed = JSON.parse(`[${text}]`)[0] as { "expected-constraints": Array<{ id: string; departure?: string }>; requirements: string[] };
+      const own = parsed["expected-constraints"].find((x) => x.id === depends);
+      return (entry.departure !== undefined && own?.departure === entry.departure && parsed.requirements.includes("PRS-029.01") && parsed.requirements.indexOf("PRS-029.01") < parsed.requirements.indexOf(SCENARIO["index-has-key"])) || text;
+    }],
+    ["extra: PRS-029.01: the departure comes from the entry of each failure, not from the entry of the case", () => {
+      const entries = [{ departure: "D-901" }, {}] as Entry[];
+      const f = (entry: number) => ({ entry, id: "a", location: "$" });
+      return JSON.stringify(expectedOf([f(1), f(0)], entries)) === JSON.stringify([{ id: "a", location: "$" }, { id: "a", location: "$", departure: "D-901" }]) || JSON.stringify(expectedOf([f(1), f(0)], entries));
     }],
     ["the expected failures are sorted by id, then by location, and a repeated pair stays", () => {
       const f = (id: string, location: string) => ({ entry: 0, id, location });

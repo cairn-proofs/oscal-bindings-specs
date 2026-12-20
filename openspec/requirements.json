@@ -69,6 +69,12 @@
       "conditional": true
     },
     {
+      "id": "CLI-008",
+      "capability": "command-line-validator",
+      "title": "Each failure object of the report holds the departure of its entry",
+      "conditional": true
+    },
+    {
       "id": "CNS-006",
       "capability": "constraint-validation",
       "title": "A binding evaluates the queries of the manifest as RFC 9535 defines"
@@ -121,12 +127,30 @@
     {
       "id": "CNS-017",
       "capability": "constraint-validation",
-      "title": "A document meets the manifest when no entry fails for it"
+      "title": "A document meets the manifest when no entry fails for it",
+      "departures": [
+        "D-001",
+        "D-002",
+        "D-003",
+        "D-004",
+        "D-005",
+        "D-006",
+        "D-007"
+      ]
     },
     {
       "id": "CNS-018",
       "capability": "constraint-validation",
-      "title": "An element meets the manifest when no entry that it can decide fails"
+      "title": "An element meets the manifest when no entry that it can decide fails",
+      "departures": [
+        "D-001",
+        "D-002",
+        "D-003",
+        "D-004",
+        "D-005",
+        "D-006",
+        "D-007"
+      ]
     },
     {
       "id": "CNS-023",
@@ -279,6 +303,11 @@
       "title": "A resolution error has no parent category"
     },
     {
+      "id": "ERR-017",
+      "capability": "error-model",
+      "title": "A structured entry of a parse error can carry a departure"
+    },
+    {
       "id": "FAC-001",
       "capability": "document-facade",
       "title": "A uniform facade wraps any document type"
@@ -401,12 +430,18 @@
     {
       "id": "PRR-012",
       "capability": "profile-resolution",
-      "title": "keep is the combination rule"
+      "title": "keep is the combination rule",
+      "departures": [
+        "D-009"
+      ]
     },
     {
       "id": "PRR-013",
       "capability": "profile-resolution",
-      "title": "flat structuring"
+      "title": "flat structuring",
+      "departures": [
+        "D-010"
+      ]
     },
     {
       "id": "PRR-014",
@@ -546,7 +581,10 @@
     {
       "id": "PRR-041",
       "capability": "profile-resolution",
-      "title": "A major version that differs"
+      "title": "A major version that differs",
+      "departures": [
+        "D-011"
+      ]
     },
     {
       "id": "PRR-042",
@@ -691,17 +729,26 @@
     {
       "id": "PRS-017",
       "capability": "document-parsing",
-      "title": "A URI value matches the grammar of RFC 3986"
+      "title": "A URI value matches the grammar of RFC 3986",
+      "departures": [
+        "D-008"
+      ]
     },
     {
       "id": "PRS-018",
       "capability": "document-parsing",
-      "title": "An email address holds no control character"
+      "title": "An email address holds no control character",
+      "departures": [
+        "D-013"
+      ]
     },
     {
       "id": "PRS-019",
       "capability": "document-parsing",
-      "title": "A date-time value matches the grammar of RFC 3339"
+      "title": "A date-time value matches the grammar of RFC 3339",
+      "departures": [
+        "D-012"
+      ]
     },
     {
       "id": "PRS-020",
@@ -736,7 +783,10 @@
     {
       "id": "PRS-026",
       "capability": "document-parsing",
-      "title": "A document of another OSCAL major version is a parse error"
+      "title": "A document of another OSCAL major version is a parse error",
+      "departures": [
+        "D-014"
+      ]
     },
     {
       "id": "PRS-027",
@@ -746,7 +796,20 @@
     {
       "id": "PRS-028",
       "capability": "document-parsing",
-      "title": "A leap day from 1904 to 1996 is a valid date"
+      "title": "A leap day from 1904 to 1996 is a valid date",
+      "departures": [
+        "D-012"
+      ]
+    },
+    {
+      "id": "PRS-029",
+      "capability": "document-parsing",
+      "title": "A constraint failure carries the departure of its manifest entry"
+    },
+    {
+      "id": "PRS-030",
+      "capability": "document-parsing",
+      "title": "A schema fault of a rule that departs from OSCAL carries its departure"
     },
     {
       "id": "REF-001",

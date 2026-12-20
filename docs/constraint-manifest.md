@@ -74,21 +74,46 @@ pattern, and a binding checks them with its own code.
 
 ## Corrected constraints
 
-An `index-has-key` constraint can be defective because its index holds bare UUIDs, and its key field
-`@href` has no pattern. The key of a link `#<uuid>` keeps the `#`, so the key never matches a key of
-the index. An entry of the ledger names each such constraint with the effect `corrected`, and with the issue that
-reports the defect to NIST.
+A corrected constraint is one for which the generator writes another rule than the constraint as written. The
+generator has two such rules:
 
-For each item with the effect `corrected`, the generator gives each key field without a pattern the pattern
-`#(.*)`. The manifest entry then has the key field prefix `#`, as the other prefixed `index-has-key`
-entries have. The reference evaluator applies the same pattern, so the checks of the manifest cover
-the corrected entries. A link whose `href` has no `#` has no key and gives no failure.
+1. An `index-has-key` constraint can be defective because its index holds bare UUIDs, and its key field `@href` has no
+   pattern. The key of a link `#<uuid>` keeps the `#`, so the key never matches a key of the index. The generator gives
+   each key field without a pattern the pattern `#(.*)`. The manifest entry then has the key field prefix `#`, as the
+   other prefixed `index-has-key` entries have. The reference evaluator applies the same pattern, so the checks of the
+   manifest cover the corrected entries. A link whose `href` has no `#` has no key and gives no failure.
+2. A `matches` constraint with the datatype `date`, `date-time` or `date-time-with-timezone` gets the pattern of the
+   datatype with the leap-year branch corrected. The pattern of NIST rejects 29 February of 1904 to 1996.
 
-An item with the effect `corrected` identifies one `index-has-key` constraint of level `ERROR` or
-`CRITICAL` that has a key field without a pattern. No item with the effect `excluded` names the same
-constraint. `exclusions:check` and the generator fail for an item that does not meet these rules.
-When NIST fixes the constraint, set the `status` of the entry to `resolved-upstream`. The entry stays in the
-ledger.
+An entry of the ledger names each corrected constraint with the effect `corrected`, and with the issue that reports the
+defect to NIST. The issue is in `usnistgov/OSCAL` or in `usnistgov/metaschema`.
+
+An item identifies each constraint with its `id`, and with its `kind` when the item has one. Give the `kind` when an
+`index` and an `index-has-key` constraint share the `id`. An item without a `kind` identifies each constraint with its
+`id`, also in two modules. `exclusions:check` and the generator fail for an item that does not meet these rules:
+
+1. The item identifies at least one constraint.
+2. Each constraint that the item identifies is a corrected constraint. An `index-has-key` constraint has the level
+   `ERROR` or `CRITICAL` and a key field without a pattern.
+3. No item with the effect `excluded` names the same constraint.
+4. No other item names the same constraint.
+
+`exclusions:check` also fails for a `matches` constraint with a corrected pattern that no item names.
+
+When NIST fixes the constraint, set the `status` of the entry to `resolved-upstream`. The entry stays in the ledger.
+
+## The departure of an entry
+
+A manifest entry has the member `departure` when an item of an `open` ledger entry identifies its constraint. The value
+is the `id` of that ledger entry, for example `D-007`. The item can have the effect `corrected`, `cannot-fail` or
+`excluded`. A constraint with the effect `excluded` has no entry, so it gives no `departure`.
+
+A binding copies the value to the structured entry of a failure of the constraint. A caller can then tell a failure
+of a rule that the contract changed from a failure of a rule of NIST. An entry that no item of an `open` ledger entry
+identifies has no `departure`. This holds for an entry that only `constraint-exclusions.json` names.
+
+An item without a `kind` that identifies two constraints gives the `departure` to both entries. The generator never
+chooses between two items for one constraint: the check of the items fails first.
 
 ## Change the manifest
 

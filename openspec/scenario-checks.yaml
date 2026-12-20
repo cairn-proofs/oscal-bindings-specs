@@ -27,6 +27,8 @@ by-design:
   CLI-007.01: The rule applies to the command-line validator of a binding, which no store script can observe.
   CLI-007.02: The rule applies to the command-line validator of a binding, which no store script can observe.
   CLI-007.03: The rule applies to the command-line validator of a binding, which no store script can observe.
+  CLI-008.01: The rule applies to the command-line validator of a binding, which no store script can observe.
+  CLI-008.02: The rule applies to the command-line validator of a binding, which no store script can observe.
   ELV-004.01: Each binding sets and documents its own limit, so no store script can observe the rule.
   ELV-004.02: Each binding sets and documents its own limit, so no store script can observe the rule.
   ELV-004.03: Each binding sets and documents its own limit, so no store script can observe the rule.

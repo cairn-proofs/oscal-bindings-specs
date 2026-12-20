@@ -48,13 +48,13 @@ import { realGit as realReleaseGit, type Git as ReleaseGit } from "./check-relea
 import { realGit as realCoverageGit, type Git as CoverageGit } from "./coverage.js";
 import { loadModel } from "./metaschema.js";
 import { type Json, parsePointer } from "./names-lib.js";
-import { CONDITIONAL, buildIndex } from "./requirements.js";
+import { CONDITIONAL, DEPARTURE_LEDGER, buildIndex } from "./requirements.js";
 import { ID, LEDGER as SPEC_IDS, REQUIREMENT_ID, parseSpec, render } from "./spec-ids.js";
 import { type Files, REQUIREMENT, SCENARIO, SPEC_PATH, proseLines, readRepository } from "./spec-markdown.js";
 import { parseVersion, precedence, type Version } from "./version-lib.js";
 
 /** The hand-edited ledger. */
-export const LEDGER_FILE = "openspec/oscal-departures.yaml";
+export const LEDGER_FILE = DEPARTURE_LEDGER;
 /** The JSON Schema of the ledger. */
 export const SCHEMA_FILE = "openspec/oscal-departures.schema.json";
 /** The hand-edited classification of the requirements. It is not in the spec artifact (STO-100). */
@@ -189,7 +189,7 @@ export function storeResolver(root = "."): Resolver {
   const schemas = new Map<string, Json>();
   return {
     vendored: (release) => fs.existsSync(`${root}/metaschema/${release}`),
-    constraints: (release) => rows(model(release).constraints),
+    constraints: (release) => rows(model(release).constraints, release),
     schema: (release) => {
       let s = schemas.get(release);
       if (s === undefined) {
@@ -296,15 +296,16 @@ const identityOf = (item: ConstraintItem): Identity => {
  *
  * `excluded` and `corrected` hold the items of each `open` entry of `release`, in ledger order, and each item gets
  * the `upstream` of its entry as `issue`. `cannot-fail` holds the items of those entries, each with the `reason` of
- * its entry, and then the items of `list`. An entry with another status has no effect (STO-009.03).
+ * its entry, and then the items of `list`. Each item of an entry gets the `id` of the entry as `departure` (STO-111),
+ * and an item of `list` gets none. An entry with another status has no effect (STO-009.03).
  */
 export function exclusionsFrom(ledger: Ledger, list: ExclusionList, release: string): Exclusions {
   const out: Exclusions = { excluded: [], corrected: [], "cannot-fail": [] };
   for (const entry of ledger.entries) {
     if (entry.status !== "open" || entry["oscal-release"] !== release) continue;
     for (const item of entry.constraints ?? []) {
-      if (item.effect === "cannot-fail") out["cannot-fail"].push({ ...identityOf(item), reason: entry.reason });
-      else out[item.effect].push({ ...identityOf(item), issue: entry.upstream });
+      if (item.effect === "cannot-fail") out["cannot-fail"].push({ ...identityOf(item), reason: entry.reason, departure: entry.id });
+      else out[item.effect].push({ ...identityOf(item), issue: entry.upstream, departure: entry.id });
     }
   }
   out["cannot-fail"].push(...list["cannot-fail"]);
@@ -837,7 +838,7 @@ interface Repository {
 function readRepositoryInputs(root: string): Repository {
   const schema = JSON.parse(fs.readFileSync(path.join(root, SCHEMA_FILE), "utf8")) as object;
   const { ledger, failures } = parseLedger(readText(root, LEDGER_FILE), schema);
-  return { ledger, failures, files: readRepository(root, [SPEC_IDS, CONDITIONAL]) };
+  return { ledger, failures, files: readRepository(root, [SPEC_IDS, CONDITIONAL, LEDGER_FILE]) };
 }
 
 /** The output of each check and the report files that the checks give. */
@@ -1005,8 +1006,21 @@ function selfTest(): number {
     failsWith(schemaFailures(entry({ constraints: [{ effect: "excluded", id: "x" }] })), "D-001"));
   test("STO-090: a corrected item without an upstream issue fails and names the entry", () =>
     failsWith(schemaFailures(entry({ constraints: [{ effect: "corrected", id: "x" }] })), "D-001"));
-  test("STO-090: a corrected item with the module form and another kind fails the schema", () =>
-    failsWith(schemaFailures(without(entry({ upstream: oscalIssue, constraints: [{ effect: "corrected", module: "m", definition: "flag:g", kind: "allowed-values" }] }), "upstream-reason")), "D-001"));
+  test("STO-090: a corrected item with the module form passes the schema with any kind", () => {
+    const failures = ["allowed-values", "matches", "index-has-key"].flatMap((kind) =>
+      schemaFailures(without(entry({ upstream: oscalIssue, constraints: [{ effect: "corrected", module: "m", definition: "flag:g", kind }] }), "upstream-reason")),
+    );
+    return failures.length === 0 || JSON.stringify(failures);
+  });
+  test("STO-090.05: an item of an entry with a metaschema issue passes the schema", () => {
+    const e = without(
+      entry({ id: "D-901", upstream: "https://github.com/usnistgov/metaschema/issues/849", constraints: [{ effect: "corrected", id: "x", kind: "matches" }] }),
+      "upstream-reason",
+    );
+    return schemaFailures(e).length === 0 || JSON.stringify(schemaFailures(e));
+  });
+  test("STO-090: a corrected item with a discussion of the metaschema repository fails the schema", () =>
+    failsWith(schemaFailures(without(entry({ upstream: "https://github.com/usnistgov/metaschema/discussions/7", constraints: [{ effect: "corrected", id: "x" }] }), "upstream-reason")), "D-001"));
   test("STO-097: a constraint item with an id and a module fails the schema", () =>
     failsWith(schemaFailures(entry({ constraints: [{ effect: "cannot-fail", id: "x", module: "m", definition: "flag:g", kind: "expect" }] })), "D-001"));
   test("STO-099: a source with two forms fails the schema", () =>
@@ -1049,11 +1063,16 @@ function selfTest(): number {
   test("STO-097: the generator gets the open items of the release, and the items of the exclusion list", () => {
     const out = exclusionsFrom(ledgerOf(entry({ upstream: oscalIssue, constraints: items })), list, "1.2.3");
     return (
-      (JSON.stringify(out.excluded) === JSON.stringify([{ id: "a", issue: oscalIssue }]) &&
-        JSON.stringify(out.corrected) === JSON.stringify([{ id: "b", issue: oscalIssue }]) &&
-        JSON.stringify(out["cannot-fail"]) === JSON.stringify([{ id: "c", reason: "The reason." }, ...list["cannot-fail"]])) ||
+      (JSON.stringify(out.excluded) === JSON.stringify([{ id: "a", issue: oscalIssue, departure: "D-001" }]) &&
+        JSON.stringify(out.corrected) === JSON.stringify([{ id: "b", issue: oscalIssue, departure: "D-001" }]) &&
+        JSON.stringify(out["cannot-fail"]) === JSON.stringify([{ id: "c", reason: "The reason.", departure: "D-001" }, ...list["cannot-fail"]])) ||
       JSON.stringify(out)
     );
+  });
+  test("extra: STO-111: each item of an open entry has the id of its entry as departure, and an item of the exclusion list has none", () => {
+    const out = exclusionsFrom(ledgerOf(entry({ id: "D-901", upstream: oscalIssue, constraints: items }), entry({ id: "D-902", constraints: [{ effect: "cannot-fail", id: "d" }] })), list, "1.2.3");
+    const departures = [...out.excluded, ...out.corrected, ...out["cannot-fail"]].map((i) => `${i.id}:${i.departure}`);
+    return JSON.stringify(departures) === JSON.stringify(["a:D-901", "b:D-901", "c:D-901", "d:D-902", "listed:undefined"]) || JSON.stringify(departures);
   });
   test("STO-009.03: an entry with another status or another release has no effect", () => {
     const retired = exclusionsFrom(ledgerOf(entry({ upstream: oscalIssue, status: "retired", constraints: items })), list, "1.2.3");
@@ -1181,6 +1200,7 @@ function selfTest(): number {
       "",
     ].join("\n"),
     [CONDITIONAL]: "[]\n",
+    [LEDGER_FILE]: "format: 1\nentries: []\n",
     "openspec/specs/document-parsing/spec.md": [
       "### Requirement: PRS-001 A first one",
       "",
@@ -1522,7 +1542,7 @@ function selfTest(): number {
   test("extra: STO-097: a kind beside an id fails for an excluded or cannot-fail item", () => {
     const e = (effect: string, kind: string) => without(entry({ upstream: oscalIssue, constraints: [{ effect, id: "x", kind }] }), "upstream-reason");
     const rejected = ["excluded", "cannot-fail"].map((effect) => schemaFailures(e(effect, "expect")));
-    return (rejected.every((f) => f.some((m) => m.includes("/constraints/0/kind"))) && schemaFailures(e("corrected", "index-has-key")).length === 0) || JSON.stringify(rejected);
+    return (rejected.every((f) => f.some((m) => m.includes("/constraints/0/kind"))) && schemaFailures(e("corrected", "index-has-key")).length === 0 && schemaFailures(e("corrected", "matches")).length === 0) || JSON.stringify(rejected);
   });
   test("extra: STO-099: a pointer to a string resolves, and a member that the node does not hold fails", () => {
     const string = checkEntries(withSource({ schema: "#/definitions/URIReferenceDatatype/format" }), resolver);
