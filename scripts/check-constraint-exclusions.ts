@@ -116,8 +116,10 @@ export function identify(item: Identity, all: Row[]): Row[] {
  * The constraints that an item of the list `corrected` identifies: those with its `id`, and with its `kind` when it
  * has one. An item without a `kind` identifies each constraint with its `id`, also one that is not corrected.
  */
-export const identifyCorrected = (item: Identity, all: Row[]): Row[] =>
-  identify(item, all).filter((c) => item.kind === undefined || c.kind === item.kind);
+export function identifyCorrected(item: Identity, all: Row[]): Row[] {
+  const found = identify(item, all);
+  return item.kind === undefined ? found : found.filter((c) => c.kind === item.kind);
+}
 const describe = (item: Identity) => (item.id !== undefined ? `id ${item.id}` : `${item.module} ${item.definition} ${item.kind}`);
 /** A constraint for a message: its kind, its module and its declaring definition. */
 const describeRow = (c: Row) => `${c.kind} constraint of ${c.module} ${c.definition}`;
@@ -163,9 +165,11 @@ export function checkItems(data: Exclusions, all: Row[]): string[] {
       if (n !== 1) failures.push(`[${list}] ${describe(item)} identifies ${n} constraints, not 1`);
     }
   }
-  const unnamed = new Set(all.filter((c) => c.kind === "matches" && c.corrected));
-  for (const item of data.corrected) for (const c of identifyCorrected(item, all)) unnamed.delete(c);
-  for (const c of unnamed) failures.push(`[corrected] the ${describeRow(c)} with ${c.id === null ? "no id" : `the id ${c.id}`} is corrected by the generator, and no item of corrected names it`);
+  const namedByCorrected = new Set(data.corrected.flatMap((item) => identifyCorrected(item, all)));
+  for (const c of all) {
+    if (c.kind !== "matches" || !c.corrected || namedByCorrected.has(c)) continue;
+    failures.push(`[corrected] the ${describeRow(c)} with ${c.id === null ? "no id" : `the id ${c.id}`} is corrected by the generator, and no item of corrected names it`);
+  }
   const named = new Map<Row, string>();
   for (const list of ["excluded", "corrected", "cannot-fail"] as const) {
     for (const item of data[list]) {

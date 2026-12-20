@@ -1486,12 +1486,13 @@ function main(write: boolean): number {
             const accepted = branch(doc) as boolean;
             if (accepted && versionLocation === undefined) fail(c.id, `the input is valid against the ${rootKeys[0]} branch, so its fault is not in that type`);
             else {
-              faults = [...(accepted ? [] : schemaFaults(branch.errors ?? [], doc, "$")), ...(versionLocation === undefined ? [] : [versionLocation])];
+              const branchErrors = accepted ? [] : (branch.errors ?? []);
+              const versionErrors = versionLocation === undefined ? [] : [versionError(versionLocation)];
+              faults = [...schemaFaults(branchErrors, doc, "$"), ...(versionLocation === undefined ? [] : [versionLocation])];
               // PRS-030, STO-112: the departure of each fault that the vendored schema as NIST writes it does not give.
               const nistBranch = nistBranchOfRootKey.get(rootKeys[0]) as ValidateFunction;
               nistBranch(doc);
-              const errors = [...(accepted ? [] : (branch.errors ?? [])), ...(versionLocation === undefined ? [] : [versionError(versionLocation)])];
-              const given = schemaDepartures(errors, nistBranch.errors ?? [], doc, departuresOf);
+              const given = schemaDepartures([...branchErrors, ...versionErrors], nistBranch.errors ?? [], doc, departuresOf);
               for (const location of given.unexplained) fail(c.id, `the fault at ${location} fails a rule of the contract that CONTRACT_RULES does not name`);
               departures = given.departures;
             }

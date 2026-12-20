@@ -156,9 +156,10 @@ export class Generator {
   select(): { selected: Constraint[]; cannotFail: Set<Constraint>; departures: Map<Constraint, string>; failures: string[] } {
     const all = rows(this.model.constraints, this.release);
     const failures = checkItems(this.exclusions, all);
+    const constraintOf = (row: Row): Constraint => this.model.constraints[all.indexOf(row)];
     const lookup = (item: Exclusions["excluded"][number]): Constraint | undefined => {
       const found = identify(item, all);
-      return found.length === 1 ? this.model.constraints[all.indexOf(found[0])] : undefined;
+      return found.length === 1 ? constraintOf(found[0]) : undefined;
     };
     const excluded = new Set(this.exclusions.excluded.map(lookup));
     const cannotFail = new Set(this.exclusions["cannot-fail"].map(lookup).filter((c): c is Constraint => c !== undefined));
@@ -166,7 +167,7 @@ export class Generator {
     for (const item of this.exclusions.corrected) {
       for (const found of identifyCorrected(item, all)) {
         if (found.kind !== "index-has-key") continue;
-        const c = this.model.constraints[all.indexOf(found)];
+        const c = constraintOf(found);
         corrections.set(c, { ...c, keyFields: c.keyFields?.map((k) => (k.pattern === undefined ? { ...k, pattern: "#(.*)" } : k)) });
       }
     }
@@ -174,7 +175,7 @@ export class Generator {
     const departures = new Map<Constraint, string>();
     const record = (item: Exclusions["excluded"][number], found: Row[]) => {
       if (item.departure === undefined) return;
-      for (const row of found) departures.set(corrected(this.model.constraints[all.indexOf(row)]), item.departure);
+      for (const row of found) departures.set(corrected(constraintOf(row)), item.departure);
     };
     for (const item of this.exclusions.corrected) record(item, identifyCorrected(item, all));
     for (const item of this.exclusions["cannot-fail"]) record(item, identify(item, all));

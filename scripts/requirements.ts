@@ -63,6 +63,9 @@ function compareIds(a: string, b: string): number {
   return Number(na) - Number(nb);
 }
 
+/** True when `value` is an array of strings. */
+const isStringList = (value: unknown): value is string[] => Array.isArray(value) && value.every((item) => typeof item === "string");
+
 /**
  * The identifiers that CONDITIONAL holds in `text`, with a failure for each fault of the list: no file, no YAML
  * sequence of strings, an identifier that `known` does not hold, or an identifier that the list repeats.
@@ -79,12 +82,12 @@ function readConditional(text: string | undefined, known: Set<string>, failures:
   } catch (error) {
     data = error;
   }
-  if (!Array.isArray(data) || data.some((item) => typeof item !== "string")) {
+  if (!isStringList(data)) {
     const detail = data instanceof Error ? data.message : "the top level is not a sequence of strings";
     failures.push(`[conditional] ${CONDITIONAL} is not a YAML sequence of requirement identifiers: ${detail}.`);
     return listed;
   }
-  for (const id of data as string[]) {
+  for (const id of data) {
     if (!known.has(id)) failures.push(`[conditional] ${id} is not in the requirement index.`);
     else if (listed.has(id)) failures.push(`[conditional] ${id} is in the list more than once.`);
     listed.add(id);
@@ -122,10 +125,10 @@ function readDepartures(text: string | undefined, failures: string[]): Map<strin
     const { id, status, requirements } = record;
     const name = typeof id === "string" ? id : `entries[${position}]`;
     const faults = [
-      ...(typeof id === "string" ? [] : ["the entry has no string `id`"]),
-      ...(typeof status === "string" ? [] : ["the entry has no string `status`"]),
-      ...(Array.isArray(requirements) && requirements.every((r) => typeof r === "string") ? [] : ["the entry has no list of strings `requirements`"]),
-    ];
+      typeof id === "string" ? undefined : "the entry has no string `id`",
+      typeof status === "string" ? undefined : "the entry has no string `status`",
+      isStringList(requirements) ? undefined : "the entry has no list of strings `requirements`",
+    ].filter((fault): fault is string => fault !== undefined);
     for (const fault of faults) failures.push(`[departures] ${name}: ${fault}.`);
     if (faults.length > 0 || status !== "open") return;
     for (const requirement of requirements as string[]) byRequirement.set(requirement, [...(byRequirement.get(requirement) ?? []), id as string]);

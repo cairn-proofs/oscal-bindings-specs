@@ -658,6 +658,7 @@ export const expectedOf = (failures: EntryFailure[], entries: Entry[] = []): Exp
 export const caseText = (slug: string, e: Entry, failures: EntryFailure[], entries: Entry[]) => {
   const expected = expectedOf(failures, entries);
   const departing = expected.some((x) => x.departure !== undefined);
+  const requirements = ["PRS-015.01", "PRS-015.04", ...(departing ? ["PRS-029.01"] : []), SCENARIO[e.kind]];
   return [
     "    {",
     `      "id": "parse/constraint/${slug}",`,
@@ -669,7 +670,7 @@ export const caseText = (slug: string, e: Entry, failures: EntryFailure[], entri
       .map((x) => `        { "id": ${JSON.stringify(x.id)}, "location": ${JSON.stringify(x.location)}${x.departure === undefined ? "" : `, "departure": ${JSON.stringify(x.departure)}`} }`)
       .join(",\n"),
     "      ],",
-    `      "requirements": ["PRS-015.01", "PRS-015.04", ${departing ? '"PRS-029.01", ' : ""}"${SCENARIO[e.kind]}"]`,
+    `      "requirements": [${requirements.map((r) => JSON.stringify(r)).join(", ")}]`,
     "    }",
   ].join("\n");
 };
