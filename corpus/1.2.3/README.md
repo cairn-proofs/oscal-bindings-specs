@@ -301,8 +301,8 @@ what each form means for them.
     equal to `expected-requests`, in the same order. The case has no `input-form`. A case expects the category
     `integrity-error` for a SHA-256 hash that differs, and for a hash of the algorithm `SHA-999`, which names no digest
     method ([REF-008](../../openspec/specs/reference-resolution/spec.md#requirement-ref-008-the-binding-checks-each-hash-of-an-rlink)).
-    A case with a SHA-256 hash that matches expects a binding that supports SHA-256. A binding that does not support it
-    records the case as an expected failure
+    A case that returns a target after a SHA-256 hash that matches expects a binding that supports SHA-256. A binding
+    that does not support it records the case as an expected failure
     ([VER-007](../../openspec/specs/schema-versioning/spec.md#requirement-ver-007-each-binding-keeps-its-own-expected-conformance-failures)).
 17. `resolve-link`: parse the input with the generic parser. Call the operation of
     [REF-011](../../openspec/specs/reference-resolution/spec.md#requirement-ref-011-resolve-a-link-to-a-back-matter-resource)
