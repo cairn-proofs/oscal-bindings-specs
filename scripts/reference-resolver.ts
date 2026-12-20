@@ -242,17 +242,17 @@ export function selectFormat(bytes: Uint8Array): "json" | "yaml" {
  * REF-008: the message of the first hash of the list that fails, or undefined when every hash passes or `hashes` is not
  * a list. The hashes are checked in document order.
  *
- * A SHA-256 hash fails when its value is not a string or differs, in lowercase, from the digest of the bytes. A hash of
- * any other algorithm, also an algorithm that is not a string, fails: the reference supports SHA-256 only, and REF-008
- * reports an integrity error for a hash that the binding cannot check. A corpus case expects that result for `SHA-999`,
- * which names no digest method, so no binding supports it and the case has one result for every binding (VER-007).
+ * A SHA-256 hash passes when its value is a string that equals the digest, ignoring case. Any other algorithm, also
+ * one that is not a string, fails: the reference supports SHA-256 only, and REF-008 reports an integrity error for a
+ * hash that the binding cannot check. A corpus case uses `SHA-999`, which names no digest method, so no binding
+ * supports it and the case has one result for every binding (VER-007).
  */
 export function hashFailure(bytes: Uint8Array, hashes: unknown): string | undefined {
   if (!Array.isArray(hashes)) return undefined;
   const digest = createHash("sha256").update(bytes).digest("hex");
-  for (const h of hashes as { algorithm?: unknown; value?: unknown }[]) {
-    if (h.algorithm !== "SHA-256") return `the reference resolver does not support the hash algorithm ${JSON.stringify(h.algorithm)}`;
-    if (typeof h.value !== "string" || h.value.toLowerCase() !== digest) return "the bytes differ from the SHA-256 hash of the rlink";
+  for (const { algorithm, value } of hashes as { algorithm?: unknown; value?: unknown }[]) {
+    if (algorithm !== "SHA-256") return `the reference resolver does not support the hash algorithm ${JSON.stringify(algorithm)}`;
+    if (typeof value !== "string" || value.toLowerCase() !== digest) return "the bytes differ from the SHA-256 hash of the rlink";
   }
   return undefined;
 }
@@ -698,8 +698,11 @@ function selfTest(): number {
   const byFragment = (rlink: object) => resolveReference(profile("#11111111-1111-4111-8111-111111111111", [resource(rlink)]), importAt, "https://example.org/p/profile.json", catalogTable, false, read);
   check("REF-008: an rlink hash that matches", equal(summary(byFragment(rlinkHash(sha.toUpperCase()))), ["import", "https://example.org/c/catalog.json", ["https://example.org/c/catalog.json"]]));
   check("REF-008: an rlink hash that differs", equal(summary(byFragment(rlinkHash("0".repeat(64)))), ["integrity-error", ["https://example.org/c/catalog.json"]]));
-  const unsupported = byFragment({ ...rlinkHash(sha), hashes: [{ algorithm: "SHA-999", value: sha }] });
-  check("REF-008.04: a hash of an algorithm that the reference does not support", [...equal(summary(unsupported), ["integrity-error", ["https://example.org/c/catalog.json"]]), ...(unsupported.kind === "error" && unsupported.message.includes('"SHA-999"') ? [] : ["the message does not name \"SHA-999\""])]);
+  const unsupportedResult = byFragment({ ...rlinkHash(sha), hashes: [{ algorithm: "SHA-999", value: sha }] });
+  check("REF-008.04: a hash of an algorithm that the reference does not support", [
+    ...equal(summary(unsupportedResult), ["integrity-error", ["https://example.org/c/catalog.json"]]),
+    ...equal(unsupportedResult.kind === "error" && unsupportedResult.message.includes('"SHA-999"'), true),
+  ]);
   check("REF-008.05: a hash that matches and a hash of SHA-999", equal(summary(byFragment({ ...rlinkHash(sha), hashes: [{ algorithm: "SHA-256", value: sha }, { algorithm: "SHA-999", value: sha }] })), ["integrity-error", ["https://example.org/c/catalog.json"]]));
   check("REF-007: a base64 object that does not decode", equal(summary(resolveReference(profile("#11111111-1111-4111-8111-111111111111", [{ uuid: "11111111-1111-4111-8111-111111111111", base64: { value: "QQ" } }]), importAt, undefined, {}, false, read)), ["reference-error", []]));
 
