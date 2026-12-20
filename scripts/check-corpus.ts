@@ -2366,6 +2366,24 @@ function selfTest(): number {
       const result = departuresOf(twoDigitYear, new Map([["PRS-019", ["D-901"]]]), []);
       return (result.departures.length === 0 && result.unexplained.join() === lastModified) || JSON.stringify(result);
     }],
+    ["extra: PRS-030: two faults at one location of the contract and one of NIST leave one candidate", () => {
+      const error = (additionalProperty: string): ErrorObject => ({
+        keyword: "additionalProperties",
+        instancePath: "/catalog",
+        schemaPath: "#/additionalProperties",
+        params: { additionalProperty },
+      });
+      const rules = [{ requirement: "PRS-900", applies: (e: ErrorObject) => e.keyword === "additionalProperties" }];
+      const result = schemaDepartures(
+        [error("a"), error("b")],
+        [error("a")],
+        { catalog: {} },
+        new Map([["PRS-900", ["D-901"]]]),
+        rules,
+      );
+      const expected = { departures: [{ location: "$['catalog']", departure: "D-901" }], unexplained: [] };
+      return JSON.stringify(result) === JSON.stringify(expected) || JSON.stringify(result);
+    }],
     ["extra: PRS-030: two faults of a rule of the contract at two locations give one departure each", () => {
       const doc = { catalog: { ...twoDigitYear.catalog, metadata: { ...metadata, "last-modified": "19-02-29T00:00:00Z", revisions: [{ version: "1", "last-modified": "19-02-29T00:00:00Z" }] } } };
       const result = departuresOf(doc, new Map([["PRS-019", ["D-901"]]]));
@@ -2390,6 +2408,16 @@ function selfTest(): number {
       const after = departuresOf(emailDocument, departuresIndex(JSON.stringify({ requirements: [{ id: "PRS-018", departures: ["D-901"] }, { id: "PRS-017" }] }))).departures;
       return (before.length === 0 && departuresMismatch(undefined, before) === undefined && after.length === 1 && departuresMismatch(undefined, after) !== undefined) || JSON.stringify([before, after]);
     }],
+    ["extra: STO-112: expected-departures compares as a multiset, with each repeat", () => {
+      const pair = { location: lastModified, departure: "D-901" };
+      return (
+        (departuresMismatch([pair, pair], [pair, pair]) === undefined &&
+          departuresMismatch([pair], [pair, pair]) !== undefined &&
+          departuresMismatch([pair, pair], [pair]) !== undefined &&
+          departuresMismatch([{ ...pair, departure: "D-902" }], [pair]) !== undefined) ||
+        "the list does not compare as a multiset"
+      );
+    }],
     ["extra: STO-112: the departures of the index are those of its entries, and a requirement without them is absent", () => {
       const read = departuresIndex(JSON.stringify({ format: 1, requirements: [{ id: "PRS-017", departures: ["D-001", "D-002"] }, { id: "PRS-018" }] }));
       return (read.size === 1 && read.get("PRS-017")?.join() === "D-001,D-002") || JSON.stringify([...read]);
@@ -2407,6 +2435,8 @@ function selfTest(): number {
         problem({ operation: "validate-element" }) !== undefined &&
         problem({ "expected-locations": undefined }) !== undefined &&
         problem({ "expected-departures": [] }) !== undefined &&
+        problem({ "expected-departures": null }) !== undefined &&
+        problem({ "expected-departures": { location: lastModified, departure: "D-901" } }) !== undefined &&
         problem({ "expected-departures": [{ location: lastModified }] }) !== undefined &&
         problem({ "expected-departures": [{ location: lastModified, departure: "D-1" }] }) !== undefined &&
         problem({ "expected-departures": [{ location: lastModified, departure: "D-901", extra: 1 }] }) !== undefined &&

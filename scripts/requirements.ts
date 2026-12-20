@@ -456,7 +456,7 @@ function selfTest(): number {
         bad,
       );
     }
-    const faulty = withLedger("entries:\n  - id: D-901\n    status: 3\n    requirements: [WID-002]\n  - status: open\n    requirements: [WID-002]\n  - id: D-903\n    status: open\n    requirements: [WID-002, 4]\n  - 5\n");
+    const faulty = withLedger("entries:\n  - id: D-901\n    status: 3\n    requirements: [WID-002]\n  - status: open\n    requirements: [WID-002]\n  - id: D-903\n    status: open\n    requirements: [WID-002, 4]\n  - 5\n  - id: D-904\n    status: 3\n    requirements: [WID-002, 4]\n");
     scenario(
       "departures: each faulty entry gives a failure that names its id, or its position when it has none",
       faulty.output === undefined &&
@@ -468,6 +468,8 @@ function selfTest(): number {
             "[departures] entries[3]: the entry has no string `id`.",
             "[departures] entries[3]: the entry has no string `status`.",
             "[departures] entries[3]: the entry has no list of strings `requirements`.",
+            "[departures] D-904: the entry has no string `status`.",
+            "[departures] D-904: the entry has no list of strings `requirements`.",
           ].join("\n"),
       faulty,
     );

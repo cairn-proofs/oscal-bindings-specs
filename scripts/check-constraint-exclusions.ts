@@ -328,6 +328,38 @@ function selfTest(): number {
     const expected = "[corrected] id plain identifies the matches constraint of m1 field:g, which the contract does not correct";
     return (failures.length === 1 && failures[0] === expected) || JSON.stringify(failures);
   });
+  test("STO-090: rows marks the date matches constraints whose pattern the generator corrects", () => {
+    const all = rows(loadModel("1.2.3").constraints, "1.2.3");
+    const dated = all
+      .filter((r) => r.kind === "matches" && r.corrected)
+      .map((r) => r.id)
+      .sort();
+    const expected = [
+      "oscal-back-matter-resource-prop-published-datatype",
+      "oscal-component-prop-isa-date-value-datatype",
+      "oscal-component-release-date-value-datatype",
+      "oscal-component-release-date-value-datatype",
+    ];
+    const plain = all.find((r) => r.id === "oscal-check-hash-length-SHA2-3-256");
+    return (
+      (JSON.stringify(dated) === JSON.stringify(expected) &&
+        plain?.corrected === false &&
+        datatypePattern("1.2.3", "date") !== datatypePatternAsWritten("1.2.3", "date") &&
+        datatypePattern("1.2.3", "string") === datatypePatternAsWritten("1.2.3", "string")) ||
+      JSON.stringify({ dated, plain })
+    );
+  });
+  test("STO-090: rows marks only an index-has-key constraint with an open key field and an error level", () => {
+    const template = loadModel("1.2.3").constraints.find(
+      (c) => c.id === "oscal-system-implementation-component-depends-on-link-index" && c.kind === "index-has-key",
+    )!;
+    const withPattern = { ...template, keyFields: template.keyFields!.map((k) => ({ ...k, pattern: "pre(.*)" })) };
+    const warning = { ...template, level: "WARNING" };
+    const index = { ...template, kind: "index" as const, indexName: "x" };
+    const critical = { ...template, level: "CRITICAL" };
+    const marked = rows([withPattern, warning, index, template, critical], "1.2.3").map((r) => r.corrected);
+    return JSON.stringify(marked) === JSON.stringify([false, false, false, true, true]) || JSON.stringify(marked);
+  });
   test("extra: STO-090: an item without a kind names each matches constraint that shares its id", () => {
     const failures = checkItems(doc([], [], [{ id: "dt", issue }]), dated);
     return failures.length === 0 || JSON.stringify(failures);
