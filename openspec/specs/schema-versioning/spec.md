@@ -58,10 +58,10 @@ even if a tag moves. The pinned, hash-verified artifact version is the contract 
 
 ### Requirement: VER-009 A binding exposes the spec artifact version that it pins
 
-A binding SHALL expose the artifact version that it pins VER-005 through its public API, in the
-same module, type or namespace and in the same form as the OSCAL release of VER-002. A consumer
+A binding SHALL expose the artifact version that it pins [VER-005] through its public API, in the
+same module, type or namespace and in the same form as the OSCAL release of [VER-002]. A consumer
 needs no second import, lookup or request. The value is the text of `VERSION` of the pinned archive,
-without the line end, `v` prefix or archive hash. It is a public operation for SRF-003, and its
+without the line end, `v` prefix or archive hash. It is a public operation for [SRF-003], and its
 traceability entry cites VER-009.
 
 #### Scenario: VER-009.01 Exposed value is the version of the pinned archive
