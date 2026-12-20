@@ -320,3 +320,25 @@ entries:
       No issue or discussion of usnistgov/OSCAL or usnistgov/metaschema reports that the schema gives no rule for the
       value.
     status: open
+
+  - id: D-015
+    requirements: [REF-008]
+    kind: fills-silence
+    oscal-release: 1.2.3
+    nist-source:
+      - metaschema:
+          module: oscal-metadata
+          definition: field:hash
+    follows: []
+    difference: >-
+      NIST describes the check of a `hash` and lists eight algorithms with `allow-other`. It states no algorithm that
+      a tool must check, and no result for a `hash` that a tool cannot check. REF-008 reports an integrity error for a
+      `hash` of an algorithm that the binding does not support.
+    reason: >-
+      A binding that skips a `hash` that it cannot check accepts a document with a wrong `hash` that another binding
+      rejects.
+    upstream: none
+    upstream-reason: >-
+      No issue or discussion of usnistgov/OSCAL or usnistgov/metaschema states which hash algorithms a tool must
+      check.
+    status: open

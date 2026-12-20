@@ -6,7 +6,7 @@
 
 | Kind | Entries |
 |---|---|
-| `fills-silence` | 1 |
+| `fills-silence` | 2 |
 | `corrects-defect` | 8 |
 | `chooses-between-sources` | 2 |
 | `restricts` | 3 |
@@ -14,17 +14,18 @@
 
 | Status | Entries |
 |---|---|
-| `open` | 14 |
+| `open` | 15 |
 | `resolved-upstream` | 0 |
 | `retired` | 0 |
 
-Entries with the upstream `none`: 4.
+Entries with the upstream `none`: 5.
 
 ## By kind
 
 | Kind | Entry | Status | Requirements |
 |---|---|---|---|
 | `fills-silence` | [D-014](#d-014) | `open` | [PRS-026](../openspec/specs/document-parsing/spec.md#requirement-prs-026-a-document-of-another-oscal-major-version-is-a-parse-error) |
+| `fills-silence` | [D-015](#d-015) | `open` | [REF-008](../openspec/specs/reference-resolution/spec.md#requirement-ref-008-the-binding-checks-each-hash-of-an-rlink) |
 | `corrects-defect` | [D-001](#d-001) | `open` | [CNS-017](../openspec/specs/constraint-validation/spec.md#requirement-cns-017-a-document-meets-the-manifest-when-no-entry-fails-for-it), [CNS-018](../openspec/specs/constraint-validation/spec.md#requirement-cns-018-an-element-meets-the-manifest-when-no-entry-that-it-can-decide-fails) |
 | `corrects-defect` | [D-002](#d-002) | `open` | [CNS-017](../openspec/specs/constraint-validation/spec.md#requirement-cns-017-a-document-meets-the-manifest-when-no-entry-fails-for-it), [CNS-018](../openspec/specs/constraint-validation/spec.md#requirement-cns-018-an-element-meets-the-manifest-when-no-entry-that-it-can-decide-fails) |
 | `corrects-defect` | [D-003](#d-003) | `open` | [CNS-017](../openspec/specs/constraint-validation/spec.md#requirement-cns-017-a-document-meets-the-manifest-when-no-entry-fails-for-it), [CNS-018](../openspec/specs/constraint-validation/spec.md#requirement-cns-018-an-element-meets-the-manifest-when-no-entry-that-it-can-decide-fails) |
@@ -53,6 +54,7 @@ Entries with the upstream `none`: 4.
 | [PRS-019](../openspec/specs/document-parsing/spec.md#requirement-prs-019-a-date-time-value-matches-the-grammar-of-rfc-3339) | [D-012](#d-012) |
 | [PRS-026](../openspec/specs/document-parsing/spec.md#requirement-prs-026-a-document-of-another-oscal-major-version-is-a-parse-error) | [D-014](#d-014) |
 | [PRS-028](../openspec/specs/document-parsing/spec.md#requirement-prs-028-a-leap-day-from-1904-to-1996-is-a-valid-date) | [D-012](#d-012) |
+| [REF-008](../openspec/specs/reference-resolution/spec.md#requirement-ref-008-the-binding-checks-each-hash-of-an-rlink) | [D-015](#d-015) |
 
 ## By capability
 
@@ -61,6 +63,7 @@ Entries with the upstream `none`: 4.
 | `constraint-validation` | [D-001](#d-001), [D-002](#d-002), [D-003](#d-003), [D-004](#d-004), [D-005](#d-005), [D-006](#d-006), [D-007](#d-007) |
 | `document-parsing` | [D-008](#d-008), [D-012](#d-012), [D-013](#d-013), [D-014](#d-014) |
 | `profile-resolution` | [D-009](#d-009), [D-010](#d-010), [D-011](#d-011) |
+| `reference-resolution` | [D-015](#d-015) |
 
 ## Entries
 
@@ -227,5 +230,16 @@ Entries with the upstream `none`: 4.
 6. Upstream: none. No issue or discussion of usnistgov/OSCAL or usnistgov/metaschema reports that the schema gives no rule for the value.
 7. Difference: NIST sets no rule for the value of `oscal-version` beyond `StringDatatype`. PRS-026 rejects a value of another major version than the release, such as `2.0.0`.
 8. Reason: A binding that applies only the schema accepts `2.0.0` and parses a document that another binding rejects.
+
+### D-015
+
+1. Kind: `fills-silence`.
+2. Status: `open`.
+3. OSCAL release: 1.2.3.
+4. Requirements: [REF-008](../openspec/specs/reference-resolution/spec.md#requirement-ref-008-the-binding-checks-each-hash-of-an-rlink).
+5. NIST sources: Metaschema definition `field:hash` of `oscal-metadata`.
+6. Upstream: none. No issue or discussion of usnistgov/OSCAL or usnistgov/metaschema states which hash algorithms a tool must check.
+7. Difference: NIST describes the check of a `hash` and lists eight algorithms with `allow-other`. It states no algorithm that a tool must check, and no result for a `hash` that a tool cannot check. REF-008 reports an integrity error for a `hash` of an algorithm that the binding does not support.
+8. Reason: A binding that skips a `hash` that it cannot check accepts a document with a wrong `hash` that another binding rejects.
 
 ## Resolved and retired entries
