@@ -729,14 +729,12 @@ function compareInstants(a: Instant, b: Instant): number {
 }
 /**
  * The period of FAC-005 to FAC-007: the values in document order, replaced only by a strictly earlier or later instant.
- * For Assessment Results (FAC-006), a result with no `end` keeps the period open: the end is then empty, whatever the
- * other results give.
+ * For Assessment Results (FAC-006), any result with no `end` makes the end empty.
  */
 function assessmentPeriod(doc: Record<string, unknown>): { start?: string; end?: string } {
   const starts: string[] = [];
   const ends: string[] = [];
-  /** True when an Assessment Results result has no `end`, so the period has no end (FAC-006). */
-  let openResult = false;
+  let hasOpenResult = false;
   const walkTasks = (tasks: unknown) => {
     if (!Array.isArray(tasks)) return;
     for (const task of tasks as Record<string, Record<string, Record<string, string>> | unknown>[]) {
@@ -759,7 +757,7 @@ function assessmentPeriod(doc: Record<string, unknown>): { start?: string; end?:
     for (const result of (doc["assessment-results"] as { results: { start?: string; end?: string }[] }).results) {
       if (result.start !== undefined) starts.push(result.start);
       if (result.end !== undefined) ends.push(result.end);
-      else openResult = true;
+      else hasOpenResult = true;
     }
   const pick = (values: string[], sign: number): string | undefined => {
     let best: string | undefined;
@@ -767,7 +765,7 @@ function assessmentPeriod(doc: Record<string, unknown>): { start?: string; end?:
       if (best === undefined || compareInstants(instantOf(value)!, instantOf(best)!) === sign) best = value;
     return best;
   };
-  return { start: pick(starts, -1), end: openResult ? undefined : pick(ends, 1) };
+  return { start: pick(starts, -1), end: hasOpenResult ? undefined : pick(ends, 1) };
 }
 /**
  * A message for each bound of `expected` that differs from the bound that FAC-005 to FAC-007 compute. An empty bound is
