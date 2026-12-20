@@ -21,14 +21,17 @@
  *
  *   node check-binding.mjs --contract-store <dir> [--record <path>] [--write [--results <file>]]
  *
- * `--write` rewrites `badge` from the other members of the record (STO-063). With `--results <file>`, a JSON object
- * with the arrays `failed` and `expected` of case identifiers, it also rewrites `corpus`. It changes no other member.
+ * `--write` rewrites `badge` from the other members of the record, and it writes the conformance report to the path of
+ * the member `report` (default docs/conformance.md), relative to the current directory (STO-063, STO-108, STO-109).
+ * With `--results <file>`, a JSON object with the arrays `failed` and `expected` of case identifiers, it also rewrites
+ * `corpus`. It changes no other member of the record. The checker fails when the report is missing or differs from the
+ * record, other than in line endings (STO-064). It writes no file when the report path leads out of the repository.
  *
  * SPEC_IDS_BASE names the git ref whose scenario identifiers must not vanish (default HEAD). Each failure starts with
  * the name of the rule that failed. The exit code is 1 on a failure, 2 on a usage error, and 0 otherwise.
  *
  * A binding that has no identifier ledger `openspec/spec-ids.yaml` does not use OpenSpec for its specs, so the checker
- * applies no identifier check to it (STO-056). It still checks the record and the evaluator copy.
+ * applies no identifier check to it (STO-056). It still checks the record, the evaluator copy and the report.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -38,7 +41,18 @@ import YAML from "yaml";
 import { checkSpecIds, readBase, storeSpecs } from "./check-spec-ids.js";
 import { LEDGER } from "./spec-ids.js";
 import { readRepository } from "./spec-markdown.js";
-import { type BadgeRecord, badgeText, checkRecord, INDEX, RECORD, RECORD_SCHEMA } from "./traceability.js";
+import {
+  type BadgeRecord,
+  badgeText,
+  checkRecord,
+  DEFAULT_REPORT,
+  INDEX,
+  RECORD,
+  RECORD_SCHEMA,
+  reportText,
+  type ReportRecord,
+  type RequirementIndex,
+} from "./traceability.js";
 
 const USAGE = "usage: node check-binding.mjs --contract-store <dir> [--record <path>] [--write [--results <file>]]";
 
@@ -111,6 +125,71 @@ function checkEvaluator(record: unknown, store: string, cwd: string): string[] {
     if (!pinned.includes(file)) failures.push(`[evaluator] ${member.path}/${file} is not in the pinned evaluator/${member.language}/ (SRF-020)`);
   }
   return failures;
+}
+
+/** The failures of the schema or the format of a record. A record with one of them has no shape that the other checks read. */
+const SHAPE_FAILURE = /^\[record-(schema|format)\]/;
+
+/** The report path of `record` from the root of the repository: its member `report`, or the default (STO-108). The record must conform to the record schema. */
+function reportPath(record: unknown): string {
+  const report = (record as { report?: unknown }).report;
+  return typeof report === "string" ? report : DEFAULT_REPORT;
+}
+
+/**
+ * The absolute path of the report `name` in the repository at `cwd`, or `undefined` when `name` is not the path of a file
+ * inside the repository (STO-108). The checker reads and writes only a path that this function returns.
+ *
+ * The path fails when it leaves the repository by `..` or by an absolute path, when an existing component is a symbolic
+ * link whose target does not resolve or lies outside the repository, when an existing component above the file is
+ * not a directory, and when the file exists and is not a regular file. The file itself and its parent directories need not exist. The nearest existing parent must then lie
+ * inside the repository or be its root: with no `docs/` directory, that parent is the root.
+ */
+function resolveReport(name: string, cwd: string): string | undefined {
+  const root = path.resolve(cwd);
+  const file = path.resolve(root, name);
+  if (name === "" || !below(root, file)) return undefined;
+  const realRoot = fs.realpathSync(root);
+  const inside = (real: string) => real === realRoot || below(realRoot, real);
+  const parts = path.relative(root, file).split(path.sep);
+  let existing = root;
+  for (const [i, part] of parts.entries()) {
+    const next = path.join(existing, part);
+    // lstat, not exists: exists follows a symbolic link, and it counts a dangling link as absent.
+    if (fs.lstatSync(next, { throwIfNoEntry: false }) === undefined) break;
+    let real: string;
+    try {
+      real = fs.realpathSync(next);
+    } catch {
+      // A dangling symbolic link, or a loop of links.
+      return undefined;
+    }
+    if (!inside(real) || (i < parts.length - 1 && !fs.statSync(real).isDirectory())) return undefined;
+    existing = next;
+  }
+  // A directory, or another entry that is not a file, at the report path: the write would fail after it changed the record.
+  const entry = fs.statSync(file, { throwIfNoEntry: false });
+  if (entry !== undefined && !entry.isFile()) return undefined;
+  return inside(fs.realpathSync(existing)) ? file : undefined;
+}
+
+/**
+ * The failures of the conformance report of `record` (STO-064, STO-108, STO-109). The record must conform to the record
+ * schema. The report must be a file at the report path inside the repository, and its text must equal `reportText()`
+ * after each `\r\n` becomes `\n`: a checkout can write the line endings of the platform (STO-064.08).
+ */
+function checkReport(record: unknown, index: RequirementIndex, version: string, cwd: string): string[] {
+  const name = reportPath(record);
+  const file = resolveReport(name, cwd);
+  if (file === undefined || (fs.existsSync(file) && !fs.statSync(file).isFile())) {
+    return [`[report] ${name} is not a file inside the repository of the binding (STO-108)`];
+  }
+  if (!fs.existsSync(file)) return [`[report] ${name} does not exist. Run the binding checker with --write.`];
+  const committed = fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n");
+  if (committed !== reportText(record as ReportRecord, index, version)) {
+    return [`[report] ${name} differs from the report that the record gives. Run the binding checker with --write.`];
+  }
+  return [];
 }
 
 /** `record` with `badge`, and with `corpus` when `results` is given, rewritten (STO-063). */
@@ -219,21 +298,39 @@ export function main(argv: string[], cwd: string): number {
         const schema = JSON.parse(fs.readFileSync(path.join(store, RECORD_SCHEMA), "utf8"));
         const index = JSON.parse(fs.readFileSync(path.join(store, INDEX), "utf8"));
         const prefixes = new Set(pinned.ledger.prefixes.keys());
+        // False after a failed write of the report. That failure is the only one to report for the file.
+        let reportWriteOk = true;
         if (write && record !== null && typeof record === "object" && !Array.isArray(record)) {
           // Check the shape of the record as the write would leave it: a new corpus result replaces the old one, and
           // the badge is a placeholder. Derive only from a record of the right shape, because the badge reads its
           // members. Without that shape, the check below names the failure, and the file stays as it was.
           const shaped: Record<string, unknown> = { ...(record as Record<string, unknown>), badge: "x" };
           if (results) shaped.corpus = { cases: cases.length, failed: results.failed, expected: results.expected };
-          const shape = checkRecord(shaped, schema, index, files, prefixes, cases, version).filter((f) => /^\[record-(schema|format)\]/.test(f));
-          if (shape.length === 0) {
+          const shape = checkRecord(shaped, schema, index, files, prefixes, cases, version).filter((f) => SHAPE_FAILURE.test(f));
+          // The report path resolves before the first write: a path that leads out of the repository stops the whole
+          // write, so the record stays as it was (STO-108.05). checkReport() then names the path.
+          const reportFile = shape.length === 0 ? resolveReport(reportPath(shaped), cwd) : undefined;
+          if (reportFile !== undefined) {
             record = derive(record as Record<string, unknown>, cases, version, results);
             fs.writeFileSync(recordFile, `${JSON.stringify(record, null, 2)}\n`);
             console.log(`wrote ${recordPath}`);
+            // The report restates the record after `--results` rewrote `corpus`, so it follows the record.
+            const name = reportPath(record);
+            try {
+              fs.mkdirSync(path.dirname(reportFile), { recursive: true });
+              fs.writeFileSync(reportFile, reportText(record as ReportRecord, index, version));
+              console.log(`wrote ${name}`);
+            } catch (error) {
+              failures.push(`[report] cannot write ${name}: ${(error as Error).message}`);
+              reportWriteOk = false;
+            }
           }
         }
-        failures.push(...checkRecord(record, schema, index, files, prefixes, cases, version));
-        failures.push(...checkEvaluator(record, store, cwd));
+        const recordFailures = checkRecord(record, schema, index, files, prefixes, cases, version);
+        failures.push(...recordFailures, ...checkEvaluator(record, store, cwd));
+        if (reportWriteOk && !recordFailures.some((failure) => SHAPE_FAILURE.test(failure))) {
+          failures.push(...checkReport(record, index, version, cwd));
+        }
       }
     }
   }

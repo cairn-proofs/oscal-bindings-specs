@@ -54,14 +54,31 @@ export function anchors(text: string): Set<string> {
   return out;
 }
 
-/** Every Markdown file under openspec/ and docs/, plus each of `extra` that exists. */
+/** The text of `file` when it is a regular file, and `undefined` when it is not one or has no target. Another read failure throws. */
+function readRegularFile(file: string): string | undefined {
+  try {
+    if (!fs.statSync(file).isFile()) return undefined;
+    return fs.readFileSync(file, "utf8");
+  } catch (error) {
+    // A symbolic link whose target is missing or loops, or a file that vanished during the scan. Any other failure, such as
+    // EACCES or EIO, stops the check: a spec that cannot be read must not drop out of it.
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === "ENOENT" || code === "ELOOP" || code === "ENOTDIR") return undefined;
+    throw error;
+  }
+}
+
+/** Every readable Markdown file under openspec/ and docs/, plus each of `extra` that exists. */
 export function readRepository(root: string, extra: string[] = []): Files {
   const files: Files = {};
   const walk = (dir: string) => {
     for (const entry of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) {
       const rel = path.posix.join(dir, entry.name);
       if (entry.isDirectory()) walk(rel);
-      else if (rel.endsWith(".md")) files[rel] = fs.readFileSync(path.join(root, rel), "utf8");
+      else if (rel.endsWith(".md")) {
+        const text = readRegularFile(path.join(root, rel));
+        if (text !== undefined) files[rel] = text;
+      }
     }
   };
   for (const dir of ["openspec", "docs"]) if (fs.existsSync(path.join(root, dir))) walk(dir);
