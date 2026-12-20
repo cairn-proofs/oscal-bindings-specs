@@ -20,8 +20,8 @@ See [proposal.md, Why](proposal.md#why) for the motivation (#247). These facts s
    not of `assessment-period` cases.
 4. `openspec/oscal-classification.yaml` gives `FAC-006` the value `true` and names it on the list
    `missing-source`.
-5. The last entry of `openspec/oscal-departures.yaml` is `D-014`. It is the only `fills-silence`
-   entry, and it names its NIST source with a `schema` pointer into
+5. The last entry of `openspec/oscal-departures.yaml` is `D-015`. `D-014` and `D-015` are the
+   `fills-silence` entries. `D-014` names its NIST source with a `schema` pointer into
    `schemas/1.2.3/oscal_complete_schema.json`.
 6. The verified evaluator and `formal/` do not hold the assessment period. No binding template and
    no file of `.agents/summary/` states the rule of FAC-006.

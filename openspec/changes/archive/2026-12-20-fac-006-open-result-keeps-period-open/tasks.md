@@ -11,8 +11,8 @@
       Run `npm run departures:write` and `npm run requirements:write`. Verify
       `npm run departures:self-test`, `npm run departures:check` and `npm run requirements:check`
       pass. Verify that the entry of `FAC-006` in `openspec/requirements.json` has `departures`
-      with the one item `D-016`, and that the summary of `docs/oscal-departures.md` gives 2
-      `fills-silence` entries and 15 `open` entries and lists `D-016`.
+      with the one item `D-016`, and that the summary of `docs/oscal-departures.md` gives 3
+      `fills-silence` entries and 16 `open` entries and lists `D-016`.
 
 ## 2. The reference oracle and the corpus
 
