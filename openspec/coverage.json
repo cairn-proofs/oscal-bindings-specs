@@ -1440,6 +1440,20 @@
     {
       "capability": "document-facade",
       "corpus": [
+        "assessment-period/open-result"
+      ],
+      "id": "FAC-006.02"
+    },
+    {
+      "capability": "document-facade",
+      "corpus": [
+        "assessment-period/open-last-result"
+      ],
+      "id": "FAC-006.03"
+    },
+    {
+      "capability": "document-facade",
+      "corpus": [
         "assessment-period/mixed-offsets"
       ],
       "id": "FAC-007.01"

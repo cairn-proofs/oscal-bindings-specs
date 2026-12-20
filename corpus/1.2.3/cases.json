@@ -937,6 +937,22 @@
       "notes": "Both bounds come from the second result. A binding that keeps six fraction digits sees equal instants."
     },
     {
+      "id": "assessment-period/open-result",
+      "operation": "assessment-period",
+      "input": "documents/valid/assessment-results-open-result.json",
+      "expected-period": { "start": "2026-03-01T09:00:00Z", "end": null },
+      "requirements": ["FAC-006.02"],
+      "notes": "The first result has no end, so the end is empty. A binding that ignores the open result gives the start 2026-03-01T10:00:00Z and the end 2026-03-01T11:00:00Z. The input is synthetic."
+    },
+    {
+      "id": "assessment-period/open-last-result",
+      "operation": "assessment-period",
+      "input": "documents/valid/assessment-results-open-last-result.json",
+      "expected-period": { "start": "2026-03-01T09:00:00Z", "end": null },
+      "requirements": ["FAC-006.03"],
+      "notes": "The last result has no end, so the end is empty. A binding that checks only the first result for a missing end gives the end 2026-03-01T10:00:00Z. The input is synthetic."
+    },
+    {
       "id": "assessment-period/timing-kinds",
       "operation": "assessment-period",
       "input": "documents/valid/assessment-plan-timing-kinds.json",

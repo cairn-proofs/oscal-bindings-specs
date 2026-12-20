@@ -6,7 +6,7 @@
 
 | Kind | Entries |
 |---|---|
-| `fills-silence` | 1 |
+| `fills-silence` | 2 |
 | `corrects-defect` | 8 |
 | `chooses-between-sources` | 2 |
 | `restricts` | 3 |
@@ -14,17 +14,18 @@
 
 | Status | Entries |
 |---|---|
-| `open` | 14 |
+| `open` | 15 |
 | `resolved-upstream` | 0 |
 | `retired` | 0 |
 
-Entries with the upstream `none`: 4.
+Entries with the upstream `none`: 5.
 
 ## By kind
 
 | Kind | Entry | Status | Requirements |
 |---|---|---|---|
 | `fills-silence` | [D-014](#d-014) | `open` | [PRS-026](../openspec/specs/document-parsing/spec.md#requirement-prs-026-a-document-of-another-oscal-major-version-is-a-parse-error) |
+| `fills-silence` | [D-015](#d-015) | `open` | [FAC-006](../openspec/specs/document-facade/spec.md#requirement-fac-006-the-assessment-period-of-assessment-results-aggregates-result-dates) |
 | `corrects-defect` | [D-001](#d-001) | `open` | [CNS-017](../openspec/specs/constraint-validation/spec.md#requirement-cns-017-a-document-meets-the-manifest-when-no-entry-fails-for-it), [CNS-018](../openspec/specs/constraint-validation/spec.md#requirement-cns-018-an-element-meets-the-manifest-when-no-entry-that-it-can-decide-fails) |
 | `corrects-defect` | [D-002](#d-002) | `open` | [CNS-017](../openspec/specs/constraint-validation/spec.md#requirement-cns-017-a-document-meets-the-manifest-when-no-entry-fails-for-it), [CNS-018](../openspec/specs/constraint-validation/spec.md#requirement-cns-018-an-element-meets-the-manifest-when-no-entry-that-it-can-decide-fails) |
 | `corrects-defect` | [D-003](#d-003) | `open` | [CNS-017](../openspec/specs/constraint-validation/spec.md#requirement-cns-017-a-document-meets-the-manifest-when-no-entry-fails-for-it), [CNS-018](../openspec/specs/constraint-validation/spec.md#requirement-cns-018-an-element-meets-the-manifest-when-no-entry-that-it-can-decide-fails) |
@@ -45,6 +46,7 @@ Entries with the upstream `none`: 4.
 |---|---|
 | [CNS-017](../openspec/specs/constraint-validation/spec.md#requirement-cns-017-a-document-meets-the-manifest-when-no-entry-fails-for-it) | [D-001](#d-001), [D-002](#d-002), [D-003](#d-003), [D-004](#d-004), [D-005](#d-005), [D-006](#d-006), [D-007](#d-007) |
 | [CNS-018](../openspec/specs/constraint-validation/spec.md#requirement-cns-018-an-element-meets-the-manifest-when-no-entry-that-it-can-decide-fails) | [D-001](#d-001), [D-002](#d-002), [D-003](#d-003), [D-004](#d-004), [D-005](#d-005), [D-006](#d-006), [D-007](#d-007) |
+| [FAC-006](../openspec/specs/document-facade/spec.md#requirement-fac-006-the-assessment-period-of-assessment-results-aggregates-result-dates) | [D-015](#d-015) |
 | [PRR-012](../openspec/specs/profile-resolution/spec.md#requirement-prr-012-keep-is-the-combination-rule) | [D-009](#d-009) |
 | [PRR-013](../openspec/specs/profile-resolution/spec.md#requirement-prr-013-flat-structuring) | [D-010](#d-010) |
 | [PRR-041](../openspec/specs/profile-resolution/spec.md#requirement-prr-041-a-major-version-that-differs) | [D-011](#d-011) |
@@ -59,6 +61,7 @@ Entries with the upstream `none`: 4.
 | Capability | Entries |
 |---|---|
 | `constraint-validation` | [D-001](#d-001), [D-002](#d-002), [D-003](#d-003), [D-004](#d-004), [D-005](#d-005), [D-006](#d-006), [D-007](#d-007) |
+| `document-facade` | [D-015](#d-015) |
 | `document-parsing` | [D-008](#d-008), [D-012](#d-012), [D-013](#d-013), [D-014](#d-014) |
 | `profile-resolution` | [D-009](#d-009), [D-010](#d-010), [D-011](#d-011) |
 
@@ -227,5 +230,16 @@ Entries with the upstream `none`: 4.
 6. Upstream: none. No issue or discussion of usnistgov/OSCAL or usnistgov/metaschema reports that the schema gives no rule for the value.
 7. Difference: NIST sets no rule for the value of `oscal-version` beyond `StringDatatype`. PRS-026 rejects a value of another major version than the release, such as `2.0.0`.
 8. Reason: A binding that applies only the schema accepts `2.0.0` and parses a document that another binding rejects.
+
+### D-015
+
+1. Kind: `fills-silence`.
+2. Status: `open`.
+3. OSCAL release: 1.2.3.
+4. Requirements: [FAC-006](../openspec/specs/document-facade/spec.md#requirement-fac-006-the-assessment-period-of-assessment-results-aggregates-result-dates).
+5. NIST sources: JSON Schema pointer `#/definitions/oscal-complete-oscal-ar:result/properties/end`.
+6. Upstream: none. No issue or discussion of usnistgov/OSCAL or usnistgov/metaschema reports that the absence of the `end` of a result has no stated meaning.
+7. Difference: NIST sets no rule for the end of a set of results when a result has no `end`. FAC-006 gives an empty end of the assessment period when one or more results have no `end`.
+8. Reason: For the same document, a binding that ignores a result with no `end` returns the latest `end` of the other results. A binding that keeps the period open returns an empty end.
 
 ## Resolved and retired entries
