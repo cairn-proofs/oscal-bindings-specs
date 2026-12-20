@@ -1,5 +1,6 @@
 presets:
-  - path: ../../cairn-commons
+  - repo: https://github.com/cairn-proofs/openspec
+    sha: 9564dc945f8dba54906f0cdd9a3f961ee5e3f9c17d4c9f5309b33f7c7ad31887
     use: [cairn-spec-driven]
 
 schema: spec-driven
