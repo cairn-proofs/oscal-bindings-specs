@@ -676,6 +676,11 @@ function selfTest(): number {
   check("REF-008: a SHA-256 hash in lowercase digits", equal(hashFailure(Buffer.from("x"), [{ algorithm: "SHA-256", value: digest }]), undefined));
   check("REF-008: a SHA-256 hash in uppercase digits", equal(hashFailure(Buffer.from("x"), [{ algorithm: "SHA-256", value: digest.toUpperCase() }]), undefined));
   check("REF-008: a SHA-256 hash that differs", equal(typeof hashFailure(Buffer.from("y"), [{ algorithm: "SHA-256", value: digest }]), "string"));
+  check("REF-008: a hashes value that is not a list is not checked", [
+    ...equal(hashFailure(Buffer.from("x"), undefined), undefined),
+    ...equal(hashFailure(Buffer.from("x"), { algorithm: "SHA-256", value: digest }), undefined),
+  ]);
+  check("REF-008: an empty hash list passes", equal(hashFailure(Buffer.from("x"), []), undefined));
 
   // The resolution of an import, on documents that the test builds in memory.
   const catalogBytes = fs.readFileSync(path.join(CORPUS, "documents/valid/minimal-catalog.json"));
@@ -698,12 +703,36 @@ function selfTest(): number {
   const byFragment = (rlink: object) => resolveReference(profile("#11111111-1111-4111-8111-111111111111", [resource(rlink)]), importAt, "https://example.org/p/profile.json", catalogTable, false, read);
   check("REF-008: an rlink hash that matches", equal(summary(byFragment(rlinkHash(sha.toUpperCase()))), ["import", "https://example.org/c/catalog.json", ["https://example.org/c/catalog.json"]]));
   check("REF-008: an rlink hash that differs", equal(summary(byFragment(rlinkHash("0".repeat(64)))), ["integrity-error", ["https://example.org/c/catalog.json"]]));
+  check("REF-008: a hash value that is not a string is an integrity error", [
+    ...equal(hashFailure(Buffer.from("x"), [{ algorithm: "SHA-256", value: 42 }]), "the bytes differ from the SHA-256 hash of the rlink"),
+    ...equal(hashFailure(Buffer.from("x"), [{ algorithm: "SHA-256", value: undefined }]), "the bytes differ from the SHA-256 hash of the rlink"),
+    ...equal(summary(byFragment({ ...rlinkHash(sha), hashes: [{ algorithm: "SHA-256", value: 42 }] })), ["integrity-error", ["https://example.org/c/catalog.json"]]),
+  ]);
+  check("REF-008: an algorithm that is not a string is an integrity error and the message names it", [
+    ...equal(hashFailure(Buffer.from("x"), [{ algorithm: 42, value: digest }])?.includes("42"), true),
+    ...equal(hashFailure(Buffer.from("x"), [{ value: digest }])?.includes("undefined"), true),
+    ...equal(summary(byFragment({ ...rlinkHash(sha), hashes: [{ algorithm: null, value: sha }] })), ["integrity-error", ["https://example.org/c/catalog.json"]]),
+  ]);
+  for (const algorithm of ["SHA-512", "SHA3-256", "SHA-1"]) {
+    const message = hashFailure(Buffer.from("x"), [{ algorithm, value: "00" }]);
+    check(`REF-008: the message names ${algorithm}`, [
+      ...equal(typeof message, "string"),
+      ...equal(message?.includes(JSON.stringify(algorithm)), true),
+    ]);
+  }
   const unsupportedResult = byFragment({ ...rlinkHash(sha), hashes: [{ algorithm: "SHA-999", value: sha }] });
   check("REF-008.04: a hash of an algorithm that the reference does not support", [
     ...equal(summary(unsupportedResult), ["integrity-error", ["https://example.org/c/catalog.json"]]),
     ...equal(unsupportedResult.kind === "error" && unsupportedResult.message.includes('"SHA-999"'), true),
   ]);
   check("REF-008.05: a hash that matches and a hash of SHA-999", equal(summary(byFragment({ ...rlinkHash(sha), hashes: [{ algorithm: "SHA-256", value: sha }, { algorithm: "SHA-999", value: sha }] })), ["integrity-error", ["https://example.org/c/catalog.json"]]));
+  check("REF-008: a hash that matches and a SHA-256 hash that differs", equal(summary(byFragment({ ...rlinkHash(sha), hashes: [{ algorithm: "SHA-256", value: sha }, { algorithm: "SHA-256", value: "0".repeat(64) }] })), ["integrity-error", ["https://example.org/c/catalog.json"]]));
+  const badTargetTable: ResolverTable = { "https://example.org/c/catalog.json": { input: "x.json" } };
+  const badTarget = (rlink: object) => resolveReference(profile("#11111111-1111-4111-8111-111111111111", [resource(rlink)]), importAt, "https://example.org/p/profile.json", badTargetTable, false, read);
+  check("REF-008: the hash is checked before the bytes are parsed", [
+    ...equal(summary(badTarget(rlinkHash("0".repeat(64)))), ["integrity-error", ["https://example.org/c/catalog.json"]]),
+    ...equal(summary(badTarget({ ...rlinkHash(sha), hashes: [{ algorithm: "SHA-999", value: sha }] })), ["integrity-error", ["https://example.org/c/catalog.json"]]),
+  ]);
   check("REF-007: a base64 object that does not decode", equal(summary(resolveReference(profile("#11111111-1111-4111-8111-111111111111", [{ uuid: "11111111-1111-4111-8111-111111111111", base64: { value: "QQ" } }]), importAt, undefined, {}, false, read)), ["reference-error", []]));
 
   // PRS-026, PRS-027: a target of another major version is a parse error that carries the declared version.
