@@ -75,6 +75,14 @@
       {
         "href": "#00000000-0000-4000-8000-000000000026",
         "include-all": {}
+      },
+      {
+        "href": "#00000000-0000-4000-8000-000000000027",
+        "include-all": {}
+      },
+      {
+        "href": "#00000000-0000-4000-8000-000000000028",
+        "include-all": {}
       }
     ],
     "back-matter": {
@@ -214,6 +222,38 @@
             {
               "href": "https://example.org/c/catalog.yaml",
               "media-type": "application/oscal.catalog+yaml"
+            }
+          ]
+        },
+        {
+          "uuid": "00000000-0000-4000-8000-000000000027",
+          "rlinks": [
+            {
+              "href": "https://example.org/c/catalog.json",
+              "hashes": [
+                {
+                  "algorithm": "SHA-999",
+                  "value": "2b74b56389e1cbb0ecd402805f4988af46b51761b64c6da05b9894264815d37d"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "uuid": "00000000-0000-4000-8000-000000000028",
+          "rlinks": [
+            {
+              "href": "https://example.org/c/catalog.json",
+              "hashes": [
+                {
+                  "algorithm": "SHA-256",
+                  "value": "2b74b56389e1cbb0ecd402805f4988af46b51761b64c6da05b9894264815d37d"
+                },
+                {
+                  "algorithm": "SHA-999",
+                  "value": "2b74b56389e1cbb0ecd402805f4988af46b51761b64c6da05b9894264815d37d"
+                }
+              ]
             }
           ]
         }

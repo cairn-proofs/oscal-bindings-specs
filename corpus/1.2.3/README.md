@@ -299,9 +299,11 @@ what each form means for them.
     `expected-category`, or return a target. The canonical form of the target must be the same bytes as `expected`, and
     its base URI must be `expected-base-uri`. In each case, the URIs that the operation gives to the resolver must be
     equal to `expected-requests`, in the same order. The case has no `input-form`. A case expects the category
-    `integrity-error` only for a SHA-256 hash: a binding checks the algorithms that it supports
-    ([REF-008](../../openspec/specs/reference-resolution/spec.md#requirement-ref-008-the-binding-checks-each-hash-of-an-rlink)),
-    and every binding supports SHA-256.
+    `integrity-error` for a SHA-256 hash that differs, and for a hash of the algorithm `SHA-999`, which names no digest
+    method ([REF-008](../../openspec/specs/reference-resolution/spec.md#requirement-ref-008-the-binding-checks-each-hash-of-an-rlink)).
+    A case with a SHA-256 hash that matches expects a binding that supports SHA-256. A binding that does not support it
+    records the case as an expected failure
+    ([VER-007](../../openspec/specs/schema-versioning/spec.md#requirement-ver-007-each-binding-keeps-its-own-expected-conformance-failures)).
 17. `resolve-link`: parse the input with the generic parser. Call the operation of
     [REF-011](../../openspec/specs/reference-resolution/spec.md#requirement-ref-011-resolve-a-link-to-a-back-matter-resource)
     for the `link` at `reference`. The operation reads no target, so the case has no resolver and no base URI. The
