@@ -171,8 +171,11 @@ These are not sources:
    [`openspec/oscal-departures.yaml`](openspec/oscal-departures.yaml) in the same change. Its
    schema is [`openspec/oscal-departures.schema.json`](openspec/oscal-departures.schema.json). The
    `difference` points to the NIST source and states the delta. It does not copy NIST text, and
-   no script can check that. Run `npm run departures:write` and commit the report in `docs/`
-   ([`oscal-departures.md`](docs/oscal-departures.md)).
+   no script can check that. Run `npm run requirements:write` and `npm run departures:write`, and
+   commit `openspec/requirements.json` and the report in `docs/`
+   ([`oscal-departures.md`](docs/oscal-departures.md)). A constraint item of the entry is a
+   constraint input: see [Generated files](DEVELOPING.md#generated-files). Then run
+   `npm run corpus:check`, and correct the departures of each `parse` case that it names.
 
 ### 5. Record
 

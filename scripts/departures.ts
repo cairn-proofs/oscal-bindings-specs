@@ -81,7 +81,10 @@ export type Source =
   | { "nist-requirement": string }
   | { url: string };
 
-/** One item of the `constraints` block of an entry (STO-097): the effect of the departure on one constraint. */
+/**
+ * One item of the `constraints` block of an entry (STO-097): the effect of the departure on each constraint that it
+ * identifies.
+ */
 export interface ConstraintItem {
   effect: "excluded" | "corrected" | "cannot-fail";
   id?: string;
@@ -657,9 +660,10 @@ function sourceText(source: Source): string {
   return `<${source.url}>`;
 }
 
-/** The identity of a constraint item for a report line. */
+/** The identity of a constraint item for a report line. An item with an `id` and a `kind` names both (STO-090). */
 function itemText(item: ConstraintItem): string {
-  const what = item.id !== undefined ? `\`${item.id}\`` : `\`${item.definition}\` of \`${item.module}\`, kind \`${item.kind}\``;
+  const what =
+    item.id === undefined ? `\`${item.definition}\` of \`${item.module}\`, kind \`${item.kind}\`` : `\`${item.id}\`${item.kind === undefined ? "" : `, kind \`${item.kind}\``}`;
   return `${item.effect}: ${what}`;
 }
 
@@ -1090,7 +1094,7 @@ function selfTest(): number {
     const actual = [out.excluded.length, out.corrected.length, out["cannot-fail"].length];
     return JSON.stringify(actual) === JSON.stringify(expected) || JSON.stringify({ expected, actual });
   });
-  test("STO-097: each item of the ledger of the repository identifies one constraint", () => {
+  test("STO-097: each constraint item of the ledger of the repository passes the item checks", () => {
     const failures = checkItems(constraintExclusions("1.2.3"), resolver.constraints("1.2.3"));
     return failures.length === 0 || JSON.stringify(failures);
   });
@@ -1293,6 +1297,10 @@ function selfTest(): number {
   });
   test("STO-105: a requirement links to its heading in its spec", () =>
     markdown(e1).includes("[CNS-001](../openspec/specs/constraint-validation/spec.md#requirement-cns-001-constraints-hold)"));
+  test("STO-105: a constraint item with an id and a kind names the kind", () => {
+    const md = markdown({ ...e1, constraints: [{ effect: "corrected", id: "x", kind: "index-has-key" }, { effect: "corrected", id: "y" }] });
+    return md.includes("Constraint items: corrected: `x`, kind `index-has-key`; corrected: `y`.") || md;
+  });
 
   // The release notes.
   const noteLedger = (...entries: Array<Record<string, unknown>>) => ledgerOf(...entries.map(clean));

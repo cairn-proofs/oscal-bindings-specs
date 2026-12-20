@@ -25,11 +25,12 @@
  *    An item identifies a constraint by its `id`, or, for a constraint without an `id`, by its module, its declaring
  *    definition (`kind:name`) and its kind.
  * 3. Each item of the list `corrected` (STO-090) identifies at least one constraint, by its `id` and by its `kind` when
- *    it has one. Each constraint that it identifies is one that the contract corrects (`Row.corrected`), and no item
- *    of `excluded` identifies it. A constraint that the contract corrects is an `index-has-key` constraint of the level
- *    ERROR or CRITICAL with a key field without a pattern (STO-089), or a `matches` constraint whose datatype pattern
- *    the manifest generator changes (STO-107).
- * 4. Each `matches` constraint that the contract corrects is identified by an item of `corrected`.
+ *    it has one. An item without an `id` identifies exactly one constraint, as an item of `excluded` does. Each
+ *    constraint that it identifies is one that the contract corrects (`Row.corrected`), and no item of `excluded`
+ *    identifies it. A constraint that the contract corrects has the level ERROR or CRITICAL, and is an `index-has-key`
+ *    constraint of STO-089, or a `matches` constraint whose datatype pattern the manifest generator changes (STO-107).
+ * 4. Each `matches` constraint that the contract corrects is identified by an item of `corrected`, unless an item of
+ *    `excluded` identifies it: the manifest then has no entry for it.
  * 5. No two items of the three lists identify the same constraint (STO-098).
  *
  *   npm run exclusions:check
@@ -59,7 +60,11 @@ export type Row = Pick<Constraint, "id" | "module" | "kind" | "level"> & {
   definition: string;
   /** True when a key field of the constraint has no pattern, so the key keeps the whole value of its target. */
   hasOpenKeyField: boolean;
-  /** True when the manifest generator gives the constraint another rule than the constraint as written (STO-090). */
+  /**
+   * True for a constraint that the contract corrects (STO-090), when no item of `excluded` names it: an `index-has-key`
+   * constraint of STO-089, whose entry gets the key field prefix `#` when an item of `corrected` names it (STO-091), or a
+   * `matches` constraint whose datatype pattern the generator changes (STO-107). Each has the level ERROR or CRITICAL.
+   */
   corrected: boolean;
 };
 /** The constraint items of one release, as `constraintExclusions` merges them (STO-097). */
@@ -74,10 +79,15 @@ const SCHEMA_FILE = "manifest/constraint-exclusions.schema.json";
 const readJson = (file: string): unknown => JSON.parse(fs.readFileSync(file, "utf8"));
 
 /**
- * One row for each constraint, in the order of `constraints`. `corrected` is true for an `index-has-key` constraint
- * of the level ERROR or CRITICAL with a key field without a pattern (STO-091), and for a `matches` constraint whose
- * datatype has a pattern that `datatypePattern` changes (STO-107). `release` names the vendored metaschema that holds
- * the datatype patterns. It throws what `datatypePattern` throws.
+ * One row for each constraint, in the order of `constraints`. `constraints` holds the `index` constraints that an
+ * `index-has-key` constraint reads. `corrected` is true for a constraint of the level ERROR or CRITICAL, the levels that
+ * the manifest holds, that is:
+ *
+ * 1. An `index-has-key` constraint of STO-089: each `index` constraint with the name of its index has the one key field
+ *    `@uuid` without a pattern, so the index holds bare UUIDs, and a key field without a pattern has the target `@href`.
+ * 2. A `matches` constraint whose datatype has a pattern that `datatypePattern` changes (STO-107).
+ *
+ * `release` names the vendored metaschema that holds the datatype patterns. It throws what `datatypePattern` throws.
  */
 export function rows(constraints: Constraint[], release: string): Row[] {
   // A datatype is read once for a call: each read parses `metaschema-datatypes.xsd`.
@@ -90,10 +100,18 @@ export function rows(constraints: Constraint[], release: string): Row[] {
     }
     return value;
   };
+  /** STO-089 item 1: the index of the name has at least one `index` constraint, and each holds bare UUIDs. */
+  const bareUuids = (name: string | undefined): boolean => {
+    const indexes = constraints.filter((x) => x.kind === "index" && x.indexName === name);
+    return indexes.length > 0 && indexes.every((x) => x.keyFields?.length === 1 && x.keyFields[0].target === "@uuid" && x.keyFields[0].pattern === undefined);
+  };
   return constraints.map((c) => {
     const hasOpenKeyField = (c.keyFields ?? []).some((k) => k.pattern === undefined);
-    const keyPrefixed = c.kind === "index-has-key" && (c.level === "ERROR" || c.level === "CRITICAL") && hasOpenKeyField;
-    const patternCorrected = c.kind === "matches" && c.datatype !== undefined && patternChanged(c.datatype);
+    const inManifest = c.level === "ERROR" || c.level === "CRITICAL";
+    // STO-089 item 2: a key field without a pattern that targets the `@href` of a link.
+    const openHref = (c.keyFields ?? []).some((k) => k.pattern === undefined && k.target === "@href");
+    const keyPrefixed = c.kind === "index-has-key" && inManifest && openHref && bareUuids(c.indexName);
+    const patternCorrected = c.kind === "matches" && inManifest && c.datatype !== undefined && patternChanged(c.datatype);
     return {
       id: c.id,
       module: c.module,
@@ -125,16 +143,18 @@ const describe = (item: Identity) => (item.id !== undefined ? `id ${item.id}` : 
 const describeRow = (c: Row) => `${c.kind} constraint of ${c.module} ${c.definition}`;
 
 /**
- * The failures of one item of the list `corrected` (STO-090): it identifies no constraint, or it identifies a
- * constraint that the contract does not correct, or an item of `excluded` identifies the same constraint. For an
- * `index-has-key` constraint that is not corrected, the failure states which condition of STO-089 is false: the level
- * is not ERROR or CRITICAL, or no key field is without a pattern. The message names the list and the item, and has no
- * file prefix.
+ * The failures of one item of the list `corrected` (STO-090): it identifies no constraint, it has no `id` and
+ * identifies more than one constraint (STO-008), it identifies a constraint that the contract does not correct, or an
+ * item of `excluded` identifies the same constraint. For an `index-has-key` constraint that is not corrected, the
+ * failure states which condition of STO-089 is false: the level is not ERROR or CRITICAL, no key field is without a
+ * pattern, or no such key field targets `@href` of an index of bare UUIDs. The message names the list and the item, and
+ * has no file prefix. A message that two identified constraints would repeat is given once.
  */
 export function checkCorrectedItem(item: Identity, excluded: Identity[], all: Row[]): string[] {
   const description = describe(item);
   const matches = identifyCorrected(item, all);
   if (matches.length === 0) return [`[corrected] ${description} identifies no constraint`];
+  if (item.id === undefined && matches.length > 1) return [`[corrected] ${description} identifies ${matches.length} constraints, not 1`];
   const failures: string[] = [];
   for (const match of matches) {
     if (!match.corrected) {
@@ -142,19 +162,22 @@ export function checkCorrectedItem(item: Identity, excluded: Identity[], all: Ro
         failures.push(`[corrected] ${description} identifies the ${describeRow(match)}, which the contract does not correct`);
         continue;
       }
+      const before = failures.length;
       if (match.level !== "ERROR" && match.level !== "CRITICAL") failures.push(`[corrected] ${description} has the level ${match.level}, not ERROR or CRITICAL`);
       if (!match.hasOpenKeyField) failures.push(`[corrected] ${description} has no key field without a pattern`);
+      if (failures.length === before)
+        failures.push(`[corrected] ${description} identifies the ${describeRow(match)}, whose key field without a pattern does not target @href of an index of bare UUIDs (STO-089)`);
     }
     if (excluded.some((e) => identify(e, all).includes(match))) failures.push(`[corrected] ${description} is also in excluded`);
   }
-  return failures;
+  return [...new Set(failures)];
 }
 
 /**
  * The failures of the three lists: an item of `excluded` or `cannot-fail` that does not identify one constraint, a
- * failure of `checkCorrectedItem`, a `matches` constraint that the contract corrects and no item of `corrected`
- * identifies, and two items that identify the same constraint (STO-098). The duplicate message names the item and
- * the two lists, and a message that two constraints would repeat is given once.
+ * failure of `checkCorrectedItem`, a `matches` constraint that the contract corrects and that no item of `corrected`
+ * or `excluded` identifies, and two items that identify the same constraint (STO-098). The duplicate message names the
+ * item and the two lists, and a message that two constraints would repeat is given once.
  */
 export function checkItems(data: Exclusions, all: Row[]): string[] {
   const failures: string[] = [];
@@ -165,10 +188,12 @@ export function checkItems(data: Exclusions, all: Row[]): string[] {
       if (n !== 1) failures.push(`[${list}] ${describe(item)} identifies ${n} constraints, not 1`);
     }
   }
-  const namedByCorrected = new Set(data.corrected.flatMap((item) => identifyCorrected(item, all)));
+  // An excluded constraint has no manifest entry, so the generator corrects nothing of it (STO-010).
+  const covered = new Set([...data.corrected.flatMap((item) => identifyCorrected(item, all)), ...data.excluded.flatMap((item) => identify(item, all))]);
   for (const c of all) {
-    if (c.kind !== "matches" || !c.corrected || namedByCorrected.has(c)) continue;
-    failures.push(`[corrected] the ${describeRow(c)} with ${c.id === null ? "no id" : `the id ${c.id}`} is corrected by the generator, and no item of corrected names it`);
+    if (c.kind !== "matches" || !c.corrected || covered.has(c)) continue;
+    const message = `[corrected] the ${describeRow(c)} with ${c.id === null ? "no id" : `the id ${c.id}`} is corrected by the generator, and no item of corrected names it`;
+    if (!failures.includes(message)) failures.push(message);
   }
   const named = new Map<Row, string>();
   for (const list of ["excluded", "corrected", "cannot-fail"] as const) {
@@ -349,16 +374,49 @@ function selfTest(): number {
       JSON.stringify({ dated, plain })
     );
   });
-  test("STO-090: rows marks only an index-has-key constraint with an open key field and an error level", () => {
-    const template = loadModel("1.2.3").constraints.find(
-      (c) => c.id === "oscal-system-implementation-component-depends-on-link-index" && c.kind === "index-has-key",
-    )!;
+  test("STO-090: rows marks only an index-has-key constraint of STO-089 and a date matches constraint, of an error level", () => {
+    const constraints = loadModel("1.2.3").constraints;
+    const template = constraints.find((c) => c.id === "oscal-system-implementation-component-depends-on-link-index" && c.kind === "index-has-key")!;
+    // The index of bare UUIDs that the template reads, and an index `x` whose key field is `@href`.
+    const realIndex = constraints.find((c) => c.kind === "index" && c.indexName === template.indexName)!;
+    const index = { ...template, kind: "index" as const, indexName: "x" };
     const withPattern = { ...template, keyFields: template.keyFields!.map((k) => ({ ...k, pattern: "pre(.*)" })) };
     const warning = { ...template, level: "WARNING" };
-    const index = { ...template, kind: "index" as const, indexName: "x" };
     const critical = { ...template, level: "CRITICAL" };
-    const marked = rows([withPattern, warning, index, template, critical], "1.2.3").map((r) => r.corrected);
-    return JSON.stringify(marked) === JSON.stringify([false, false, false, true, true]) || JSON.stringify(marked);
+    const notHref = { ...template, keyFields: [{ target: "@uuid" }] };
+    const otherIndex = { ...template, indexName: "x" };
+    const date = constraints.find((c) => c.id === "oscal-component-prop-isa-date-value-datatype")!;
+    const marked = rows([withPattern, warning, index, template, critical, notHref, otherIndex, realIndex, date, { ...date, level: "WARNING" }], "1.2.3").map((r) => r.corrected);
+    const alone = rows([template], "1.2.3")[0].corrected;
+    const expected = [false, false, false, true, true, false, false, false, true, false];
+    return (JSON.stringify(marked) === JSON.stringify(expected) && alone === false) || JSON.stringify({ marked, alone });
+  });
+  test("extra: STO-090: an item for an index-has-key constraint that is not of STO-089 fails and names the condition", () => {
+    const real = rows(loadModel("1.2.3").constraints, "1.2.3");
+    const failures = checkCorrectedItem({ id: "oscal-index-metadata-party-uuid", kind: "index-has-key", issue }, [], real);
+    const marked = real
+      .filter((r) => r.kind === "index-has-key" && r.corrected)
+      .map((r) => r.id)
+      .sort();
+    const expected = ["oscal-index-system-implementation-component-uuid-service", "oscal-system-implementation-component-depends-on-link-index", "oscal-system-implementation-validation-index"];
+    return (
+      (failures.length === 1 && failures[0].endsWith("does not target @href of an index of bare UUIDs (STO-089)") && JSON.stringify(marked) === JSON.stringify(expected)) ||
+      JSON.stringify({ failures, marked })
+    );
+  });
+  test("extra: STO-090: a corrected matches constraint that an excluded item names needs no corrected item", () => {
+    const single: Row[] = [{ id: "dx", module: "m1", kind: "matches", level: "ERROR", definition: "field:h", hasOpenKeyField: false, corrected: true }];
+    const excludedOnly = checkItems(doc([{ id: "dx", issue }]), single);
+    const both = checkItems(doc([{ id: "dx", issue }], [], [{ id: "dx", issue }]), single);
+    return (excludedOnly.length === 0 && both.includes("[corrected] id dx is also in excluded")) || JSON.stringify({ excludedOnly, both });
+  });
+  test("extra: STO-090: a message that two identified constraints would repeat is given once", () => {
+    const failures = checkItems(doc([{ id: "dt", issue }], [], [{ id: "dt", issue }]), dated);
+    return failures.filter((f) => f === "[corrected] id dt is also in excluded").length === 1 || JSON.stringify(failures);
+  });
+  test("extra: STO-090: an item without an id that identifies two constraints fails", () => {
+    const failures = checkItems(doc([], [], [{ module: "m", definition: "flag:g", kind: "allowed-values", issue }]), all);
+    return (failures.length === 1 && failures[0] === "[corrected] m flag:g allowed-values identifies 2 constraints, not 1") || JSON.stringify(failures);
   });
   test("extra: STO-090: an item without a kind names each matches constraint that shares its id", () => {
     const failures = checkItems(doc([], [], [{ id: "dt", issue }]), dated);

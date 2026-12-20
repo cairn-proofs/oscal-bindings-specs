@@ -144,7 +144,7 @@ Entries with the upstream `none`: 4.
 4. Requirements: [CNS-017](../openspec/specs/constraint-validation/spec.md#requirement-cns-017-a-document-meets-the-manifest-when-no-entry-fails-for-it), [CNS-018](../openspec/specs/constraint-validation/spec.md#requirement-cns-018-an-element-meets-the-manifest-when-no-entry-that-it-can-decide-fails).
 5. NIST sources: constraint `oscal-system-implementation-component-depends-on-link-index`; constraint `oscal-index-system-implementation-component-uuid-service`, kind `index-has-key`; constraint `oscal-system-implementation-validation-index`.
 6. Upstream: <https://github.com/usnistgov/OSCAL/issues/2303>.
-7. Constraint items: corrected: `oscal-system-implementation-component-depends-on-link-index`; corrected: `oscal-index-system-implementation-component-uuid-service`; corrected: `oscal-system-implementation-validation-index`.
+7. Constraint items: corrected: `oscal-system-implementation-component-depends-on-link-index`; corrected: `oscal-index-system-implementation-component-uuid-service`, kind `index-has-key`; corrected: `oscal-system-implementation-validation-index`.
 8. Difference: The three `index-has-key` constraints look up the `href` of a link, which starts with `#`, in an index of bare UUIDs. The key field has no pattern, so the key keeps the `#` and never equals a key of the index. The manifest gives each key field the prefix `#`.
 9. Reason: The other `index-has-key` constraints of the same modules remove the `#` with the pattern `#(.*)`. The contract applies that pattern, so a link to an existing component gives no failure.
 

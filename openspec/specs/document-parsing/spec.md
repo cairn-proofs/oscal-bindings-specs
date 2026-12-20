@@ -522,7 +522,8 @@ NOT carry a departure.
 
 - **WHEN** the index entry of `PRS-019` holds `departures`, and the caller parses a catalog whose
   `last-modified` is `19-02-29T00:00:00Z`, and the catalog has no other fault
-- **THEN** the structured entry carries the first `id` of those `departures`
+- **THEN** the structured entry carries the first `id`, in `id` order, of the `departures` of
+  `PRS-019` and `PRS-028`, whose rules both reject the value
 
 #### Scenario: PRS-030.02 A reference with a space
 

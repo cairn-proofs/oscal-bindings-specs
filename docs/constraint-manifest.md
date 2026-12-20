@@ -90,15 +90,20 @@ defect to NIST. The issue is in `usnistgov/OSCAL` or in `usnistgov/metaschema`.
 
 An item identifies each constraint with its `id`, and with its `kind` when the item has one. Give the `kind` when an
 `index` and an `index-has-key` constraint share the `id`. An item without a `kind` identifies each constraint with its
-`id`, also in two modules. `exclusions:check` and the generator fail for an item that does not meet these rules:
+`id`, also in two modules. For a constraint without an `id`, the item gives the module, the declaring definition
+(`kind:name`) and the kind of the constraint, as an item with the effect `excluded` does, and identifies exactly one
+constraint. `exclusions:check` and the generator fail for an item that does not meet these rules:
 
 1. The item identifies at least one constraint.
-2. Each constraint that the item identifies is a corrected constraint. An `index-has-key` constraint has the level
-   `ERROR` or `CRITICAL` and a key field without a pattern.
+2. Each constraint that the item identifies is a corrected constraint of the level `ERROR` or `CRITICAL`. An
+   `index-has-key` constraint has a key field without a pattern that targets `@href`, and each `index` constraint of
+   its index name has the one key field `@uuid`, so that the index holds bare UUIDs.
 3. No item with the effect `excluded` names the same constraint.
 4. No other item names the same constraint.
 
-`exclusions:check` also fails for a `matches` constraint with a corrected pattern that no item names.
+`exclusions:check` also fails for a `matches` constraint of the level `ERROR` or `CRITICAL` with a corrected pattern
+that no item names. A constraint that an item with the effect `excluded` names needs no such item, because the manifest
+has no entry for it.
 
 When NIST fixes the constraint, set the `status` of the entry to `resolved-upstream`. The entry stays in the ledger.
 
