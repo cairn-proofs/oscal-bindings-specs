@@ -30,7 +30,7 @@
  *    identifies it. A constraint that the contract corrects has the level ERROR or CRITICAL, and is an `index-has-key`
  *    constraint of STO-089, or a `matches` constraint whose datatype pattern the manifest generator changes (STO-107).
  * 4. Each `matches` constraint that the contract corrects is identified by an item of `corrected`, unless an item of
- *    `excluded` identifies it: the manifest then has no entry for it.
+ *    `excluded` identifies it (the manifest then has no entry for it) or an item of `cannot-fail` identifies it.
  * 5. No two items of the three lists identify the same constraint (STO-098).
  *
  *   npm run exclusions:check
@@ -188,8 +188,13 @@ export function checkItems(data: Exclusions, all: Row[]): string[] {
       if (n !== 1) failures.push(`[${list}] ${describe(item)} identifies ${n} constraints, not 1`);
     }
   }
-  // An excluded constraint has no manifest entry, so the generator corrects nothing of it (STO-010).
-  const covered = new Set([...data.corrected.flatMap((item) => identifyCorrected(item, all)), ...data.excluded.flatMap((item) => identify(item, all))]);
+  // An excluded constraint has no manifest entry, so the generator corrects nothing of it (STO-010). A constraint that
+  // an item of cannot-fail names needs no item of corrected (STO-090).
+  const covered = new Set([
+    ...data.corrected.flatMap((item) => identifyCorrected(item, all)),
+    ...data.excluded.flatMap((item) => identify(item, all)),
+    ...data["cannot-fail"].flatMap((item) => identify(item, all)),
+  ]);
   for (const c of all) {
     if (c.kind !== "matches" || !c.corrected || covered.has(c)) continue;
     const message = `[corrected] the ${describeRow(c)} with ${c.id === null ? "no id" : `the id ${c.id}`} is corrected by the generator, and no item of corrected names it`;
@@ -409,6 +414,16 @@ function selfTest(): number {
     const excludedOnly = checkItems(doc([{ id: "dx", issue }]), single);
     const both = checkItems(doc([{ id: "dx", issue }], [], [{ id: "dx", issue }]), single);
     return (excludedOnly.length === 0 && both.includes("[corrected] id dx is also in excluded")) || JSON.stringify({ excludedOnly, both });
+  });
+  test("STO-090.06: a corrected matches constraint that a cannot-fail item names needs no corrected item", () => {
+    const single: Row[] = [{ id: "dc", module: "m1", kind: "matches", level: "ERROR", definition: "field:h", hasOpenKeyField: false, corrected: true }];
+    const failures = checkItems(doc([], [{ id: "dc", reason: "r" }]), single);
+    return failures.length === 0 || JSON.stringify(failures);
+  });
+  test("extra: STO-090: a corrected item and a cannot-fail item for one constraint fail", () => {
+    const single: Row[] = [{ id: "dc", module: "m1", kind: "matches", level: "ERROR", definition: "field:h", hasOpenKeyField: false, corrected: true }];
+    const failures = checkItems(doc([], [{ id: "dc", reason: "r" }], [{ id: "dc", issue }]), single);
+    return (failures.length === 1 && failures[0] === "[duplicate] id dc is named by an item of corrected and an item of cannot-fail") || JSON.stringify(failures);
   });
   test("extra: STO-090: a message that two identified constraints would repeat is given once", () => {
     const failures = checkItems(doc([{ id: "dt", issue }], [], [{ id: "dt", issue }]), dated);

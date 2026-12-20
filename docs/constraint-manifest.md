@@ -86,7 +86,8 @@ generator has two such rules:
    datatype with the leap-year branch corrected. The pattern of NIST rejects 29 February of 1904 to 1996.
 
 An entry of the ledger names each corrected constraint with the effect `corrected`, and with the issue that reports the
-defect to NIST. The issue is in `usnistgov/OSCAL` or in `usnistgov/metaschema`.
+defect to NIST. A corrected constraint that an item with the effect `cannot-fail` names gets no item with the effect
+`corrected`. The issue is in `usnistgov/OSCAL` or in `usnistgov/metaschema`.
 
 An item identifies each constraint with its `id`, and with its `kind` when the item has one. Give the `kind` when an
 `index` and an `index-has-key` constraint share the `id`. An item without a `kind` identifies each constraint with its
@@ -103,7 +104,8 @@ constraint. `exclusions:check` and the generator fail for an item that does not 
 
 `exclusions:check` also fails for a `matches` constraint of the level `ERROR` or `CRITICAL` with a corrected pattern
 that no item names. A constraint that an item with the effect `excluded` names needs no such item, because the manifest
-has no entry for it.
+has no entry for it. A constraint that an item with the effect `cannot-fail` names needs no such item, because its entry
+is not reportable.
 
 When NIST fixes the constraint, set the `status` of the entry to `resolved-upstream`. The entry stays in the ledger.
 
