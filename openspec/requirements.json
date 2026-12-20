@@ -995,6 +995,12 @@
       "title": "A binding publishes only artifacts that its own release pipeline built and checked"
     },
     {
+      "id": "SRF-023",
+      "capability": "binding-surface",
+      "title": "A Go binding requires the evaluator module at the pinned version",
+      "conditional": true
+    },
+    {
       "id": "VER-001",
       "capability": "schema-versioning",
       "title": "Bindings are namespaced by OSCAL major version"

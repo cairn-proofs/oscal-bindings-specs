@@ -14,8 +14,8 @@
 // limitations under the License.
 
 // Test program of the Go evaluator (STO-074). It is store tooling and is not in the archive.
-// The checker copies this file to cmd/corpus/ of a scratch module with the module path of the Go binding. The module
-// holds a copy of evaluator/go/ at internal/evaluator.
+// The checker copies this file to cmd/corpus/ of a scratch module that requires the module of evaluator/go/ and
+// replaces it with a copy of that directory (writeGoCheckModule of scripts/evaluator.ts).
 // Usage: corpus MANIFEST WORK
 //
 //	MANIFEST  manifest/<release>/constraints.json
@@ -38,10 +38,10 @@ import (
 	"strings"
 	"time"
 
-	api "github.com/cairn-proofs/oscal-bindings-go/internal/evaluator/Api"
-	parser "github.com/cairn-proofs/oscal-bindings-go/internal/evaluator/Parser"
-	spec "github.com/cairn-proofs/oscal-bindings-go/internal/evaluator/Spec"
-	_dafny "github.com/cairn-proofs/oscal-bindings-go/internal/evaluator/dafny"
+	api "github.com/cairn-proofs/oscal-bindings-specs/evaluator/go/Api"
+	parser "github.com/cairn-proofs/oscal-bindings-specs/evaluator/go/Parser"
+	spec "github.com/cairn-proofs/oscal-bindings-specs/evaluator/go/Spec"
+	_dafny "github.com/cairn-proofs/oscal-bindings-specs/evaluator/go/dafny"
 )
 
 func str(s string) _dafny.Sequence { return _dafny.UnicodeSeqOfUtf8Bytes(s) }

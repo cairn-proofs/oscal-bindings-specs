@@ -23,10 +23,10 @@ package main
 import (
 	"time"
 
-	data "github.com/cairn-proofs/oscal-bindings-go/internal/evaluator/Data"
-	impl "github.com/cairn-proofs/oscal-bindings-go/internal/evaluator/Impl"
-	spec "github.com/cairn-proofs/oscal-bindings-go/internal/evaluator/Spec"
-	_dafny "github.com/cairn-proofs/oscal-bindings-go/internal/evaluator/dafny"
+	data "github.com/cairn-proofs/oscal-bindings-specs/evaluator/go/Data"
+	impl "github.com/cairn-proofs/oscal-bindings-specs/evaluator/go/Impl"
+	spec "github.com/cairn-proofs/oscal-bindings-specs/evaluator/go/Spec"
+	_dafny "github.com/cairn-proofs/oscal-bindings-specs/evaluator/go/dafny"
 )
 
 const phasesAvailable = true

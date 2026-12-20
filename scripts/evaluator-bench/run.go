@@ -21,7 +21,7 @@
 // run-phases-indexes.go or run-phases-noindexes.go (the phases of index or a stub), run-expect.go or run-noexpect.go
 // (the calls of Api.CheckExpect or a stub), run-phases-expect.go or run-phases-noexpect.go (the phases of expect or a
 // stub), run-matches.go or run-nomatches.go (the calls of Api.CheckMatches or a stub) and run-phases-matches.go or
-// run-phases-nomatches.go (the phases of matches or a stub). Build tags select them. The module holds a copy of evaluator/go/ at internal/evaluator. The runner builds it once and starts a few processes for each document. A
+// run-phases-nomatches.go (the phases of matches or a stub). Build tags select them. The scratch module requires the module of evaluator/go/ and replaces it with a copy of that directory (writeGoCheckModule of scripts/evaluator.ts). The runner builds it once and starts a few processes for each document. A
 // process loads its input once.
 // Usage: bench --mode MODE [--entry ENTRY] [--samples N] [--repeats N] [--phases require|optional|off] [--unique on|off] [--indexes on|off] [--expect on|off] [--matches on|off]
 //
@@ -71,10 +71,10 @@ import (
 	"syscall"
 	"time"
 
-	api "github.com/cairn-proofs/oscal-bindings-go/internal/evaluator/Api"
-	parser "github.com/cairn-proofs/oscal-bindings-go/internal/evaluator/Parser"
-	spec "github.com/cairn-proofs/oscal-bindings-go/internal/evaluator/Spec"
-	_dafny "github.com/cairn-proofs/oscal-bindings-go/internal/evaluator/dafny"
+	api "github.com/cairn-proofs/oscal-bindings-specs/evaluator/go/Api"
+	parser "github.com/cairn-proofs/oscal-bindings-specs/evaluator/go/Parser"
+	spec "github.com/cairn-proofs/oscal-bindings-specs/evaluator/go/Spec"
+	_dafny "github.com/cairn-proofs/oscal-bindings-specs/evaluator/go/dafny"
 )
 
 func str(s string) _dafny.Sequence { return _dafny.UnicodeSeqOfUtf8Bytes(s) }

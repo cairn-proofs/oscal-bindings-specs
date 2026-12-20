@@ -6,8 +6,8 @@ package Spec
 import (
 	os "os"
 
-	m__System "github.com/cairn-proofs/oscal-bindings-go/internal/evaluator/System_"
-	_dafny "github.com/cairn-proofs/oscal-bindings-go/internal/evaluator/dafny"
+	m__System "github.com/cairn-proofs/oscal-bindings-specs/evaluator/go/System_"
+	_dafny "github.com/cairn-proofs/oscal-bindings-specs/evaluator/go/dafny"
 )
 
 var _ = os.Args

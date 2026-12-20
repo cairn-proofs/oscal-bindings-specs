@@ -80,7 +80,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { EVALUATOR_DIR, GO_MODULE, GO_PATH, LANGUAGES, realRunner, type Language, type Runner, type Result } from "./evaluator.js";
+import { EVALUATOR_DIR, EVALUATOR_GO_MODULE, LANGUAGES, realRunner, writeGoCheckModule, type Language, type Runner, type Result } from "./evaluator.js";
 import { inputSet, type Input } from "./check-evaluator-corpus.js";
 import { buildSized } from "./check-evaluator-large.js";
 import { UNSUPPORTED_MATCHES } from "./formal-check.js";
@@ -754,15 +754,14 @@ export function prepareProgram(
     case "go": {
       const module = path.join(scratch, "go-module");
       fs.mkdirSync(path.join(module, "cmd", "bench"), { recursive: true });
-      fs.writeFileSync(path.join(module, "go.mod"), `module ${GO_MODULE}\n\ngo 1.27\n`);
-      copyTree(lib, path.join(module, GO_PATH));
+      writeGoCheckModule(module, lib);
       fs.copyFileSync(path.join(programs, "run.go"), path.join(module, "cmd", "bench", "main.go"));
       const withPhases = phases !== "off" && skippedStep === undefined;
       fs.copyFileSync(path.join(programs, withPhases ? "run-phases.go" : "run-nophases.go"), path.join(module, "cmd", "bench", "phases.go"));
       // The build tags `phases` and `unique` choose between each of these files and its stub.
       fs.copyFileSync(path.join(programs, unique ? "run-unique.go" : "run-nounique.go"), path.join(module, "cmd", "bench", "uniquecalls.go"));
       if (withPhases) fs.copyFileSync(path.join(programs, unique ? "run-phases-unique.go" : "run-phases-nounique.go"), path.join(module, "cmd", "bench", "uniquephases.go"));
-      const env = { GOTOOLCHAIN: "local", GOWORK: "off", GOFLAGS: "-mod=mod" };
+      const env = { GOTOOLCHAIN: "local", GOWORK: "off", GOFLAGS: "-mod=mod", GOPROXY: "off" };
       const binary = path.join(module, "bench");
       // The build tags `phases`, `unique`, `indexes`, `expect` and `matches` choose between each of these files and its stub.
       fs.copyFileSync(path.join(programs, indexes ? "run-indexes.go" : "run-noindexes.go"), path.join(module, "cmd", "bench", "indexescalls.go"));
@@ -1158,7 +1157,8 @@ export function parsePprofTop(output: string, kind: "cpu" | "alloc", top: number
     if (m === null) continue;
     const value = Number(m[1]) * (UNIT[m[2]] ?? Number.NaN);
     if (!Number.isFinite(value)) continue;
-    const name = m[4].replace(/\s*\(inline\)$/, "").replace(/^github\.com\/cairn-proofs\/oscal-bindings-go\/internal\/evaluator\//, "");
+    const unwrapped = m[4].replace(/\s*\(inline\)$/, "");
+    const name = unwrapped.startsWith(`${EVALUATOR_GO_MODULE}/`) ? unwrapped.slice(EVALUATOR_GO_MODULE.length + 1) : unwrapped;
     rows.push(kind === "cpu" ? { name, selfMs: value, selfPct: Number(m[3]) } : { name, bytes: value, selfPct: Number(m[3]) });
     if (rows.length === top) break;
   }
@@ -2225,7 +2225,7 @@ async function selfTest(): Promise<number> {
       return (fs.existsSync(path.join(root, "javascript", "index.js")) && fs.existsSync(path.join(root, "python")) && fs.existsSync(path.join(root, "go")) && message.includes("does not name a commit")) || `${root} ${message}`;
     }],
     ["the rows of go tool pprof -top become self time in ms and allocated bytes", () => {
-      const cpu = parsePprofTop("File: bench\nType: cpu\nDuration: 1s, Total samples = 1.5s\n      flat  flat%   sum%        cum   cum%\n     1.20s 80.00% 80.00%      1.20s 80.00%  github.com/cairn-proofs/oscal-bindings-go/internal/evaluator/Impl.f (inline)\n     300ms 20.00%   100%      300ms 20.00%  runtime.gcDrain\n", "cpu", 5);
+      const cpu = parsePprofTop("File: bench\nType: cpu\nDuration: 1s, Total samples = 1.5s\n      flat  flat%   sum%        cum   cum%\n     1.20s 80.00% 80.00%      1.20s 80.00%  github.com/cairn-proofs/oscal-bindings-specs/evaluator/go/Impl.f (inline)\n     300ms 20.00%   100%      300ms 20.00%  runtime.gcDrain\n", "cpu", 5);
       const alloc = parsePprofTop("      flat  flat%   sum%        cum   cum%\n 1041.09kB 28.38% 28.38%  1041.09kB 28.38%  math/big.nat.make (inline)\n   1.50MB 10.00% 38.38%    1.50MB 10.00%  runtime.malg\n", "alloc", 1);
       const ok = cpu.length === 2 && cpu[0].selfMs === 1200 && cpu[0].name === "Impl.f" && cpu[1].selfMs === 300 && alloc.length === 1 && Math.round(alloc[0].bytes!) === Math.round(1041.09 * 1024) && alloc[0].name === "math/big.nat.make";
       return ok || JSON.stringify([cpu, alloc]);

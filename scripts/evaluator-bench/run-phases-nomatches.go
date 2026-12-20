@@ -19,6 +19,6 @@
 // scripts/bench-evaluator.ts builds with this file when the evaluator lacks Api.CheckMatches.
 package main
 
-import spec "github.com/cairn-proofs/oscal-bindings-go/internal/evaluator/Spec"
+import spec "github.com/cairn-proofs/oscal-bindings-specs/evaluator/go/Spec"
 
 func matchesSteps(spec.Json, func(string)) int { panic("built without Api.CheckMatches") }
