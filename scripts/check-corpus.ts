@@ -2232,6 +2232,42 @@ function selfTest(): number {
         closed.start === "2026-03-01T09:00:00Z" && closed.end === "2026-03-01T11:00:00Z"
       );
     }],
+    ["FAC-006: every position of an open result keeps the end empty", () => {
+      const result = (start: string, end?: string) => ({ start, ...(end === undefined ? {} : { end }) });
+      const open = result("2026-03-01T10:00:00Z");
+      const closedBefore = result("2026-03-01T08:00:00Z", "2026-03-01T09:00:00Z");
+      const closedAfter = result("2026-03-01T11:00:00Z", "2026-03-01T12:00:00Z");
+      const orders = [
+        [open, closedBefore, closedAfter],
+        [closedBefore, open, closedAfter],
+        [closedBefore, closedAfter, open],
+      ];
+      return orders.every((items) => {
+        const period = assessmentPeriod({ "assessment-results": { results: items } });
+        return period.start === "2026-03-01T08:00:00Z" && period.end === undefined;
+      });
+    }],
+    ["FAC-006: one or more open results keep the end empty without a closed result", () => {
+      const result = (start: string) => ({ start });
+      const oneOpen = assessmentPeriod({ "assessment-results": { results: [result("2026-03-01T09:00:00Z")] } });
+      const twoOpen = assessmentPeriod({ "assessment-results": { results: [result("2026-03-01T11:00:00Z"), result("2026-03-01T09:00:00Z")] } });
+      return (
+        oneOpen.start === "2026-03-01T09:00:00Z" && oneOpen.end === undefined &&
+        twoOpen.start === "2026-03-01T09:00:00Z" && twoOpen.end === undefined
+      );
+    }],
+    ["FAC-006: an open period and a closed period reject each other's end", () => {
+      const result = (start: string, end?: string) => ({ start, ...(end === undefined ? {} : { end }) });
+      const open = assessmentPeriod({ "assessment-results": { results: [result("2026-03-01T09:00:00Z"), result("2026-03-01T10:00:00Z", "2026-03-01T11:00:00Z")] } });
+      const closed = assessmentPeriod({ "assessment-results": { results: [result("2026-03-01T09:00:00Z", "2026-03-01T11:00:00Z"), result("2026-03-01T10:00:00Z", "2026-03-01T10:30:00Z")] } });
+      const openAsClosed = periodMismatches({ start: "2026-03-01T09:00:00Z", end: "2026-03-01T11:00:00Z" }, open);
+      const closedAsOpen = periodMismatches({ start: "2026-03-01T09:00:00Z", end: null }, closed);
+      return (
+        open.end === undefined && closed.end === "2026-03-01T11:00:00Z" &&
+        openAsClosed.length === 1 && openAsClosed[0].includes("end") &&
+        closedAsOpen.length === 1 && closedAsOpen[0].includes("end")
+      );
+    }],
     ["FAC-005: a null bound in expected-period matches an empty bound only", () =>
       periodMismatches({ start: null, end: null }, {}).length === 0 &&
       periodMismatches({ start: null, end: null }, { start: "2026-01-01T00:00:00Z", end: "2026-01-01T00:00:00Z" }).length === 2 &&
