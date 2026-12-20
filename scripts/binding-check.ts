@@ -31,7 +31,7 @@
  * the name of the rule that failed. The exit code is 1 on a failure, 2 on a usage error, and 0 otherwise.
  *
  * A binding that has no identifier ledger `openspec/spec-ids.yaml` does not use OpenSpec for its specs, so the checker
- * applies no identifier check to it (STO-056). It still checks the record, the evaluator copy and the report.
+ * applies no identifier check to it (STO-056). It still checks the record, the evaluator copy or module and the report.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -95,14 +95,96 @@ function below(root: string, dir: string): boolean {
   return rel !== "" && rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
 }
 
+/** The `require` and `replace` entries of a `go.mod`: the module path of each, and the version of a `require`. */
+interface GoMod {
+  requires: Array<{ path: string; version: string }>;
+  replaces: string[];
+}
+
 /**
- * The failures of the member `evaluator` of `record` (STO-076, SRF-020). A record with no such member, or with a member of
- * the wrong shape, gets none here: the record schema names a wrong shape.
+ * The `require` and `replace` entries of the text of a `go.mod`. A `//` comment and the quotes around a quoted path are
+ * removed. An entry is a line `require <path> <version>` or `replace <path> [<version>] => ...`, or a line without the
+ * verb inside a `require (` or `replace (` block. Only the path on the left of `=>` counts for a `replace`. Other
+ * directives and their blocks are skipped.
+ */
+function parseGoMod(text: string): GoMod {
+  const unquote = (field: string) => field.replace(/^(["`])(.*)\1$/, "$2");
+  const mod: GoMod = { requires: [], replaces: [] };
+  const entry = (verb: string, rest: string) => {
+    const fields = rest.split(/\s+/).filter((f) => f !== "").map(unquote);
+    if (verb === "require" && fields.length >= 2) mod.requires.push({ path: fields[0], version: fields[1] });
+    else if (verb === "replace" && fields.length >= 1 && fields[0] !== "=>") mod.replaces.push(fields[0]);
+  };
+  let block: string | undefined;
+  for (const raw of text.split("\n")) {
+    const line = raw.replace(/\/\/.*$/, "").trim();
+    if (line === "") continue;
+    if (block !== undefined) {
+      if (line === ")") block = undefined;
+      else entry(block, line);
+      continue;
+    }
+    const open = /^(\w+)\s*\(\s*$/.exec(line);
+    if (open !== null) {
+      block = open[1];
+      continue;
+    }
+    const single = /^(\w+)\s+(.*)$/.exec(line);
+    if (single !== null) entry(single[1], single[2]);
+  }
+  return mod;
+}
+
+/**
+ * The failures of a member `evaluator` with the language `go` (STO-115, SRF-023). The module path comes from the `module`
+ * line of `evaluator/go/go.mod` of the pinned archive, and the module version is `v` and the `MAJOR.MINOR.PATCH` of its
+ * `VERSION`. The binding must record that version, require the module at it in the `go.mod` at the root of the
+ * repository with no `replace` of the module, and hold the two hash lines of the module in the `go.sum` there. The
+ * function compares no hash. It reads no file outside `store` and `cwd`, and it starts no tool.
+ */
+function checkGoEvaluator(version: string, store: string, cwd: string): string[] {
+  const pinnedMod = path.join(store, "evaluator", "go", "go.mod");
+  if (!fs.existsSync(pinnedMod)) return ["[evaluator] the pinned spec artifact has no evaluator/go/go.mod (SRF-023)"];
+  const modulePath = /^module\s+(\S+)\s*$/m.exec(fs.readFileSync(pinnedMod, "utf8"))?.[1]?.replace(/^(["`])(.*)\1$/, "$2");
+  const numbers = /^(\d+)\.(\d+)\.(\d+)/.exec(storeVersion(store));
+  if (modulePath === undefined) return ["[evaluator] evaluator/go/go.mod of the pinned spec artifact has no module line (SRF-023)"];
+  if (numbers === null) return ["[evaluator] VERSION of the pinned spec artifact gives no module version (SRF-023)"];
+  const wanted = `v${numbers[1]}.${numbers[2]}.${numbers[3]}`;
+  const failures: string[] = [];
+  if (version !== wanted) failures.push(`[evaluator] version ${version} is not ${wanted}, the module version of the pinned spec artifact (SRF-023)`);
+
+  const goMod = path.join(cwd, "go.mod");
+  if (!fs.existsSync(goMod)) failures.push(`[evaluator] go.mod does not exist at the root of the repository of the binding (SRF-023)`);
+  else {
+    const mod = parseGoMod(fs.readFileSync(goMod, "utf8"));
+    if (!mod.requires.some((r) => r.path === modulePath && r.version === wanted)) {
+      failures.push(`[evaluator] go.mod has no require of ${modulePath} at ${wanted} (SRF-023)`);
+    }
+    if (mod.replaces.includes(modulePath)) failures.push(`[evaluator] go.mod has a replace directive for ${modulePath} (SRF-023)`);
+  }
+
+  const goSum = path.join(cwd, "go.sum");
+  if (!fs.existsSync(goSum)) failures.push(`[evaluator] go.sum does not exist at the root of the repository of the binding (SRF-023)`);
+  else {
+    const lines = fs.readFileSync(goSum, "utf8").split("\n").map((line) => line.trim().split(/\s+/));
+    const has = (suffix: string) => lines.some((f) => f.length === 3 && f[0] === modulePath && f[1] === `${wanted}${suffix}` && f[2].startsWith("h1:"));
+    if (!has("")) failures.push(`[evaluator] go.sum has no line of ${modulePath} ${wanted} with an h1: hash (SRF-023)`);
+    if (!has("/go.mod")) failures.push(`[evaluator] go.sum has no line of ${modulePath} ${wanted}/go.mod with an h1: hash (SRF-023)`);
+  }
+  return failures;
+}
+
+/**
+ * The failures of the member `evaluator` of `record`. For `javascript` and `python` it compares the copy at `path` with
+ * the pinned directory (STO-076, SRF-020). For `go` it checks the module that the binding requires (STO-115, SRF-023).
+ * A record with no such member, or with a member of the wrong shape, gets none here: the record schema names a wrong
+ * shape.
  */
 function checkEvaluator(record: unknown, store: string, cwd: string): string[] {
-  const member = (record as { evaluator?: { language?: unknown; path?: unknown } } | null)?.evaluator;
-  if (member === null || typeof member !== "object" || typeof member.language !== "string" || typeof member.path !== "string") return [];
-  if (!["javascript", "python", "go"].includes(member.language)) return [];
+  const member = (record as { evaluator?: { language?: unknown; path?: unknown; version?: unknown } } | null)?.evaluator;
+  if (member === null || typeof member !== "object" || typeof member.language !== "string") return [];
+  if (member.language === "go") return typeof member.version === "string" && member.path === undefined ? checkGoEvaluator(member.version, store, cwd) : [];
+  if (typeof member.path !== "string" || !["javascript", "python"].includes(member.language)) return [];
   const root = path.resolve(cwd);
   const copy = path.resolve(root, member.path);
   const outside = [`[evaluator] ${member.path} is not a directory inside the repository of the binding (SRF-020)`];

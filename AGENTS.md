@@ -88,7 +88,8 @@ Each binding keeps these in its own repository:
    binding.
 2. Its traceability record, which conforms to `openspec/traceability.schema.json` ([SRF-003],
    [STO-054]).
-3. The language and path of its evaluator copy, when it uses one ([SRF-020]).
+3. The language and path of its JavaScript or Python evaluator copy ([SRF-020]), or the module version of its Go
+   evaluator ([SRF-023]), when it uses one.
 
 `npm run binding-links:check` fails when a tracked file outside `openspec/changes/` links a binding
 issue or pull request. This rule applies to this file. The store can link a binding repository or
@@ -202,6 +203,7 @@ These rules are not obvious from the file names:
 [VER-007]: openspec/specs/schema-versioning/spec.md#requirement-ver-007-each-binding-keeps-its-own-expected-conformance-failures
 [SRF-020]:
   openspec/specs/binding-surface/spec.md
+[SRF-023]: openspec/specs/binding-surface/spec.md#requirement-srf-023-a-go-binding-requires-the-evaluator-module-at-the-pinned-version
 [SRF-002]: openspec/specs/binding-surface/spec.md#requirement-srf-002-a-binding-local-operation-adds-no-contract-behavior
 [SRF-003]: openspec/specs/binding-surface/spec.md#requirement-srf-003-a-binding-records-the-requirement-that-covers-each-public-operation
 [STO-054]: openspec/specs/contract-store/spec.md#requirement-sto-054-the-contract-store-publishes-a-json-schema-for-the-traceability-record

@@ -132,21 +132,34 @@ on a failure, 2 on a usage error, and 0 otherwise.
 3. The options `--write --results <file>` also rewrite `corpus`. The file is a JSON object with the arrays `failed` and
    `expected` of case identifiers of the corpus of the archive. Any runner can write it. `cases` is the number of
    cases of that corpus.
-4. When the record has the member `evaluator`, the checker compares the directory that `path` names with
+4. When the record has the member `evaluator` with a `path`, the checker compares the directory that `path` names with
    `evaluator/<language>/` of the archive. It fails in these cases: the directory is outside the repository, the
-   directory does not exist, a file differs, a file is missing, or a file is not in the archive.
+   directory does not exist, a file differs, a file is missing, or a file is not in the archive. When the member has the
+   language `go`, the checker reads `go.mod` and `go.sum` at the root of the repository. It fails in these cases:
+   `version` is not `v` and the `MAJOR.MINOR.PATCH` of `VERSION` of the archive, `go.mod` does not exist or does not
+   require the module at that version, `go.mod` has a `replace` directive for the module, or `go.sum` does not exist or
+   lacks one of the two hash lines of the module at that version.
 
 ## Use the evaluator
 
 The archive holds a verified evaluator for the `allowed-values`, `has-cardinality`, `is-unique`, `index`, `index-has-key`, `expect` and `matches` constraints in
 `evaluator/javascript/`, `evaluator/python/` and `evaluator/go/`. A binding can use one of them. For the `matches` constraints, the evaluator
 checks the entries with a supported pattern only. `docs/evaluator.md` of the archive names the other `matches` entries, and a binding checks
-them with its own code. `docs/evaluator.md` also gives the API, with its six entry points, and the path for each language. To use it:
+them with its own code. `docs/evaluator.md` also gives the API, with its six entry points, and the path for each language. To use
+the JavaScript or Python evaluator:
 
-1. Copy the directory of one language from the archive, with no change, to a path in the binding repository.
-2. Add the member `evaluator` to the record. `language` is `javascript`, `python` or `go`. `path` is the
+1. Copy the directory of the language from the archive, with no change, to a path in the binding repository.
+2. Add the member `evaluator` to the record. `language` is `javascript` or `python`. `path` is the
    path of the copy, relative to the root of the repository.
 3. On each pin move, copy the directory again. The checker fails when a file of the copy differs from the archive.
+
+The Go evaluator is a Go module, and a Go binding does not copy it. To use it:
+
+1. Run `go get github.com/cairn-proofs/oscal-bindings-specs/evaluator/go@v<MAJOR.MINOR.PATCH>`, with the numbers of
+   `VERSION` of the archive. Commit `go.mod` and `go.sum`. Do not add a `replace` directive for the module.
+2. Add the member `evaluator` to the record with `language` `go` and `version`, the module version, for example
+   `v0.14.0`. The member has no `path`.
+3. On each pin move, run `go get` again at the module version of the new archive.
 
 ## Packages in the bundle
 

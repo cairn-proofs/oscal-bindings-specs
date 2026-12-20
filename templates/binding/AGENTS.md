@@ -44,9 +44,12 @@ spec. Do not cite a requirement that the contract store implements.
    `pin.archive` is the URL of the release asset that holds the pinned archive [SRF-021], and `pin.sha256` fixes the
    content. The workflow `pin-move-check.yml` compares `pin.sha256` with the hashes that each release publishes.
 5. This binding keeps its expected conformance failures in its own repository [VER-007].
-6. This binding can run the evaluator that the pinned archive ships in `evaluator/<language>/`. It then keeps the files
-   of its copy with no change, and gives the `language` and the `path` of the copy in the member `evaluator` of the
-   record. On each pin move, copy the directory again. Do not edit a file of the copy [SRF-020].
+6. This binding can run the evaluator that the pinned archive ships in `evaluator/<language>/`. A JavaScript or Python
+   binding keeps the files of its copy with no change, and gives the `language` and the `path` of the copy in the member
+   `evaluator` of the record. On each pin move, copy the directory again. Do not edit a file of the copy [SRF-020]. A Go
+   binding requires the module `github.com/cairn-proofs/oscal-bindings-specs/evaluator/go` at the version of the pin, with
+   no `replace` directive. It commits `go.mod` and `go.sum`, and gives `language` `go` and the module `version` in the
+   member `evaluator`, with no `path` [SRF-023].
 
 ### Where a change goes
 

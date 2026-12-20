@@ -82,7 +82,7 @@
 
 ## 4. Record schema and binding checker
 
-- [ ] 4.1 Change the member `evaluator` of `openspec/traceability.schema.json` to the `oneOf` of
+- [x] 4.1 Change the member `evaluator` of `openspec/traceability.schema.json` to the `oneOf` of
   decision 7. In `scripts/traceability.ts`, change the self-tests `SRF-020.01` (a `python` member
   with `path` `src/oscal/evaluator`) and `SRF-020.02` (a `python` member without `path`). Add
   `SRF-023.01` (a `go` member with `version` `v0.14.0` passes), `SRF-023.02` (a `go` member with a
@@ -90,7 +90,7 @@
   `/evaluator`. Give the self-test of the language `java` the needle `/evaluator`, and give the
   self-test of `SRF-020` `not-offered` a `python` member. Verify that `npm run
   traceability:self-test` passes.
-- [ ] 4.2 In `scripts/binding-check.ts`, add the Go branch of `checkEvaluator` (decision 8), with
+- [x] 4.2 In `scripts/binding-check.ts`, add the Go branch of `checkEvaluator` (decision 8), with
   the `go.mod` and `go.sum` rules, and the failure for a pinned archive with no
   `evaluator/go/go.mod`. In `scripts/traceability.ts` (the place of the `record-requirements`
   rule, decision 9), limit the `SRF-020` `not-offered` rule to a member with `language`
@@ -102,7 +102,7 @@
   `scripts/traceability.ts`, add the self-tests that a Go member with `SRF-023` `not-offered` fails
   `record-requirements` and that a Go member with `SRF-020` `not-offered` passes it. Verify that
   `npm run traceability:self-test` and `npm run templates:self-test` pass.
-- [ ] 4.3 Change the binding guide texts for the Go module: item 4 of the checker list and the
+- [x] 4.3 Change the binding guide texts for the Go module: item 4 of the checker list and the
   section "Use the evaluator" in the README text of `scripts/templates.ts`, item 6 of the rules in
   `templates/binding/AGENTS.md`, and item 3 of the binding state list in `AGENTS.md`, with a link
   definition for `[SRF-023]`. Cite [SRF-020] and [SRF-023] only, and no contract-store requirement
