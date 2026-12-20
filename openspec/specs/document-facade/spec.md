@@ -95,8 +95,7 @@ For Assessment Results, the accessor of [FAC-004] SHALL return the earliest star
 It SHALL return the end by these rules:
 
 1. When each result has an end, the end is the latest end of the results.
-2. When one or more results have no end, the end is empty. The document then does not establish
-   when the evidence collection ends.
+2. When one or more results have no end, the end is empty.
 
 Source: NIST sets no rule.
 

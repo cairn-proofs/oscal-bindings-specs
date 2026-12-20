@@ -19,7 +19,9 @@
 - [x] 2.1 In `assessmentPeriod` of `scripts/check-corpus.ts`, return no end for Assessment Results
       when a result has no `end`, and update the comment of the function ([D3]). Add the self-test
       `FAC-006: a result with no end gives an empty end, and closed results give the latest end`
-      with the three synthetic documents of [D3]. Verify `npm run corpus:self-test`,
+      with the three synthetic documents of [D3]. Add three more self-tests whose names start with
+      `FAC-006:`: every position of an open result, open results without a closed result, and the
+      rejection of an open end for a closed period and the reverse. Verify `npm run corpus:self-test`,
       `npm run typecheck` and `npm run lint` pass, and verify `npm run corpus:check` passes with
       the existing cases.
 - [x] 2.2 Add the inputs `corpus/1.2.3/documents/valid/assessment-results-open-result.json` and

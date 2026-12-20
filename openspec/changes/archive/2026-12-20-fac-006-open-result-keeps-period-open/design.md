@@ -105,7 +105,7 @@ records whether a result has no `end`. When one or more results have no `end`, i
 still returns the earliest start by the rule of FAC-007. The Assessment Plan branch does not change.
 The comment of the function names the rule of the open result.
 
-`--self-test` gets one test, named
+`--self-test` gets a first test, named
 `FAC-006: a result with no end gives an empty end, and closed results give the latest end`. It
 calls `assessmentPeriod` with three synthetic documents:
 
@@ -118,7 +118,9 @@ calls `assessmentPeriod` with three synthetic documents:
    is the start `2026-03-01T09:00:00Z` and the end `2026-03-01T11:00:00Z`.
 
 The name starts with the requirement identifier, not with a scenario identifier, so the test does
-not count as the check of a scenario. The corpus case of [D5](#d5-the-corpus-case) is the check of
+not count as the check of a scenario. Three more tests with names that start with `FAC-006:` cover each
+position of an open result, open results without a closed result, and the `periodMismatches` result for an
+open and a closed period. The corpus case of [D5](#d5-the-corpus-case) is the check of
 `FAC-006.02`.
 
 The checker validates each input against the schema before the oracle reads it. Thus `results`
