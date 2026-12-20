@@ -364,11 +364,11 @@ SHALL fail for an item that does not. The `upstream` of the entry SHALL be an is
 
 ### Requirement: STO-090 The departure ledger names each corrected constraint with its issue
 
-A constraint that the contract corrects is one whose manifest entry the contract store generates
-by another rule than the constraint as written. The ledger SHALL name each such constraint, and no
-other, in an item with the effect `corrected`. An item identifies each constraint with its `id`,
-and its `kind` if any, or, with no `id`, as [STO-008] states. The checks SHALL fail for an item
-that does not. The `upstream` of the entry SHALL be an issue of `usnistgov/OSCAL` or
+A corrected constraint is one whose manifest entry has another rule than the constraint as
+written. An item with the effect `corrected` SHALL name each corrected constraint that no item with
+the effect `cannot-fail` names, and no other. An item identifies each constraint with its `id`, and
+its `kind` if any, or, with no `id`, as [STO-008] states. The checks SHALL fail for an item that
+does not. The `upstream` of the entry SHALL be an issue of `usnistgov/OSCAL` or
 `usnistgov/metaschema`.
 
 #### Scenario: STO-090.01 An item that the list excluded also names
@@ -401,6 +401,13 @@ that does not. The `upstream` of the entry SHALL be an issue of `usnistgov/OSCAL
 - **WHEN** an entry with the `upstream` `https://github.com/usnistgov/metaschema/issues/849` has an
   item with the effect `corrected` for a constraint that the contract corrects
 - **THEN** the item passes the contract store checks
+
+#### Scenario: STO-090.06 A corrected constraint that cannot fail
+
+- **WHEN** the contract store generates the manifest entry of a `matches` constraint with a
+  corrected pattern, an item with the effect `cannot-fail` names the constraint, and no item with
+  the effect `corrected` names it
+- **THEN** the contract store checks do not fail for the constraint
 
 ### Requirement: STO-091 The manifest entry of a corrected constraint removes the fragment prefix
 

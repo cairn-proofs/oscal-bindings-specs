@@ -8188,6 +8188,16 @@
     },
     {
       "capability": "contract-store",
+      "id": "STO-090.06",
+      "self-test": [
+        {
+          "script": "scripts/check-constraint-exclusions.ts",
+          "test": "STO-090.06: a corrected matches constraint that a cannot-fail item names needs no corrected item"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
       "id": "STO-091.01",
       "self-test": [
         {
