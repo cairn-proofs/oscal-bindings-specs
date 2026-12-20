@@ -342,3 +342,22 @@ entries:
       No issue or discussion of usnistgov/OSCAL or usnistgov/metaschema states which hash algorithms a tool must
       check.
     status: open
+
+  - id: D-016
+    requirements: [FAC-006]
+    kind: fills-silence
+    oscal-release: 1.2.3
+    nist-source:
+      - schema: "#/definitions/oscal-complete-oscal-ar:result/properties/end"
+    follows: []
+    difference: >-
+      NIST sets no rule for the end of a set of results when a result has no `end`. FAC-006 gives an empty end of the
+      assessment period when one or more results have no `end`.
+    reason: >-
+      For the same document, a binding that ignores a result with no `end` returns the latest `end` of the other
+      results. A binding that keeps the period open returns an empty end.
+    upstream: none
+    upstream-reason: >-
+      No issue or discussion of usnistgov/OSCAL or usnistgov/metaschema reports that the absence of the `end` of a
+      result has no stated meaning.
+    status: open

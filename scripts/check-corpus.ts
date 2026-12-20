@@ -727,10 +727,14 @@ function compareInstants(a: Instant, b: Instant): number {
   const y = b.fraction.padEnd(width, "0");
   return x < y ? -1 : x > y ? 1 : 0;
 }
-/** The period of FAC-005 to FAC-007: the values in document order, replaced only by a strictly earlier or later instant. */
+/**
+ * The period of FAC-005 to FAC-007: the values in document order, replaced only by a strictly earlier or later instant.
+ * For Assessment Results (FAC-006), any result with no `end` makes the end empty.
+ */
 function assessmentPeriod(doc: Record<string, unknown>): { start?: string; end?: string } {
   const starts: string[] = [];
   const ends: string[] = [];
+  let hasOpenResult = false;
   const walkTasks = (tasks: unknown) => {
     if (!Array.isArray(tasks)) return;
     for (const task of tasks as Record<string, Record<string, Record<string, string>> | unknown>[]) {
@@ -753,6 +757,7 @@ function assessmentPeriod(doc: Record<string, unknown>): { start?: string; end?:
     for (const result of (doc["assessment-results"] as { results: { start?: string; end?: string }[] }).results) {
       if (result.start !== undefined) starts.push(result.start);
       if (result.end !== undefined) ends.push(result.end);
+      else hasOpenResult = true;
     }
   const pick = (values: string[], sign: number): string | undefined => {
     let best: string | undefined;
@@ -760,7 +765,7 @@ function assessmentPeriod(doc: Record<string, unknown>): { start?: string; end?:
       if (best === undefined || compareInstants(instantOf(value)!, instantOf(best)!) === sign) best = value;
     return best;
   };
-  return { start: pick(starts, -1), end: pick(ends, 1) };
+  return { start: pick(starts, -1), end: hasOpenResult ? undefined : pick(ends, 1) };
 }
 /**
  * A message for each bound of `expected` that differs from the bound that FAC-005 to FAC-007 compute. An empty bound is
@@ -2214,6 +2219,54 @@ function selfTest(): number {
       const plan = { "assessment-plan": { tasks: [{ timing: { "on-date": { date: "2026-01-15T08:00:00Z" } } }, { timing: { "within-date-range": { start: "2026-02-01T00:00:00Z", end: "2026-02-28T00:00:00Z" } }, tasks: [{ timing: { "within-date-range": { start: "2026-03-01T00:00:00Z", end: "2026-03-31T23:59:59Z" } } }] }] } };
       const period = assessmentPeriod(plan);
       return period.start === "2026-01-15T08:00:00Z" && period.end === "2026-03-31T23:59:59Z";
+    }],
+    ["FAC-006: a result with no end gives an empty end, and closed results give the latest end", () => {
+      const result = (start: string, end?: string) => ({ start, ...(end === undefined ? {} : { end }) });
+      const results = (...items: object[]) => ({ "assessment-results": { results: items } });
+      const openFirst = assessmentPeriod(results(result("2026-03-01T09:00:00Z"), result("2026-03-01T10:00:00Z", "2026-03-01T11:00:00Z")));
+      const openLast = assessmentPeriod(results(result("2026-03-01T09:00:00Z", "2026-03-01T10:00:00Z"), result("2026-03-01T11:00:00Z")));
+      const closed = assessmentPeriod(results(result("2026-03-01T09:00:00Z", "2026-03-01T09:30:00Z"), result("2026-03-01T10:00:00Z", "2026-03-01T11:00:00Z")));
+      return (
+        openFirst.start === "2026-03-01T09:00:00Z" && openFirst.end === undefined &&
+        openLast.start === "2026-03-01T09:00:00Z" && openLast.end === undefined &&
+        closed.start === "2026-03-01T09:00:00Z" && closed.end === "2026-03-01T11:00:00Z"
+      );
+    }],
+    ["FAC-006: every position of an open result keeps the end empty", () => {
+      const result = (start: string, end?: string) => ({ start, ...(end === undefined ? {} : { end }) });
+      const open = result("2026-03-01T10:00:00Z");
+      const closedBefore = result("2026-03-01T08:00:00Z", "2026-03-01T09:00:00Z");
+      const closedAfter = result("2026-03-01T11:00:00Z", "2026-03-01T12:00:00Z");
+      const orders = [
+        [open, closedBefore, closedAfter],
+        [closedBefore, open, closedAfter],
+        [closedBefore, closedAfter, open],
+      ];
+      return orders.every((items) => {
+        const period = assessmentPeriod({ "assessment-results": { results: items } });
+        return period.start === "2026-03-01T08:00:00Z" && period.end === undefined;
+      });
+    }],
+    ["FAC-006: one or more open results keep the end empty without a closed result", () => {
+      const result = (start: string) => ({ start });
+      const oneOpen = assessmentPeriod({ "assessment-results": { results: [result("2026-03-01T09:00:00Z")] } });
+      const twoOpen = assessmentPeriod({ "assessment-results": { results: [result("2026-03-01T11:00:00Z"), result("2026-03-01T09:00:00Z")] } });
+      return (
+        oneOpen.start === "2026-03-01T09:00:00Z" && oneOpen.end === undefined &&
+        twoOpen.start === "2026-03-01T09:00:00Z" && twoOpen.end === undefined
+      );
+    }],
+    ["FAC-006: an open period and a closed period reject each other's end", () => {
+      const result = (start: string, end?: string) => ({ start, ...(end === undefined ? {} : { end }) });
+      const open = assessmentPeriod({ "assessment-results": { results: [result("2026-03-01T09:00:00Z"), result("2026-03-01T10:00:00Z", "2026-03-01T11:00:00Z")] } });
+      const closed = assessmentPeriod({ "assessment-results": { results: [result("2026-03-01T09:00:00Z", "2026-03-01T11:00:00Z"), result("2026-03-01T10:00:00Z", "2026-03-01T10:30:00Z")] } });
+      const openAsClosed = periodMismatches({ start: "2026-03-01T09:00:00Z", end: "2026-03-01T11:00:00Z" }, open);
+      const closedAsOpen = periodMismatches({ start: "2026-03-01T09:00:00Z", end: null }, closed);
+      return (
+        open.end === undefined && closed.end === "2026-03-01T11:00:00Z" &&
+        openAsClosed.length === 1 && openAsClosed[0].includes("end") &&
+        closedAsOpen.length === 1 && closedAsOpen[0].includes("end")
+      );
     }],
     ["FAC-005: a null bound in expected-period matches an empty bound only", () =>
       periodMismatches({ start: null, end: null }, {}).length === 0 &&
