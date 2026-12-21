@@ -36,6 +36,8 @@ one object in a JSON input has two members with the same key. Two keys are the s
 the JSON escapes in them are decoded. The operation MUST NOT keep one of the members and drop the other. The validity
 check of [ERR-002] returns false for such an input.
 
+Source: NIST sets no rule.
+
 #### Scenario: PRS-020.01 Two members with the same key
 
 - **WHEN** a JSON input holds an object with two members that both have the key `name`
@@ -55,15 +57,17 @@ check of [ERR-002] returns false for such an input.
 ### Requirement: PRS-023 A JSON string has no lone surrogate escape
 
 A parse operation of [PRS-001], or an operation that the contract defines through it, SHALL report
-a parse error when a JSON input holds a string with a lone surrogate escape. A lone surrogate escape
-is one of these:
+a parse error when a JSON string holds a lone surrogate escape. Such an escape is one of
+these:
 
-1. An escape of a high surrogate (U+D800 to U+DBFF) that no escape of a low surrogate follows
+1. An escape of a high surrogate (U+D800 to U+DBFF) that no low surrogate escape follows
    immediately.
-2. An escape of a low surrogate (U+DC00 to U+DFFF) that no escape of a high surrogate precedes
+2. An escape of a low surrogate (U+DC00 to U+DFFF) that no high surrogate escape precedes
    immediately.
 
 The validity check of [ERR-002] returns false for such an input.
+
+Source: NIST sets no rule.
 
 #### Scenario: PRS-023.01 A lone high surrogate escape
 
@@ -127,6 +131,8 @@ reaches the body through the wrapper.
 Parsing SHALL reject any field that the vendored schema release does not define, at any depth. An implementation MUST
 NOT silently ignore unknown fields. This ties the accepted input to the vendored release, as [VER-002] states.
 
+Source: NIST `additionalProperties` of each object definition in `oscal_complete_schema.json`.
+
 #### Scenario: PRS-004.01 Unknown field at the top level is rejected
 
 - **WHEN** the document carries an undefined field next to a known one
@@ -142,6 +148,8 @@ NOT silently ignore unknown fields. This ties the accepted input to the vendored
 OSCAL input SHALL use the OSCAL property keys, for example `media-type` and `document-ids`. A key that matches an
 implementation's internal field name, but not the OSCAL property key, MUST be rejected as an unknown field. This holds
 in every input mode and at every depth.
+
+Source: NIST `additionalProperties` of each object definition in `oscal_complete_schema.json`.
 
 #### Scenario: PRS-005.01 OSCAL property key is accepted
 
@@ -235,6 +243,8 @@ Where OSCAL requires a timezone-qualified datetime, the implementation SHALL rej
 Parsing MUST keep the instant, the timezone offset, and each fraction digit of a datetime, so that serialization can
 write them as the serialization capability requires.
 
+Source: NIST `DateTimeWithTimezoneDatatype` in `oscal_complete_schema.json`.
+
 #### Scenario: PRS-008.01 Datetime without timezone is rejected
 
 - **WHEN** a field that OSCAL requires to be timezone-qualified carries a datetime with no timezone
@@ -243,11 +253,13 @@ write them as the serialization capability requires.
 ### Requirement: PRS-009 Enum values are checked by the kind of the enum
 
 Parsing SHALL check each enum value by the kind of its enum, open or closed, as `names.json` records it. The rules
-apply at every depth. Element validation applies them to an element.
+apply at every depth and in element validation.
 
 1. For a closed enum, parsing MUST reject a value that is not in the enum, with a parse error of [ERR-001].
 2. For an open enum, parsing MUST accept a value that is not in the enum when the value is valid for the base datatype.
-   Parsing MUST keep that value, so that serialization writes it unchanged.
+   Parsing MUST keep the value unchanged for serialization.
+
+Source: NIST `allow-other` of `allowed-values`.
 
 #### Scenario: PRS-009.01 Out-of-set value of a closed enum is rejected
 
@@ -569,10 +581,11 @@ NOT carry a departure.
 
 The implementation SHALL decide the validity of a value with the patterns of the schema and the
 correction of [PRS-028]. It MUST NOT accept or reject a value because of the `format` keyword of
-the schema alone. Other requirements of this capability add rules for the datatypes
-`DateTimeWithTimezoneDatatype`, `URIDatatype`, `URIReferenceDatatype` and `EmailAddressDatatype`.
-A value that fails such a rule does not conform to the schema. Element validation and the builders
-apply the same rules.
+the schema alone. Other requirements of this capability add rules for the four datatypes with a
+`format`. A value that fails such a rule does not conform to the schema. Element validation and the
+builders apply the same rules.
+
+Source: NIST `format` in `oscal_complete_schema.json`.
 
 #### Scenario: PRS-016.01 A value that the pattern accepts and a format check rejects
 
@@ -598,6 +611,8 @@ pattern of the schema also applies, with the correction of [PRS-028]. Parsing MU
 that does not match, with a parse error of [ERR-001]. The implementation MUST NOT change a value so
 that the value matches.
 
+Source: NIST `DateTimeWithTimezoneDatatype` in `oscal_complete_schema.json`.
+
 #### Scenario: PRS-019.01 A date-time with a two-digit year
 
 - **WHEN** the caller parses a catalog whose `last-modified` is `19-02-29T00:00:00Z`
@@ -609,6 +624,8 @@ A value of `URIDatatype` SHALL match the production `URI` of RFC 3986. A value o
 `URIReferenceDatatype` SHALL match the production `URI-reference`. The pattern of the schema also
 applies. Parsing MUST reject a value that does not match, with a parse error of [ERR-001]. The
 implementation MUST NOT change a value so that the value matches.
+
+Source: NIST `URIDatatype` and `URIReferenceDatatype` in `oscal_complete_schema.json`.
 
 #### Scenario: PRS-017.01 A reference with a space
 
@@ -686,6 +703,8 @@ control character, which is a character from U+0000 to U+001F or the character U
 Parsing MUST reject a value that holds one, with a parse error of [ERR-001]. The implementation
 MUST NOT apply another rule for the format of an email address.
 
+Source: NIST `EmailAddressDatatype` in `oscal_complete_schema.json`.
+
 #### Scenario: PRS-018.01 An address with a control character
 
 - **WHEN** the caller parses a catalog in which a party has the email address `a@b`, the character
@@ -709,6 +728,8 @@ An object of a nested union conforms to a branch when it meets the schema of tha
 distinguishing property as optional, an object that holds none of them conforms to each branch. Parsing SHALL accept
 such an object when it meets the other rules of the schema, and SHALL NOT select a branch for it ([PRS-014]).
 
+Source: NIST `anyOf` of each nested union in `oscal_complete_schema.json`.
+
 #### Scenario: PRS-024.01 Group without a distinguishing property
 
 - **WHEN** each branch of the catalog group union defines its distinguishing property as optional, and a group object
@@ -722,6 +743,8 @@ This applies when the root keys of the input name exactly one document type ([PR
 that value is a string. The `oscal-version` of a `revisions` entry is not the declared version. The
 major number of a value SHALL be the integer that its leading ASCII digits give. A value that does
 not start with an ASCII digit has no major number.
+
+Source: NIST `oscal-version` in `oscal-metadata`.
 
 #### Scenario: PRS-025.01 The major number of a value
 
@@ -745,7 +768,9 @@ The declared version of [PRS-025] can have a major number that is not the major 
 active release of [VER-002]. A parse operation of [PRS-001], or an operation that the contract
 defines through it, SHALL then report a parse error. Such a document does not conform to the
 schema, and its declared version is a fault of [PRS-021] item 1. A declared version with no major
-number is not a fault. NIST sets no parse rule for `oscal-version`. The contract sets this rule.
+number is not a fault.
+
+Source: NIST sets no rule.
 
 #### Scenario: PRS-026.01 Another major version
 

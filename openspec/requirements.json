@@ -727,7 +727,10 @@
     {
       "id": "PRS-016",
       "capability": "document-parsing",
-      "title": "The patterns of the schema decide a value, not its format keyword"
+      "title": "The patterns of the schema decide a value, not its format keyword",
+      "departures": [
+        "D-017"
+      ]
     },
     {
       "id": "PRS-017",
@@ -742,7 +745,8 @@
       "capability": "document-parsing",
       "title": "An email address holds no control character",
       "departures": [
-        "D-013"
+        "D-013",
+        "D-017"
       ]
     },
     {
@@ -756,7 +760,10 @@
     {
       "id": "PRS-020",
       "capability": "document-parsing",
-      "title": "A JSON object has no two members with the same key"
+      "title": "A JSON object has no two members with the same key",
+      "departures": [
+        "D-018"
+      ]
     },
     {
       "id": "PRS-021",
@@ -771,7 +778,10 @@
     {
       "id": "PRS-023",
       "capability": "document-parsing",
-      "title": "A JSON string has no lone surrogate escape"
+      "title": "A JSON string has no lone surrogate escape",
+      "departures": [
+        "D-019"
+      ]
     },
     {
       "id": "PRS-024",

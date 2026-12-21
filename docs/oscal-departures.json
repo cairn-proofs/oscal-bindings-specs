@@ -498,6 +498,86 @@
       "capabilities": [
         "document-facade"
       ]
+    },
+    {
+      "id": "D-017",
+      "requirements": [
+        "PRS-016",
+        "PRS-018"
+      ],
+      "kind": "chooses-between-sources",
+      "oscal-release": "1.2.3",
+      "nist-source": [
+        {
+          "schema": "#/definitions/EmailAddressDatatype/allOf/1/format"
+        },
+        {
+          "metaschema": {
+            "module": "oscal-metadata",
+            "definition": "field:email-address"
+          }
+        },
+        {
+          "url": "https://github.com/usnistgov/metaschema/blob/v0.9.1/schema/xml/metaschema-datatypes.xsd"
+        }
+      ],
+      "follows": [
+        {
+          "schema": "#/definitions/EmailAddressDatatype/allOf/1/pattern"
+        }
+      ],
+      "difference": "The NIST sources disagree on the format of an email address. The pattern of `EmailAddressDatatype` is `^.+@.+$`. The XSD datatype names RFC 6531. The field `email-address` of `oscal-metadata` and the `format` `email`, which draft-07 defines, name RFC 5322. RFC 6531 accepts `用户@例子.广告`, and RFC 5322 rejects it. The contract follows the pattern, with the restriction of D-013. It accepts `a b@c`, which RFC 6531 and RFC 5322 reject.",
+      "reason": "Each binding can apply the pattern in the same way. A binding that applies RFC 5322 rejects `用户@例子.广告`, and a binding that applies RFC 6531 accepts it.",
+      "upstream": "none",
+      "upstream-reason": "No issue or discussion of usnistgov/OSCAL or usnistgov/metaschema reports that the NIST sources disagree on the format of an email address.",
+      "status": "open",
+      "capabilities": [
+        "document-parsing"
+      ]
+    },
+    {
+      "id": "D-018",
+      "requirements": [
+        "PRS-020"
+      ],
+      "kind": "fills-silence",
+      "oscal-release": "1.2.3",
+      "nist-source": [
+        {
+          "schema": "#"
+        }
+      ],
+      "follows": [],
+      "difference": "RFC 8259, section 4, says that the names in an object SHOULD be unique, and does not state a result for two members with the same name. NIST states no result. PRS-020 reports a parse error for an object with two members with the same key.",
+      "reason": "A JSON parser can keep the first member, keep the last member or reject the input. Two bindings that follow their parsers give different results for the same input.",
+      "upstream": "none",
+      "upstream-reason": "No issue or discussion of usnistgov/OSCAL or usnistgov/metaschema reports that NIST states no result for a duplicate key.",
+      "status": "open",
+      "capabilities": [
+        "document-parsing"
+      ]
+    },
+    {
+      "id": "D-019",
+      "requirements": [
+        "PRS-023"
+      ],
+      "kind": "fills-silence",
+      "oscal-release": "1.2.3",
+      "nist-source": [
+        {
+          "schema": "#"
+        }
+      ],
+      "follows": [],
+      "difference": "RFC 8259, section 8.2, says that the behavior of software that receives a string with a lone surrogate escape is unpredictable. NIST states no result. PRS-023 reports a parse error for a JSON string with a lone surrogate escape.",
+      "reason": "A JSON parser can reject the escape, replace it with U+FFFD or keep it. Two bindings that follow their parsers give different results for the same input.",
+      "upstream": "none",
+      "upstream-reason": "No issue or discussion of usnistgov/OSCAL or usnistgov/metaschema reports that NIST states no result for a lone surrogate escape.",
+      "status": "open",
+      "capabilities": [
+        "document-parsing"
+      ]
     }
   ]
 }
