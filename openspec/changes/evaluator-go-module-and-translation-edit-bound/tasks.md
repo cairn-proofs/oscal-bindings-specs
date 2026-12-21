@@ -111,25 +111,25 @@
 
 ## 5. Check of the published module
 
-- [ ] 5.1 Add `scripts/check-go-module.ts` with the license header of the other scripts, the
+- [x] 5.1 Add `scripts/check-go-module.ts` with the license header of the other scripts, the
   commands `--check [tag...]` and `--self-test`, and the steps, messages and exit codes of
   decision 13 and of [Error handling](design.md#error-handling). Add the self-tests `STO-114.01`
   to `STO-114.06` with an injected runner. Add `go-module:check` and `go-module:self-test` to
   `package.json`, and put `npm run go-module:self-test` in `check:serial` directly after `npm run
   evaluator:check` (decision 15). Verify that `npm run go-module:self-test`, `npm run typecheck`,
   `npm run lint`, `npm run headers:check` and `npm run check:parallel:self-test` pass.
-- [ ] 5.2 Add the job `go-module` to `.github/workflows/verify-release.yml` (decision 14), and
+- [x] 5.2 Add the job `go-module` to `.github/workflows/verify-release.yml` (decision 14), and
   update the header comment of the workflow. Verify that `node -e "require('yaml').parse(require('fs').readFileSync('.github/workflows/verify-release.yml', 'utf8'))"`
   exits with 0, that the job pins `actions/checkout` and `jdx/mise-action` at the commits that
   `.github/workflows/build.yml` uses, and that the job `verify` is unchanged.
-- [ ] 5.3 In step 2 of "Release" in `DEVELOPING.md`, add the push of the tag
+- [x] 5.3 In step 2 of "Release" in `DEVELOPING.md`, add the push of the tag
   `evaluator/go/v<MAJOR.MINOR.PATCH>` on the same commit, with the example
   `evaluator/go/v0.1.0`, and the sentence that the workflow "Verify releases" checks the module
   (decision 16). Verify that the step names both tags.
 
 ## 6. Integration
 
-- [ ] 6.1 Run `npm run coverage:write`. Verify that `openspec/coverage.json` gives a self-test to
+- [x] 6.1 Run `npm run coverage:write`. Verify that `openspec/coverage.json` gives a self-test to
   each of `STO-072.05`, `STO-113.01` to `STO-113.04`, `STO-114.01` to `STO-114.06`, `STO-115.01` to
   `STO-115.05` and `SRF-023.01` to `SRF-023.06`, that the self-test of `STO-072.04` has its new
   name, and that `npm run coverage:check` passes.

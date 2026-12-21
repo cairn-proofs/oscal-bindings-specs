@@ -167,7 +167,11 @@ it before you edit a `.dfy` file. [docs/evaluator.md](docs/evaluator.md) states 
 
 1. Merge the pull request that sets the new version in `VERSION`. See
    [CONTRIBUTING.md, Version](CONTRIBUTING.md#version).
-2. Push the tag `v<VERSION>` on that commit of `main`, for example `v0.1.0+oscal.1.2.3`.
+2. Push the tag `v<VERSION>` on that commit of `main`, for example `v0.1.0+oscal.1.2.3`. Push the tag
+   `evaluator/go/v<MAJOR.MINOR.PATCH>` on the same commit, for example `evaluator/go/v0.1.0`. The Go command needs it to
+   resolve the module `evaluator/go`, and the numbers are those of `VERSION` with no build metadata. The workflow
+   "Verify releases" checks the module: it fails when the Go tag is missing or names another commit, or when the module
+   at that tag differs from `evaluator/go/` of the archive.
 3. The archive is built once, by the push run for that commit on `main`, after the checks pass. That run is a release
    candidate when `VERSION` has no tag yet, or its tag is on that commit. The run attests the build provenance and keeps
    the archive as the `spec-artifact` for 90 days. The tag run runs no check and no build. It downloads the
