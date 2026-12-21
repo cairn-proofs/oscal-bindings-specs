@@ -16,6 +16,9 @@ erDiagram
     CONSTRAINTS ||--o{ ENTRY : lists
     RECORD ||--o{ OPERATION : lists
     RECORD ||--o| EVALUATOR_COPY : records
+    DEPARTURE_LEDGER ||--o{ DEPARTURE : holds
+    DEPARTURE }o--o{ REQUIREMENT : names
+    DEPARTURE ||--o{ CONSTRAINT_ITEM : lists
     OPERATION }o--o{ REQUIREMENT : covered_by
 ```
 
@@ -30,6 +33,8 @@ erDiagram
 5. `implemented-by` is `binding` or `contract-store`. Prefix entries are permanent.
 6. A retired entry has `id` and `reason`, and can have `replaced_by`. Do not reuse a retired
    identifier.
+7. `CLI` (command-line-validator) is a binding capability. `MDL` and `NAM` stay as prefixes of
+   `contract-store` with no spec directory.
 
 ## Requirement index and coverage
 
@@ -40,6 +45,27 @@ erDiagram
 3. `openspec/scenario-checks.yaml` holds `by-design` reasons and `gap` issue numbers. The `gap` list
    can only shrink.
 4. A self-test named with a scenario identifier is a coverage check for that scenario.
+5. `openspec/conditional-requirements.yaml` lists the requirements that state a property of an
+   optional feature, such as `CLI-*`, `SRF-020`, `SRF-023` and `SRF-024`. `requirements.ts` marks each
+   one `"conditional": true` in the index (STO-087). A binding that omits the feature gives it the
+   status `not-offered`. The index also names the open departures of each requirement (STO-110).
+
+## Departure ledger and classification
+
+1. `openspec/oscal-departures.yaml` has `format: 1` and a list `entries`. The JSON Schema is
+   `openspec/oscal-departures.schema.json`. An entry is never deleted.
+2. An entry has `id` (`D-NNN`), `requirements`, `kind`, `oscal-release`, `nist-source`, `follows`,
+   `difference`, `reason`, `upstream` (an issue URL, or `upstream-reason`), `status` and, for a
+   constraint effect, `constraints`.
+3. `kind` is `fills-silence`, `corrects-defect`, `chooses-between-sources`, `restricts` or
+   `omits`. `status` is `open`, `resolved-upstream` or `retired`.
+4. A constraint item has `effect` (`excluded`, `corrected` or `cannot-fail`) and names one
+   constraint by `id`, or by `module`, `definition` and `kind`. `constraints.ts` and
+   `check-constraint-exclusions.ts` read these items.
+5. `openspec/oscal-classification.yaml` gives each requirement of the index `true` (OSCAL defines
+   the behavior) or `false`, plus the list `missing-source`. It is not in the archive.
+6. `departures:write` generates `docs/oscal-departures.json` and `docs/oscal-departures.md`.
+   Neither is in the archive. `departures:notes` writes the release notes section.
 
 ## Binding traceability record
 
@@ -48,11 +74,12 @@ erDiagram
 | Member | Meaning |
 |---|---|
 | `format` | Constant `2` |
-| `pin` | `{ archive, sha256 }` for the pinned release |
+| `pin` | `{ archive, sha256 }`. `archive` is the `https://` URL of the release asset, and `sha256` is its hash |
 | `operations` | Public operations mapped to contract or binding-local requirements |
-| `requirements` | Map from contract requirement identifier to `implemented` or `not-implemented` |
+| `requirements` | Map from contract requirement identifier to `implemented`, `not-implemented` or `not-offered` |
 | `badge` | Derived badge text |
-| `evaluator` | Optional `{ language, path }`. `language` is `javascript`, `python` or `go` |
+| `report` | Optional path of the conformance report. The default is `docs/conformance.md` |
+| `evaluator` | Optional. `{ language, path }` for `javascript` or `python`. `{ language: "go", version }` for Go, with `version` as `v<MAJOR.MINOR.PATCH>` and no path |
 | `corpus` | Optional `{ cases, failed, expected }` |
 
 The template record has an empty pin, no operations and no requirement statuses.
@@ -107,7 +134,8 @@ resolution, profile resolution and YAML variants. `corpus/1.2.3/README.md` defin
 | `docs/back-matter-keys.md` | Keys for back-matter builders |
 | `docs/resolved-catalog-uuid.md` | UUID namespace and canonical name for a resolved catalog |
 | `docs/sticker.md` | Binding badge content |
-| `docs/evaluator.md` | Evaluator API, language layouts, vendoring and examples |
+| `docs/evaluator.md` | Evaluator API, language layouts, the Go module, vendoring, examples and the edits that the generation makes |
+| `docs/oscal-departures.json`, `docs/oscal-departures.md` | Generated departure report. Not in the archive |
 | `docs/constraint-manifest.md` | How the constraint manifest is generated and checked |
 
 ## Evaluator values
@@ -129,7 +157,10 @@ resolution, profile resolution and YAML variants. `corpus/1.2.3/README.md` defin
 8. `Spec.Failures`, `Spec.CardFailures`, `Spec.UniqFailures`, `Spec.IndexFailures` and
    `Spec.ExpectFailures` and `Spec.MatchesFailures` are the specification functions. The six API
    theorems state equality with them.
-9. The benchmark writes JSON to `tmp/evaluator-bench/`. `formal/benchmark-baseline.json` holds the
+9. `EDITS` in `scripts/evaluator.ts` maps an edit identifier to `{ language, kind, what }`. `kind` is
+   `packaging` or `code`. Two `code` edits exist: `js-spread-loop` and `go-vet-removal`. A change
+   to the list needs the same change in `docs/evaluator.md` (STO-113).
+10. The benchmark writes JSON to `tmp/evaluator-bench/`. `formal/benchmark-baseline.json` holds the
    committed baseline.
 
 ## `VERSION`

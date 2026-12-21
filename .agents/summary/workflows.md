@@ -33,6 +33,22 @@ flowchart TD
 6. Run `npm run templates:write` after a config change or a change to the identifier checks.
 7. Set `VERSION` when the change needs an increment.
 8. Put release tags, binding issues and pin moves in `## Workflow follow-up` of `tasks.md`.
+9. Add each new requirement of a binding capability to `openspec/oscal-classification.yaml`. A
+   requirement that states a property of an optional feature also goes in
+   `openspec/conditional-requirements.yaml`.
+
+## Record a departure from OSCAL
+
+Follow `CONTRIBUTING.md`, "Find OSCAL facts", to fix the release, collect the NIST sources and
+decide. Then:
+
+1. Add an entry to `openspec/oscal-departures.yaml`. A requirement that OSCAL defines needs a
+   `Source:` line, and the entry names only such requirements while it is open.
+2. Run `npm run requirements:write`, then `npm run departures:write`.
+3. After a constraint item, run the generation order of "Change constraints".
+4. Edit `expected-constraints` and `expected-departures` of each affected `parse` case by hand. The
+   message of `corpus:check` gives the expected value.
+5. Never delete an entry. Change its `status` when the departure ends.
 
 ## Change a canonical name
 
@@ -85,6 +101,8 @@ flowchart TD
 4. Run `npm run evaluator:check`, `npm run evaluator:self-test`, `npm run evaluator:corpus:check`
    and `npm run evaluator:large:check`.
 5. Update `docs/evaluator.md`, `formal/REPORT.md`, the affected specs and the generated indexes.
+   A change to a translation edit changes `EDITS` in `scripts/evaluator.ts` and the list of `code`
+   edits in the section "What the proof does not cover" of `docs/evaluator.md`.
    A change to the supported `matches` patterns also changes `UNSUPPORTED_MATCHES` in
    `scripts/formal-check.ts` and the section of `docs/evaluator.md` that names the rejected entries.
    The checks fail when the three lists differ (STO-077).
@@ -101,6 +119,8 @@ ratio is not a limit.
 2. Run `npm run evaluator:bench -- --against origin/main` to compare the working tree with a ref.
    The same comparison runs from the manual `evaluator-bench.yml` workflow.
 3. Use `--tier full` for a release or on demand, and `--profile` for CPU and allocation profiles.
+   A ref from before `evaluator/go/` was a module has no `go.mod`. The run then builds a scratch
+   Go module from a copy of it.
 4. Read `formal/BENCHMARK.md` before you compare ratios. They hold for one machine only. A slow
    result never fails the benchmark. A wrong result or a program that does not run does.
 
@@ -133,10 +153,15 @@ sequenceDiagram
     B->>B: Verify sha256, move pin and run install.sh
 ```
 
-1. Merge the pull request that sets `VERSION`.
-2. Push `v<VERSION>` on that commit of `main`.
-3. Review and publish the draft release.
-4. Open a pin-move issue for each binding that does not call `pin-move-check.yml`.
+1. Merge the pull request that sets `VERSION`. The push run on `main` builds and attests the
+   archive once.
+2. Push `v<VERSION>` on that commit of `main`. The tag run promotes the archive of the push run.
+3. Push `evaluator/go/v<MAJOR.MINOR.PATCH>` on the same commit. Go cannot resolve the module of a
+   subdirectory without it.
+4. Review and publish the draft release. Record the `sha256` in the notes.
+5. Open a pin-move issue for each binding that does not call `pin-move-check.yml`.
+6. After the first release that holds `evaluator/go/go.mod`, confirm that the job `go-module` of
+   "Verify releases" passes.
 
 ## Check a release
 
@@ -144,13 +169,17 @@ sequenceDiagram
 2. Check the GitHub build attestation.
 3. Check the release asset attestation.
 4. Run `scripts/verify-release.sh v<version>` in a clone with tags and a signed-in `gh`.
+5. Run `npm run go-module:check -- v<version>` for a release that holds `evaluator/go/go.mod`.
 
-The last command rebuilds from the tag with `git archive` and runs no code from that tag.
+`verify-release.sh` rebuilds from the tag with `git archive` and runs no code from that tag.
 
 ## Local verification
 
 1. Run `mise install` and `npm ci`. `DEVELOPING.md` has the full setup.
-2. Run `npm run check` for the serial gate.
-3. Run `npm run check:parallel` to match the CI execution model.
+2. Run `npm run check`. It runs the steps of `check:serial` at the same time and leaves out
+   `formal:check` when `formal/` is unchanged from `origin/main`. `npm run check -- --formal` adds
+   it. `npm run check:serial` runs every step in order.
+3. Run `npm run check:parallel -- --group <group>` to run one CI job locally.
 4. Set `SPEC_IDS_BASE=origin/main` to match a pull request base.
 5. Run the large-document timing check on an idle machine when you investigate its result.
+6. Run `npm run headers:fix` when `headers:check` reports a missing license header.
