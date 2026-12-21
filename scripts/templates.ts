@@ -440,8 +440,8 @@ async function selfTest(): Promise<number> {
     };
     // The fixtures are new repositories, so a base ref of the contract store, such as the one CI sets, does not apply to them.
     const fixtureEnv = { ...process.env, SPEC_IDS_BASE: "", OSCAL_SPECS_ARCHIVE: "" };
-    const run = (dir: string) =>
-      spawnSync("node", [path.join(bin, "check-binding.mjs"), "--contract-store", root], { cwd: dir, encoding: "utf8", env: fixtureEnv });
+    const run = (dir: string, store = root) =>
+      spawnSync("node", [path.join(bin, "check-binding.mjs"), "--contract-store", store], { cwd: dir, encoding: "utf8", env: fixtureEnv });
     await test("STO-055.03 the bundle runs with no node_modules and passes a valid binding", () => {
       const r = run(fixture("valid"));
       return r.status === 0 || `exit ${r.status}: ${r.stderr}`;
@@ -553,6 +553,19 @@ async function selfTest(): Promise<number> {
       });
     const fails = (r: { status: number | null; stderr: string }, needle: string) =>
       (r.status === 1 && r.stderr.includes("[evaluator]") && r.stderr.includes(needle)) || `exit ${r.status}: ${r.stderr}`;
+    /** A copy of the files of the pinned store that the checker reads, with `mutate` applied. */
+    const storeCopy = (name: string, mutate: (dir: string) => void) => {
+      const dir = path.join(tmp, name);
+      for (const rel of ["openspec/spec-ids.yaml", "openspec/requirements.json", "openspec/traceability.schema.json", "VERSION"]) {
+        fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
+        fs.copyFileSync(path.join(root, rel), path.join(dir, rel));
+      }
+      for (const rel of ["openspec/specs", `corpus/${release}`, "evaluator/go"]) {
+        fs.cpSync(path.join(root, rel), path.join(dir, rel), { recursive: true });
+      }
+      mutate(dir);
+      return dir;
+    };
     await test("STO-115.01 a Go record at the pinned version passes", () => {
       const r = run(withGoModule("go-valid"));
       return (r.status === 0 && !r.stderr.includes("[evaluator]")) || `exit ${r.status}: ${r.stderr}`;
@@ -597,6 +610,67 @@ async function selfTest(): Promise<number> {
     });
     await test("SRF-023.06 a go.sum without the hashes makes the binding not conform", () => {
       return fails(run(withGoModule("go-record-sum", { sum: "" })), "go.sum has no line");
+    });
+
+    await test("a quoted module path in go.mod is read, and a quoted replace fails", () => {
+      const quoted = run(withGoModule("go-quoted-require", { mod: `module example.com/binding\n\ngo 1.27\n\nrequire "${modulePath}" ${goVersion}\n` }));
+      const replace = run(withGoModule("go-quoted-replace", { mod: goMod(goVersion, `replace "${modulePath}" => ../evaluator/go\n`) }));
+      return (
+        (quoted.status === 0 && !quoted.stderr.includes("[evaluator]") && fails(replace, "go.mod has a replace directive") === true) ||
+        `quoted ${quoted.status}: ${quoted.stderr}; replace ${replace.status}: ${replace.stderr}`
+      );
+    });
+
+    await test("a pinned store without evaluator/go/go.mod fails once", () => {
+      const store = storeCopy("store-no-go-mod", (dir) => fs.rmSync(path.join(dir, "evaluator/go/go.mod")));
+      const r = run(withGoModule("go-no-pinned-module"), store);
+      const lines = r.stderr.split("\n").filter((line) => line.startsWith("[evaluator]"));
+      return (
+        (r.status === 1 && lines.length === 1 && lines[0].includes("the pinned spec artifact has no evaluator/go/go.mod (SRF-023)")) ||
+        `exit ${r.status}: ${r.stderr}`
+      );
+    });
+
+    await test("a pinned go.mod without a module line fails", () => {
+      const store = storeCopy("store-no-module-line", (dir) => fs.writeFileSync(path.join(dir, "evaluator/go/go.mod"), "go 1.27\n"));
+      const r = run(withGoModule("go-no-module-line"), store);
+      return (
+        (r.status === 1 && r.stderr.includes("[evaluator] evaluator/go/go.mod of the pinned spec artifact has no module line (SRF-023)")) ||
+        `exit ${r.status}: ${r.stderr}`
+      );
+    });
+
+    await test("go.sum lines of another version do not satisfy the pinned version", () => {
+      const sum = `${modulePath} ${otherVersion} h1:aaaa=\n${modulePath} ${otherVersion}/go.mod h1:bbbb=\n`;
+      const r = run(withGoModule("go-sum-other-version", { sum }));
+      return fails(r, "go.sum has no line");
+    });
+
+    await test("a module path in another directive block is not a require", () => {
+      const mod = `module example.com/binding\n\ngo 1.27\n\nexclude (\n\t${modulePath} ${goVersion}\n)\n`;
+      const r = run(withGoModule("go-exclude-block", { mod }));
+      return fails(r, "go.mod has no require");
+    });
+
+    await test("a Go member with an extra member fails the record schema", () => {
+      const dir = withGoModule("go-extra-member");
+      const file = path.join(dir, "openspec/traceability.json");
+      const record = JSON.parse(fs.readFileSync(file, "utf8"));
+      record.evaluator = { language: "go", version: goVersion, checksum: "h1:aaaa=" };
+      fs.writeFileSync(file, JSON.stringify(record, null, 2) + "\n");
+      writeReport(dir);
+      const r = run(dir);
+      return (r.status === 1 && r.stderr.includes("[record-schema]") && r.stderr.includes("/evaluator")) || `exit ${r.status}: ${r.stderr}`;
+    });
+
+    await test("a Go version that is not v<MAJOR>.<MINOR>.<PATCH> fails the record schema", () => {
+      for (const [i, bad] of ["0.14.0", "v0.14", "v01.4.0", "v0.14.0-rc.1", `${goVersion}+oscal.1.2.3`].entries()) {
+        const r = run(withGoModule(`go-bad-version-${i}`, { recorded: bad }));
+        if (r.status !== 1 || !r.stderr.includes("[record-schema]") || !r.stderr.includes("/evaluator")) {
+          return `version ${bad}: exit ${r.status}: ${r.stderr}`;
+        }
+      }
+      return true;
     });
 
     /** The path and the text of each file in `dir`, and the target of each symbolic link, except the git directory. */

@@ -741,6 +741,81 @@ console.log(JSON.stringify({ failures: [String(Api.__default.Check(seq([e.dtor_v
       const extra = checkEditLog("go", [...full, "go-extra"]);
       return (out.length === 1 && out[0].startsWith("go-vet-removal:") && extra.length === 1 && extra[0].startsWith("go-extra:") && checkEditLog("go", full).length === 0) || JSON.stringify([out, extra]);
     }],
+    ["a document without the edit section fails and names the section", () => {
+      const text = fs.readFileSync(EVALUATOR_DOC, "utf8").replace(`${EDIT_HEADING}\n`, "");
+      const out = checkEditDocument(text);
+      return (
+        (documentedEdits(text).length === 0 &&
+          out.some((m) => m.startsWith(`${EVALUATOR_DOC} has no section "What the proof does not cover"`)) &&
+          out.some((m) => m.startsWith("js-spread-loop:")) &&
+          out.some((m) => m.startsWith("go-vet-removal:"))) ||
+        JSON.stringify(out)
+      );
+    }],
+    ["an identifier below the next level-2 heading is outside the edit section", () => {
+      const text = fs.readFileSync(EVALUATOR_DOC, "utf8").replace("## Pinned toolchain", "## Pinned toolchain\n\n`js-main`");
+      const out = checkEditDocument(text);
+      return out.length === 0 || JSON.stringify(out);
+    }],
+    ["an edit function that throws leaves the tree and the log unchanged", () => {
+      const before: Files = new Map([["formal.js", Buffer.from("before")]]);
+      const ctx: EditContext = { tree: before, log: [] };
+      try {
+        applyEdit(ctx, "js-main", () => {
+          throw new Error("the edit failed");
+        });
+        return "applyEdit did not throw";
+      } catch (error) {
+        return (
+          ((error as Error).message === "the edit failed" && ctx.tree === before && ctx.log.length === 0 && ctx.tree.get("formal.js")?.toString("utf8") === "before") ||
+          `message ${(error as Error).message}, log ${JSON.stringify(ctx.log)}`
+        );
+      }
+    }],
+    ["a clean go vet still logs go-vet-removal and the generation succeeds", () => {
+      const files: Files = new Map([
+        ["formal.go", Buffer.from("package main\n")],
+        ["Api/Api.go", Buffer.from('package Api\n\nimport (\n\t_dafny "dafny"\n)\n')],
+      ]);
+      const calls: string[] = [];
+      const run: Runner = (command, args) => {
+        calls.push(`${command} ${args.join(" ")}`);
+        return { status: 0, out: "" };
+      };
+      const listed = Object.entries(EDITS).filter(([, e]) => e.language === "go").map(([id]) => id).sort();
+      try {
+        const edited = editGo(files, run, sub("go-clean"));
+        const ok =
+          JSON.stringify([...edited.log].sort()) === JSON.stringify(listed) &&
+          !edited.files.has("formal.go") &&
+          edited.files.get("go.mod")?.toString("utf8").includes(`module ${EVALUATOR_GO_MODULE}`) === true &&
+          calls.some((c) => c === "goimports -w Api/Api.go") &&
+          calls.some((c) => c === "go vet ./...") &&
+          calls.some((c) => c === "go build ./...");
+        return ok || JSON.stringify({ log: edited.log, calls });
+      } catch (error) {
+        return `threw ${(error as Error).message}`;
+      }
+    }],
+    ["a go vet diagnostic that is not removable stops the generation", () => {
+      const files: Files = new Map([
+        ["formal.go", Buffer.from("package main\n")],
+        ["Api/Api.go", Buffer.from("package Api\n\nfunc Broken() { missing() }\n")],
+      ]);
+      const run: Runner = (command, args) =>
+        command === "go" && args[0] === "vet" ? { status: 1, out: "Api/Api.go:3:2: undefined: missing\n" } : { status: 0, out: "" };
+      const scratch = sub("go-vet-bad");
+      try {
+        editGo(files, run, scratch);
+        return "the generation removed the reported line";
+      } catch (error) {
+        const kept = fs.readFileSync(path.join(scratch, "go-module", "Api/Api.go"), "utf8") === files.get("Api/Api.go")?.toString("utf8");
+        return (
+          ((error as Error).message.includes("does not remove") && (error as Error).message.includes("undefined: missing") && kept) ||
+          `message ${(error as Error).message}, file kept ${kept}`
+        );
+      }
+    }],
     ["a Python file with an import of a module of the translation by its top-level name fails", () => {
       const files: Files = new Map([["Api.py", Buffer.from("import _dafny as _dafny\n")], ["_dafny/__init__.py", Buffer.from("import Api\n")]]);
       try {

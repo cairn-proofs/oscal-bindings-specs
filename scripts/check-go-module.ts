@@ -360,6 +360,27 @@ function selfTest(): number {
   const check = (f: Fixture) => checkRelease(FIXTURE_TAG, memorySource(f));
   const only = (o: Outcome, needles: string[]) =>
     (o.failures.length >= 1 && needles.every((n) => o.failures.some((f) => f.startsWith(`${FIXTURE_TAG}: `) && f.includes(n)))) || JSON.stringify(o);
+  /** Runs `realSource.download` with a fake `go` on PATH. The fake prints the given output and exits with the given status. */
+  const downloadWith = (result: { status: number; stdout: string; stderr: string }): { ok: boolean; value?: Download; error?: string } => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "go-module-fake-"));
+    const oldPath = process.env.PATH;
+    try {
+      const bin = path.join(dir, "bin");
+      fs.mkdirSync(bin);
+      const script = `const r = ${JSON.stringify(result)};\nprocess.stdout.write(r.stdout);\nprocess.stderr.write(r.stderr);\nprocess.exit(r.status);\n`;
+      fs.writeFileSync(path.join(bin, "go"), `#!${process.execPath}\n${script}`, { mode: 0o755 });
+      process.env.PATH = `${bin}${path.delimiter}${oldPath ?? ""}`;
+      try {
+        return { ok: true, value: realSource.download("example.com/store/evaluator/go", "v0.14.0") };
+      } catch (error) {
+        return { ok: false, error: (error as Error).message };
+      }
+    } finally {
+      if (oldPath === undefined) delete process.env.PATH;
+      else process.env.PATH = oldPath;
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  };
   const cases: Array<[string, () => boolean | string]> = [
     ["STO-114.01 a module equal to the archive passes and prints the sum", () => {
       const o = check(fixture());
@@ -387,6 +408,37 @@ function selfTest(): number {
       const o = checkRelease(FIXTURE_TAG, memorySource(f, calls));
       return (o.failures.length === 0 && o.notices.length === 1 && calls.download === 0) || JSON.stringify([o, calls]);
     }],
+    ["a missing release tag fails and names the tag", () => {
+      const f = fixture();
+      delete f.commits[`refs/tags/${FIXTURE_TAG}`];
+      return only(check(f), ["the clone has no tag", FIXTURE_TAG]);
+    }],
+    ["go mod download output gives the files and the sum", () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "go-module-files-"));
+      try {
+        fs.writeFileSync(path.join(dir, "go.mod"), "module example.com/store/evaluator/go\n");
+        const got = downloadWith({ status: 0, stdout: `${JSON.stringify({ Dir: dir, Sum: "h1:fake=" })}\n`, stderr: "" });
+        return (
+          (got.ok === true && got.value?.sum === "h1:fake=" && got.value.files.get("go.mod")?.toString("utf8") === "module example.com/store/evaluator/go\n") ||
+          JSON.stringify(got)
+        );
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    }],
+    ["go mod download non-zero, an Error member, or no Dir or Sum fails", () => {
+      const nonzero = downloadWith({ status: 1, stdout: "", stderr: "proxy unreachable\n" });
+      const errorMember = downloadWith({ status: 0, stdout: JSON.stringify({ Error: "verifying module: checksum mismatch" }), stderr: "" });
+      const noDir = downloadWith({ status: 0, stdout: "{}", stderr: "" });
+      return (
+        (nonzero.ok === false && nonzero.error === "proxy unreachable" &&
+          errorMember.ok === false && errorMember.error === "verifying module: checksum mismatch" &&
+          noDir.ok === false && noDir.error === "the output has no Dir or no Sum") ||
+        JSON.stringify({ nonzero, errorMember, noDir })
+      );
+    }],
+    ["an archive go.mod without a module line fails", () =>
+      only(check(fixture((f) => f.archive.set(`${MODULE_DIR}/go.mod`, Buffer.from("go 1.27\n")))), ["has no module line"])],
     ["a failure of go mod download fails and names the tag", () => only(check(fixture((f) => (f.downloadError = "verifying module: checksum mismatch"))), ["checksum mismatch"])],
     ["an archive that cannot be read fails and names the tag", () => {
       const source = { ...memorySource(fixture()), archive: () => { throw new Error("gh: not found"); } };
@@ -398,6 +450,30 @@ function selfTest(): number {
     }],
     ["the module version of a tag keeps the three numbers and drops the build metadata", () => {
       return (moduleVersion("v0.14.0+oscal.1.2.3") === "v0.14.0" && moduleVersion("v1.2.3") === "v1.2.3" && moduleVersion("0.14.0") === undefined && moduleVersion("v1.2") === undefined) || "wrong version";
+    }],
+    ["the module version of a pre-release tag keeps the three numbers", () =>
+      (moduleVersion("v1.2.3-rc.1") === "v1.2.3" && moduleVersion("v1.2.3-rc.1+build.5") === "v1.2.3") || "wrong version"],
+    ["a release list that fails or is empty gives exit code 1", () => {
+      const capture = (source: Source) => {
+        const log = console.log;
+        const lines: string[] = [];
+        console.log = (line?: unknown) => void lines.push(String(line));
+        let code: number;
+        try {
+          code = checkAll([], source);
+        } finally {
+          console.log = log;
+        }
+        return { code, lines };
+      };
+      const base = memorySource(fixture());
+      const thrown = capture({ ...base, releases: () => { throw new Error("gh: not found"); } });
+      const empty = capture({ ...base, releases: () => [] });
+      return (
+        (thrown.code === 1 && thrown.lines.some((l) => l.includes("cannot list the releases: gh: not found")) &&
+          empty.code === 1 && empty.lines.some((l) => l.includes("no published v* releases"))) ||
+        JSON.stringify({ thrown, empty })
+      );
     }],
     ["a failure of one release does not stop the next, and the exit code is 1", () => {
       const bad = fixture((f) => {
