@@ -15,7 +15,7 @@
 
 // Test program of the Go evaluator (STO-074). It is store tooling and is not in the archive.
 // The checker copies this file to cmd/corpus/ of a scratch module that requires the module of evaluator/go/ and
-// replaces it with a copy of that directory (writeGoCheckModule of scripts/evaluator.ts).
+// replaces it with that directory (writeGoCheckModule of scripts/evaluator.ts).
 // Usage: corpus MANIFEST WORK
 //
 //	MANIFEST  manifest/<release>/constraints.json

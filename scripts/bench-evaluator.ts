@@ -80,7 +80,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { EVALUATOR_DIR, EVALUATOR_GO_MODULE, LANGUAGES, realRunner, writeGoCheckModule, type Language, type Runner, type Result } from "./evaluator.js";
+import { EVALUATOR_DIR, EVALUATOR_GO_MODULE, LANGUAGES, readTree, realRunner, writeGoCheckModule, writeTree, type Language, type Runner, type Result } from "./evaluator.js";
 import { inputSet, type Input } from "./check-evaluator-corpus.js";
 import { buildSized } from "./check-evaluator-large.js";
 import { UNSUPPORTED_MATCHES } from "./formal-check.js";
@@ -704,6 +704,23 @@ export const spawnAsync: AsyncRunner = (command, args, cwd, env, signal) =>
   });
 
 /**
+ * The directory of the Go module of the evaluator in `lib`. That is `lib`, except when it has no `go.mod`, as the
+ * directory of a `--against` ref from before evaluator/go/ was a module: its imports end in `internal/evaluator/<package>`.
+ * Then the result is a copy in `scratch` with a `go.mod` and with imports of {@link EVALUATOR_GO_MODULE}.
+ */
+function goModuleDir(lib: string, scratch: string): string {
+  if (fs.existsSync(path.join(lib, "go.mod"))) return lib;
+  const files = readTree(lib);
+  for (const [name, content] of files) {
+    if (name.endsWith(".go")) files.set(name, Buffer.from(content.toString("utf8").replace(/"[^"\s]+\/internal\/evaluator\//g, `"${EVALUATOR_GO_MODULE}/`)));
+  }
+  files.set("go.mod", Buffer.from(`module ${EVALUATOR_GO_MODULE}\n\ngo 1.27\n`));
+  const copy = path.join(scratch, "go-evaluator");
+  writeTree(files, copy);
+  return copy;
+}
+
+/**
  * The program of a language for the evaluator in `root`. `scratch` is a directory that the program may fill: the copy of
  * the JavaScript directory, or the Go module that is built here. With phases `require`, a missing internal step throws a
  * MissingStepError that names it. With `optional`, the program skips the phases and the step is `skippedStep`. With
@@ -754,7 +771,7 @@ export function prepareProgram(
     case "go": {
       const module = path.join(scratch, "go-module");
       fs.mkdirSync(path.join(module, "cmd", "bench"), { recursive: true });
-      writeGoCheckModule(module, lib);
+      writeGoCheckModule(module, goModuleDir(lib, scratch));
       fs.copyFileSync(path.join(programs, "run.go"), path.join(module, "cmd", "bench", "main.go"));
       const withPhases = phases !== "off" && skippedStep === undefined;
       fs.copyFileSync(path.join(programs, withPhases ? "run-phases.go" : "run-nophases.go"), path.join(module, "cmd", "bench", "phases.go"));
@@ -2205,6 +2222,16 @@ async function selfTest(): Promise<number> {
         }
       }
       return out.length === 0 || text(out);
+    }],
+    ["the Go program builds with an evaluator directory with no go.mod, as --against extracts from a ref before the Go module", () => {
+      const root = path.join(tmp, "no-go-mod");
+      copyTree(path.join(EVALUATOR_DIR, "go"), path.join(root, "go"));
+      const files = readTree(path.join(root, "go"));
+      files.delete("go.mod");
+      for (const [name, content] of files) files.set(name, Buffer.from(content.toString("utf8").replaceAll(`"${EVALUATOR_GO_MODULE}/`, '"example.com/binding/internal/evaluator/')));
+      writeTree(files, path.join(root, "go"));
+      prepareProgram("go", root, sub(tmp, "no-go-mod-program"), "require");
+      return true;
     }],
     ["with optional phases, an evaluator that lacks a step gives a program without phases that names the step, for each language", () => {
       const out: string[] = [];

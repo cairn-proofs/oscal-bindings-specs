@@ -449,14 +449,14 @@ export function editGo(files: ReadonlyMap<string, Buffer>, run: Runner, scratch:
 
 /**
  * Writes `go.mod` in `dir` for a scratch module that requires the evaluator module {@link EVALUATOR_GO_MODULE} and
- * replaces it with the directory `lib`, a copy of `evaluator/go/`. A program in `dir` imports the packages of the
+ * replaces it with the directory `lib`, which holds `evaluator/go/` or a copy of it. A program in `dir` imports the packages of the
  * evaluator by their module path, and Go reads them from `lib`. The module needs no `go.sum` and no network when the
  * Go command runs with `GOFLAGS=-mod=mod` and `GOPROXY=off`. `lib` may be a relative path, and the file holds its
  * absolute path. The function creates `dir` when it does not exist and overwrites an existing `go.mod`.
  */
 export function writeGoCheckModule(dir: string, lib: string): void {
-  const abs = path.resolve(lib);
-  const target = /[\s"]/.test(abs) ? JSON.stringify(abs) : abs;
+  // Always quoted: without quotes, go.mod reads a bracket, a parenthesis or a comma of a path as a token of its own.
+  const target = JSON.stringify(path.resolve(lib));
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(
     path.join(dir, "go.mod"),

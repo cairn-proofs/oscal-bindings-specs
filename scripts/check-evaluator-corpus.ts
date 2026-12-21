@@ -35,7 +35,7 @@
  * more than the set holds, and when a program does not run. The failure names the language and the input.
  *
  * The check runs the JavaScript copy with `node`, the Python copy with `python3 -I -B`, and the Go copy in a scratch module
- * that requires the evaluator module and replaces it with a copy of the directory (EVALUATOR_GO_MODULE and
+ * that requires the evaluator module and replaces it with the directory (EVALUATOR_GO_MODULE and
  * writeGoCheckModule of scripts/evaluator.ts). The tools are the ones in mise.toml.
  *
  *   npm run evaluator:corpus:check       run the three languages on the evaluator/ directory
