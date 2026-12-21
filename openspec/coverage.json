@@ -3223,19 +3223,7 @@
     {
       "by-design": "The rule applies to the regex engine of a binding, which no store script can observe.",
       "capability": "document-parsing",
-      "id": "PRS-007.02"
-    },
-    {
-      "by-design": "The rule applies to the regex engine of a binding, which no store script can observe.",
-      "capability": "document-parsing",
       "id": "PRS-007.03"
-    },
-    {
-      "capability": "document-parsing",
-      "corpus": [
-        "parse/datetime-without-timezone"
-      ],
-      "id": "PRS-008.01"
     },
     {
       "capability": "document-parsing",
@@ -3247,23 +3235,9 @@
     {
       "capability": "document-parsing",
       "corpus": [
-        "parse/closed-enum-out-of-set"
-      ],
-      "id": "PRS-009.01"
-    },
-    {
-      "capability": "document-parsing",
-      "corpus": [
         "round-trip/open-enum-off-list"
       ],
       "id": "PRS-009.02"
-    },
-    {
-      "capability": "document-parsing",
-      "corpus": [
-        "element/parameter-selection-out-of-set"
-      ],
-      "id": "PRS-009.03"
     },
     {
       "by-design": "Each binding sets and documents its own limit, so no store script can observe the rule.",

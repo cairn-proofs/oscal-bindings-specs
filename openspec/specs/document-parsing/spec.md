@@ -221,12 +221,6 @@ holds also when the regex engine of the implementation cannot express the patter
 - **WHEN** an OSCAL field constrains its value with a Unicode-property pattern
 - **THEN** the mapped pattern matches the same values and fails to match the same values as the OSCAL pattern defines
 
-#### Scenario: PRS-007.02 Untranslatable pattern is documented, not dropped
-
-- **WHEN** a target regex engine cannot express an OSCAL pattern as written
-- **THEN** the binding translates it to an equivalent or documents the deviation, and does not silently remove the
-  constraint
-
 #### Scenario: PRS-007.03 Engine that needs a Unicode flag
 
 - **WHEN** the regex engine of a binding matches `\p{L}` only with an explicit Unicode flag
@@ -237,11 +231,6 @@ holds also when the regex engine of the implementation cannot express the patter
 Parsing SHALL keep the instant, the timezone offset, and each fraction digit of a datetime value.
 
 Source: NIST `DateTimeWithTimezoneDatatype` in `oscal_complete_schema.json`.
-
-#### Scenario: PRS-008.01 Datetime without timezone is rejected
-
-- **WHEN** a field that OSCAL requires to be timezone-qualified carries a datetime with no timezone
-- **THEN** parsing reports a parse error
 
 #### Scenario: PRS-008.02 A datetime keeps seven fraction digits
 
@@ -256,21 +245,10 @@ unchanged for serialization. This applies at every depth.
 
 Source: NIST `allow-other` of `allowed-values`.
 
-#### Scenario: PRS-009.01 Out-of-set value of a closed enum is rejected
-
-- **WHEN** the `how-many` property of a parameter selection carries `seven`, and the closed enum allows only `one` and
-  `one-or-more`
-- **THEN** parsing reports a parse error
-
 #### Scenario: PRS-009.02 Off-list value of an open enum is accepted
 
 - **WHEN** the `algorithm` property of a hash carries a valid string that is not in the open enum
 - **THEN** parsing accepts the document, and serialization writes the same value
-
-#### Scenario: PRS-009.03 Element validation rejects an out-of-set closed value
-
-- **WHEN** the caller validates a parameter-selection element whose `how-many` property carries `seven`
-- **THEN** the result reports invalid
 
 ### Requirement: PRS-010 A binding can limit the resources that a parse uses
 

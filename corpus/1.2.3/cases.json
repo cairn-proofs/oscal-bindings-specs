@@ -510,7 +510,7 @@
       "expected-locations": [
         "$['catalog']['metadata']['last-modified']"
       ],
-      "requirements": ["PRS-008.01", "PRS-013", "PRS-021.04"]
+      "requirements": ["PRS-013", "PRS-021.04"]
     },
     {
       "id": "parse/uri-reference-space",
@@ -833,7 +833,7 @@
       "expected-locations": [
         "$['catalog']['params'][0]['select']['how-many']"
       ],
-      "requirements": ["PRS-009.01", "PRS-014.01"]
+      "requirements": ["PRS-014.01"]
     },
     {
       "id": "parse/schema-and-constraint-failure",
@@ -1170,7 +1170,7 @@
       "expected-locations": [
         "$[0]['how-many']"
       ],
-      "requirements": ["ELV-001.02", "PRS-009.03", "ELV-006.01"]
+      "requirements": ["ELV-001.02", "ELV-006.01"]
     },
     {
       "id": "element/parameter-select-out-of-set",

@@ -586,3 +586,19 @@ retired:
     reason: >-
       The rule that this scenario tests moved to PRS-014.
     replaced_by: PRS-014.02
+  - id: PRS-007.02
+    reason: >-
+      The duty to document a deviation of a mapped pattern left the contract, because a consumer cannot observe it.
+      PRS-007 keeps the rule for the match result of the mapped pattern.
+  - id: PRS-008.01
+    reason: >-
+      The pattern of the NIST datatype DateTimeWithTimezoneDatatype already rejects a datetime with no timezone, so
+      the contract states no rule for it.
+  - id: PRS-009.01
+    reason: >-
+      The NIST schema already rejects a value of a closed enum that is not in the enum, so the contract states no
+      rule for it.
+  - id: PRS-009.03
+    reason: >-
+      The NIST schema already rejects a value of a closed enum that is not in the enum, so the contract states no
+      rule for it in element validation.

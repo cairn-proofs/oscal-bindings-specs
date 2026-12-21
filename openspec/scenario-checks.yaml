@@ -45,7 +45,6 @@ by-design:
   GEN-001.01: The rule applies to a consumer of the manifest, which no store script can observe.
   GEN-002.01: The rule applies to a consumer of the manifest, which no store script can observe.
   PRR-041.05: Each binding sets and documents its own limit, so no store script can observe the rule.
-  PRS-007.02: The rule applies to the regex engine of a binding, which no store script can observe.
   PRS-007.03: The rule applies to the regex engine of a binding, which no store script can observe.
   PRS-010.01: Each binding sets and documents its own limit, so no store script can observe the rule.
   PRS-010.02: Each binding sets and documents its own limit, so no store script can observe the rule.
