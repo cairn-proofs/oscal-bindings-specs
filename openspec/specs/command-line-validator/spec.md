@@ -60,7 +60,7 @@ The command-line validator SHALL exit with the first status that applies:
 
 1. `2` for a usage error: no file argument, or an option that the validator does not accept. No
    file is validated.
-2. `2` for a not-found error ([ERR-006]) or a read error ([ERR-012]) of the operation of [CLI-001]
+2. `2` for a not-found error ([PRS-002]) or a read error ([ERR-012]) of the operation of [CLI-001]
    for a file.
 3. `1` for a parse error of the operation for a file.
 4. `0` when the operation returns a document for each file.

@@ -46,20 +46,11 @@ classification:
   ELV-006: false
   ERR-001: false
   ERR-002: false
-  ERR-003: false
-  ERR-004: false
-  ERR-005: false
-  ERR-006: false
-  ERR-007: false
-  ERR-008: false
   ERR-009: false
   ERR-010: false
   ERR-011: false
   ERR-012: false
   ERR-013: false
-  ERR-014: false
-  ERR-015: false
-  ERR-016: false
   ERR-017: false
   FAC-001: false
   FAC-002: false
@@ -131,13 +122,11 @@ classification:
   PRS-002: false
   PRS-003: false
   PRS-004: true
-  PRS-005: true
   PRS-006: false
   PRS-007: true
   PRS-008: true
   PRS-009: true
   PRS-010: false
-  PRS-011: false
   PRS-012: false
   PRS-013: false
   PRS-014: false
@@ -150,7 +139,6 @@ classification:
   PRS-021: false
   PRS-022: false
   PRS-023: true
-  PRS-024: true
   PRS-025: true
   PRS-026: true
   PRS-027: false

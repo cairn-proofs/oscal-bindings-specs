@@ -1156,103 +1156,6 @@
     {
       "capability": "error-model",
       "corpus": [
-        "parse/missing-required-field",
-        "parse/two-failures"
-      ],
-      "id": "ERR-003.01"
-    },
-    {
-      "capability": "error-model",
-      "corpus": [
-        "parse/not-json",
-        "parse/unknown-root"
-      ],
-      "id": "ERR-004.01"
-    },
-    {
-      "capability": "error-model",
-      "corpus": [
-        "yaml-parse/number-form",
-        "yaml-parse/syntax-error",
-        "yaml-parse/two-documents"
-      ],
-      "id": "ERR-004.02"
-    },
-    {
-      "by-design": "Each binding sets and documents its own limit, so no store script can observe the rule.",
-      "capability": "error-model",
-      "id": "ERR-004.03"
-    },
-    {
-      "capability": "error-model",
-      "corpus": [
-        "parse/invalid-utf8"
-      ],
-      "id": "ERR-004.04"
-    },
-    {
-      "capability": "error-model",
-      "corpus": [
-        "parse/allowed-value-case"
-      ],
-      "id": "ERR-004.05"
-    },
-    {
-      "capability": "error-model",
-      "corpus": [
-        "parse/duplicate-key",
-        "parse/duplicate-key-escaped"
-      ],
-      "id": "ERR-004.06"
-    },
-    {
-      "capability": "error-model",
-      "corpus": [
-        "parse/lone-high-surrogate",
-        "parse/lone-low-surrogate"
-      ],
-      "id": "ERR-004.07"
-    },
-    {
-      "capability": "error-model",
-      "corpus": [
-        "parse-typed/wrong-document-type",
-        "yaml-parse-typed/wrong-document-type"
-      ],
-      "id": "ERR-005.01"
-    },
-    {
-      "capability": "error-model",
-      "corpus": [
-        "parse-file/missing-file",
-        "yaml-parse-file/missing-file"
-      ],
-      "id": "ERR-006.01"
-    },
-    {
-      "capability": "error-model",
-      "corpus": [
-        "parse-file/missing-file"
-      ],
-      "id": "ERR-006.02"
-    },
-    {
-      "capability": "error-model",
-      "corpus": [
-        "assessment-period/catalog"
-      ],
-      "id": "ERR-007.01"
-    },
-    {
-      "capability": "error-model",
-      "corpus": [
-        "element/unknown-element-type"
-      ],
-      "id": "ERR-008.01"
-    },
-    {
-      "capability": "error-model",
-      "corpus": [
         "parse-typed/wrong-document-type"
       ],
       "id": "ERR-009.01"
@@ -1263,6 +1166,27 @@
         "parse/not-json"
       ],
       "id": "ERR-009.02"
+    },
+    {
+      "capability": "error-model",
+      "corpus": [
+        "resolve-import/relative-href-no-base-uri"
+      ],
+      "id": "ERR-009.03"
+    },
+    {
+      "capability": "error-model",
+      "corpus": [
+        "resolve-import/hash-algorithm-unsupported"
+      ],
+      "id": "ERR-009.04"
+    },
+    {
+      "capability": "error-model",
+      "corpus": [
+        "resolve-profile/self-cycle"
+      ],
+      "id": "ERR-009.05"
     },
     {
       "by-design": "The rule applies to how a binding surfaces a result, which no store script can observe.",
@@ -1316,27 +1240,6 @@
         "build-resource/key-and-identifier"
       ],
       "id": "ERR-013.02"
-    },
-    {
-      "capability": "error-model",
-      "corpus": [
-        "resolve-import/relative-href-no-base-uri"
-      ],
-      "id": "ERR-014.01"
-    },
-    {
-      "capability": "error-model",
-      "corpus": [
-        "resolve-import/hash-algorithm-unsupported"
-      ],
-      "id": "ERR-015.01"
-    },
-    {
-      "capability": "error-model",
-      "corpus": [
-        "resolve-profile/self-cycle"
-      ],
-      "id": "ERR-016.01"
     },
     {
       "capability": "error-model",
@@ -3247,6 +3150,13 @@
     {
       "capability": "document-parsing",
       "corpus": [
+        "parse/not-json"
+      ],
+      "id": "PRS-001.04"
+    },
+    {
+      "capability": "document-parsing",
+      "corpus": [
         "round-trip/catalog-path"
       ],
       "id": "PRS-002.01"
@@ -3257,6 +3167,13 @@
         "parse-file/missing-file"
       ],
       "id": "PRS-002.02"
+    },
+    {
+      "capability": "document-parsing",
+      "corpus": [
+        "parse-file/missing-file"
+      ],
+      "id": "PRS-002.03"
     },
     {
       "capability": "document-parsing",
@@ -3290,20 +3207,6 @@
     {
       "capability": "document-parsing",
       "corpus": [
-        "round-trip/component-definition"
-      ],
-      "id": "PRS-005.01"
-    },
-    {
-      "capability": "document-parsing",
-      "corpus": [
-        "parse/name-keyed-field"
-      ],
-      "id": "PRS-005.02"
-    },
-    {
-      "capability": "document-parsing",
-      "corpus": [
         "parse/missing-required-field",
         "parse/two-failures"
       ],
@@ -3333,6 +3236,13 @@
         "parse/datetime-without-timezone"
       ],
       "id": "PRS-008.01"
+    },
+    {
+      "capability": "document-parsing",
+      "corpus": [
+        "round-trip/seven-fraction-digits"
+      ],
+      "id": "PRS-008.02"
     },
     {
       "capability": "document-parsing",
@@ -3376,21 +3286,6 @@
       "id": "PRS-010.04"
     },
     {
-      "by-design": "Each binding sets and documents its own limit, so no store script can observe the rule.",
-      "capability": "document-parsing",
-      "id": "PRS-011.01"
-    },
-    {
-      "by-design": "Each binding sets and documents its own limit, so no store script can observe the rule.",
-      "capability": "document-parsing",
-      "id": "PRS-011.02"
-    },
-    {
-      "by-design": "Each binding sets and documents its own limit, so no store script can observe the rule.",
-      "capability": "document-parsing",
-      "id": "PRS-011.03"
-    },
-    {
       "capability": "document-parsing",
       "corpus": [
         "parse/many-failures"
@@ -3406,6 +3301,21 @@
       "by-design": "Each binding sets and documents its own limit, so no store script can observe the rule.",
       "capability": "document-parsing",
       "id": "PRS-012.03"
+    },
+    {
+      "by-design": "Each binding sets and documents its own limit, so no store script can observe the rule.",
+      "capability": "document-parsing",
+      "id": "PRS-012.04"
+    },
+    {
+      "by-design": "Each binding sets and documents its own limit, so no store script can observe the rule.",
+      "capability": "document-parsing",
+      "id": "PRS-012.05"
+    },
+    {
+      "by-design": "Each binding sets and documents its own limit, so no store script can observe the rule.",
+      "capability": "document-parsing",
+      "id": "PRS-012.06"
     },
     {
       "capability": "document-parsing",
@@ -3433,6 +3343,13 @@
           "test": "PRS-014.01: the fault of a selected branch is at the value, not at the object that holds it, and the unselected branch gives no fault"
         }
       ]
+    },
+    {
+      "capability": "document-parsing",
+      "corpus": [
+        "round-trip/group-without-distinguishing-property"
+      ],
+      "id": "PRS-014.02"
     },
     {
       "capability": "document-parsing",
@@ -4199,13 +4116,6 @@
         "parse/lone-high-surrogate"
       ],
       "id": "PRS-023.04"
-    },
-    {
-      "capability": "document-parsing",
-      "corpus": [
-        "round-trip/group-without-distinguishing-property"
-      ],
-      "id": "PRS-024.01"
     },
     {
       "capability": "document-parsing",

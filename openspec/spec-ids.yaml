@@ -105,32 +105,32 @@ retired:
     replaced_by: FAC-005.02
   - id: ERR-001.01
     reason: >-
-      The rule that this scenario tests moved to ERR-004.
-    replaced_by: ERR-004.01
+      The rule that this scenario tests moved to PRS-001.
+    replaced_by: PRS-001.04
   - id: ERR-001.02
     reason: >-
-      The rule that this scenario tests moved to ERR-005.
-    replaced_by: ERR-005.01
+      The rule that this scenario tests moved to PRS-003.
+    replaced_by: PRS-003.02
   - id: ERR-001.03
     reason: >-
-      The rule that this scenario tests moved to ERR-006.
-    replaced_by: ERR-006.01
+      The rule that this scenario tests moved to PRS-002.
+    replaced_by: PRS-002.02
   - id: ERR-001.04
     reason: >-
-      The rule that this scenario tests moved to ERR-007.
-    replaced_by: ERR-007.01
+      The rule that this scenario tests moved to FAC-004.
+    replaced_by: FAC-004.04
   - id: ERR-001.05
     reason: >-
-      The rule that this scenario tests moved to ERR-008.
-    replaced_by: ERR-008.01
+      The rule that this scenario tests moved to ELV-003.
+    replaced_by: ELV-003.01
   - id: ERR-001.06
     reason: >-
-      The rule that this scenario tests moved to ERR-004.
-    replaced_by: ERR-004.02
+      The rule that this scenario tests moved to YML-002.
+    replaced_by: YML-002.02
   - id: ERR-001.07
     reason: >-
-      The rule that this scenario tests moved to ERR-004.
-    replaced_by: ERR-004.03
+      The rule that this scenario tests moved to PRS-010.
+    replaced_by: PRS-010.01
   - id: MDL-001.01
     reason: >-
       The rule that this scenario tests moved to MDL-015.
@@ -504,3 +504,85 @@ retired:
       The spec artifact holds no template config. The working style of the contract store does not bind a binding, and
       the binding checker enforces the identifier rules that a binding needs. The option --openspec of the install
       script writes a scaffold config that holds only a references entry (STO-085).
+  - id: ERR-003
+    reason: >-
+      PRS-006 and PRS-022 hold the rule for the structured entries of a parse error, and ERR-017 cites PRS-006.
+    replaced_by: PRS-006
+  - id: ERR-004
+    reason: >-
+      Each requirement of an operation that reads input holds the rule for its input: PRS-001 for the encoding and for
+      JSON, PRS-004 for the schema, PRS-015 for the manifest, the YML requirements for YAML, PRS-010 for a limit, and
+      PRS-020 and PRS-023 for a duplicate key and a lone surrogate. No one requirement holds all of them.
+  - id: ERR-005
+    reason: >-
+      PRS-003 holds the rule for a typed parser, and it names the document-type mismatch category.
+    replaced_by: PRS-003
+  - id: ERR-006
+    reason: >-
+      PRS-002 holds the rule for a path that does not exist, and it names the not-found category.
+    replaced_by: PRS-002
+  - id: ERR-007
+    reason: >-
+      FAC-004 holds the rule for the type-restricted accessor, and it names the access-error category.
+    replaced_by: FAC-004
+  - id: ERR-008
+    reason: >-
+      ELV-003 holds the rule for an element type that the binding does not recognize, and it names the
+      unknown-element-type category.
+    replaced_by: ELV-003
+  - id: ERR-014
+    reason: >-
+      ERR-009 holds the rule that a reference error has no parent category, as the rule for the tree of categories.
+    replaced_by: ERR-009
+  - id: ERR-015
+    reason: >-
+      ERR-009 holds the rule that an integrity error has no parent category, as the rule for the tree of categories.
+    replaced_by: ERR-009
+  - id: ERR-016
+    reason: >-
+      ERR-009 holds the rule that a resolution error has no parent category, as the rule for the tree of categories.
+    replaced_by: ERR-009
+  - id: PRS-005
+    reason: >-
+      PRS-004 holds the rule that input with a field that the schema does not define is a parse error.
+    replaced_by: PRS-004
+  - id: PRS-011
+    reason: >-
+      PRS-012 holds the rule for the entries of a parse error over a limit that counts entries.
+    replaced_by: PRS-012
+  - id: PRS-024
+    reason: >-
+      PRS-014 holds the rule for an object with no distinguishing property.
+    replaced_by: PRS-014
+  - id: ERR-006.02
+    reason: >-
+      The rule that this scenario tests moved to PRS-002.
+    replaced_by: PRS-002.03
+  - id: ERR-014.01
+    reason: >-
+      The rule that this scenario tests moved to ERR-009.
+    replaced_by: ERR-009.03
+  - id: ERR-015.01
+    reason: >-
+      The rule that this scenario tests moved to ERR-009.
+    replaced_by: ERR-009.04
+  - id: ERR-016.01
+    reason: >-
+      The rule that this scenario tests moved to ERR-009.
+    replaced_by: ERR-009.05
+  - id: PRS-011.01
+    reason: >-
+      The rule that this scenario tests moved to PRS-012.
+    replaced_by: PRS-012.04
+  - id: PRS-011.02
+    reason: >-
+      The rule that this scenario tests moved to PRS-012.
+    replaced_by: PRS-012.05
+  - id: PRS-011.03
+    reason: >-
+      The rule that this scenario tests moved to PRS-012.
+    replaced_by: PRS-012.06
+  - id: PRS-024.01
+    reason: >-
+      The rule that this scenario tests moved to PRS-014.
+    replaced_by: PRS-014.02
