@@ -9,10 +9,10 @@ per-document-type parsers and the strict rejection of unknown and name-keyed inp
 
 ### Requirement: PRS-001 Parse an OSCAL document from text or bytes
 
-The implementation SHALL provide a parse operation that accepts an OSCAL JSON document as either text or raw bytes, and
+The implementation SHALL provide a parse operation that accepts an OSCAL JSON document as either text or raw bytes. It
 returns a typed document value whose concrete type is one of the eight OSCAL document types. The operation MUST accept
-raw bytes directly, without the caller first decoding them to text, as for an HTTP response body, an object-store read
-or a file read. It SHALL report a parse error for bytes that are not valid UTF-8 and for input that is not valid JSON.
+raw bytes directly, without the caller first decoding them to text. A document from a byte-source then parses without an
+extra decode step. Such byte-sources include an HTTP response body, an object-store read, and a file read.
 
 #### Scenario: PRS-001.01 Parse from text
 
@@ -297,16 +297,16 @@ location an entry identifies, and when several entries identify the same locatio
 
 ### Requirement: PRS-012 A parse error carries each entry or 100 entries or more
 
-A parse error with structured entries of [PRS-006] for only some of the failures SHALL meet each
-of these conditions:
+A parse error that carries structured entries of [PRS-006] for only some of the failures SHALL meet
+each of these conditions:
 
 1. It carries 100 entries or more.
 2. It identifies a limit of [PRS-010].
 3. It states that the list of entries is incomplete.
 
-A parse error that identifies no limit SHALL NOT state that the list is incomplete. A limit that
-counts the entries SHALL be 100 or more, and over it a parse error SHALL carry as many entries as
-the limit. Over another limit, it can carry no entries.
+A parse error that identifies no limit SHALL NOT state that the list is incomplete. Over a limit
+that counts the entries, a parse error SHALL carry as many entries as the limit. Over another limit,
+it can carry no entries.
 
 #### Scenario: PRS-012.01 Document with 101 failing locations
 
@@ -366,14 +366,13 @@ conditions:
 
 ### Requirement: PRS-014 A distinguishing property selects the nested-union branch of parse failures
 
-For a root that names exactly one document type, a parse error of [PRS-001], or of an
-operation defined through it, SHALL meet these conditions:
+A parse error of [PRS-001], or of an operation that the contract defines through it, SHALL meet
+these conditions when its document root names exactly one document type:
 
-1. An object with the distinguishing property that `names.json` records for one nested-union
-   branch (`property` of a `union` variant) selects that branch, and each entry for its
-   failures is a failure of that branch.
-2. An object with no distinguishing property selects no branch, and parsing SHALL accept it if the
-   schema otherwise holds.
+1. An object with the distinguishing property that `names.json` records for exactly one nested-union
+   branch (the `property` of a variant of a `union` entry) selects that branch. Each structured
+   entry for a failure of the object is a failure of that branch.
+2. An object with no distinguishing property selects no branch.
 
 #### Scenario: PRS-014.01 Invalid closed enum in a selected parameter branch
 
@@ -725,11 +724,10 @@ Source: NIST `oscal-version` in `oscal-metadata`.
 
 ### Requirement: PRS-026 A document of another OSCAL major version is a parse error
 
-The declared version of [PRS-025] can have a major number that differs from that of the active
-release of [VER-002]. A parse operation of [PRS-001], or one that the contract defines through
-it, SHALL then report a parse error with one more structured entry for the declared version. That
-entry is an entry of [PRS-022] for [PRS-030], and its location is the Normalized Path of [CNS-024]
-of the declared version.
+The declared version of [PRS-025] can have a major number that is not the major number of the active
+release of [VER-002]. A parse operation of [PRS-001], or an operation that the contract defines
+through it, SHALL then report a parse error. The parse error SHALL carry a structured entry of
+[PRS-022] for the declared version. Its location is the Normalized Path of [CNS-024] of the declared version.
 A declared version with no major number is not a fault.
 
 Source: NIST sets no rule.
