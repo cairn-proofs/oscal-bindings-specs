@@ -581,9 +581,9 @@ NOT carry a departure.
 
 The implementation SHALL decide the validity of a value with the patterns of the schema and the
 correction of [PRS-028]. It MUST NOT accept or reject a value because of the `format` keyword of
-the schema alone. Other requirements of this capability add rules for four datatypes.
-A value that fails such a rule does not conform to the schema. Element validation and the builders
-apply the same rules.
+the schema alone. Other requirements of this capability add rules for the four datatypes with a
+`format`. A value that fails such a rule does not conform to the schema. Element validation and the
+builders apply the same rules.
 
 Source: NIST `format` in `oscal_complete_schema.json`.
 

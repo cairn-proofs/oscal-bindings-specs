@@ -101,8 +101,8 @@ The `Source:` line takes [PRS-009], [PRS-016] and [PRS-023] over 500 characters.
 implementer shortens the text and keeps its intent. The changes:
 
 1. [PRS-009]: two sentences with the same rules and fewer words.
-2. [PRS-016]: "four datatypes" in place of the four names. [PRS-017], [PRS-018] and [PRS-019] name
-   them.
+2. [PRS-016]: "the four datatypes with a `format`" in place of the four names. Item 2 of
+   [Context](#context) names them, and [PRS-017], [PRS-018] and [PRS-019] name them too.
 3. [PRS-023]: "a JSON string holds a lone surrogate escape", and shorter list items.
 
 No rule changes, so no scenario changes.
