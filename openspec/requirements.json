@@ -1001,6 +1001,12 @@
       "conditional": true
     },
     {
+      "id": "SRF-024",
+      "capability": "binding-surface",
+      "title": "A Go binding keeps no other source of the evaluator module",
+      "conditional": true
+    },
+    {
       "id": "VER-001",
       "capability": "schema-versioning",
       "title": "Bindings are namespaced by OSCAL major version"

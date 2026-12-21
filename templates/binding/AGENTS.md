@@ -48,8 +48,9 @@ spec. Do not cite a requirement that the contract store implements.
    binding keeps the files of its copy with no change, and gives the `language` and the `path` of the copy in the member
    `evaluator` of the record. On each pin move, copy the directory again. Do not edit a file of the copy [SRF-020]. A Go
    binding requires the module `github.com/cairn-proofs/oscal-bindings-specs/evaluator/go` at the version of the pin, with
-   no `replace` directive. It commits `go.mod` and `go.sum`, and gives `language` `go` and the module `version` in the
-   member `evaluator`, with no `path` [SRF-023].
+   no `replace` directive, and keeps no `go.work` file and no `vendor/` copy of the module at its root [SRF-024]. It
+   commits `go.mod` and `go.sum`, and gives `language` `go` and the module `version` in the member `evaluator`, with no
+   `path` [SRF-023].
 
 ### Where a change goes
 

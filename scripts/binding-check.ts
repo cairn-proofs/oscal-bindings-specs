@@ -139,8 +139,8 @@ function parseGoMod(text: string): GoMod {
  * The failures of a member `evaluator` with the language `go` (STO-115, SRF-023). The module path comes from the `module`
  * line of `evaluator/go/go.mod` of the pinned archive, and the module version is `v` and the `MAJOR.MINOR.PATCH` of its
  * `VERSION`. The binding must record that version, require the module at it in the `go.mod` at the root of the
- * repository with no `replace` of the module, and hold the two hash lines of the module in the `go.sum` there. The
- * function compares no hash. It reads no file outside `store` and `cwd`, and it starts no tool.
+ * repository with no `replace` of the module, and hold the two hash lines of the module in the `go.sum` there. It must
+ * hold no `go.work` and no `vendor/` copy of the module at that root (STO-116, SRF-024). The function compares no hash. It reads no file outside `store` and `cwd`, and it starts no tool.
  */
 function checkGoEvaluator(version: string, store: string, cwd: string): string[] {
   const pinnedMod = path.join(store, "evaluator", "go", "go.mod");
@@ -157,11 +157,15 @@ function checkGoEvaluator(version: string, store: string, cwd: string): string[]
   if (!fs.existsSync(goMod)) failures.push(`[evaluator] go.mod does not exist at the root of the repository of the binding (SRF-023)`);
   else {
     const mod = parseGoMod(fs.readFileSync(goMod, "utf8"));
-    if (!mod.requires.some((r) => r.path === modulePath && r.version === wanted)) {
-      failures.push(`[evaluator] go.mod has no require of ${modulePath} at ${wanted} (SRF-023)`);
+    const required = mod.requires.filter((r) => r.path === modulePath);
+    if (required.length === 0 || required.some((r) => r.version !== wanted)) {
+      failures.push(`[evaluator] go.mod has no require of ${modulePath} at ${wanted} only (SRF-023)`);
     }
     if (mod.replaces.includes(modulePath)) failures.push(`[evaluator] go.mod has a replace directive for ${modulePath} (SRF-023)`);
   }
+  // Go takes the code of a required module from a workspace or from `vendor/`, and compares neither with `go.sum`.
+  if (fs.existsSync(path.join(cwd, "go.work"))) failures.push("[evaluator] go.work exists at the root of the repository of the binding (SRF-024)");
+  if (fs.existsSync(path.join(cwd, "vendor", modulePath))) failures.push(`[evaluator] vendor/${modulePath} exists at the root of the repository of the binding (SRF-024)`);
 
   const goSum = path.join(cwd, "go.sum");
   if (!fs.existsSync(goSum)) failures.push(`[evaluator] go.sum does not exist at the root of the repository of the binding (SRF-023)`);

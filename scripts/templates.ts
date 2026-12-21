@@ -583,6 +583,10 @@ async function selfTest(): Promise<number> {
         `other ${other.stderr}; none ${none.stderr}; missing ${missing.stderr}; block ${block.status}: ${block.stderr}`
       );
     });
+    await test("a go.mod that also requires the module at another version fails", () => {
+      const r = run(withGoModule("go-two-versions", { mod: goMod(goVersion, `require ${modulePath} ${otherVersion}\n`) }));
+      return fails(r, "go.mod has no require");
+    });
     await test("STO-115.04 a replace directive fails and names go.mod", () => {
       const line = run(withGoModule("go-replace", { mod: goMod(goVersion, `replace ${modulePath} => ../evaluator/go\n`) }));
       const block = run(withGoModule("go-replace-block", { mod: goMod(goVersion, `replace (\n\t${modulePath} ${goVersion} => ../evaluator/go\n)\n`) }));
@@ -611,6 +615,23 @@ async function selfTest(): Promise<number> {
     await test("SRF-023.06 a go.sum without the hashes makes the binding not conform", () => {
       return fails(run(withGoModule("go-record-sum", { sum: "" })), "go.sum has no line");
     });
+
+    /** A Go fixture that also holds the file `rel`. */
+    const withGoFile = (name: string, rel: string) => {
+      const dir = withGoModule(name);
+      fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
+      fs.writeFileSync(path.join(dir, rel), "x\n");
+      return dir;
+    };
+    const vendored = `vendor/${modulePath}/Api/Api.go`;
+    await test("STO-116.01 a go.work file fails and names go.work", () => fails(run(withGoFile("go-work", "go.work")), "go.work exists"));
+    await test("STO-116.02 a vendored module fails and names the directory", () => fails(run(withGoFile("go-vendor", vendored)), `vendor/${modulePath} exists`));
+    await test("STO-116.03 a vendor directory without the module passes", () => {
+      const r = run(withGoFile("go-vendor-other", "vendor/example.com/other/other.go"));
+      return (r.status === 0 && !r.stderr.includes("[evaluator]")) || `exit ${r.status}: ${r.stderr}`;
+    });
+    await test("SRF-024.01 a workspace file makes the binding not conform", () => fails(run(withGoFile("go-record-work", "go.work")), "(SRF-024)"));
+    await test("SRF-024.02 a vendored module makes the binding not conform", () => fails(run(withGoFile("go-record-vendor", vendored)), "(SRF-024)"));
 
     await test("a quoted module path in go.mod is read, and a quoted replace fails", () => {
       const quoted = run(withGoModule("go-quoted-require", { mod: `module example.com/binding\n\ngo 1.27\n\nrequire "${modulePath}" ${goVersion}\n` }));

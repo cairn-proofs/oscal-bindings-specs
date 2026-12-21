@@ -234,14 +234,16 @@ export function checkRecord(
     }
   }
   // The record itself can show that the binding offers a feature. The member evaluator names a copy of the evaluator
-  // (SRF-020) or, for Go, the module version of the evaluator (SRF-023). A cited YAML requirement names a YAML operation, so each YAML requirement applies (YML-001), except
+  // (SRF-020) or, for Go, the module version of the evaluator (SRF-023, SRF-024). A cited YAML requirement names a YAML operation, so each YAML requirement applies (YML-001), except
   // YML-007: typed YAML parsers are optional for a binding that offers YAML.
   const evaluator = (record as { evaluator?: { language?: unknown } }).evaluator;
   if ((evaluator?.language === "javascript" || evaluator?.language === "python") && data.requirements["SRF-020"] === "not-offered") {
     failures.push("[record-requirements] SRF-020 has the status not-offered, and the record has the member evaluator.");
   }
-  if (evaluator?.language === "go" && data.requirements["SRF-023"] === "not-offered") {
-    failures.push("[record-requirements] SRF-023 has the status not-offered, and the record has the member evaluator with the language go.");
+  for (const id of ["SRF-023", "SRF-024"]) {
+    if (evaluator?.language === "go" && data.requirements[id] === "not-offered") {
+      failures.push(`[record-requirements] ${id} has the status not-offered, and the record has the member evaluator with the language go.`);
+    }
   }
   const yaml = entries.find((entry) => entry.requirements?.some((id) => id.startsWith("YML-")));
   if (yaml) {
@@ -495,6 +497,11 @@ function selfTest(): number {
       "a record with a Go member evaluator and SRF-023 not-offered fails",
       make([], { evaluator: { language: "go", version: "v0.14.0" } }, statuses({ "SRF-023": "not-offered" })),
       { rule: "record-requirements", needle: "SRF-023 has the status not-offered, and the record has the member evaluator" },
+    );
+    scenario(
+      "a record with a Go member evaluator and SRF-024 not-offered fails",
+      make([], { evaluator: { language: "go", version: "v0.14.0" } }, statuses({ "SRF-024": "not-offered" })),
+      { rule: "record-requirements", needle: "SRF-024 has the status not-offered, and the record has the member evaluator" },
     );
     scenario(
       "a record with a Go member evaluator and SRF-020 not-offered passes",

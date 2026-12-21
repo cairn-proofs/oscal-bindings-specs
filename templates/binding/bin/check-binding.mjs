@@ -15147,8 +15147,10 @@ function checkRecord(record, schema, index, files, contractStorePrefixes, corpus
   if ((evaluator?.language === "javascript" || evaluator?.language === "python") && data.requirements["SRF-020"] === "not-offered") {
     failures.push("[record-requirements] SRF-020 has the status not-offered, and the record has the member evaluator.");
   }
-  if (evaluator?.language === "go" && data.requirements["SRF-023"] === "not-offered") {
-    failures.push("[record-requirements] SRF-023 has the status not-offered, and the record has the member evaluator with the language go.");
+  for (const id of ["SRF-023", "SRF-024"]) {
+    if (evaluator?.language === "go" && data.requirements[id] === "not-offered") {
+      failures.push(`[record-requirements] ${id} has the status not-offered, and the record has the member evaluator with the language go.`);
+    }
   }
   const yaml = entries.find((entry) => entry.requirements?.some((id) => id.startsWith("YML-")));
   if (yaml) {
@@ -15383,6 +15385,11 @@ function selfTest2() {
       "a record with a Go member evaluator and SRF-023 not-offered fails",
       make([], { evaluator: { language: "go", version: "v0.14.0" } }, statuses({ "SRF-023": "not-offered" })),
       { rule: "record-requirements", needle: "SRF-023 has the status not-offered, and the record has the member evaluator" }
+    );
+    scenario(
+      "a record with a Go member evaluator and SRF-024 not-offered fails",
+      make([], { evaluator: { language: "go", version: "v0.14.0" } }, statuses({ "SRF-024": "not-offered" })),
+      { rule: "record-requirements", needle: "SRF-024 has the status not-offered, and the record has the member evaluator" }
     );
     scenario(
       "a record with a Go member evaluator and SRF-020 not-offered passes",
@@ -15684,11 +15691,14 @@ function checkGoEvaluator(version, store, cwd) {
   if (!fs4.existsSync(goMod)) failures.push(`[evaluator] go.mod does not exist at the root of the repository of the binding (SRF-023)`);
   else {
     const mod = parseGoMod(fs4.readFileSync(goMod, "utf8"));
-    if (!mod.requires.some((r) => r.path === modulePath && r.version === wanted)) {
-      failures.push(`[evaluator] go.mod has no require of ${modulePath} at ${wanted} (SRF-023)`);
+    const required = mod.requires.filter((r) => r.path === modulePath);
+    if (required.length === 0 || required.some((r) => r.version !== wanted)) {
+      failures.push(`[evaluator] go.mod has no require of ${modulePath} at ${wanted} only (SRF-023)`);
     }
     if (mod.replaces.includes(modulePath)) failures.push(`[evaluator] go.mod has a replace directive for ${modulePath} (SRF-023)`);
   }
+  if (fs4.existsSync(path4.join(cwd, "go.work"))) failures.push("[evaluator] go.work exists at the root of the repository of the binding (SRF-024)");
+  if (fs4.existsSync(path4.join(cwd, "vendor", modulePath))) failures.push(`[evaluator] vendor/${modulePath} exists at the root of the repository of the binding (SRF-024)`);
   const goSum = path4.join(cwd, "go.sum");
   if (!fs4.existsSync(goSum)) failures.push(`[evaluator] go.sum does not exist at the root of the repository of the binding (SRF-023)`);
   else {

@@ -254,6 +254,9 @@ For Go, the binding requires the module and copies no file:
 2. Run `go get github.com/cairn-proofs/oscal-bindings-specs/evaluator/go@v<MAJOR.MINOR.PATCH>`,
    with the numbers of `VERSION` in the pinned archive. Commit `go.mod` and `go.sum`. The `go.sum`
    holds the two hash lines of the module version. Do not add a `replace` directive for the module.
+   Keep no `go.work` file and no `vendor/` copy of the module at the root of your repository. Go
+   takes the code from them and does not compare it with `go.sum`. `go mod vendor` copies all
+   modules, so do not vendor your dependencies.
 3. Add the member `evaluator` to your traceability record with `language` `go` and `version`, the
    module version, for example `v0.14.0`. The member has no `path`.
 4. Write the adapter, as the example shows. The adapter is your code and it is outside the archive.
@@ -485,7 +488,7 @@ go 1.27
 
 require github.com/cairn-proofs/oscal-bindings-specs/evaluator/go v0.0.0
 
-replace github.com/cairn-proofs/oscal-bindings-specs/evaluator/go => $STORE/evaluator/go
+replace github.com/cairn-proofs/oscal-bindings-specs/evaluator/go => "$STORE/evaluator/go"
 EOF
 ```
 

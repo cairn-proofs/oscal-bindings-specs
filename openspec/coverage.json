@@ -5586,6 +5586,26 @@
       ]
     },
     {
+      "capability": "binding-surface",
+      "id": "SRF-024.01",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "SRF-024.01 a workspace file makes the binding not conform"
+        }
+      ]
+    },
+    {
+      "capability": "binding-surface",
+      "id": "SRF-024.02",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "SRF-024.02 a vendored module makes the binding not conform"
+        }
+      ]
+    },
+    {
       "by-design": "A reviewer decides the kind of each change, and no store script can observe the decision.",
       "capability": "contract-store",
       "id": "STO-001.01"
@@ -9231,6 +9251,36 @@
         {
           "script": "scripts/templates.ts",
           "test": "STO-115.05 a go.sum without the hashes fails and names go.sum"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-116.01",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-116.01 a go.work file fails and names go.work"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-116.02",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-116.02 a vendored module fails and names the directory"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-116.03",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-116.03 a vendor directory without the module passes"
         }
       ]
     },
