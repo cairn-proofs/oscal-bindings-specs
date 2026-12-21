@@ -170,10 +170,6 @@ export function readTree(dir: string): Files {
   return new Map([...files].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
 }
 
-function listFiles(dir: string, prefix = ""): string[] {
-  return [...readTree(dir).keys()].map((f) => prefix + f);
-}
-
 /** The failures of a comparison: a file that differs, a file that the generation lacks, and a file that the directory lacks. */
 export function compareFiles(generated: Files, onDisk: Files): string[] {
   const failures: string[] = [];
@@ -236,13 +232,13 @@ export function checkEditLog(language: Language, log: readonly string[]): string
 
 /**
  * The identifiers in backticks that the section of `text` under {@link EDIT_HEADING} holds, sorted. The section ends
- * at the next heading of level 1 or 2. An identifier has the form of {@link EDIT_ID}. The result is empty when the
- * text has no such section.
+ * at the next heading of level 1 or 2. An identifier has the form of {@link EDIT_ID}. The result is undefined when
+ * the text has no such section.
  */
-export function documentedEdits(text: string): string[] {
+function editSectionIds(text: string): string[] | undefined {
   const lines = text.split("\n");
   const start = lines.indexOf(EDIT_HEADING);
-  if (start < 0) return [];
+  if (start < 0) return undefined;
   let end = lines.length;
   for (let i = start + 1; i < lines.length; i++) {
     if (/^#{1,2} /.test(lines[i])) {
@@ -256,14 +252,23 @@ export function documentedEdits(text: string): string[] {
 }
 
 /**
+ * The identifiers in backticks that the section of `text` under {@link EDIT_HEADING} holds, sorted. The result is
+ * empty when the text has no such section.
+ */
+export function documentedEdits(text: string): string[] {
+  return editSectionIds(text) ?? [];
+}
+
+/**
  * The messages of a comparison of the identifiers that `text` (the content of {@link EVALUATOR_DOC}) names with the
  * `code` edits of {@link EDITS}, in both directions (STO-113). The result is empty when they are equal.
  */
 export function checkEditDocument(text: string): string[] {
   const code = Object.entries(EDITS).filter(([, e]) => e.kind === "code").map(([id]) => id).sort();
-  const named = documentedEdits(text);
+  const section = editSectionIds(text);
+  const named = section ?? [];
   const messages: string[] = [];
-  if (!text.split("\n").includes(EDIT_HEADING)) messages.push(`${EVALUATOR_DOC} has no section "${EDIT_HEADING.slice(3)}".`);
+  if (section === undefined) messages.push(`${EVALUATOR_DOC} has no section "${EDIT_HEADING.slice(3)}".`);
   for (const id of code) if (!named.includes(id)) messages.push(`${id}: a code edit that the section "${EDIT_HEADING.slice(3)}" of ${EVALUATOR_DOC} does not name.`);
   for (const id of named) {
     if (code.includes(id)) continue;
@@ -385,7 +390,6 @@ export function editGo(files: ReadonlyMap<string, Buffer>, run: Runner, scratch:
   const root = path.join(scratch, "go-module");
   const ctx: EditContext = { tree: files, log: [] };
   const env = { GOTOOLCHAIN: "local", GOWORK: "off", GOFLAGS: "-mod=mod", GO111MODULE: "on" };
-  const goFiles = () => listFiles(root).filter((f) => f.endsWith(".go"));
   applyEdit(ctx, "go-main", (tree) => {
     for (const name of tree.keys()) {
       if (!name.includes("/") && name !== "formal.go" && !name.endsWith(".dtr")) {
@@ -412,11 +416,11 @@ export function editGo(files: ReadonlyMap<string, Buffer>, run: Runner, scratch:
   });
   applyEdit(ctx, "go-format", (tree) => {
     writeTree(tree, root);
-    must(run, "goimports", "goimports", ["-w", ...goFiles()], root, env);
+    const files = [...readTree(root).keys()].filter((f) => f.endsWith(".go"));
+    must(run, "goimports", "goimports", ["-w", ...files], root, env);
     return readTree(root);
   });
-  applyEdit(ctx, "go-vet-removal", (tree) => {
-    writeTree(tree, root);
+  applyEdit(ctx, "go-vet-removal", () => {
     const DIAGNOSTIC = /^(?:vet: )?(\S+\.go):(\d+):(?:\d+:)? (.*)$/;
     for (let round = 0; ; round++) {
       const r = run("go", ["vet", "./..."], root, env);
