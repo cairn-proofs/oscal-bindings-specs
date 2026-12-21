@@ -6,19 +6,19 @@
 
 | Kind | Entries |
 |---|---|
-| `fills-silence` | 3 |
+| `fills-silence` | 5 |
 | `corrects-defect` | 8 |
-| `chooses-between-sources` | 2 |
+| `chooses-between-sources` | 3 |
 | `restricts` | 3 |
 | `omits` | 0 |
 
 | Status | Entries |
 |---|---|
-| `open` | 16 |
+| `open` | 19 |
 | `resolved-upstream` | 0 |
 | `retired` | 0 |
 
-Entries with the upstream `none`: 6.
+Entries with the upstream `none`: 9.
 
 ## By kind
 
@@ -27,6 +27,8 @@ Entries with the upstream `none`: 6.
 | `fills-silence` | [D-014](#d-014) | `open` | [PRS-026](../openspec/specs/document-parsing/spec.md#requirement-prs-026-a-document-of-another-oscal-major-version-is-a-parse-error) |
 | `fills-silence` | [D-015](#d-015) | `open` | [REF-008](../openspec/specs/reference-resolution/spec.md#requirement-ref-008-the-binding-checks-each-hash-of-an-rlink) |
 | `fills-silence` | [D-016](#d-016) | `open` | [FAC-006](../openspec/specs/document-facade/spec.md#requirement-fac-006-the-assessment-period-of-assessment-results-aggregates-result-dates) |
+| `fills-silence` | [D-018](#d-018) | `open` | [PRS-020](../openspec/specs/document-parsing/spec.md#requirement-prs-020-a-json-object-has-no-two-members-with-the-same-key) |
+| `fills-silence` | [D-019](#d-019) | `open` | [PRS-023](../openspec/specs/document-parsing/spec.md#requirement-prs-023-a-json-string-has-no-lone-surrogate-escape) |
 | `corrects-defect` | [D-001](#d-001) | `open` | [CNS-017](../openspec/specs/constraint-validation/spec.md#requirement-cns-017-a-document-meets-the-manifest-when-no-entry-fails-for-it), [CNS-018](../openspec/specs/constraint-validation/spec.md#requirement-cns-018-an-element-meets-the-manifest-when-no-entry-that-it-can-decide-fails) |
 | `corrects-defect` | [D-002](#d-002) | `open` | [CNS-017](../openspec/specs/constraint-validation/spec.md#requirement-cns-017-a-document-meets-the-manifest-when-no-entry-fails-for-it), [CNS-018](../openspec/specs/constraint-validation/spec.md#requirement-cns-018-an-element-meets-the-manifest-when-no-entry-that-it-can-decide-fails) |
 | `corrects-defect` | [D-003](#d-003) | `open` | [CNS-017](../openspec/specs/constraint-validation/spec.md#requirement-cns-017-a-document-meets-the-manifest-when-no-entry-fails-for-it), [CNS-018](../openspec/specs/constraint-validation/spec.md#requirement-cns-018-an-element-meets-the-manifest-when-no-entry-that-it-can-decide-fails) |
@@ -37,6 +39,7 @@ Entries with the upstream `none`: 6.
 | `corrects-defect` | [D-012](#d-012) | `open` | [PRS-019](../openspec/specs/document-parsing/spec.md#requirement-prs-019-a-date-time-value-matches-the-grammar-of-rfc-3339), [PRS-028](../openspec/specs/document-parsing/spec.md#requirement-prs-028-a-leap-day-from-1904-to-1996-is-a-valid-date) |
 | `chooses-between-sources` | [D-009](#d-009) | `open` | [PRR-012](../openspec/specs/profile-resolution/spec.md#requirement-prr-012-keep-is-the-combination-rule) |
 | `chooses-between-sources` | [D-010](#d-010) | `open` | [PRR-013](../openspec/specs/profile-resolution/spec.md#requirement-prr-013-flat-structuring) |
+| `chooses-between-sources` | [D-017](#d-017) | `open` | [PRS-016](../openspec/specs/document-parsing/spec.md#requirement-prs-016-the-patterns-of-the-schema-decide-a-value-not-its-format-keyword), [PRS-018](../openspec/specs/document-parsing/spec.md#requirement-prs-018-an-email-address-holds-no-control-character) |
 | `restricts` | [D-008](#d-008) | `open` | [PRS-017](../openspec/specs/document-parsing/spec.md#requirement-prs-017-a-uri-value-matches-the-grammar-of-rfc-3986) |
 | `restricts` | [D-011](#d-011) | `open` | [PRR-041](../openspec/specs/profile-resolution/spec.md#requirement-prr-041-a-major-version-that-differs) |
 | `restricts` | [D-013](#d-013) | `open` | [PRS-018](../openspec/specs/document-parsing/spec.md#requirement-prs-018-an-email-address-holds-no-control-character) |
@@ -51,9 +54,12 @@ Entries with the upstream `none`: 6.
 | [PRR-012](../openspec/specs/profile-resolution/spec.md#requirement-prr-012-keep-is-the-combination-rule) | [D-009](#d-009) |
 | [PRR-013](../openspec/specs/profile-resolution/spec.md#requirement-prr-013-flat-structuring) | [D-010](#d-010) |
 | [PRR-041](../openspec/specs/profile-resolution/spec.md#requirement-prr-041-a-major-version-that-differs) | [D-011](#d-011) |
+| [PRS-016](../openspec/specs/document-parsing/spec.md#requirement-prs-016-the-patterns-of-the-schema-decide-a-value-not-its-format-keyword) | [D-017](#d-017) |
 | [PRS-017](../openspec/specs/document-parsing/spec.md#requirement-prs-017-a-uri-value-matches-the-grammar-of-rfc-3986) | [D-008](#d-008) |
-| [PRS-018](../openspec/specs/document-parsing/spec.md#requirement-prs-018-an-email-address-holds-no-control-character) | [D-013](#d-013) |
+| [PRS-018](../openspec/specs/document-parsing/spec.md#requirement-prs-018-an-email-address-holds-no-control-character) | [D-013](#d-013), [D-017](#d-017) |
 | [PRS-019](../openspec/specs/document-parsing/spec.md#requirement-prs-019-a-date-time-value-matches-the-grammar-of-rfc-3339) | [D-012](#d-012) |
+| [PRS-020](../openspec/specs/document-parsing/spec.md#requirement-prs-020-a-json-object-has-no-two-members-with-the-same-key) | [D-018](#d-018) |
+| [PRS-023](../openspec/specs/document-parsing/spec.md#requirement-prs-023-a-json-string-has-no-lone-surrogate-escape) | [D-019](#d-019) |
 | [PRS-026](../openspec/specs/document-parsing/spec.md#requirement-prs-026-a-document-of-another-oscal-major-version-is-a-parse-error) | [D-014](#d-014) |
 | [PRS-028](../openspec/specs/document-parsing/spec.md#requirement-prs-028-a-leap-day-from-1904-to-1996-is-a-valid-date) | [D-012](#d-012) |
 | [REF-008](../openspec/specs/reference-resolution/spec.md#requirement-ref-008-the-binding-checks-each-hash-of-an-rlink) | [D-015](#d-015) |
@@ -64,7 +70,7 @@ Entries with the upstream `none`: 6.
 |---|---|
 | `constraint-validation` | [D-001](#d-001), [D-002](#d-002), [D-003](#d-003), [D-004](#d-004), [D-005](#d-005), [D-006](#d-006), [D-007](#d-007) |
 | `document-facade` | [D-016](#d-016) |
-| `document-parsing` | [D-008](#d-008), [D-012](#d-012), [D-013](#d-013), [D-014](#d-014) |
+| `document-parsing` | [D-008](#d-008), [D-012](#d-012), [D-013](#d-013), [D-014](#d-014), [D-017](#d-017), [D-018](#d-018), [D-019](#d-019) |
 | `profile-resolution` | [D-009](#d-009), [D-010](#d-010), [D-011](#d-011) |
 | `reference-resolution` | [D-015](#d-015) |
 
@@ -255,5 +261,38 @@ Entries with the upstream `none`: 6.
 6. Upstream: none. No issue or discussion of usnistgov/OSCAL or usnistgov/metaschema reports that the absence of the `end` of a result has no stated meaning.
 7. Difference: NIST sets no rule for the end of a set of results when a result has no `end`. FAC-006 gives an empty end of the assessment period when one or more results have no `end`.
 8. Reason: For the same document, a binding that ignores a result with no `end` returns the latest `end` of the other results. A binding that keeps the period open returns an empty end.
+
+### D-017
+
+1. Kind: `chooses-between-sources`.
+2. Status: `open`.
+3. OSCAL release: 1.2.3.
+4. Requirements: [PRS-016](../openspec/specs/document-parsing/spec.md#requirement-prs-016-the-patterns-of-the-schema-decide-a-value-not-its-format-keyword), [PRS-018](../openspec/specs/document-parsing/spec.md#requirement-prs-018-an-email-address-holds-no-control-character).
+5. The contract follows JSON Schema pointer `#/definitions/EmailAddressDatatype/allOf/1/pattern`. A tool that follows JSON Schema pointer `#/definitions/EmailAddressDatatype/allOf/1/format`; Metaschema definition `field:email-address` of `oscal-metadata`; <https://github.com/usnistgov/metaschema/blob/v0.9.1/schema/xml/metaschema-datatypes.xsd> gets another result.
+6. Upstream: none. No issue or discussion of usnistgov/OSCAL or usnistgov/metaschema reports that the NIST sources disagree on the format of an email address.
+7. Difference: The NIST sources disagree on the format of an email address. The pattern of `EmailAddressDatatype` is `^.+@.+$`. The XSD datatype names RFC 6531. The field `email-address` of `oscal-metadata` and the `format` `email`, which draft-07 defines, name RFC 5322. RFC 6531 accepts `用户@例子.广告`, and RFC 5322 rejects it. The contract follows the pattern, with the restriction of D-013. It accepts `a b@c`, which RFC 6531 and RFC 5322 reject.
+8. Reason: Each binding can apply the pattern in the same way. A binding that applies RFC 5322 rejects `用户@例子.广告`, and a binding that applies RFC 6531 accepts it.
+
+### D-018
+
+1. Kind: `fills-silence`.
+2. Status: `open`.
+3. OSCAL release: 1.2.3.
+4. Requirements: [PRS-020](../openspec/specs/document-parsing/spec.md#requirement-prs-020-a-json-object-has-no-two-members-with-the-same-key).
+5. NIST sources: JSON Schema pointer `#`.
+6. Upstream: none. No issue or discussion of usnistgov/OSCAL or usnistgov/metaschema reports that NIST states no result for a duplicate key.
+7. Difference: RFC 8259, section 4, says that the names in an object SHOULD be unique, and does not state a result for two members with the same name. NIST states no result. PRS-020 reports a parse error for an object with two members with the same key.
+8. Reason: A JSON parser can keep the first member, keep the last member or reject the input. Two bindings that follow their parsers give different results for the same input.
+
+### D-019
+
+1. Kind: `fills-silence`.
+2. Status: `open`.
+3. OSCAL release: 1.2.3.
+4. Requirements: [PRS-023](../openspec/specs/document-parsing/spec.md#requirement-prs-023-a-json-string-has-no-lone-surrogate-escape).
+5. NIST sources: JSON Schema pointer `#`.
+6. Upstream: none. No issue or discussion of usnistgov/OSCAL or usnistgov/metaschema reports that NIST states no result for a lone surrogate escape.
+7. Difference: RFC 8259, section 8.2, says that the behavior of software that receives a string with a lone surrogate escape is unpredictable. NIST states no result. PRS-023 reports a parse error for a JSON string with a lone surrogate escape.
+8. Reason: A JSON parser can reject the escape, replace it with U+FFFD or keep it. Two bindings that follow their parsers give different results for the same input.
 
 ## Resolved and retired entries
