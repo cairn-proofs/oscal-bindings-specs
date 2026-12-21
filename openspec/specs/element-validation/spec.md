@@ -63,9 +63,9 @@ A binding SHALL document each resource limit that it applies to element validati
 requires for a parse operation, and MUST NOT apply another limit. For an element over a documented
 limit:
 
-1. Over a limit that counts failures, the operation SHALL return an invalid result. [PRS-011] and
-   [PRS-012] apply to its failures, with the result for the parse error and this limit for a limit
-   of [PRS-010].
+1. Over a limit that counts failures, the operation SHALL return an invalid result. [PRS-012]
+   applies to its failures, with the result for the parse error and this limit for a limit of
+   [PRS-010].
 2. Over any other limit, the operation SHALL report an error, as [ERR-011] states.
 
 #### Scenario: ELV-004.01 Failures over a documented failure limit

@@ -233,36 +233,6 @@
       "title": "A non-raising validity check is available"
     },
     {
-      "id": "ERR-003",
-      "capability": "error-model",
-      "title": "Parse errors expose structured validation detail"
-    },
-    {
-      "id": "ERR-004",
-      "capability": "error-model",
-      "title": "Inputs that are not a valid document are a parse error"
-    },
-    {
-      "id": "ERR-005",
-      "capability": "error-model",
-      "title": "A document of another type is a document-type mismatch"
-    },
-    {
-      "id": "ERR-006",
-      "capability": "error-model",
-      "title": "A missing file is a not-found error"
-    },
-    {
-      "id": "ERR-007",
-      "capability": "error-model",
-      "title": "A type-restricted accessor on an unsupported document type is an access error"
-    },
-    {
-      "id": "ERR-008",
-      "capability": "error-model",
-      "title": "An element type that the binding does not recognize is an unknown-element-type error"
-    },
-    {
       "id": "ERR-009",
       "capability": "error-model",
       "title": "Error categories form a tree"
@@ -286,21 +256,6 @@
       "id": "ERR-013",
       "capability": "error-model",
       "title": "Invalid input to a back-matter builder is a builder error"
-    },
-    {
-      "id": "ERR-014",
-      "capability": "error-model",
-      "title": "A reference error has no parent category"
-    },
-    {
-      "id": "ERR-015",
-      "capability": "error-model",
-      "title": "An integrity error has no parent category"
-    },
-    {
-      "id": "ERR-016",
-      "capability": "error-model",
-      "title": "A resolution error has no parent category"
     },
     {
       "id": "ERR-017",
@@ -667,12 +622,7 @@
     {
       "id": "PRS-004",
       "capability": "document-parsing",
-      "title": "Unknown fields are rejected during parsing"
-    },
-    {
-      "id": "PRS-005",
-      "capability": "document-parsing",
-      "title": "Input uses OSCAL property keys, not internal field names"
+      "title": "Input that does not conform to the schema is a parse error"
     },
     {
       "id": "PRS-006",
@@ -682,27 +632,22 @@
     {
       "id": "PRS-007",
       "capability": "document-parsing",
-      "title": "Regex patterns follow a defined portability rule"
+      "title": "A pattern gives the same result in each regex engine"
     },
     {
       "id": "PRS-008",
       "capability": "document-parsing",
-      "title": "Timezone-aware datetimes are enforced where OSCAL requires them"
+      "title": "Parsing keeps the instant, the offset and the fraction digits of a datetime"
     },
     {
       "id": "PRS-009",
       "capability": "document-parsing",
-      "title": "Enum values are checked by the kind of the enum"
+      "title": "Parsing keeps a value of an open enum that is not in the enum"
     },
     {
       "id": "PRS-010",
       "capability": "document-parsing",
       "title": "A binding can limit the resources that a parse uses"
-    },
-    {
-      "id": "PRS-011",
-      "capability": "document-parsing",
-      "title": "A binding can limit the structured entries of a parse error"
     },
     {
       "id": "PRS-012",
@@ -782,11 +727,6 @@
       "departures": [
         "D-019"
       ]
-    },
-    {
-      "id": "PRS-024",
-      "capability": "document-parsing",
-      "title": "An object without an optional distinguishing property conforms to each branch"
     },
     {
       "id": "PRS-025",

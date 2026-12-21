@@ -37,7 +37,7 @@ The catalog that the operation returns SHALL conform to the schema of the active
 correction of [PRS-028]. The catalog that an imported profile resolves to SHALL conform too, even when the returned catalog
 would not hold the invalid object. Each of these catalogs can fail the constraint manifest. A
 catalog that would not conform to the schema SHALL report the resolution-error category of
-[ERR-016].
+[ERR-001].
 
 #### Scenario: PRR-002.01 Two controls with one id
 
@@ -99,7 +99,7 @@ Source: NIST `req-circular-error`.
 ### Requirement: PRR-042 A tracked URI of the chain
 
 The URI of an import can be a tracked URI of a profile on the chain. The operation SHALL then
-report the resolution-error category of [ERR-016]. It SHALL NOT call the resolver.
+report the resolution-error category of [ERR-001]. It SHALL NOT call the resolver.
 
 Source: NIST `req-circular-error`.
 
@@ -118,7 +118,7 @@ Source: NIST `req-circular-error`.
 ### Requirement: PRR-040 A profile that the chain already holds
 
 The `uuid` or the retrieval URI of a target profile can already be tracked on the chain. The
-operation SHALL then report the resolution-error category of [ERR-016] and stop.
+operation SHALL then report the resolution-error category of [ERR-001] and stop.
 
 Source: NIST `req-circular-error`.
 
@@ -137,7 +137,7 @@ Source: NIST `req-circular-error`.
 ### Requirement: PRR-004 A circular import is a resolution error
 
 A profile that imports itself, directly or through a chain of profiles, SHALL report the
-resolution-error category of [ERR-016], as [PRR-031] states.
+resolution-error category of [ERR-001], as [PRR-031] states.
 
 Source: NIST `req-circular-error`.
 
@@ -924,7 +924,7 @@ Source: NIST `req-meta-oscal-version`.
 
 The major number of [PRS-025] of the `oscal-version` of the profile or of an imported document
 can differ from the major number of the active release. The operation SHALL then report the
-resolution-error category of [ERR-016]. This holds also when the parse of the imported document
+resolution-error category of [ERR-001]. This holds also when the parse of the imported document
 fails for another reason than [PRS-010], [PRS-020] or [PRS-023]. The operation SHALL NOT report the parse
 error.
 
@@ -1208,7 +1208,6 @@ Source: NIST `req-modify-alter-remove-item-name-array`.
 - **THEN** the result has no `back-matter`
 
 [ERR-001]: ../../specs/error-model/spec.md#requirement-err-001-error-situations-map-to-a-fixed-taxonomy
-[ERR-016]: ../../specs/error-model/spec.md#requirement-err-016-a-resolution-error-has-no-parent-category
 [PRS-028]: ../../specs/document-parsing/spec.md#requirement-prs-028-a-leap-day-from-1904-to-1996-is-a-valid-date
 [REF-001]: ../../specs/reference-resolution/spec.md#requirement-ref-001-a-resolver-from-the-caller-reads-each-target
 [REF-002]: ../../specs/reference-resolution/spec.md#requirement-ref-002-the-caller-gives-the-base-uri-of-a-document

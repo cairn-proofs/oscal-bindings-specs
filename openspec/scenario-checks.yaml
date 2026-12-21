@@ -34,7 +34,6 @@ by-design:
   ELV-004.03: Each binding sets and documents its own limit, so no store script can observe the rule.
   ERR-001.08: The rule applies to how a binding surfaces a result, which no store script can observe.
   ERR-002.03: Each binding sets and documents its own limit, so no store script can observe the rule.
-  ERR-004.03: Each binding sets and documents its own limit, so no store script can observe the rule.
   ERR-010.01: The rule applies to how a binding surfaces a result, which no store script can observe.
   ERR-010.02: Each binding sets and documents its own limit, so no store script can observe the rule.
   ERR-011.01: Each binding sets and documents its own limit, so no store script can observe the rule.
@@ -46,17 +45,16 @@ by-design:
   GEN-001.01: The rule applies to a consumer of the manifest, which no store script can observe.
   GEN-002.01: The rule applies to a consumer of the manifest, which no store script can observe.
   PRR-041.05: Each binding sets and documents its own limit, so no store script can observe the rule.
-  PRS-007.02: The rule applies to the regex engine of a binding, which no store script can observe.
   PRS-007.03: The rule applies to the regex engine of a binding, which no store script can observe.
   PRS-010.01: Each binding sets and documents its own limit, so no store script can observe the rule.
   PRS-010.02: Each binding sets and documents its own limit, so no store script can observe the rule.
   PRS-010.03: Each binding sets and documents its own limit, so no store script can observe the rule.
   PRS-010.04: Each binding sets and documents its own limit, so no store script can observe the rule.
-  PRS-011.01: Each binding sets and documents its own limit, so no store script can observe the rule.
-  PRS-011.02: Each binding sets and documents its own limit, so no store script can observe the rule.
-  PRS-011.03: Each binding sets and documents its own limit, so no store script can observe the rule.
   PRS-012.02: Each binding sets and documents its own limit, so no store script can observe the rule.
   PRS-012.03: Each binding sets and documents its own limit, so no store script can observe the rule.
+  PRS-012.04: Each binding sets and documents its own limit, so no store script can observe the rule.
+  PRS-012.05: Each binding sets and documents its own limit, so no store script can observe the rule.
+  PRS-012.06: Each binding sets and documents its own limit, so no store script can observe the rule.
   PRS-027.06: Each binding sets and documents its own limit, so no store script can observe the rule.
   REF-012.01: Each binding offers its own resolvers, so no store script can observe the rule.
   SER-001.02: The rule applies to the serialization paths of a binding, which no store script can observe.
