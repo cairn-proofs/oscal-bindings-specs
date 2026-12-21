@@ -234,10 +234,16 @@ export function checkRecord(
     }
   }
   // The record itself can show that the binding offers a feature. The member evaluator names a copy of the evaluator
-  // (SRF-020). A cited YAML requirement names a YAML operation, so each YAML requirement applies (YML-001), except
+  // (SRF-020) or, for Go, the module version of the evaluator (SRF-023, SRF-024). A cited YAML requirement names a YAML operation, so each YAML requirement applies (YML-001), except
   // YML-007: typed YAML parsers are optional for a binding that offers YAML.
-  if ((record as { evaluator?: unknown }).evaluator !== undefined && data.requirements["SRF-020"] === "not-offered") {
+  const evaluator = (record as { evaluator?: { language?: unknown } }).evaluator;
+  if ((evaluator?.language === "javascript" || evaluator?.language === "python") && data.requirements["SRF-020"] === "not-offered") {
     failures.push("[record-requirements] SRF-020 has the status not-offered, and the record has the member evaluator.");
+  }
+  for (const id of ["SRF-023", "SRF-024"]) {
+    if (evaluator?.language === "go" && data.requirements[id] === "not-offered") {
+      failures.push(`[record-requirements] ${id} has the status not-offered, and the record has the member evaluator with the language go.`);
+    }
   }
   const yaml = entries.find((entry) => entry.requirements?.some((id) => id.startsWith("YML-")));
   if (yaml) {
@@ -374,18 +380,27 @@ function selfTest(): number {
   scenario("record-schema: an empty record passes", record(), null);
   scenario(
     "SRF-020.01 a record that names the copy of the evaluator passes",
-    make([], { evaluator: { language: "go", path: "internal/evaluator" } }),
+    make([], { evaluator: { language: "python", path: "src/oscal/evaluator" } }),
     null,
   );
-  scenario("SRF-020.02 a member evaluator without a path fails the JSON Schema", make([], { evaluator: { language: "go" } }), {
+  scenario("SRF-020.02 a member evaluator without a path fails the JSON Schema", make([], { evaluator: { language: "python" } }), {
     rule: "record-schema",
     needle: "/evaluator",
   });
   scenario(
     "SRF-020: a member evaluator with another language fails the JSON Schema",
     make([], { evaluator: { language: "java", path: "internal/evaluator" } }),
-    { rule: "record-schema", needle: "/evaluator/language" },
+    { rule: "record-schema", needle: "/evaluator" },
   );
+  scenario("SRF-023.01 a record that names the module version of the evaluator passes", make([], { evaluator: { language: "go", version: "v0.14.0" } }), null);
+  scenario("SRF-023.02 a Go member with a path fails the JSON Schema", make([], { evaluator: { language: "go", version: "v0.14.0", path: "internal/evaluator" } }), {
+    rule: "record-schema",
+    needle: "/evaluator",
+  });
+  scenario("SRF-023.03 a Go member without a version fails the JSON Schema", make([], { evaluator: { language: "go" } }), {
+    rule: "record-schema",
+    needle: "/evaluator",
+  });
 
   scenario("STO-108.02 a record that names another report path passes", make([], { report: "doc/conformance.md" }), null);
   scenario("STO-108.03 a report path with another file name fails the JSON Schema", make([], { report: "docs/report.md" }), {
@@ -474,9 +489,24 @@ function selfTest(): number {
       null,
     );
     scenario(
-      "a record with the member evaluator and SRF-020 not-offered fails",
-      make([], { evaluator: { language: "go", path: "internal/evaluator" } }, statuses({ "SRF-020": "not-offered" })),
+      "a record with a copy member evaluator and SRF-020 not-offered fails",
+      make([], { evaluator: { language: "python", path: "src/oscal/evaluator" } }, statuses({ "SRF-020": "not-offered" })),
       { rule: "record-requirements", needle: "SRF-020 has the status not-offered, and the record has the member evaluator" },
+    );
+    scenario(
+      "a record with a Go member evaluator and SRF-023 not-offered fails",
+      make([], { evaluator: { language: "go", version: "v0.14.0" } }, statuses({ "SRF-023": "not-offered" })),
+      { rule: "record-requirements", needle: "SRF-023 has the status not-offered, and the record has the member evaluator" },
+    );
+    scenario(
+      "a record with a Go member evaluator and SRF-024 not-offered fails",
+      make([], { evaluator: { language: "go", version: "v0.14.0" } }, statuses({ "SRF-024": "not-offered" })),
+      { rule: "record-requirements", needle: "SRF-024 has the status not-offered, and the record has the member evaluator" },
+    );
+    scenario(
+      "a record with a Go member evaluator and SRF-020 not-offered passes",
+      make([], { evaluator: { language: "go", version: "v0.14.0" } }, statuses({ "SRF-020": "not-offered" })),
+      null,
     );
     const yamlOperation = [{ name: "parse_oscal_yaml", requirements: ["YML-005"] }];
     scenario(
@@ -491,7 +521,7 @@ function selfTest(): number {
     );
     check(
       "the index marks a requirement of each optional feature",
-      ["REF-012", "SRF-020", "YML-007"].every((id) => conditionalIds.includes(id)) && !conditionalIds.includes("YML-001") && !conditionalIds.includes("PRS-001"),
+      ["REF-012", "SRF-020", "SRF-023", "YML-007"].every((id) => conditionalIds.includes(id)) && !conditionalIds.includes("YML-001") && !conditionalIds.includes("PRS-001"),
       conditionalIds,
     );
   }

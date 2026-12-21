@@ -22,7 +22,8 @@
  *    step. `--check` leaves the proof to `npm run formal:check`, which proves the same source in the same run.
  * 2. `dafny translate` writes the translation for `js`, `py` and `go`, with `--unicode-char=true` and
  *    `--include-runtime`. Dafny and Z3 are the versions in mise.toml.
- * 3. The edits of decision 2 of the change ship-verified-constraint-evaluator make each directory self-contained:
+ * 3. The edits of decision 2 of the change ship-verified-constraint-evaluator make each directory self-contained. Each
+ *    edit has an identifier and a kind in `EDITS` and runs through `applyEdit` (STO-113):
  *    1. JavaScript: one CommonJS directory. The last line, which runs `Main`, is cut. `index.js` exports the modules.
  *       The directory holds `bignumber.js` at the version of formal/package-lock.json, with its licence, and loads it
  *       by a relative path. A `package.json` marks the directory as CommonJS, so that it also loads in a project of
@@ -30,16 +31,20 @@
  *       such a call overflows the stack for about 100 000 items.
  *    2. Python: one package. Each import of a module of the translation, the `_dafny` runtime included, is a relative
  *       import. The `__main__` module is cut.
- *    3. Go: a package tree with no `go.mod`, for `internal/evaluator` of the Go binding. The import paths use
- *       GO_MODULE and GO_PATH. The `System_` import of the runtime is set the same way. `goimports` formats the files,
- *       and the lines that `go vet` reports as unreachable code or self-assignment are removed.
+ *    3. Go: a Go module of its own, with the module path EVALUATOR_GO_MODULE and a `go.mod` at the root of
+ *       `evaluator/go/`. The import paths use that module path, and the `System_` import of the runtime is set the
+ *       same way. `goimports` formats the files, and the lines that `go vet` reports as unreachable code or
+ *       self-assignment are removed.
+ *    The `code` edits are `js-spread-loop` and `go-vet-removal`. The section "What the proof does not cover" of
+ *    docs/evaluator.md names each one, and `--write` and `--check` fail when the names and the `code` edits differ.
+ *    A run fails when the log of the edits of a language and the list in `EDITS` differ.
  * 4. The translation runs a second time. The generation fails when the two outputs differ, so the output holds no date
  *    and no path.
  *
  *   npm run evaluator:write       generate evaluator/ and replace the files in it
  *   npm run evaluator:check       translate in memory, with no proof, and compare with evaluator/. A different, missing or extra file
  *                                 fails the check and the check names it.
- *   npm run evaluator:self-test   run the scenarios of STO-072 and STO-073
+ *   npm run evaluator:self-test   run the scenarios of STO-072, STO-073 and STO-113
  *
  * The tools are dafny, go, goimports (mise.toml), and npm for bignumber.js. A tool that does not start fails the run.
  */
@@ -54,9 +59,55 @@ export const EVALUATOR_DIR = "evaluator";
 export const LANGUAGES = ["javascript", "python", "go"] as const;
 export type Language = (typeof LANGUAGES)[number];
 
-/** The module path of the Go binding, and the directory of the evaluator in that module (decision 2 of the design). */
-export const GO_MODULE = "github.com/cairn-proofs/oscal-bindings-go";
-export const GO_PATH = "internal/evaluator";
+/**
+ * The module path of `evaluator/go/`. `evaluator/go/go.mod` declares it, and each import of a package of the directory
+ * starts with it. It names no binding. A Go binding requires the module by this path.
+ */
+export const EVALUATOR_GO_MODULE = "github.com/cairn-proofs/oscal-bindings-specs/evaluator/go";
+
+/** The file of the document that names the `code` edits of the translation. */
+export const EVALUATOR_DOC = "docs/evaluator.md";
+
+/** The heading of the section of {@link EVALUATOR_DOC} that names the `code` edits. */
+export const EDIT_HEADING = "## What the proof does not cover";
+
+/** The form of an edit identifier: the language prefix and one or more lowercase words joined by `-`. */
+const EDIT_ID = /^(js|py|go)-[a-z]+(-[a-z]+)*$/;
+
+/**
+ * The kind of an edit of a translation. A `packaging` edit changes only import paths, the entry point, the bundled
+ * runtime, the module and package files, or formatting. Each other edit is a `code` edit. No script can tell whether
+ * a text change leaves the executable code the same, so the kind of a new edit is a decision of the review.
+ */
+export type EditKind = "packaging" | "code";
+
+/** One edit of a translation: its language, its kind, and what it does. */
+export interface EditInfo {
+  language: Language;
+  kind: EditKind;
+  what: string;
+}
+
+/**
+ * The edits that the generation makes to the translations, by identifier. The generation fails when the edits that it
+ * records for a language differ from the entries of that language (STO-113). The `code` entries are the ones that
+ * {@link EVALUATOR_DOC} names.
+ */
+export const EDITS: Readonly<Record<string, EditInfo>> = {
+  "js-main": { language: "javascript", kind: "packaging", what: "Cuts the last line, which runs `Main` (entry point)." },
+  "js-runtime": { language: "javascript", kind: "packaging", what: "Loads `./bignumber.js`, and adds `bignumber.js` and `LICENCE.md` (bundled runtime)." },
+  "js-exports": { language: "javascript", kind: "packaging", what: "Appends the `module.exports` line (entry point)." },
+  "js-package": { language: "javascript", kind: "packaging", what: "Adds `package.json` (package file)." },
+  "js-spread-loop": { language: "javascript", kind: "code", what: "Replaces each spread of a sequence into call arguments with a loop." },
+  "py-main": { language: "python", kind: "packaging", what: "Cuts `__main__.py` (entry point)." },
+  "py-imports": { language: "python", kind: "packaging", what: "Makes each import of a module of the translation relative (import paths)." },
+  "py-package": { language: "python", kind: "packaging", what: "Adds `__init__.py`, and cuts the `.dtr` file (package files)." },
+  "go-main": { language: "go", kind: "packaging", what: "Cuts `formal.go`, which runs `Main` (entry point)." },
+  "go-imports": { language: "go", kind: "packaging", what: "Sets the module path in the `_dafny` import of `System_` (import paths)." },
+  "go-module": { language: "go", kind: "packaging", what: "Adds `go.mod`, and cuts the `.dtr` file (module file)." },
+  "go-format": { language: "go", kind: "packaging", what: "Runs `goimports` on each file (formatting)." },
+  "go-vet-removal": { language: "go", kind: "code", what: "Removes each line that `go vet` reports as unreachable code or self-assignment." },
+};
 
 /** The modules that `index.js` exports. The list is the one that formal/build.sh exports. */
 const JS_EXPORTS = "module.exports = { _dafny, Spec, Impl, Parser, Api };";
@@ -119,10 +170,6 @@ export function readTree(dir: string): Files {
   return new Map([...files].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
 }
 
-function listFiles(dir: string, prefix = ""): string[] {
-  return [...readTree(dir).keys()].map((f) => prefix + f);
-}
-
 /** The failures of a comparison: a file that differs, a file that the generation lacks, and a file that the directory lacks. */
 export function compareFiles(generated: Files, onDisk: Files): string[] {
   const failures: string[] = [];
@@ -139,110 +186,282 @@ export function compareFiles(generated: Files, onDisk: Files): string[] {
 
 // ---- the edits --------------------------------------------------------------------------------------------
 
-/** The JavaScript directory from the output of `dafny translate js`. */
-export function editJavaScript(translation: string, bignumber: { code: Buffer; licence: Buffer }): Files {
-  const lines = translation.split("\n");
-  if (lines[lines.length - 1] === "") lines.pop();
-  const last = lines.pop() ?? "";
-  if (!last.startsWith("_dafny.HandleHaltExceptions(() => Api.__default.Main(")) {
-    throw new Error(`The last line of the JavaScript translation is not the call of Main: ${last}`);
+/**
+ * The state of the edits of one translation. `tree` is the files after the edits so far, and `log` holds the
+ * identifier of each edit that ran. A function changes `tree` only through {@link applyEdit}, because the type of
+ * `tree` allows no change in place.
+ */
+export interface EditContext {
+  tree: ReadonlyMap<string, Buffer>;
+  readonly log: string[];
+}
+
+/** The files of a translation after the edits, and the identifiers of the edits that made them. */
+export interface Edited {
+  files: Files;
+  log: string[];
+}
+
+/**
+ * Applies one edit of {@link EDITS} to the tree of `ctx`: `fn` gets the tree and returns the changed tree. The edit
+ * is logged after `fn` returns, also when `fn` changes nothing. `ctx.tree` becomes the new tree, and the function
+ * returns it.
+ *
+ * @throws Error when `id` is not a key of {@link EDITS}. The message names `id`. An error of `fn` passes through and
+ * the edit is not logged.
+ */
+export function applyEdit(ctx: EditContext, id: string, fn: (tree: ReadonlyMap<string, Buffer>) => ReadonlyMap<string, Buffer>): ReadonlyMap<string, Buffer> {
+  if (!Object.hasOwn(EDITS, id)) throw new Error(`The edit ${id} is not in EDITS of scripts/evaluator.ts.`);
+  const next = fn(ctx.tree);
+  ctx.log.push(id);
+  ctx.tree = next;
+  return next;
+}
+
+/**
+ * The messages of a comparison of the log of one language with the entries of {@link EDITS} for it, in both
+ * directions. The result is empty when the log holds each listed identifier and no other.
+ */
+export function checkEditLog(language: Language, log: readonly string[]): string[] {
+  const listed = Object.entries(EDITS).filter(([, e]) => e.language === language).map(([id]) => id);
+  const messages: string[] = [];
+  for (const id of listed) if (!log.includes(id)) messages.push(`${id}: EDITS lists this edit for ${language}, and the generation did not apply it.`);
+  for (const id of new Set(log)) if (!listed.includes(id)) messages.push(`${id}: the generation of ${language} applied this edit, and EDITS does not list it for ${language}.`);
+  return messages;
+}
+
+/**
+ * The identifiers in backticks that the section of `text` under {@link EDIT_HEADING} holds, sorted. The section ends
+ * at the next heading of level 1 or 2. An identifier has the form of {@link EDIT_ID}. The result is undefined when
+ * the text has no such section.
+ */
+function editSectionIds(text: string): string[] | undefined {
+  const lines = text.split("\n");
+  const start = lines.indexOf(EDIT_HEADING);
+  if (start < 0) return undefined;
+  let end = lines.length;
+  for (let i = start + 1; i < lines.length; i++) {
+    if (/^#{1,2} /.test(lines[i])) {
+      end = i;
+      break;
+    }
   }
-  let text = lines.join("\n") + "\n";
-  const require = "require('bignumber.js')";
-  if (text.split(require).length !== 2) throw new Error(`The JavaScript translation must hold ${require} once.`);
-  text = text.replace(require, "require('./bignumber.js')");
-  for (const [from, to] of JS_SPREADS) {
-    if (text.split(from).length !== 2) throw new Error(`The JavaScript translation must hold this text once:\n${from}`);
-    text = text.replace(from, () => to);
+  const found = new Set<string>();
+  for (const m of lines.slice(start + 1, end).join("\n").matchAll(/`([^`\n]+)`/g)) if (EDIT_ID.test(m[1])) found.add(m[1]);
+  return [...found].sort();
+}
+
+/**
+ * The identifiers in backticks that the section of `text` under {@link EDIT_HEADING} holds, sorted. The result is
+ * empty when the text has no such section.
+ */
+export function documentedEdits(text: string): string[] {
+  return editSectionIds(text) ?? [];
+}
+
+/**
+ * The messages of a comparison of the identifiers that `text` (the content of {@link EVALUATOR_DOC}) names with the
+ * `code` edits of {@link EDITS}, in both directions (STO-113). The result is empty when they are equal.
+ */
+export function checkEditDocument(text: string): string[] {
+  const code = Object.entries(EDITS).filter(([, e]) => e.kind === "code").map(([id]) => id).sort();
+  const section = editSectionIds(text);
+  const named = section ?? [];
+  const messages: string[] = [];
+  if (section === undefined) messages.push(`${EVALUATOR_DOC} has no section "${EDIT_HEADING.slice(3)}".`);
+  for (const id of code) if (!named.includes(id)) messages.push(`${id}: a code edit that the section "${EDIT_HEADING.slice(3)}" of ${EVALUATOR_DOC} does not name.`);
+  for (const id of named) {
+    if (code.includes(id)) continue;
+    const kind = Object.hasOwn(EDITS, id) ? `a ${EDITS[id].kind} edit` : "not an edit";
+    messages.push(`${id}: the section "${EDIT_HEADING.slice(3)}" of ${EVALUATOR_DOC} names it, and it is ${kind}, not a code edit.`);
   }
-  text = text.replace(JS_ARRAY_SLICE, "_dafny.Seq.FromArray($1)");
-  if (text.includes("_dafny.Seq.of(...")) throw new Error("The JavaScript translation spreads a sequence at a place that the edit does not know.");
-  text += `${JS_EXPORTS}\n`;
-  return new Map<string, Buffer>([
-    ["index.js", Buffer.from(text)],
-    ["package.json", Buffer.from(JS_PACKAGE)],
-    ["bignumber.js", bignumber.code],
-    ["LICENCE.md", bignumber.licence],
-  ]);
+  return messages;
+}
+
+/** The JavaScript directory from the tree of `dafny translate js`, which holds `formal.js`. */
+export function editJavaScript(translation: ReadonlyMap<string, Buffer>, bignumber: { code: Buffer; licence: Buffer }): Edited {
+  const ctx: EditContext = { tree: translation, log: [] };
+  const text = (tree: ReadonlyMap<string, Buffer>, name: string): string => {
+    const content = tree.get(name);
+    if (content === undefined) throw new Error(`The JavaScript translation has no ${name}.`);
+    return content.toString("utf8");
+  };
+  applyEdit(ctx, "js-main", (tree) => {
+    const lines = text(tree, "formal.js").split("\n");
+    if (lines[lines.length - 1] === "") lines.pop();
+    const last = lines.pop() ?? "";
+    if (!last.startsWith("_dafny.HandleHaltExceptions(() => Api.__default.Main(")) {
+      throw new Error(`The last line of the JavaScript translation is not the call of Main: ${last}`);
+    }
+    return new Map([["formal.js", Buffer.from(lines.join("\n") + "\n")]]);
+  });
+  applyEdit(ctx, "js-runtime", (tree) => {
+    const require = "require('bignumber.js')";
+    const code = text(tree, "formal.js");
+    if (code.split(require).length !== 2) throw new Error(`The JavaScript translation must hold ${require} once.`);
+    return new Map<string, Buffer>([
+      ["formal.js", Buffer.from(code.replace(require, "require('./bignumber.js')"))],
+      ["bignumber.js", bignumber.code],
+      ["LICENCE.md", bignumber.licence],
+    ]);
+  });
+  applyEdit(ctx, "js-spread-loop", (tree) => {
+    let code = text(tree, "formal.js");
+    for (const [from, to] of JS_SPREADS) {
+      if (code.split(from).length !== 2) throw new Error(`The JavaScript translation must hold this text once:\n${from}`);
+      code = code.replace(from, () => to);
+    }
+    code = code.replace(JS_ARRAY_SLICE, "_dafny.Seq.FromArray($1)");
+    if (code.includes("_dafny.Seq.of(...")) throw new Error("The JavaScript translation spreads a sequence at a place that the edit does not know.");
+    return new Map([...tree, ["formal.js", Buffer.from(code)]]);
+  });
+  applyEdit(ctx, "js-exports", (tree) => {
+    const next = new Map(tree);
+    next.delete("formal.js");
+    next.set("index.js", Buffer.from(`${text(tree, "formal.js")}${JS_EXPORTS}\n`));
+    return next;
+  });
+  applyEdit(ctx, "js-package", (tree) => new Map([...tree, ["package.json", Buffer.from(JS_PACKAGE)]]));
+  return { files: new Map(ctx.tree), log: ctx.log };
 }
 
 /**
  * The Python package from the files of `dafny translate py`. `files` has paths relative to the translation directory.
  * The `__main__` module and the `.dtr` file are cut. Each import of a module of the translation is a relative import.
+ *
+ * @throws Error when a file is neither a `.py` file nor the `.dtr` file, or when a `.py` file imports a module of the
+ * translation by its top-level name after the edit.
  */
-export function editPython(files: Files): Files {
-  const modules = new Set<string>();
-  for (const name of files.keys()) {
-    const top = name.split("/")[0];
-    if (top.endsWith(".py") && top !== "__main__.py") modules.add(top.slice(0, -3));
-    else if (name.includes("/")) modules.add(top);
-  }
-  const out: Files = new Map([["__init__.py", Buffer.alloc(0)]]);
-  const own = [...modules].map((m) => m.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
-  const absolute = new RegExp(`^\\s*(?:import|from)\\s+(?:${own})\\b`);
-  for (const [name, content] of files) {
-    if (name === "__main__.py" || name.endsWith(".dtr")) continue;
-    if (!name.endsWith(".py")) throw new Error(`The Python translation holds a file that the edit does not know: ${name}`);
-    const dots = ".".repeat(name.split("/").length);
-    const text = content
-      .toString("utf8")
-      .split("\n")
-      .map((line) => line.replace(new RegExp(`^import (${own}) as \\1$`), (_, m: string) => `from ${dots} import ${m} as ${m}`))
-      .join("\n");
-    const bad = text.split("\n").find((line) => absolute.test(line));
-    if (bad !== undefined) throw new Error(`${name} imports a module of the translation by its top-level name: ${bad}`);
-    out.set(name, Buffer.from(text));
-  }
-  return out;
+export function editPython(files: ReadonlyMap<string, Buffer>): Edited {
+  const ctx: EditContext = { tree: files, log: [] };
+  applyEdit(ctx, "py-main", (tree) => new Map([...tree].filter(([name]) => name !== "__main__.py")));
+  applyEdit(ctx, "py-imports", (tree) => {
+    const modules = new Set<string>();
+    for (const name of tree.keys()) {
+      const top = name.split("/")[0];
+      if (top.endsWith(".py")) modules.add(top.slice(0, -3));
+      else if (name.includes("/")) modules.add(top);
+    }
+    const own = [...modules].map((m) => m.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+    const absolute = new RegExp(`^\\s*(?:import|from)\\s+(?:${own})\\b`);
+    const next = new Map<string, Buffer>();
+    for (const [name, content] of tree) {
+      if (!name.endsWith(".py")) {
+        next.set(name, content);
+        continue;
+      }
+      const dots = ".".repeat(name.split("/").length);
+      const text = content
+        .toString("utf8")
+        .split("\n")
+        .map((line) => line.replace(new RegExp(`^import (${own}) as \\1$`), (_, m: string) => `from ${dots} import ${m} as ${m}`))
+        .join("\n");
+      const bad = text.split("\n").find((line) => absolute.test(line));
+      if (bad !== undefined) throw new Error(`${name} imports a module of the translation by its top-level name: ${bad}`);
+      next.set(name, Buffer.from(text));
+    }
+    return next;
+  });
+  applyEdit(ctx, "py-package", (tree) => {
+    const next = new Map<string, Buffer>([["__init__.py", Buffer.alloc(0)]]);
+    for (const [name, content] of tree) {
+      if (name.endsWith(".dtr")) continue;
+      if (!name.endsWith(".py")) throw new Error(`The Python translation holds a file that the edit does not know: ${name}`);
+      next.set(name, content);
+    }
+    return next;
+  });
+  return { files: new Map(ctx.tree), log: ctx.log };
 }
 
 /**
- * The Go package tree from the files of `dafny translate go`. The `main` file and the `.dtr` file are cut. The import
- * `_dafny "dafny"` of `System_` gets the module path, and `goimports` and `go vet` clean each file.
+ * The Go module from the files of `dafny translate go`, made with `--go-module-name` {@link EVALUATOR_GO_MODULE}. The
+ * module is the directory itself: its `go.mod` is at the root, next to the package directories. The `main` file and
+ * the `.dtr` file are cut. The import `_dafny "dafny"` of `System_` gets the module path, and `goimports` and
+ * `go vet` clean each file.
+ *
+ * `scratch` is a directory for the module on disk, because `goimports` and `go vet` read files. `run` starts them.
+ *
+ * @throws Error when the translation holds a file that no edit knows, when `goimports` or `go build` fails, or when
+ * `go vet` reports a problem that is neither unreachable code nor a self-assignment, or still reports after 10 rounds
+ * of removal. A message holds the output of the tool.
  */
-export function editGo(files: Files, run: Runner, scratch: string): Files {
+export function editGo(files: ReadonlyMap<string, Buffer>, run: Runner, scratch: string): Edited {
   const root = path.join(scratch, "go-module");
-  const tree = path.join(root, GO_PATH);
-  fs.rmSync(root, { recursive: true, force: true });
-  const prefix = `${GO_MODULE}/${GO_PATH}`;
-  for (const [name, content] of files) {
-    if (name.endsWith(".dtr")) continue;
-    if (!name.includes("/")) {
-      if (name === "formal.go") continue;
-      throw new Error(`The Go translation holds a file at the top that the edit does not know: ${name}`);
-    }
-    if (!name.endsWith(".go")) throw new Error(`The Go translation holds a file that the edit does not know: ${name}`);
-    const text = content.toString("utf8").replace(/^(\s*_dafny )"dafny"$/m, `$1"${prefix}/dafny"`);
-    fs.mkdirSync(path.dirname(path.join(tree, name)), { recursive: true });
-    fs.writeFileSync(path.join(tree, name), text);
-  }
-  fs.writeFileSync(path.join(root, "go.mod"), `module ${GO_MODULE}\n\ngo 1.27\n`);
+  const ctx: EditContext = { tree: files, log: [] };
   const env = { GOTOOLCHAIN: "local", GOWORK: "off", GOFLAGS: "-mod=mod", GO111MODULE: "on" };
-  const goFiles = () => listFiles(tree).filter((f) => f.endsWith(".go"));
-  must(run, "goimports", "goimports", ["-w", ...goFiles().map((f) => path.join(GO_PATH, f))], root, env);
-
-  const DIAGNOSTIC = /^(?:vet: )?(\S+\.go):(\d+):(?:\d+:)? (.*)$/;
-  for (let round = 0; ; round++) {
-    const r = run("go", ["vet", "./..."], root, env);
-    if (r.status === 0) break;
-    if (round >= 10) throw new Error(`go vet still reports after 10 rounds of removal:\n${r.out}`);
-    const remove = new Map<string, number[]>();
-    for (const line of r.out.split("\n")) {
-      if (line.startsWith("#") || line.trim() === "") continue;
-      const m = DIAGNOSTIC.exec(line);
-      if (m === null || !(m[3] === "unreachable code" || /^self-assignment of \w+$/.test(m[3]))) {
-        throw new Error(`go vet reports a problem that the generation does not remove:\n${r.out}`);
+  applyEdit(ctx, "go-main", (tree) => {
+    for (const name of tree.keys()) {
+      if (!name.includes("/") && name !== "formal.go" && !name.endsWith(".dtr")) {
+        throw new Error(`The Go translation holds a file at the top that the edit does not know: ${name}`);
       }
-      remove.set(m[1], [...(remove.get(m[1]) ?? []), Number(m[2])]);
     }
-    for (const [file, numbers] of remove) {
-      const lines = fs.readFileSync(path.join(root, file), "utf8").split("\n");
-      for (const n of [...new Set(numbers)].sort((a, b) => b - a)) lines.splice(n - 1, 1);
-      fs.writeFileSync(path.join(root, file), lines.join("\n"));
+    return new Map([...tree].filter(([name]) => name !== "formal.go"));
+  });
+  applyEdit(ctx, "go-imports", (tree) => {
+    const next = new Map<string, Buffer>();
+    for (const [name, content] of tree) {
+      next.set(name, name.endsWith(".go") ? Buffer.from(content.toString("utf8").replace(/^(\s*_dafny )"dafny"$/m, `$1"${EVALUATOR_GO_MODULE}/dafny"`)) : content);
     }
-  }
+    return next;
+  });
+  applyEdit(ctx, "go-module", (tree) => {
+    const next = new Map<string, Buffer>([["go.mod", Buffer.from(`module ${EVALUATOR_GO_MODULE}\n\ngo 1.27\n`)]]);
+    for (const [name, content] of tree) {
+      if (name.endsWith(".dtr")) continue;
+      if (!name.endsWith(".go")) throw new Error(`The Go translation holds a file that the edit does not know: ${name}`);
+      next.set(name, content);
+    }
+    return next;
+  });
+  applyEdit(ctx, "go-format", (tree) => {
+    writeTree(tree, root);
+    const files = [...readTree(root).keys()].filter((f) => f.endsWith(".go"));
+    must(run, "goimports", "goimports", ["-w", ...files], root, env);
+    return readTree(root);
+  });
+  applyEdit(ctx, "go-vet-removal", () => {
+    const DIAGNOSTIC = /^(?:vet: )?(\S+\.go):(\d+):(?:\d+:)? (.*)$/;
+    for (let round = 0; ; round++) {
+      const r = run("go", ["vet", "./..."], root, env);
+      if (r.status === 0) break;
+      if (round >= 10) throw new Error(`go vet still reports after 10 rounds of removal:\n${r.out}`);
+      const remove = new Map<string, number[]>();
+      for (const line of r.out.split("\n")) {
+        if (line.startsWith("#") || line.trim() === "") continue;
+        const m = DIAGNOSTIC.exec(line);
+        if (m === null || !(m[3] === "unreachable code" || /^self-assignment of \w+$/.test(m[3]))) {
+          throw new Error(`go vet reports a problem that the generation does not remove:\n${r.out}`);
+        }
+        remove.set(m[1], [...(remove.get(m[1]) ?? []), Number(m[2])]);
+      }
+      for (const [file, numbers] of remove) {
+        const lines = fs.readFileSync(path.join(root, file), "utf8").split("\n");
+        for (const n of [...new Set(numbers)].sort((a, b) => b - a)) lines.splice(n - 1, 1);
+        fs.writeFileSync(path.join(root, file), lines.join("\n"));
+      }
+    }
+    return readTree(root);
+  });
   must(run, "go build", "go", ["build", "./..."], root, env);
-  return readTree(tree);
+  return { files: new Map(ctx.tree), log: ctx.log };
+}
+
+/**
+ * Writes `go.mod` in `dir` for a scratch module that requires the evaluator module {@link EVALUATOR_GO_MODULE} and
+ * replaces it with the directory `lib`, which holds `evaluator/go/` or a copy of it. A program in `dir` imports the packages of the
+ * evaluator by their module path, and Go reads them from `lib`. The module needs no `go.sum` and no network when the
+ * Go command runs with `GOFLAGS=-mod=mod` and `GOPROXY=off`. `lib` may be a relative path, and the file holds its
+ * absolute path. The function creates `dir` when it does not exist and overwrites an existing `go.mod`.
+ */
+export function writeGoCheckModule(dir: string, lib: string): void {
+  // Always quoted: without quotes, go.mod reads a bracket, a parenthesis or a comma of a path as a token of its own.
+  const target = JSON.stringify(path.resolve(lib));
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(
+    path.join(dir, "go.mod"),
+    `module example.com/evaluator-check\n\ngo 1.27\n\nrequire ${EVALUATOR_GO_MODULE} v0.0.0\n\nreplace ${EVALUATOR_GO_MODULE} => ${target}\n`,
+  );
 }
 
 // ---- the generation ---------------------------------------------------------------------------------------
@@ -275,7 +494,11 @@ export interface Options {
   solver?: string;
 }
 
-/** One translation of the source for the three languages. */
+/**
+ * One translation of the source for the three languages.
+ *
+ * @throws Error when a tool fails, or when the edits that ran for a language differ from {@link EDITS} (STO-113).
+ */
 function translateOnce(o: Options, scratch: string, bignumber: { code: Buffer; licence: Buffer }): Files {
   const api = path.resolve(o.source, "Api.dfy");
   const common = ["--unicode-char=true", "--no-verify", "--include-runtime"];
@@ -283,15 +506,18 @@ function translateOnce(o: Options, scratch: string, bignumber: { code: Buffer; l
   fs.rmSync(out, { recursive: true, force: true });
   must(o.run, "dafny translate js", "dafny", ["translate", "js", ...common, "-o", path.join(out, "js", "formal"), api]);
   must(o.run, "dafny translate py", "dafny", ["translate", "py", ...common, "-o", path.join(out, "py", "formal"), api]);
-  must(o.run, "dafny translate go", "dafny", ["translate", "go", ...common, "--go-module-name", `${GO_MODULE}/${GO_PATH}`, "-o", path.join(out, "go", "formal"), api]);
+  must(o.run, "dafny translate go", "dafny", ["translate", "go", ...common, "--go-module-name", EVALUATOR_GO_MODULE, "-o", path.join(out, "go", "formal"), api]);
 
   const result: Files = new Map();
-  const add = (language: Language, files: Files) => {
-    for (const [name, content] of files) result.set(`${language}/${name}`, content);
+  const problems: string[] = [];
+  const add = (language: Language, edited: Edited) => {
+    problems.push(...checkEditLog(language, edited.log));
+    for (const [name, content] of edited.files) result.set(`${language}/${name}`, content);
   };
-  add("javascript", editJavaScript(fs.readFileSync(path.join(out, "js", "formal.js"), "utf8"), bignumber));
+  add("javascript", editJavaScript(new Map([["formal.js", fs.readFileSync(path.join(out, "js", "formal.js"))]]), bignumber));
   add("python", editPython(readTree(path.join(out, "py", "formal-py"))));
   add("go", editGo(readTree(path.join(out, "go", "formal-go")), o.run, scratch));
+  if (problems.length > 0) throw new Error(`The edits that the generation applied differ from EDITS:\n${problems.join("\n")}`);
   return new Map([...result].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
 }
 
@@ -323,7 +549,7 @@ export function generate(o: Options): Files {
 }
 
 /** Replaces `evaluator/` with the generated files. */
-export function writeTree(files: Files, dir = EVALUATOR_DIR): void {
+export function writeTree(files: ReadonlyMap<string, Buffer>, dir = EVALUATOR_DIR): void {
   fs.rmSync(dir, { recursive: true, force: true });
   for (const [name, content] of files) {
     fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
@@ -360,6 +586,16 @@ function corpusCase(): { file: string; expected: string[] } {
 function copyTree(from: string, to: string): void {
   fs.mkdirSync(to, { recursive: true });
   fs.cpSync(from, to, { recursive: true });
+}
+
+/** The import paths of the text of a Go file: the lines of `import (` blocks and the one-line `import` declarations. */
+function goImports(text: string): string[] {
+  const found: string[] = [];
+  for (const block of text.matchAll(/^import \(\n([\s\S]*?)^\)/gm)) {
+    for (const m of block[1].matchAll(/^\s*(?:[\w.]+\s+)?"([^"]+)"/gm)) found.push(m[1]);
+  }
+  for (const m of text.matchAll(/^import\s+(?:[\w.]+\s+)?"([^"]+)"/gm)) found.push(m[1]);
+  return found;
 }
 
 function selfTest(): number {
@@ -411,16 +647,37 @@ console.log(JSON.stringify({ failures: [String(Api.__default.Check(seq([e.dtor_v
       const got = runDoc("python3", ["-I", "-B", path.resolve("formal/harness/run.py"), "--doc", c.file], { FORMAL_PY_LIB: path.join(project, "vendor", "evaluator_copy") }, project);
       return same(got, c.expected);
     }],
-    ["STO-072.04: a Go copy at the path of docs/evaluator.md in a module builds and passes go vet", () => {
+    ["STO-072.04: a Go copy in a module that requires the module path of go.mod builds and passes go vet", () => {
+      const lib = sub("go-lib");
+      copyTree(shipped("go"), lib);
       const module = sub("go-module");
-      fs.writeFileSync(path.join(module, "go.mod"), `module ${GO_MODULE}\n\ngo 1.27\n`);
-      copyTree(shipped("go"), path.join(module, GO_PATH));
-      const env = { GOTOOLCHAIN: "local", GOWORK: "off", GOFLAGS: "-mod=mod" };
-      for (const args of [["build", "./..."], ["vet", "./..."]]) {
+      writeGoCheckModule(module, lib);
+      const env = { GOTOOLCHAIN: "local", GOWORK: "off", GOFLAGS: "-mod=mod", GOPROXY: "off" };
+      for (const args of [["build", `${EVALUATOR_GO_MODULE}/...`], ["vet", `${EVALUATOR_GO_MODULE}/...`]]) {
         const r = realRunner("go", args, module, env);
         if (r.status !== 0) return `go ${args[0]}: ${r.out.slice(-400)}`;
       }
       return true;
+    }],
+    ["STO-072.05: the Go module gives the module path of the evaluator and each import of its packages starts with it", () => {
+      const tree = readTree(shipped("go"));
+      const mod = tree.get("go.mod")?.toString("utf8") ?? "";
+      const declared = /^module\s+(\S+)\s*$/m.exec(mod)?.[1];
+      if (declared !== EVALUATOR_GO_MODULE) return `go.mod declares the module ${declared}, not ${EVALUATOR_GO_MODULE}`;
+      const packages = new Set([...tree.keys()].filter((f) => f.endsWith(".go") && f.includes("/")).map((f) => f.slice(0, f.lastIndexOf("/"))));
+      let seen = 0;
+      for (const [name, content] of tree) {
+        if (!name.endsWith(".go")) continue;
+        const text = content.toString("utf8");
+        for (const imported of goImports(text)) {
+          if (!packages.has(imported.slice(imported.lastIndexOf("/") + 1)) && !imported.startsWith(EVALUATOR_GO_MODULE)) continue;
+          seen++;
+          if (!packages.has(imported.slice(EVALUATOR_GO_MODULE.length + 1)) || !imported.startsWith(`${EVALUATOR_GO_MODULE}/`)) {
+            return `${name} imports ${imported}, which is not a package of ${EVALUATOR_GO_MODULE}`;
+          }
+        }
+      }
+      return seen > 0 || "no file imports a package of the module";
     }],
     ["STO-073.01: an edit of one file of evaluator/python/ fails the comparison and names the file", () => {
       const dir = sub("edit");
@@ -454,6 +711,110 @@ console.log(JSON.stringify({ failures: [String(Api.__default.Check(seq([e.dtor_v
     ["the shipped files equal a new generation of the source", () => {
       const out = compareFiles(generated(), readTree(EVALUATOR_DIR));
       return out.length === 0 || out.join("\n      ");
+    }],
+    ["the section of docs/evaluator.md names exactly the code edits", () => {
+      const out = checkEditDocument(fs.readFileSync(EVALUATOR_DOC, "utf8"));
+      return out.length === 0 || out.join("\n      ");
+    }],
+    ["STO-113.01: a code edit that the section does not name fails the check and the message names it", () => {
+      const text = fs.readFileSync(EVALUATOR_DOC, "utf8").replaceAll("`js-spread-loop`", "the loop edit");
+      const out = checkEditDocument(text);
+      return (out.length === 1 && out[0].startsWith("js-spread-loop:")) || JSON.stringify(out);
+    }],
+    ["STO-113.02: an identifier of a packaging edit and an unknown identifier in the section fail the check and the messages name them", () => {
+      const text = fs.readFileSync(EVALUATOR_DOC, "utf8").replace(EDIT_HEADING, `${EDIT_HEADING}\n\nAlso \`js-main\` and \`go-unknown\`.`);
+      const out = checkEditDocument(text);
+      return (out.length === 2 && out.some((m) => m.startsWith("js-main:")) && out.some((m) => m.startsWith("go-unknown:"))) || JSON.stringify(out);
+    }],
+    ["STO-113.03: an edit with an identifier that EDITS lacks throws and the message names it", () => {
+      const ctx: EditContext = { tree: new Map(), log: [] };
+      try {
+        applyEdit(ctx, "js-unknown", (tree) => tree);
+        return "applyEdit accepted the identifier";
+      } catch (error) {
+        return ((error as Error).message.includes("js-unknown") && ctx.log.length === 0) || (error as Error).message;
+      }
+    }],
+    ["STO-113.04: a log without a listed edit of its language fails the comparison and the message names the edit", () => {
+      const full = Object.entries(EDITS).filter(([, e]) => e.language === "go").map(([id]) => id);
+      const out = checkEditLog("go", full.filter((id) => id !== "go-vet-removal"));
+      const extra = checkEditLog("go", [...full, "go-extra"]);
+      return (out.length === 1 && out[0].startsWith("go-vet-removal:") && extra.length === 1 && extra[0].startsWith("go-extra:") && checkEditLog("go", full).length === 0) || JSON.stringify([out, extra]);
+    }],
+    ["a document without the edit section fails and names the section", () => {
+      const text = fs.readFileSync(EVALUATOR_DOC, "utf8").replace(`${EDIT_HEADING}\n`, "");
+      const out = checkEditDocument(text);
+      return (
+        (documentedEdits(text).length === 0 &&
+          out.some((m) => m.startsWith(`${EVALUATOR_DOC} has no section "What the proof does not cover"`)) &&
+          out.some((m) => m.startsWith("js-spread-loop:")) &&
+          out.some((m) => m.startsWith("go-vet-removal:"))) ||
+        JSON.stringify(out)
+      );
+    }],
+    ["an identifier below the next level-2 heading is outside the edit section", () => {
+      const text = fs.readFileSync(EVALUATOR_DOC, "utf8").replace("## Pinned toolchain", "## Pinned toolchain\n\n`js-main`");
+      const out = checkEditDocument(text);
+      return out.length === 0 || JSON.stringify(out);
+    }],
+    ["an edit function that throws leaves the tree and the log unchanged", () => {
+      const before: Files = new Map([["formal.js", Buffer.from("before")]]);
+      const ctx: EditContext = { tree: before, log: [] };
+      try {
+        applyEdit(ctx, "js-main", () => {
+          throw new Error("the edit failed");
+        });
+        return "applyEdit did not throw";
+      } catch (error) {
+        return (
+          ((error as Error).message === "the edit failed" && ctx.tree === before && ctx.log.length === 0 && ctx.tree.get("formal.js")?.toString("utf8") === "before") ||
+          `message ${(error as Error).message}, log ${JSON.stringify(ctx.log)}`
+        );
+      }
+    }],
+    ["a clean go vet still logs go-vet-removal and the generation succeeds", () => {
+      const files: Files = new Map([
+        ["formal.go", Buffer.from("package main\n")],
+        ["Api/Api.go", Buffer.from('package Api\n\nimport (\n\t_dafny "dafny"\n)\n')],
+      ]);
+      const calls: string[] = [];
+      const run: Runner = (command, args) => {
+        calls.push(`${command} ${args.join(" ")}`);
+        return { status: 0, out: "" };
+      };
+      const listed = Object.entries(EDITS).filter(([, e]) => e.language === "go").map(([id]) => id).sort();
+      try {
+        const edited = editGo(files, run, sub("go-clean"));
+        const ok =
+          JSON.stringify([...edited.log].sort()) === JSON.stringify(listed) &&
+          !edited.files.has("formal.go") &&
+          edited.files.get("go.mod")?.toString("utf8").includes(`module ${EVALUATOR_GO_MODULE}`) === true &&
+          calls.some((c) => c === "goimports -w Api/Api.go") &&
+          calls.some((c) => c === "go vet ./...") &&
+          calls.some((c) => c === "go build ./...");
+        return ok || JSON.stringify({ log: edited.log, calls });
+      } catch (error) {
+        return `threw ${(error as Error).message}`;
+      }
+    }],
+    ["a go vet diagnostic that is not removable stops the generation", () => {
+      const files: Files = new Map([
+        ["formal.go", Buffer.from("package main\n")],
+        ["Api/Api.go", Buffer.from("package Api\n\nfunc Broken() { missing() }\n")],
+      ]);
+      const run: Runner = (command, args) =>
+        command === "go" && args[0] === "vet" ? { status: 1, out: "Api/Api.go:3:2: undefined: missing\n" } : { status: 0, out: "" };
+      const scratch = sub("go-vet-bad");
+      try {
+        editGo(files, run, scratch);
+        return "the generation removed the reported line";
+      } catch (error) {
+        const kept = fs.readFileSync(path.join(scratch, "go-module", "Api/Api.go"), "utf8") === files.get("Api/Api.go")?.toString("utf8");
+        return (
+          ((error as Error).message.includes("does not remove") && (error as Error).message.includes("undefined: missing") && kept) ||
+          `message ${(error as Error).message}, file kept ${kept}`
+        );
+      }
     }],
     ["a Python file with an import of a module of the translation by its top-level name fails", () => {
       const files: Files = new Map([["Api.py", Buffer.from("import _dafny as _dafny\n")], ["_dafny/__init__.py", Buffer.from("import Api\n")]]);
@@ -515,6 +876,11 @@ function main(argv: string[]): number {
     return 2;
   }
   try {
+    const messages = checkEditDocument(fs.readFileSync(EVALUATOR_DOC, "utf8"));
+    if (messages.length > 0) {
+      for (const m of messages) console.error(`evaluator: ${m}`);
+      return 1;
+    }
     const files = generate({ source: SOURCE, verify: write, run: realRunner });
     if (write) {
       writeTree(files);

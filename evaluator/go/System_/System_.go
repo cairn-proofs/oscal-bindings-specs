@@ -6,7 +6,7 @@ package _System
 import (
 	os "os"
 
-	_dafny "github.com/cairn-proofs/oscal-bindings-go/internal/evaluator/dafny"
+	_dafny "github.com/cairn-proofs/oscal-bindings-specs/evaluator/go/dafny"
 )
 
 var _ = os.Args

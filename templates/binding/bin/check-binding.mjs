@@ -15143,8 +15143,14 @@ function checkRecord(record, schema, index, files, contractStorePrefixes, corpus
       failures.push(`[record-requirements] ${id} has the status not-offered, and the requirement index does not mark it conditional.`);
     }
   }
-  if (record.evaluator !== void 0 && data.requirements["SRF-020"] === "not-offered") {
+  const evaluator = record.evaluator;
+  if ((evaluator?.language === "javascript" || evaluator?.language === "python") && data.requirements["SRF-020"] === "not-offered") {
     failures.push("[record-requirements] SRF-020 has the status not-offered, and the record has the member evaluator.");
+  }
+  for (const id of ["SRF-023", "SRF-024"]) {
+    if (evaluator?.language === "go" && data.requirements[id] === "not-offered") {
+      failures.push(`[record-requirements] ${id} has the status not-offered, and the record has the member evaluator with the language go.`);
+    }
   }
   const yaml = entries.find((entry) => entry.requirements?.some((id) => id.startsWith("YML-")));
   if (yaml) {
@@ -15266,18 +15272,27 @@ function selfTest2() {
   scenario("record-schema: an empty record passes", record(), null);
   scenario(
     "SRF-020.01 a record that names the copy of the evaluator passes",
-    make([], { evaluator: { language: "go", path: "internal/evaluator" } }),
+    make([], { evaluator: { language: "python", path: "src/oscal/evaluator" } }),
     null
   );
-  scenario("SRF-020.02 a member evaluator without a path fails the JSON Schema", make([], { evaluator: { language: "go" } }), {
+  scenario("SRF-020.02 a member evaluator without a path fails the JSON Schema", make([], { evaluator: { language: "python" } }), {
     rule: "record-schema",
     needle: "/evaluator"
   });
   scenario(
     "SRF-020: a member evaluator with another language fails the JSON Schema",
     make([], { evaluator: { language: "java", path: "internal/evaluator" } }),
-    { rule: "record-schema", needle: "/evaluator/language" }
+    { rule: "record-schema", needle: "/evaluator" }
   );
+  scenario("SRF-023.01 a record that names the module version of the evaluator passes", make([], { evaluator: { language: "go", version: "v0.14.0" } }), null);
+  scenario("SRF-023.02 a Go member with a path fails the JSON Schema", make([], { evaluator: { language: "go", version: "v0.14.0", path: "internal/evaluator" } }), {
+    rule: "record-schema",
+    needle: "/evaluator"
+  });
+  scenario("SRF-023.03 a Go member without a version fails the JSON Schema", make([], { evaluator: { language: "go" } }), {
+    rule: "record-schema",
+    needle: "/evaluator"
+  });
   scenario("STO-108.02 a record that names another report path passes", make([], { report: "doc/conformance.md" }), null);
   scenario("STO-108.03 a report path with another file name fails the JSON Schema", make([], { report: "docs/report.md" }), {
     rule: "record-schema",
@@ -15362,9 +15377,24 @@ function selfTest2() {
       null
     );
     scenario(
-      "a record with the member evaluator and SRF-020 not-offered fails",
-      make([], { evaluator: { language: "go", path: "internal/evaluator" } }, statuses({ "SRF-020": "not-offered" })),
+      "a record with a copy member evaluator and SRF-020 not-offered fails",
+      make([], { evaluator: { language: "python", path: "src/oscal/evaluator" } }, statuses({ "SRF-020": "not-offered" })),
       { rule: "record-requirements", needle: "SRF-020 has the status not-offered, and the record has the member evaluator" }
+    );
+    scenario(
+      "a record with a Go member evaluator and SRF-023 not-offered fails",
+      make([], { evaluator: { language: "go", version: "v0.14.0" } }, statuses({ "SRF-023": "not-offered" })),
+      { rule: "record-requirements", needle: "SRF-023 has the status not-offered, and the record has the member evaluator" }
+    );
+    scenario(
+      "a record with a Go member evaluator and SRF-024 not-offered fails",
+      make([], { evaluator: { language: "go", version: "v0.14.0" } }, statuses({ "SRF-024": "not-offered" })),
+      { rule: "record-requirements", needle: "SRF-024 has the status not-offered, and the record has the member evaluator" }
+    );
+    scenario(
+      "a record with a Go member evaluator and SRF-020 not-offered passes",
+      make([], { evaluator: { language: "go", version: "v0.14.0" } }, statuses({ "SRF-020": "not-offered" })),
+      null
     );
     const yamlOperation = [{ name: "parse_oscal_yaml", requirements: ["YML-005"] }];
     scenario(
@@ -15379,7 +15409,7 @@ function selfTest2() {
     );
     check(
       "the index marks a requirement of each optional feature",
-      ["REF-012", "SRF-020", "YML-007"].every((id) => conditionalIds.includes(id)) && !conditionalIds.includes("YML-001") && !conditionalIds.includes("PRS-001"),
+      ["REF-012", "SRF-020", "SRF-023", "YML-007"].every((id) => conditionalIds.includes(id)) && !conditionalIds.includes("YML-001") && !conditionalIds.includes("PRS-001"),
       conditionalIds
     );
   }
@@ -15620,10 +15650,70 @@ function below(root, dir) {
   const rel = path4.relative(root, dir);
   return rel !== "" && rel !== ".." && !rel.startsWith(`..${path4.sep}`) && !path4.isAbsolute(rel);
 }
+function parseGoMod(text) {
+  const unquote = (field) => field.replace(/^(["`])(.*)\1$/, "$2");
+  const mod = { requires: [], replaces: [] };
+  const entry = (verb, rest) => {
+    const fields = rest.split(/\s+/).filter((f) => f !== "").map(unquote);
+    if (verb === "require" && fields.length >= 2) mod.requires.push({ path: fields[0], version: fields[1] });
+    else if (verb === "replace" && fields.length >= 1 && fields[0] !== "=>") mod.replaces.push(fields[0]);
+  };
+  let block;
+  for (const raw of text.split("\n")) {
+    const line = raw.replace(/\/\/.*$/, "").trim();
+    if (line === "") continue;
+    if (block !== void 0) {
+      if (line === ")") block = void 0;
+      else entry(block, line);
+      continue;
+    }
+    const open = /^(\w+)\s*\(\s*$/.exec(line);
+    if (open !== null) {
+      block = open[1];
+      continue;
+    }
+    const single = /^(\w+)\s+(.*)$/.exec(line);
+    if (single !== null) entry(single[1], single[2]);
+  }
+  return mod;
+}
+function checkGoEvaluator(version, store, cwd) {
+  const pinnedMod = path4.join(store, "evaluator", "go", "go.mod");
+  if (!fs4.existsSync(pinnedMod)) return ["[evaluator] the pinned spec artifact has no evaluator/go/go.mod (SRF-023)"];
+  const modulePath = /^module\s+(\S+)\s*$/m.exec(fs4.readFileSync(pinnedMod, "utf8"))?.[1]?.replace(/^(["`])(.*)\1$/, "$2");
+  const numbers = /^(\d+)\.(\d+)\.(\d+)/.exec(storeVersion(store));
+  if (modulePath === void 0) return ["[evaluator] evaluator/go/go.mod of the pinned spec artifact has no module line (SRF-023)"];
+  if (numbers === null) return ["[evaluator] VERSION of the pinned spec artifact gives no module version (SRF-023)"];
+  const wanted = `v${numbers[1]}.${numbers[2]}.${numbers[3]}`;
+  const failures = [];
+  if (version !== wanted) failures.push(`[evaluator] version ${version} is not ${wanted}, the module version of the pinned spec artifact (SRF-023)`);
+  const goMod = path4.join(cwd, "go.mod");
+  if (!fs4.existsSync(goMod)) failures.push(`[evaluator] go.mod does not exist at the root of the repository of the binding (SRF-023)`);
+  else {
+    const mod = parseGoMod(fs4.readFileSync(goMod, "utf8"));
+    const required = mod.requires.filter((r) => r.path === modulePath);
+    if (required.length === 0 || required.some((r) => r.version !== wanted)) {
+      failures.push(`[evaluator] go.mod has no require of ${modulePath} at ${wanted} only (SRF-023)`);
+    }
+    if (mod.replaces.includes(modulePath)) failures.push(`[evaluator] go.mod has a replace directive for ${modulePath} (SRF-023)`);
+  }
+  if (fs4.existsSync(path4.join(cwd, "go.work"))) failures.push("[evaluator] go.work exists at the root of the repository of the binding (SRF-024)");
+  if (fs4.existsSync(path4.join(cwd, "vendor", modulePath))) failures.push(`[evaluator] vendor/${modulePath} exists at the root of the repository of the binding (SRF-024)`);
+  const goSum = path4.join(cwd, "go.sum");
+  if (!fs4.existsSync(goSum)) failures.push(`[evaluator] go.sum does not exist at the root of the repository of the binding (SRF-023)`);
+  else {
+    const lines = fs4.readFileSync(goSum, "utf8").split("\n").map((line) => line.trim().split(/\s+/));
+    const has = (suffix) => lines.some((f) => f.length === 3 && f[0] === modulePath && f[1] === `${wanted}${suffix}` && f[2].startsWith("h1:"));
+    if (!has("")) failures.push(`[evaluator] go.sum has no line of ${modulePath} ${wanted} with an h1: hash (SRF-023)`);
+    if (!has("/go.mod")) failures.push(`[evaluator] go.sum has no line of ${modulePath} ${wanted}/go.mod with an h1: hash (SRF-023)`);
+  }
+  return failures;
+}
 function checkEvaluator(record, store, cwd) {
   const member = record?.evaluator;
-  if (member === null || typeof member !== "object" || typeof member.language !== "string" || typeof member.path !== "string") return [];
-  if (!["javascript", "python", "go"].includes(member.language)) return [];
+  if (member === null || typeof member !== "object" || typeof member.language !== "string") return [];
+  if (member.language === "go") return typeof member.version === "string" && member.path === void 0 ? checkGoEvaluator(member.version, store, cwd) : [];
+  if (typeof member.path !== "string" || !["javascript", "python"].includes(member.language)) return [];
   const root = path4.resolve(cwd);
   const copy = path4.resolve(root, member.path);
   const outside = [`[evaluator] ${member.path} is not a directory inside the repository of the binding (SRF-020)`];

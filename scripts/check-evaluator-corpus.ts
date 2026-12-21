@@ -35,8 +35,8 @@
  * more than the set holds, and when a program does not run. The failure names the language and the input.
  *
  * The check runs the JavaScript copy with `node`, the Python copy with `python3 -I -B`, and the Go copy in a scratch module
- * with the module path of the Go binding (GO_MODULE and GO_PATH of scripts/evaluator.ts). The tools are the ones in
- * mise.toml.
+ * that requires the evaluator module and replaces it with the directory (EVALUATOR_GO_MODULE and
+ * writeGoCheckModule of scripts/evaluator.ts). The tools are the ones in mise.toml.
  *
  *   npm run evaluator:corpus:check       run the three languages on the evaluator/ directory
  *   npm run evaluator:corpus:self-test   run the scenarios of STO-074 and STO-077
@@ -46,7 +46,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { EVALUATOR_DIR, GO_MODULE, GO_PATH, LANGUAGES, realRunner, type Language, type Runner } from "./evaluator.js";
+import { EVALUATOR_DIR, LANGUAGES, realRunner, writeGoCheckModule, type Language, type Runner } from "./evaluator.js";
 import { EVALUATOR_DOC, UNSUPPORTED_MATCHES, compareUnsupported } from "./formal-check.js";
 
 const CORPUS = "corpus/1.2.3";
@@ -209,10 +209,9 @@ export function realLanguageRunner(language: Language, root: string, scratch: st
       case "go": {
         const module = path.join(scratch, "go-module");
         fs.mkdirSync(path.join(module, "cmd", "corpus"), { recursive: true });
-        fs.writeFileSync(path.join(module, "go.mod"), `module ${GO_MODULE}\n\ngo 1.27\n`);
-        copyTree(lib, path.join(module, GO_PATH));
+        writeGoCheckModule(module, lib);
         fs.copyFileSync(path.join(programs, "run.go"), path.join(module, "cmd", "corpus", "main.go"));
-        const env = { GOTOOLCHAIN: "local", GOWORK: "off", GOFLAGS: "-mod=mod" };
+        const env = { GOTOOLCHAIN: "local", GOWORK: "off", GOFLAGS: "-mod=mod", GOPROXY: "off" };
         const binary = path.join(module, "corpus");
         outputOf(run, "go", ["build", "-o", binary, "./cmd/corpus"], module, env);
         return parseAnswers(language, outputOf(run, binary, [manifest, work], module, env));

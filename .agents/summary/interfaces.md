@@ -19,14 +19,15 @@ workflows and the language API of the verified evaluator.
 | `docs/` | Rule documents and the evaluator guide |
 | `evaluator/javascript/`, `evaluator/python/`, `evaluator/go/` | Verified evaluator copies |
 | `templates/binding/` | Binding installation and check files |
-| `VERSION`, `LICENSE` | Artifact version and license |
+| `VERSION`, `LICENSE`, `NOTICE` | Artifact version, license and owner notice |
 
 A binding can rely only on paths in `CONTENTS`. Tooling, active changes, coverage and CI
 configuration stay out of the archive.
 
 ## Verified evaluator API
 
-A binding copies one language directory without edits. It builds entries with the `Parser.Build*`
+A JavaScript or Python binding copies one language directory without edits. A Go binding requires
+the Go module instead (see [The Go module](#the-go-module)). A binding builds entries with the `Parser.Build*`
 functions, converts a JSON document to `Spec.Json`, and calls six functions in `Api`. Each function
 has a theorem that equates its result with a specification function.
 
@@ -58,26 +59,39 @@ method Check(entries: seq<Spec.Entry>, doc: Spec.Json) returns (out: seq<Spec.Fa
    `UNSUPPORTED_MATCHES` in `scripts/formal-check.ts` must hold the same identifiers (STO-077).
 6. The evaluator does not handle element mode. The binding checks an element with its own code.
 
-| Language | Archive path | Required binding path | Runtime |
+| Language | Archive path | In the binding | Runtime |
 |---|---|---|---|
-| JavaScript | `evaluator/javascript/` | Any path, such as `src/evaluator/` | Bundled runtime |
-| Python | `evaluator/python/` | A package path, such as `<package>/evaluator/` | `_dafny` runtime |
-| Go | `evaluator/go/` | `internal/evaluator/` in the Go binding module | `dafny` package tree |
+| JavaScript | `evaluator/javascript/` | A copy at any path, such as `src/evaluator/` | Bundled runtime |
+| Python | `evaluator/python/` | A copy at a package path, such as `<package>/evaluator/` | `_dafny` runtime |
+| Go | `evaluator/go/` | A `require` of the module. No copy | `dafny` package tree inside the module |
 
-`docs/evaluator.md` gives complete host-language examples. A binding that uses the evaluator records
-this member in its traceability record:
+`docs/evaluator.md` gives complete host-language examples. A binding that copies the evaluator
+records this member in its traceability record:
 
 ```json
-{
-  "evaluator": {
-    "language": "go",
-    "path": "internal/evaluator"
-  }
-}
+{ "evaluator": { "language": "python", "path": "src/pkg/evaluator" } }
 ```
 
 `SRF-020` requires the copy to stay unchanged. The binding checker compares it with the pinned
-directory.
+directory (STO-076).
+
+### The Go module
+
+A Go binding records the module version, not a path:
+
+```json
+{ "evaluator": { "language": "go", "version": "v0.14.0" } }
+```
+
+1. The module path is `github.com/cairn-proofs/oscal-bindings-specs/evaluator/go`. It is in
+   `EVALUATOR_GO_MODULE` of `scripts/evaluator.ts` and in `evaluator/go/go.mod`.
+2. The version is `v` plus `MAJOR.MINOR.PATCH` of `VERSION` of the pinned archive. The module has the
+   Git tag `evaluator/go/<version>` on the commit of the release tag.
+3. The binding `go.mod` requires the module at that version only, has no `replace` directive for it,
+   and `go.sum` holds the two hash lines of the module (SRF-023, STO-115). The root of the binding
+   repository holds no `go.work` file and no `vendor/<module path>` directory (SRF-024, STO-116).
+   A `vendor/` directory with other modules passes.
+4. The module has no `require` of its own, so a binding adds no other dependency.
 
 ## Binding tools
 
@@ -97,15 +111,22 @@ sequenceDiagram
     Hook->>OpenSpec: openspec validate --all --strict
 ```
 
-1. `install.sh [--archive <tar.gz> --sha256 <hex>] [--record <path>] [--hooks-dir <dir>]` installs
-   or updates a binding. It writes the config and hook, preserves the binding guide notes and
-   refreshes the badge.
-2. `hooks/pre-commit` reads `pin.archive` and `pin.sha256` from the staged record.
-   `OSCAL_SPECS_RECORD` overrides the record path.
+1. `install.sh [--archive <tar.gz>] [--sha256 <hex>] [--record <path>] [--hooks-dir <dir>]
+   [--openspec [--store-dir <dir>]]` installs or updates a binding. The first install takes
+   `--sha256`. A pin move edits `pin.sha256` in the record and gives the new archive. It verifies the
+   archive before it writes a file, then writes the config and hook, preserves the binding guide
+   notes and refreshes the badge. `--openspec` also extracts the archive to the store directory and
+   registers it as an OpenSpec store.
+2. `hooks/pre-commit` reads `pin.archive` (the URL of the release asset) and `pin.sha256` from the
+   staged record. It does not download the archive. `OSCAL_SPECS_ARCHIVE` names the archive file,
+   and the hook fails when it is not set. `OSCAL_SPECS_RECORD` overrides the record path. `install.sh`
+   reads `OSCAL_SPECS_ARCHIVE` when it has no `--archive`.
 3. `check-binding.mjs` needs Node and git. `SPEC_IDS_BASE` sets the base for the vanished-scenario
    rule.
-4. `check-binding.mjs --write` updates the badge. With `--results <file>`, it also updates the
-   corpus result.
+4. `check-binding.mjs --write` updates the badge and writes the conformance report to the path in
+   the member `report` of the record (default `docs/conformance.md`). With `--results <file>`, it
+   also updates the corpus result. The checker fails when the report is missing or differs from the
+   record (STO-108, STO-109, STO-064).
 
 ## Reusable pin-move workflow
 
@@ -122,11 +143,16 @@ uses its own `GITHUB_TOKEN` and pins the workflow by commit SHA.
 3. `SPEC_IDS_BASE`: base ref for vanished scenarios, coverage base rules and name diffs.
 4. `scripts/verify-release.sh v<version>`: verifies a published release in a clone with tags and a
    signed-in `gh`.
-5. `npm run evaluator:bench`: runtime benchmark for the three evaluator copies. It gates nothing.
+5. `npm run go-module:check [-- <tag>...]`: checks the Go module of each published release. It
+   needs `gh` with `GH_TOKEN`, `git`, `tar`, `go`, the release tags and the network. It is outside
+   `npm run check`. CI runs it in the job `go-module` of `verify-release.yml`.
+6. `npm run departures:notes -- --out <file>`: writes the "Departures from OSCAL" section of the
+   draft release notes. `build.yml` runs it.
+7. `npm run evaluator:bench`: runtime benchmark for the three evaluator copies. It gates nothing.
    Options include `--tier full`, `--against <ref>` and `--profile`. See `formal/BENCHMARK.md`.
-6. `CONTENTS` in `build-archive.ts`: keep a literal array of double-quoted strings that ends with
+8. `CONTENTS` in `build-archive.ts`: keep a literal array of double-quoted strings that ends with
    `];`.
-7. `Z3_BUILD` in `scripts/formal-check.ts`: names the Z3 build in the pinned Dafny installation.
+9. `Z3_BUILD` in `scripts/formal-check.ts`: names the Z3 build in the pinned Dafny installation.
 
 ## Failure-prone interfaces
 
@@ -141,3 +167,7 @@ uses its own `GITHUB_TOKEN` and pins the workflow by commit SHA.
    `mise.toml`.
 8. The exclusive large-document check must not share CPU with other steps when it measures the time
    limit.
+9. `go-module:check` has not run against a published module until a release holds
+   `evaluator/go/go.mod`. It fails when the Go tag is missing or on another commit.
+10. `evaluator:check` also fails when the edits that the generation applied differ from `EDITS`, or
+    when the `code` edits differ from the list in `docs/evaluator.md` (STO-113).

@@ -12,6 +12,10 @@
 | Requirement index | `openspec/requirements.json` | No | `requirements:write` |
 | Scenario coverage | `openspec/coverage.json` | No | `coverage:write` |
 | Scenario exceptions | `openspec/scenario-checks.yaml` | Yes | `coverage:check` |
+| Conditional requirements | `openspec/conditional-requirements.yaml` | Yes | `requirements:check` |
+| Departure ledger and schema | `openspec/oscal-departures.yaml`, `openspec/oscal-departures.schema.json` | Ledger yes | `departures:check` |
+| Requirement classification | `openspec/oscal-classification.yaml` | Yes | `departures:check` |
+| Departure report | `docs/oscal-departures.json`, `docs/oscal-departures.md` | No | `departures:write` |
 | Traceability schema | `openspec/traceability.schema.json` | Yes | `traceability:self-test` |
 | Vendored schemas | `schemas/<release>/` | Never | Digest and release checks |
 | Vendored Metaschema | `metaschema/<release>/` | Never | Digest and release checks |
@@ -24,8 +28,12 @@
 | Corpus expected outputs | `corpus/<release>/expected/` | No | `corpus:write` |
 | Required key pairs | `corpus/<release>/required-keys.json` | Yes | `corpus:check` |
 | Shared rules and guides | `docs/` | Yes | `shipped:check` |
-| Verified evaluator | `evaluator/` | No | `evaluator:write` |
+| Verified evaluator | `evaluator/` | No | `evaluator:write`. `evaluator/go/go.mod` is generated too |
 | Binding templates | `templates/binding/` | Depends on the file | `templates:check` |
+
+`LICENSE`, `NOTICE` and `licenses/` hold the license text, the owner notice and the third-party
+license text. `headers:check` fails when an owned source file lacks the header. `headers:fix`
+inserts it.
 
 `templates.ts` generates `templates/binding/bin/check-binding.mjs`,
 `templates/binding/openspec/config.yaml` and `templates/binding/README.md`. Maintain
@@ -40,6 +48,7 @@ graph TD
         specMarkdown[spec-markdown.ts] --> specIds[spec-ids.ts]
         specIds --> checkSpecIds[check-spec-ids.ts]
         specIds --> requirements[requirements.ts]
+        requirements --> departures[departures.ts]
         checkSpecIds --> bindingCheck[binding-check.ts]
         traceability[traceability.ts] --> bindingCheck
         bindingCheck --> templates[templates.ts]
@@ -80,6 +89,7 @@ graph TD
         evaluator --> evalCorpus[check-evaluator-corpus.ts]
         evaluator --> evalLarge[check-evaluator-large.ts]
         evaluator --> bench
+        evaluator --> goModule[check-go-module.ts]
         largeDoc[evaluator-large-document.ts] --> evalLarge
     end
 ```
@@ -95,7 +105,12 @@ functions.
 2. **Requirement index:** `requirements.ts`: `requirements:write`, `requirements:check`,
    `requirements:self-test`
 
-3. **Traceability:** `traceability.ts`, `binding-check.ts`: `traceability:self-test`
+   **Departures:** `departures.ts`: `departures:check`, `departures:write`, `departures:notes`,
+   `departures:self-test`. `check-constraint-exclusions.ts` reads the constraint items of the ledger
+
+3. **Traceability:** `traceability.ts`, `binding-check.ts`: `traceability:self-test`. The Go
+   branch of `binding-check.ts` reads `go.mod` and `go.sum` of the binding and looks for `go.work` and
+   `vendor/<module path>` at its root (STO-115, STO-116)
 
 4. **Binding templates:** `templates.ts`: `templates:write`, `templates:check`,
    `templates:self-test`
@@ -125,7 +140,8 @@ functions.
 14. **Profile resolution:** `profile-resolver.ts`: `profile-resolver:self-test`
 
 15. **Corpus:** `canonical-json.ts`, `datatype-rules.ts`, `yaml-reader.ts`, `corpus-constraints.ts`,
-    `check-corpus.ts`
+    `check-corpus.ts`. `oscal-version.ts` holds the major-number rule of `oscal-version` that the
+    corpus checker and both resolvers share (PRS-025)
 
 16. **Corpus generation:** `corpus-constraint-cases.ts`, `constraints-docs.ts`: `corpus:cases`,
     `corpus:cases:self-test`
@@ -148,7 +164,10 @@ functions.
     `UNSUPPORTED_MATCHES`
 
 25. **Evaluator generation:** `evaluator.ts`: `evaluator:write`, `evaluator:check`,
-    `evaluator:self-test`
+    `evaluator:self-test`. It holds `EDITS` and `EVALUATOR_GO_MODULE`
+
+    **Go module check:** `check-go-module.ts`: `go-module:check` (reads releases and the network,
+    not part of `npm run check`), `go-module:self-test`
 
 26. **Evaluator corpus:** `check-evaluator-corpus.ts`: `evaluator:corpus:check`,
     `evaluator:corpus:self-test`
@@ -161,6 +180,10 @@ functions.
 29. **Release verification:** `verify-release.sh`
 
 30. **Evaluator benchmark:** `bench-evaluator.ts`: `evaluator:bench`, `evaluator:bench:self-test`
+
+31. **Repository hygiene:** `headers.ts`, `headers-arbitraries.ts`, `headers.property.ts`:
+    `headers:check`, `headers:fix`, `headers:self-test`, `headers:property`. `check-tenets.ts`:
+    `tenets:check`, `tenets:self-test`
 
 `scripts/evaluator-corpus/` holds the JavaScript, Python and Go test programs that the evaluator
 checks run. `scripts/evaluator-bench/` holds the programs that the benchmark runs, with Go variants
@@ -193,11 +216,13 @@ shipped.
 
 | File | Purpose |
 |---|---|
-| `.github/workflows/build.yml` | Runs check groups, forms the `build` gate and drafts releases |
+| `.github/workflows/build.yml` | Runs check groups, forms the `build` gate, builds and attests the archive on `main` and promotes it on a tag |
 | `.github/workflows/evaluator-bench.yml` | Manual comparison of the evaluator with `origin/main`. Gates nothing |
-| `.github/workflows/verify-release.yml` | Checks archives on publish, weekly and by hand |
+| `.github/workflows/verify-release.yml` | Checks archives and the Go module of each release on publish, weekly and by hand |
 | `.github/workflows/pin-move-check.yml` | Reusable scheduled pin check for binding repositories |
 | `.github/CODEOWNERS` | Code-owner review for contract and tooling paths |
+| `.oxlintrc.json` | Lint rules for `scripts/` and `formal/harness/` |
+| `.git-blame-ignore-revs` | Revisions that blame skips, such as the header insertion |
 | `.github/pull_request_template.md` | Pull request summary, naming section and tests |
 | `mise.toml`, `mise.lock` | Toolchain pins and checksums |
 | `.npmrc` | Exact installs, no install scripts and strict engine checks |

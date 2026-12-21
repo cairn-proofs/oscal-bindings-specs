@@ -17,6 +17,9 @@ another configuration.
 | npm | Locked by `package-lock.json` | Install store tooling |
 | `gh` | Not pinned by the repository | Release verification and release workflows |
 
+`openspec/config.yaml` also pins a preset of shared OpenSpec authoring rules: the `cairn-spec-driven`
+collection of `cairn-proofs/openspec`, by commit hash.
+
 The Dafny toolchain is part of the required checks. CI installs it through `mise`.
 `formal/REPORT.md` keeps the historical setup of the pilot, but `mise.toml` is the current
 installation source.
@@ -34,6 +37,7 @@ installation source.
 | `github-slugger` | `spec-markdown.ts` | GitHub-compatible heading anchors |
 | `yaml` | Ledger, coverage, templates and YAML reader | YAML parsing |
 | `esbuild` | `templates.ts` | Bundle the binding checker |
+| `fast-check` | `headers.property.ts`, `headers-arbitraries.ts` | Property tests of the license header tool |
 | `tsx` | Scripts and checks | Run TypeScript |
 | `typescript` | `typecheck` | Type check `scripts/**/*.ts` |
 | `oxlint` | `lint` | Lint `scripts/` and `formal/harness/` with the `correctness` rules of `.oxlintrc.json` |
@@ -48,7 +52,7 @@ and their licenses.
 |---|---|
 | `evaluator/javascript/` | None. The directory includes `bignumber.js` |
 | `evaluator/python/` | Python standard library only |
-| `evaluator/go/` | Go standard library only, with the required module path |
+| `evaluator/go/` | Go standard library only. The directory is a Go module with no `require`. A Go binding gets it through the Go command, the public module proxy and the Go checksum database |
 
 `evaluator/javascript/LICENCE.md` records the `bignumber.js` license. The generated language
 directories include the Dafny runtime that they need.
@@ -70,6 +74,7 @@ evaluator:check` performs a fresh translation and compares it with the committed
 | Metaschema datatypes XSD | `metaschema/<release>/`, from `usnistgov/metaschema` |
 | NIST corpus inputs | `corpus/<release>/documents/`, with source commit and `sha256` |
 | `usnistgov/oscal-content` clone | Outside the repository. Used only by `content:evaluate` |
+| Go module proxy and checksum database | Network. Used only by `go-module:check` through the Go command |
 
 Released schema and Metaschema files must not change. `check-releases.ts` enforces this rule.
 
@@ -79,9 +84,9 @@ Released schema and Metaschema files must not change. `check-releases.ts` enforc
 |---|---|
 | `actions/checkout` | Check out the repository and, for release checks, full history |
 | `jdx/mise-action` | Install the pinned toolchain |
-| `actions/upload-artifact` | Pass the spec artifact to the release job, and keep the benchmark JSON |
-| `actions/download-artifact` | Read the spec artifact in the release job |
-| `actions/attest` | Create build provenance |
+| `actions/upload-artifact` | Keep the spec artifact and the release notes section of the push run, and the benchmark JSON |
+| `actions/download-artifact` | Read the spec artifact in the `attest` job |
+| `actions/attest` | Create build provenance and the release promotion attestation |
 
 All workflows pin actions by full commit SHA with a readable version comment. The release job has no
 npm execution in the job that can mint the OIDC token.

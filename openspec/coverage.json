@@ -5526,6 +5526,86 @@
       "id": "SRF-022.05"
     },
     {
+      "capability": "binding-surface",
+      "id": "SRF-023.01",
+      "self-test": [
+        {
+          "script": "scripts/traceability.ts",
+          "test": "SRF-023.01 a record that names the module version of the evaluator passes"
+        }
+      ]
+    },
+    {
+      "capability": "binding-surface",
+      "id": "SRF-023.02",
+      "self-test": [
+        {
+          "script": "scripts/traceability.ts",
+          "test": "SRF-023.02 a Go member with a path fails the JSON Schema"
+        }
+      ]
+    },
+    {
+      "capability": "binding-surface",
+      "id": "SRF-023.03",
+      "self-test": [
+        {
+          "script": "scripts/traceability.ts",
+          "test": "SRF-023.03 a Go member without a version fails the JSON Schema"
+        }
+      ]
+    },
+    {
+      "capability": "binding-surface",
+      "id": "SRF-023.04",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "SRF-023.04 a version of another release makes the record invalid"
+        }
+      ]
+    },
+    {
+      "capability": "binding-surface",
+      "id": "SRF-023.05",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "SRF-023.05 a replace directive for the module makes the binding not conform"
+        }
+      ]
+    },
+    {
+      "capability": "binding-surface",
+      "id": "SRF-023.06",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "SRF-023.06 a go.sum without the hashes makes the binding not conform"
+        }
+      ]
+    },
+    {
+      "capability": "binding-surface",
+      "id": "SRF-024.01",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "SRF-024.01 a workspace file makes the binding not conform"
+        }
+      ]
+    },
+    {
+      "capability": "binding-surface",
+      "id": "SRF-024.02",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "SRF-024.02 a vendored module makes the binding not conform"
+        }
+      ]
+    },
+    {
       "by-design": "A reviewer decides the kind of each change, and no store script can observe the decision.",
       "capability": "contract-store",
       "id": "STO-001.01"
@@ -7532,7 +7612,17 @@
       "self-test": [
         {
           "script": "scripts/evaluator.ts",
-          "test": "STO-072.04: a Go copy at the path of docs/evaluator.md in a module builds and passes go vet"
+          "test": "STO-072.04: a Go copy in a module that requires the module path of go.mod builds and passes go vet"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-072.05",
+      "self-test": [
+        {
+          "script": "scripts/evaluator.ts",
+          "test": "STO-072.05: the Go module gives the module path of the evaluator and each import of its packages starts with it"
         }
       ]
     },
@@ -9003,6 +9093,194 @@
         {
           "script": "scripts/check-corpus.ts",
           "test": "STO-112.04: a ledger entry that a later change adds fails the check for each parse case that lacks its departure"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-113.01",
+      "self-test": [
+        {
+          "script": "scripts/evaluator.ts",
+          "test": "STO-113.01: a code edit that the section does not name fails the check and the message names it"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-113.02",
+      "self-test": [
+        {
+          "script": "scripts/evaluator.ts",
+          "test": "STO-113.02: an identifier of a packaging edit and an unknown identifier in the section fail the check and the messages name them"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-113.03",
+      "self-test": [
+        {
+          "script": "scripts/evaluator.ts",
+          "test": "STO-113.03: an edit with an identifier that EDITS lacks throws and the message names it"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-113.04",
+      "self-test": [
+        {
+          "script": "scripts/evaluator.ts",
+          "test": "STO-113.04: a log without a listed edit of its language fails the comparison and the message names the edit"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-114.01",
+      "self-test": [
+        {
+          "script": "scripts/check-go-module.ts",
+          "test": "STO-114.01 a module equal to the archive passes and prints the sum"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-114.02",
+      "self-test": [
+        {
+          "script": "scripts/check-go-module.ts",
+          "test": "STO-114.02 a file that differs fails and names the file"
+        },
+        {
+          "script": "scripts/check-go-module.ts",
+          "test": "STO-114.02 a file that the module lacks and a file that the archive lacks fail and name the file"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-114.03",
+      "self-test": [
+        {
+          "script": "scripts/check-go-module.ts",
+          "test": "STO-114.03 a missing Go tag fails and names the tag"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-114.04",
+      "self-test": [
+        {
+          "script": "scripts/check-go-module.ts",
+          "test": "STO-114.04 a Go tag on another commit fails and names the tag"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-114.05",
+      "self-test": [
+        {
+          "script": "scripts/check-go-module.ts",
+          "test": "STO-114.05 a LICENSE that differs from the archive fails and names the file"
+        },
+        {
+          "script": "scripts/check-go-module.ts",
+          "test": "STO-114.05 the LICENSE that Go adds passes"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-114.06",
+      "self-test": [
+        {
+          "script": "scripts/check-go-module.ts",
+          "test": "STO-114.06 a release without the module gives a notice, and the check does not look for a module"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-115.01",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-115.01 a Go record at the pinned version passes"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-115.02",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-115.02 a version of another release fails and names the version"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-115.03",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-115.03 a go.mod without the requirement fails and names go.mod"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-115.04",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-115.04 a replace directive fails and names go.mod"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-115.05",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-115.05 a go.sum without the hashes fails and names go.sum"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-116.01",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-116.01 a go.work file fails and names go.work"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-116.02",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-116.02 a vendored module fails and names the directory"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-116.03",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-116.03 a vendor directory without the module passes"
         }
       ]
     },

@@ -3,8 +3,9 @@
 The spec artifact holds one evaluator for the `allowed-values`, `has-cardinality`, `is-unique`,
 `index`, `index-has-key`, `expect` and `matches` kinds. For the `matches` kind, it checks the
 entries with a supported pattern only. It is the translation of a Dafny checker. Dafny proves
-that the checker gives the failures that the Dafny specification defines. A binding copies one
-directory of the archive and calls six functions. The binding needs no Dafny.
+that the checker gives the failures that the Dafny specification defines. A JavaScript or Python
+binding copies one directory of the archive, and a Go binding requires the Go directory as a module.
+The binding calls six functions and needs no Dafny.
 
 ## What the evaluator does
 
@@ -201,14 +202,15 @@ not exactly these entries (STO-077).
 ## Layout and path of each language
 
 Each directory of `evaluator/` holds the translation and the runtime that it needs. A directory has
-no other dependency. The generation edits the translation so that the directory works at the path
-that this table gives. A copy changes no file.
+no other dependency. The generation edits the translation so that a JavaScript or Python directory
+works at the path that this table gives. A copy changes no file. The Go directory is a Go module,
+and a Go binding requires it and copies nothing.
 
 | Language | Directory of the archive | Path in the binding |
 |---|---|---|
 | JavaScript | `evaluator/javascript/` | `src/evaluator/`, or any other path |
 | Python | `evaluator/python/` | `<package>/evaluator/`, or any other path inside a package |
-| Go | `evaluator/go/` | `internal/evaluator/` in the module `github.com/cairn-proofs/oscal-bindings-go` |
+| Go | `evaluator/go/` | None. The binding requires the module `github.com/cairn-proofs/oscal-bindings-specs/evaluator/go` |
 
 1. JavaScript: the directory holds CommonJS files, and a `package.json` that marks them as CommonJS,
    so that they also load in a project of type `module`. `index.js` exports `_dafny`, `Spec`, `Impl`,
@@ -221,22 +223,45 @@ that this table gives. A copy changes no file.
    the staged files only, so an untracked cache does not fail it. A run of the binding checker in the
    working tree, such as the last step of `install.sh`, reports each cache file as extra. Remove the
    `__pycache__` directories of the copy before such a run.
-3. Go: the directory is a tree of packages with no `go.mod`. Go ignores a `replace` directive in a
-   dependency, so the directory cannot be a module of its own. The import paths in the files are
-   `github.com/cairn-proofs/oscal-bindings-go/internal/evaluator/...`. For that reason, the path
-   in the Go binding is fixed. The `internal/` directory stops any other module from importing the
-   files.
+3. Go: the directory is a Go module of its own. Its `go.mod` has the module path
+   `github.com/cairn-proofs/oscal-bindings-specs/evaluator/go` and the directive `go 1.27`, and it has
+   no `require`, because the runtime needs only the Go standard library. The import paths in the
+   files start with the module path, and the module names no binding. Each release has the Git tag
+   `evaluator/go/v<MAJOR.MINOR.PATCH>` on the commit of the release tag, where the numbers are those
+   of `VERSION` and the build metadata is left out. For `0.14.0+oscal.1.2.3`, the tag is
+   `evaluator/go/v0.14.0`. Go needs that tag to resolve a module in a subdirectory. A binding
+   requires the module version `v0.14.0`, and the Go command verifies the files with the Go
+   checksum database. Go adds the `LICENSE` of the repository to the module when the directory has
+   none. The contract store checks that the module at the tag equals the directory of the archive
+   (STO-114).
 
 ## Vendor a directory
+
+For JavaScript and Python:
 
 1. Pin the spec artifact of a release by its `sha256`, as the README states.
 2. Copy the directory of your language from the archive to your path. Copy all files, at all depths.
    Do not edit a file, and do not add one.
-3. Add the member `evaluator` to your traceability record. `language` is `javascript`, `python` or
-   `go`. `path` is the directory of your copy, relative to the root of your repository.
+3. Add the member `evaluator` to your traceability record. `language` is `javascript` or `python`.
+   `path` is the directory of your copy, relative to the root of your repository.
 4. Write the adapter, as the examples show. The adapter is your code and it is outside the archive.
 5. At each pin move, copy the directory again. The binding checker compares your copy with the
    pinned directory and fails on a file that differs, is missing or is extra.
+
+For Go, the binding requires the module and copies no file:
+
+1. Pin the spec artifact of a release by its `sha256`, as the README states.
+2. Run `go get github.com/cairn-proofs/oscal-bindings-specs/evaluator/go@v<MAJOR.MINOR.PATCH>`,
+   with the numbers of `VERSION` in the pinned archive. Commit `go.mod` and `go.sum`. The `go.sum`
+   holds the two hash lines of the module version. Do not add a `replace` directive for the module.
+   Keep no `go.work` file and no `vendor/` copy of the module at the root of your repository. Go
+   takes the code from them and does not compare it with `go.sum`. `go mod vendor` copies all
+   modules, so do not vendor your dependencies.
+3. Add the member `evaluator` to your traceability record with `language` `go` and `version`, the
+   module version, for example `v0.14.0`. The member has no `path`.
+4. Write the adapter, as the example shows. The adapter is your code and it is outside the archive.
+5. At each pin move, run `go get` again at the module version of the new archive. The binding
+   checker compares the record, the `go.mod` and the `go.sum` with the pinned archive.
 
 ## Examples
 
@@ -450,11 +475,21 @@ python check.py $STORE/manifest/1.2.3/constraints.json \
 
 ### Go
 
-Create the module, copy the directory to `internal/evaluator/`, and save the program as
-`cmd/check/main.go`:
+Create a module that requires the evaluator module and replaces it with the directory of the
+checkout, and save the program as `cmd/check/main.go`. The `replace` directive is for this example
+only. A binding requires the published version, as "Vendor a directory" states, and has no `replace`
+directive.
 
 ```sh
-printf 'module github.com/cairn-proofs/oscal-bindings-go\n\ngo 1.27\n' > go.mod
+cat > go.mod <<EOF
+module example.com/check
+
+go 1.27
+
+require github.com/cairn-proofs/oscal-bindings-specs/evaluator/go v0.0.0
+
+replace github.com/cairn-proofs/oscal-bindings-specs/evaluator/go => "$STORE/evaluator/go"
+EOF
 ```
 
 ```go
@@ -467,10 +502,10 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/cairn-proofs/oscal-bindings-go/internal/evaluator/Api"
-	"github.com/cairn-proofs/oscal-bindings-go/internal/evaluator/Parser"
-	"github.com/cairn-proofs/oscal-bindings-go/internal/evaluator/Spec"
-	_dafny "github.com/cairn-proofs/oscal-bindings-go/internal/evaluator/dafny"
+	"github.com/cairn-proofs/oscal-bindings-specs/evaluator/go/Api"
+	"github.com/cairn-proofs/oscal-bindings-specs/evaluator/go/Parser"
+	"github.com/cairn-proofs/oscal-bindings-specs/evaluator/go/Spec"
+	_dafny "github.com/cairn-proofs/oscal-bindings-specs/evaluator/go/dafny"
 )
 
 func str(s string) _dafny.Sequence { return _dafny.UnicodeSeqOfUtf8Bytes(s) }
@@ -762,9 +797,17 @@ failures of `Spec.MatchesFailures`. The proof does not cover these parts:
    contract store compare the parsed form of each supported pattern of release 1.2.3 with an
    expected form. They also run each supported pattern on values that match and on values that do
    not match.
-4. The edits to the translation. The generation changes the import paths, cuts the code that runs
-   `Main`, copies `bignumber.js`, replaces each spread of a sequence in the JavaScript output with a
-   loop, and removes the code that `go vet` reports.
+4. The edits to the translation. The generation edits each translation after the proof, and each
+   edit has an identifier. A packaging edit changes only import paths, the entry point (it cuts the
+   code that runs `Main`), the bundled runtime (it copies `bignumber.js`), the module and package
+   files, or formatting. Each other edit is a code edit. Two code edits exist, and they change
+   executable code that the proof did not cover:
+   - `js-spread-loop` replaces each spread of a sequence into the arguments of a call in the
+     JavaScript output with a loop.
+   - `go-vet-removal` removes each line of the Go output that `go vet` reports as unreachable code
+     or self-assignment.
+
+   The checks fail when this list and the code edits of the generation differ (STO-113).
 5. The Dafny compilers and the runtimes, the depth of the stack and the memory. A deep document
    can raise `RecursionError` in the Python evaluator.
 6. The meaning of `Spec.dfy`. Review, the corpus and the properties in `SpecProps.dfy` check that
@@ -792,3 +835,7 @@ new `npm run evaluator:write` and a new proof run.
    fails on a file that differs, is missing or is extra. It does not prove the source again.
    `npm run formal:check` proves it, and the contract store checks run both.
 3. `npm run evaluator:self-test` runs the scenarios of the generation.
+4. `npm run evaluator:write` and `npm run evaluator:check` first compare the identifiers that "What
+   the proof does not cover" names with the code edits of the generation, and fail when they differ
+   (STO-113). The generation also fails when the edits that it applies to a language differ from the
+   list of edits for that language.

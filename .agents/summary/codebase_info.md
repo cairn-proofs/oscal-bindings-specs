@@ -19,14 +19,15 @@
 | OpenSpec changes | `openspec/changes/` | Proposals, designs, deltas and tasks |
 | JSON and JSON Schema | Per-release directories and `openspec/` | Vendored data and indexes |
 | XML and XSD | `metaschema/<release>/` | Vendored Metaschema modules and datatypes |
-| YAML | `openspec/`, corpus inputs | Rules, ledger and corpus inputs |
+| YAML | `openspec/`, corpus inputs | Rules, ledgers (identifiers, departures, classification) and corpus inputs |
 | TypeScript | `scripts/*.ts` | Contract store tooling. It is not shipped in the archive |
 | Dafny | `formal/dafny/` | Proved evaluator source and its specification |
 | Benchmark programs | `scripts/evaluator-bench/`, `scripts/evaluator-corpus/` | JavaScript, Python and Go programs that the evaluator checks and the benchmark run. Not shipped |
 | Generated JavaScript | `evaluator/javascript/` and binding `bin/` | Evaluator and checker |
-| Generated Python and Go | `evaluator/python/`, `evaluator/go/` | Evaluator copies |
+| Generated Python and Go | `evaluator/python/`, `evaluator/go/` | Python package and Go module of the evaluator |
 | POSIX sh and Bash | Binding files and `verify-release.sh` | Installer, hook and release checks |
 | GitHub Actions YAML | `.github/workflows/` | CI, release verification and pin-move notification |
+| License files | `LICENSE`, `NOTICE`, `licenses/`, `.git-blame-ignore-revs` | Apache-2.0 text, owner notice, third-party license text and the revisions that blame skips. `headers:check` enforces the header of each owned source file |
 | Agent tooling | `.agents/skills/`, `.kiro/`, `.claude/` | OpenSpec skills, and the agents and workflow of the threat-model run. Not part of the contract. The `.kiro/` and `.claude/` threat-model files are untracked in the working tree at this analysis |
 
 ## Directory map
@@ -53,6 +54,7 @@ graph TD
     openspec --> indexes[requirements.json and coverage.json]
     openspec --> record[traceability.schema.json]
     openspec --> checks[scenario-checks.yaml]
+    openspec --> departures[oscal-departures.yaml and oscal-classification.yaml]
 
     manifest --> names[names.json]
     manifest --> constraints[constraints.json]
@@ -69,7 +71,7 @@ graph TD
 
     evaluator --> js[javascript/]
     evaluator --> py[python/]
-    evaluator --> go[go/]
+    evaluator --> go[go/ and its go.mod]
 
     templates --> checker[bin/check-binding.mjs]
     templates --> installer[bin/install.sh]
@@ -92,6 +94,7 @@ Git tracks `evaluator/` because the archive ships it. Do not edit it directly.
 | SRF | binding-surface | binding | Public operations and records |
 | CNS | constraint-validation | binding | Constraint semantics and failure behavior |
 | STO | contract-store | contract store | Artifact, generation, checks, templates and release |
+| CLI | command-line-validator | binding | Optional command-line validator of a binding |
 | FAC | document-facade | binding | Uniform document facade |
 | PRS | document-parsing | binding | Parse operations, typed parsing, formats and limits |
 | ELV | element-validation | binding | Standalone element validation |
@@ -114,10 +117,12 @@ runs. The other live prefixes describe binding behavior.
 1. Node and the OpenSpec CLI provide the store tooling runtime and validation.
 2. TypeScript runs through `tsx`. `tsconfig.json` includes `scripts/**/*.ts` only.
 3. `mise.toml` and `mise.lock` pin Node, OpenSpec, Dafny, Go, `goimports` and Python.
+   `openspec/config.yaml` takes shared authoring rules from the `cairn-spec-driven` preset of
+   `cairn-proofs/openspec`, pinned by commit.
 4. npm dependencies are exact and locked. `.npmrc` disables install scripts and enforces the Node
    engine.
 5. Dafny verifies the evaluator. Z3 comes from the pinned Dafny installation.
 6. The generated evaluator uses its bundled runtime. Only the JavaScript copy includes
-   `bignumber.js`.
+   `bignumber.js`. The Go directory is a Go module with no `require`.
 
 See [dependencies.md](dependencies.md) for package roles and external data.

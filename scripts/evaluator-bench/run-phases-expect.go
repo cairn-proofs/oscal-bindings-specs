@@ -21,9 +21,9 @@
 package main
 
 import (
-	impl "github.com/cairn-proofs/oscal-bindings-go/internal/evaluator/Impl"
-	spec "github.com/cairn-proofs/oscal-bindings-go/internal/evaluator/Spec"
-	_dafny "github.com/cairn-proofs/oscal-bindings-go/internal/evaluator/dafny"
+	impl "github.com/cairn-proofs/oscal-bindings-specs/evaluator/go/Impl"
+	spec "github.com/cairn-proofs/oscal-bindings-specs/evaluator/go/Spec"
+	_dafny "github.com/cairn-proofs/oscal-bindings-specs/evaluator/go/dafny"
 )
 
 // expectSteps runs `Api.CheckExpect` step by step: the index build on the entries that ExpectAsEntry maps, then

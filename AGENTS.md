@@ -44,7 +44,9 @@ The evaluator checks the `allowed-values`, `has-cardinality`, `is-unique`, `inde
 `index-has-key`, `expect` and `matches` kinds, with six entry points. For the `matches` kind, it
 checks the entries with a supported pattern only. `docs/evaluator.md` names the other `matches`
 entries, and `UNSUPPORTED_MATCHES` in `scripts/formal-check.ts` must hold the same identifiers
-([STO-077]). It is available in JavaScript, Python and Go. Do not edit `evaluator/` by hand. Run `npm run evaluator:write` after a change to
+([STO-077]). It is available in JavaScript, Python and Go. A JavaScript or Python binding copies its
+directory. The Go directory is a Go module of its own, and a Go binding requires it by version
+([SRF-023]). Do not edit `evaluator/` by hand. Run `npm run evaluator:write` after a change to
 `formal/dafny/`.
 
 The TypeScript in `scripts/` is contract store tooling. It is not part of the release archive.
@@ -88,7 +90,9 @@ Each binding keeps these in its own repository:
    binding.
 2. Its traceability record, which conforms to `openspec/traceability.schema.json` ([SRF-003],
    [STO-054]).
-3. The language and path of its evaluator copy, when it uses one ([SRF-020]).
+3. The language and path of its JavaScript or Python evaluator copy ([SRF-020]), or the module version of its Go
+   evaluator ([SRF-023]), when it uses one. A Go binding keeps no `go.work` file and no `vendor/` copy of
+   the module ([SRF-024]).
 
 `npm run binding-links:check` fails when a tracked file outside `openspec/changes/` links a binding
 issue or pull request. This rule applies to this file. The store can link a binding repository or
@@ -182,7 +186,8 @@ These rules are not obvious from the file names:
     pinned Dafny and Z3 tools. `formal/harness/run.py` remains a manual harness.
 14. After a `formal/dafny/` change, run `npm run evaluator:write`, then the evaluator self-tests,
     corpus check and large-document check. `evaluator:check` fails until the generated directories
-    match ([STO-073]).
+    match ([STO-073]). The generation also fails when its edits to the translation differ from
+    `EDITS` in `scripts/evaluator.ts` or from the list in `docs/evaluator.md` ([STO-113]).
 15. The evaluator checks need the Go, `goimports`, Python and Node tools from `mise.toml`. The
     large-document check needs an idle machine because it measures time.
 16. `npm run check` runs the steps of the `check:serial` script at the same time, and `npm run check:parallel` is the
@@ -191,6 +196,11 @@ These rules are not obvious from the file names:
 17. `npm run evaluator:bench` measures runtime and gates nothing. It is not in `npm run check`.
     Read `formal/BENCHMARK.md` before you compare its ratios. Only a person starts the
     `evaluator-bench.yml` workflow.
+18. Each release has two tags on one commit: `v<VERSION>` and `evaluator/go/v<MAJOR.MINOR.PATCH>`. The
+    Go command needs the second one. `npm run go-module:check` reads published releases and the
+    network, so `npm run check` does not run it. CI runs it in "Verify releases" ([STO-114]).
+19. Each owned source file needs the license header. `npm run headers:fix` inserts it. The section
+    `## Tenets` of `README.md` must equal the one in the `context` of `openspec/config.yaml`.
 
 [STO-087]: openspec/specs/contract-store/spec.md#requirement-sto-087-the-requirement-index-marks-each-conditional-requirement
 [STO-077]: openspec/specs/contract-store/spec.md#requirement-sto-077-the-contract-store-checks-the-matches-entries-that-the-evaluator-rejects
@@ -200,8 +210,11 @@ These rules are not obvious from the file names:
 [VER-005]: openspec/specs/schema-versioning/spec.md#requirement-ver-005-spec-artifacts-are-distributed-pinned-and-hash-verified
 [STO-003]: openspec/specs/contract-store/spec.md#requirement-sto-003-dependencies-run-from-bindings-to-the-contract-store-never-back
 [VER-007]: openspec/specs/schema-versioning/spec.md#requirement-ver-007-each-binding-keeps-its-own-expected-conformance-failures
-[SRF-020]:
-  openspec/specs/binding-surface/spec.md
+[STO-113]: openspec/specs/contract-store/spec.md#requirement-sto-113-each-edit-of-the-translation-changes-packaging-or-the-document-names-it
+[STO-114]: openspec/specs/contract-store/spec.md#requirement-sto-114-the-contract-store-publishes-the-go-evaluator-as-a-module-of-each-release
+[SRF-020]: openspec/specs/binding-surface/spec.md#requirement-srf-020-a-binding-that-runs-the-shipped-evaluator-keeps-its-files-unchanged-and-records-them
+[SRF-023]: openspec/specs/binding-surface/spec.md#requirement-srf-023-a-go-binding-requires-the-evaluator-module-at-the-pinned-version
+[SRF-024]: openspec/specs/binding-surface/spec.md#requirement-srf-024-a-go-binding-keeps-no-other-source-of-the-evaluator-module
 [SRF-002]: openspec/specs/binding-surface/spec.md#requirement-srf-002-a-binding-local-operation-adds-no-contract-behavior
 [SRF-003]: openspec/specs/binding-surface/spec.md#requirement-srf-003-a-binding-records-the-requirement-that-covers-each-public-operation
 [STO-054]: openspec/specs/contract-store/spec.md#requirement-sto-054-the-contract-store-publishes-a-json-schema-for-the-traceability-record

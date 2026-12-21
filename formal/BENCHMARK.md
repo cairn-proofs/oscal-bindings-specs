@@ -160,7 +160,8 @@ mode. The default is decided by the interference test (section 6).
 `npm run evaluator:bench -- --against REF` extracts `evaluator/` of REF with `git archive` into a
 scratch directory, and runs the quick tier on the evaluator of REF and on the evaluator of the
 working tree. The order, for each language, is reference, current, reference, current (`--rounds`
-pairs). It prints the ratio current / reference for each language, entry point and phase.
+pairs). It prints the ratio current / reference for each language, entry point and phase. When the
+`evaluator/go/` of REF has no `go.mod`, the run builds a scratch copy of it as a Go module.
 
 1. The ratio is the median of all samples of the current tree over the median of all samples of the
    reference, over all rounds. Below 1.0, the current tree is faster.

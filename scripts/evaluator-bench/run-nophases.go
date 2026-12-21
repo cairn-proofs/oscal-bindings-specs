@@ -19,7 +19,7 @@
 // scripts/bench-evaluator.ts builds with this file when the evaluator lacks an internal step and the phases are optional.
 package main
 
-import spec "github.com/cairn-proofs/oscal-bindings-go/internal/evaluator/Spec"
+import spec "github.com/cairn-proofs/oscal-bindings-specs/evaluator/go/Spec"
 
 const phasesAvailable = false
 

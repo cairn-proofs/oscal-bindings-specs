@@ -16,14 +16,16 @@
 This repository is an OpenSpec store, called the contract store. It holds the language-neutral
 contract for OSCAL bindings. The contract contains capability specs, vendored NIST JSON Schema and
 Metaschema files. It also contains naming and constraint manifests, a conformance corpus, shared
-rule documents and binding templates. TypeScript tooling in `scripts/` generates and checks the
-derived files. The release archive is the interface that a binding pins. The store also ships one
+rule documents and binding templates. A departure ledger records each place where the contract
+differs from NIST. TypeScript tooling in `scripts/` generates and checks the derived files. The
+release archive is the interface that a binding pins. The store also ships one
 runtime implementation: a verified evaluator for seven constraint kinds (`allowed-values`,
 `has-cardinality`, `is-unique`, `index`, `index-has-key`, `expect` and `matches`) with six entry
 points. For `matches`, it checks the entries with a supported pattern only. Dafny
 source in `formal/dafny/` defines that evaluator. Generation produces JavaScript, Python and Go
-copies in `evaluator/`. The other `matches` entries and element mode stay with the bindings. The store holds
-no binding implementation or binding state.
+directories in `evaluator/`. A JavaScript or Python binding copies its directory. The Go directory
+is a Go module of its own, and each release has a Git tag for it. The other `matches` entries and
+element mode stay with the bindings. The store holds no binding implementation or binding state.
 
 ## Routing table
 
@@ -39,15 +41,16 @@ no binding implementation or binding state.
    components and CI jobs. Tags: `components`, `scripts`, `generated-files`, `formal`. Consult it
    for: "Which script checks X?", "May I edit this file?"
 
-4. [interfaces.md](interfaces.md): Archive contents, binding tools, evaluator API, workflow
-   interface and environment variables. Tags: `interfaces`, `bindings`, `evaluator-api`, `ci`.
+4. [interfaces.md](interfaces.md): Archive contents, binding tools, evaluator API and Go module,
+   workflow interface and environment variables. Tags: `interfaces`, `bindings`, `evaluator-api`, `ci`.
    Consult it for: "What does a binding consume?", "How do I call the evaluator?"
 
-5. [data_models.md](data_models.md): Identifiers, ledger, requirement index, coverage, traceability
-   record, manifests, corpus and evaluator values. Tags: `data`, `schemas`, `identifiers`, `corpus`.
+5. [data_models.md](data_models.md): Identifiers, ledger, requirement index, coverage, departure
+   ledger, traceability record, manifests, corpus and evaluator values. Tags: `data`, `schemas`, `identifiers`, `corpus`.
    Consult it for: "What fields does X have?", "Which schema defines this?"
 
-6. [workflows.md](workflows.md): Requirement, manifest, corpus, evaluator and release workflows.
+6. [workflows.md](workflows.md): Requirement, departure, manifest, corpus, evaluator and release
+   workflows.
    Tags: `workflows`, `openspec`, `verification`, `release`. Consult it for: "How do I change X?",
    "Which generators must run?"
 
@@ -88,8 +91,8 @@ graph TD
 1. [AGENTS.md](../../AGENTS.md): agent entry point, directory ownership and repository constraints.
 2. [README.md](../../README.md): purpose, verified constraints, layout, binding use, known
    implementations and release verification.
-3. [CONTRIBUTING.md](../../CONTRIBUTING.md): requirement changes, version steps and binding
-   operations.
+3. [CONTRIBUTING.md](../../CONTRIBUTING.md): requirement changes, "Find OSCAL facts" (how to
+   record a departure), version steps and binding operations.
 4. [DEVELOPING.md](../../DEVELOPING.md): setup, repository layout, checks, generated files, the
    verified evaluator, release and threat model.
 5. `openspec/config.yaml`: normative OpenSpec authoring rules.
@@ -98,8 +101,9 @@ graph TD
 8. `manifest/1.2.3/README.md`: manifest files and naming changes.
 9. `templates/binding/README.md` and `templates/binding/AGENTS.md`: binding installation and the
    binding side of the boundary.
-10. `docs/evaluator.md`: evaluator API, language layouts and examples.
-    `docs/constraint-manifest.md`: how the constraint manifest is generated and checked.
+10. `docs/evaluator.md`: evaluator API, language layouts, the Go module, the edits that the
+    generation makes and examples. `docs/constraint-manifest.md`: how the constraint manifest is
+    generated and checked. `docs/oscal-departures.md`: the generated departure report.
 11. `formal/README.md`: the theorem, the verified kinds and the limits of the proof.
 12. `formal/REPORT.md`: Dafny design, verification results, runtime measurements and historical
     pilot notes.
@@ -115,3 +119,6 @@ graph TD
 4. “How does a binding call the verified evaluator?” Read `interfaces.md`, then
    `../../docs/evaluator.md`.
 5. “Which dependencies does the store use?” Read `dependencies.md`.
+6. “Where does the contract differ from OSCAL?” Read `data_models.md`, then
+   `../../docs/oscal-departures.md`.
+7. “How does a Go binding get the evaluator?” Read `interfaces.md`, then `../../docs/evaluator.md`.

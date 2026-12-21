@@ -31,13 +31,26 @@
       "pattern": "^(?!(?:[^/]+/)*\\.[gG][iI][tT]/)(?:(?:[^./\\\\\\n][^/\\\\\\n]*|\\.[^./\\\\\\n][^/\\\\\\n]*|\\.\\.[^/\\\\\\n]+)/)*conformance\\.md(?![\\s\\S])"
     },
     "evaluator": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["language", "path"],
-      "properties": {
-        "language": { "enum": ["javascript", "python", "go"] },
-        "path": { "type": "string", "minLength": 1 }
-      }
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["language", "path"],
+          "properties": {
+            "language": { "enum": ["javascript", "python"] },
+            "path": { "type": "string", "minLength": 1 }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["language", "version"],
+          "properties": {
+            "language": { "const": "go" },
+            "version": { "type": "string", "pattern": "^v(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$" }
+          }
+        }
+      ]
     },
     "corpus": {
       "type": "object",

@@ -21,9 +21,9 @@
 package main
 
 import (
-	parser "github.com/cairn-proofs/oscal-bindings-go/internal/evaluator/Parser"
-	spec "github.com/cairn-proofs/oscal-bindings-go/internal/evaluator/Spec"
-	_dafny "github.com/cairn-proofs/oscal-bindings-go/internal/evaluator/dafny"
+	parser "github.com/cairn-proofs/oscal-bindings-specs/evaluator/go/Parser"
+	spec "github.com/cairn-proofs/oscal-bindings-specs/evaluator/go/Spec"
+	_dafny "github.com/cairn-proofs/oscal-bindings-specs/evaluator/go/dafny"
 )
 
 const expectAvailable = false

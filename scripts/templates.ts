@@ -222,21 +222,34 @@ on a failure, 2 on a usage error, and 0 otherwise.
 3. The options \`--write --results <file>\` also rewrite \`corpus\`. The file is a JSON object with the arrays \`failed\` and
    \`expected\` of case identifiers of the corpus of the archive. Any runner can write it. \`cases\` is the number of
    cases of that corpus.
-4. When the record has the member \`evaluator\`, the checker compares the directory that \`path\` names with
+4. When the record has the member \`evaluator\` with a \`path\`, the checker compares the directory that \`path\` names with
    \`evaluator/<language>/\` of the archive. It fails in these cases: the directory is outside the repository, the
-   directory does not exist, a file differs, a file is missing, or a file is not in the archive.
+   directory does not exist, a file differs, a file is missing, or a file is not in the archive. When the member has the
+   language \`go\`, the checker reads \`go.mod\` and \`go.sum\` at the root of the repository. It fails in these cases:
+   \`version\` is not \`v\` and the \`MAJOR.MINOR.PATCH\` of \`VERSION\` of the archive, \`go.mod\` does not exist or does not
+   require the module at that version, \`go.mod\` has a \`replace\` directive for the module, or \`go.sum\` does not exist or
+   lacks one of the two hash lines of the module at that version.
 
 ## Use the evaluator
 
 The archive holds a verified evaluator for the \`allowed-values\`, \`has-cardinality\`, \`is-unique\`, \`index\`, \`index-has-key\`, \`expect\` and \`matches\` constraints in
 \`evaluator/javascript/\`, \`evaluator/python/\` and \`evaluator/go/\`. A binding can use one of them. For the \`matches\` constraints, the evaluator
 checks the entries with a supported pattern only. \`docs/evaluator.md\` of the archive names the other \`matches\` entries, and a binding checks
-them with its own code. \`docs/evaluator.md\` also gives the API, with its six entry points, and the path for each language. To use it:
+them with its own code. \`docs/evaluator.md\` also gives the API, with its six entry points, and the path for each language. To use
+the JavaScript or Python evaluator:
 
-1. Copy the directory of one language from the archive, with no change, to a path in the binding repository.
-2. Add the member \`evaluator\` to the record. \`language\` is \`javascript\`, \`python\` or \`go\`. \`path\` is the
+1. Copy the directory of the language from the archive, with no change, to a path in the binding repository.
+2. Add the member \`evaluator\` to the record. \`language\` is \`javascript\` or \`python\`. \`path\` is the
    path of the copy, relative to the root of the repository.
 3. On each pin move, copy the directory again. The checker fails when a file of the copy differs from the archive.
+
+The Go evaluator is a Go module, and a Go binding does not copy it. To use it:
+
+1. Run \`go get github.com/cairn-proofs/oscal-bindings-specs/evaluator/go@v<MAJOR.MINOR.PATCH>\`, with the numbers of
+   \`VERSION\` of the archive. Commit \`go.mod\` and \`go.sum\`. Do not add a \`replace\` directive for the module.
+2. Add the member \`evaluator\` to the record with \`language\` \`go\` and \`version\`, the module version, for example
+   \`v0.14.0\`. The member has no \`path\`.
+3. On each pin move, run \`go get\` again at the module version of the new archive.
 
 ## Packages in the bundle
 
@@ -427,8 +440,8 @@ async function selfTest(): Promise<number> {
     };
     // The fixtures are new repositories, so a base ref of the contract store, such as the one CI sets, does not apply to them.
     const fixtureEnv = { ...process.env, SPEC_IDS_BASE: "", OSCAL_SPECS_ARCHIVE: "" };
-    const run = (dir: string) =>
-      spawnSync("node", [path.join(bin, "check-binding.mjs"), "--contract-store", root], { cwd: dir, encoding: "utf8", env: fixtureEnv });
+    const run = (dir: string, store = root) =>
+      spawnSync("node", [path.join(bin, "check-binding.mjs"), "--contract-store", store], { cwd: dir, encoding: "utf8", env: fixtureEnv });
     await test("STO-055.03 the bundle runs with no node_modules and passes a valid binding", () => {
       const r = run(fixture("valid"));
       return r.status === 0 || `exit ${r.status}: ${r.stderr}`;
@@ -466,26 +479,26 @@ async function selfTest(): Promise<number> {
       fixture(name, (dir) => {
         const copy = path.resolve(dir, evaluatorPath);
         if (path.relative(dir, copy).split(path.sep)[0] !== "..") {
-          fs.cpSync(path.join(root, "evaluator/go"), copy, { recursive: true });
+          fs.cpSync(path.join(root, "evaluator/python"), copy, { recursive: true });
           mutate(copy);
         }
         const file = path.join(dir, "openspec/traceability.json");
         const record = JSON.parse(fs.readFileSync(file, "utf8"));
-        record.evaluator = { language: "go", path: evaluatorPath };
+        record.evaluator = { language: "python", path: evaluatorPath };
         fs.writeFileSync(file, JSON.stringify(record, null, 2) + "\n");
       });
-    const subfile = "dafny/dafny.go";
+    const subfile = "_dafny/__init__.py";
     await test("STO-076.01 an identical copy of the evaluator passes", () => {
-      const r = run(withEvaluator("evaluator-same", "internal/evaluator"));
+      const r = run(withEvaluator("evaluator-same", "src/oscal/evaluator"));
       return (r.status === 0 && !r.stderr.includes("[evaluator]")) || `exit ${r.status}: ${r.stderr}`;
     });
     await test("STO-076.02 an edited file in a subdirectory fails and names the file", () => {
-      const r = run(withEvaluator("evaluator-edited", "internal/evaluator", (copy) => fs.appendFileSync(path.join(copy, subfile), "// edit\n")));
-      return (r.status === 1 && r.stderr.includes("[evaluator]") && r.stderr.includes(`internal/evaluator/${subfile}`)) || `exit ${r.status}: ${r.stderr}`;
+      const r = run(withEvaluator("evaluator-edited", "src/oscal/evaluator", (copy) => fs.appendFileSync(path.join(copy, subfile), "# edit\n")));
+      return (r.status === 1 && r.stderr.includes("[evaluator]") && r.stderr.includes(`src/oscal/evaluator/${subfile}`)) || `exit ${r.status}: ${r.stderr}`;
     });
     await test("STO-076.03 an extra file fails and names the file", () => {
-      const r = run(withEvaluator("evaluator-extra", "internal/evaluator", (copy) => fs.writeFileSync(path.join(copy, "extra.go"), "package x\n")));
-      return (r.status === 1 && r.stderr.includes("[evaluator]") && r.stderr.includes("internal/evaluator/extra.go")) || `exit ${r.status}: ${r.stderr}`;
+      const r = run(withEvaluator("evaluator-extra", "src/oscal/evaluator", (copy) => fs.writeFileSync(path.join(copy, "extra.py"), "x = 1\n")));
+      return (r.status === 1 && r.stderr.includes("[evaluator]") && r.stderr.includes("src/oscal/evaluator/extra.py")) || `exit ${r.status}: ${r.stderr}`;
     });
     await test("STO-076.04 a record without the member checks no copy", () => {
       const r = run(fixture("evaluator-none"));
@@ -496,28 +509,189 @@ async function selfTest(): Promise<number> {
       return (r.status === 1 && r.stderr.includes("[evaluator] ../evaluator")) || `exit ${r.status}: ${r.stderr}`;
     });
     await test("STO-076: a symbolic link that leads out of the repository fails and names the path", () => {
-      const dir = withEvaluator("evaluator-link", "internal/evaluator");
+      const dir = withEvaluator("evaluator-link", "src/oscal/evaluator");
       const away = `${dir}-away`;
-      fs.renameSync(path.join(dir, "internal/evaluator"), away);
-      fs.symlinkSync(away, path.join(dir, "internal/evaluator"));
+      fs.renameSync(path.join(dir, "src/oscal/evaluator"), away);
+      fs.symlinkSync(away, path.join(dir, "src/oscal/evaluator"));
       const r = run(dir);
-      return (r.status === 1 && r.stderr.includes("[evaluator] internal/evaluator is not a directory inside")) || `exit ${r.status}: ${r.stderr}`;
+      return (r.status === 1 && r.stderr.includes("[evaluator] src/oscal/evaluator is not a directory inside")) || `exit ${r.status}: ${r.stderr}`;
     });
     await test("STO-076: a directory of the repository with a name that starts with two dots passes", () => {
       const r = run(withEvaluator("evaluator-dots", "..vendor/evaluator"));
       return (r.status === 0 && !r.stderr.includes("[evaluator]")) || `exit ${r.status}: ${r.stderr}`;
     });
     await test("STO-076: a missing file and a missing directory fail and name the path", () => {
-      const missing = run(withEvaluator("evaluator-missing-file", "internal/evaluator", (copy) => fs.rmSync(path.join(copy, subfile))));
-      const none = run(withEvaluator("evaluator-missing-dir", "internal/other", (copy) => fs.rmSync(copy, { recursive: true })));
+      const missing = run(withEvaluator("evaluator-missing-file", "src/oscal/evaluator", (copy) => fs.rmSync(path.join(copy, subfile))));
+      const none = run(withEvaluator("evaluator-missing-dir", "src/oscal/other", (copy) => fs.rmSync(copy, { recursive: true })));
       return (
-        (missing.status === 1 && missing.stderr.includes(`internal/evaluator/${subfile} is missing`) && none.status === 1 && none.stderr.includes("[evaluator] internal/other")) ||
+        (missing.status === 1 && missing.stderr.includes(`src/oscal/evaluator/${subfile} is missing`) && none.status === 1 && none.stderr.includes("[evaluator] src/oscal/other")) ||
         `missing ${missing.status}: ${missing.stderr}; none ${none.status}: ${none.stderr}`
       );
     });
     await test("SRF-020.03 a copy that differs from the pinned directory makes the record invalid", () => {
-      const r = run(withEvaluator("evaluator-differs", "internal/evaluator", (copy) => fs.appendFileSync(path.join(copy, "Api/Api.go"), "// edit\n")));
-      return (r.status === 1 && r.stderr.includes("[evaluator] internal/evaluator/Api/Api.go differs")) || `exit ${r.status}: ${r.stderr}`;
+      const r = run(withEvaluator("evaluator-differs", "src/oscal/evaluator", (copy) => fs.appendFileSync(path.join(copy, "Api.py"), "# edit\n")));
+      return (r.status === 1 && r.stderr.includes("[evaluator] src/oscal/evaluator/Api.py differs")) || `exit ${r.status}: ${r.stderr}`;
+    });
+
+    // The Go member names the module version. The fixture holds the `go.mod` and the `go.sum` at its root.
+    const modulePath = /^module\s+(\S+)/m.exec(fs.readFileSync(path.join(root, "evaluator/go/go.mod"), "utf8"))![1];
+    const goVersion = `v${/^(\d+\.\d+\.\d+)/.exec(version)![1]}`;
+    const otherVersion = "v0.0.1";
+    const goMod = (v = goVersion, extra = "") => `module example.com/binding\n\ngo 1.27\n\nrequire ${modulePath} ${v}\n${extra}`;
+    const goSum = (v = goVersion) => `${modulePath} ${v} h1:aaaa=\n${modulePath} ${v}/go.mod h1:bbbb=\n`;
+    /** A fixture with a Go member. A `null` file is not written. */
+    const withGoModule = (name: string, o: { recorded?: string; mod?: string | null; sum?: string | null } = {}) =>
+      fixture(name, (dir) => {
+        const file = path.join(dir, "openspec/traceability.json");
+        const record = JSON.parse(fs.readFileSync(file, "utf8"));
+        record.evaluator = { language: "go", version: o.recorded ?? goVersion };
+        fs.writeFileSync(file, JSON.stringify(record, null, 2) + "\n");
+        const mod = o.mod === undefined ? goMod() : o.mod;
+        const sum = o.sum === undefined ? goSum() : o.sum;
+        if (mod !== null) fs.writeFileSync(path.join(dir, "go.mod"), mod);
+        if (sum !== null) fs.writeFileSync(path.join(dir, "go.sum"), sum);
+      });
+    const fails = (r: { status: number | null; stderr: string }, needle: string) =>
+      (r.status === 1 && r.stderr.includes("[evaluator]") && r.stderr.includes(needle)) || `exit ${r.status}: ${r.stderr}`;
+    /** A copy of the files of the pinned store that the checker reads, with `mutate` applied. */
+    const storeCopy = (name: string, mutate: (dir: string) => void) => {
+      const dir = path.join(tmp, name);
+      for (const rel of ["openspec/spec-ids.yaml", "openspec/requirements.json", "openspec/traceability.schema.json", "VERSION"]) {
+        fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
+        fs.copyFileSync(path.join(root, rel), path.join(dir, rel));
+      }
+      for (const rel of ["openspec/specs", `corpus/${release}`, "evaluator/go"]) {
+        fs.cpSync(path.join(root, rel), path.join(dir, rel), { recursive: true });
+      }
+      mutate(dir);
+      return dir;
+    };
+    await test("STO-115.01 a Go record at the pinned version passes", () => {
+      const r = run(withGoModule("go-valid"));
+      return (r.status === 0 && !r.stderr.includes("[evaluator]")) || `exit ${r.status}: ${r.stderr}`;
+    });
+    await test("STO-115.02 a version of another release fails and names the version", () => {
+      return fails(run(withGoModule("go-version", { recorded: otherVersion, mod: goMod(otherVersion), sum: goSum(otherVersion) })), `version ${otherVersion}`);
+    });
+    await test("STO-115.03 a go.mod without the requirement fails and names go.mod", () => {
+      const other = run(withGoModule("go-other-version", { mod: goMod(otherVersion) }));
+      const none = run(withGoModule("go-no-require", { mod: "module example.com/binding\n\ngo 1.27\n" }));
+      const missing = run(withGoModule("go-no-gomod", { mod: null }));
+      const block = run(withGoModule("go-block", { mod: `module example.com/binding\n\nrequire (\n\t${modulePath} ${goVersion} // indirect\n)\n` }));
+      return (
+        (fails(other, "go.mod has no require") === true && fails(none, "go.mod has no require") === true && fails(missing, "go.mod does not exist") === true && block.status === 0) ||
+        `other ${other.stderr}; none ${none.stderr}; missing ${missing.stderr}; block ${block.status}: ${block.stderr}`
+      );
+    });
+    await test("a go.mod that also requires the module at another version fails", () => {
+      const r = run(withGoModule("go-two-versions", { mod: goMod(goVersion, `require ${modulePath} ${otherVersion}\n`) }));
+      return fails(r, "go.mod has no require");
+    });
+    await test("STO-115.04 a replace directive fails and names go.mod", () => {
+      const line = run(withGoModule("go-replace", { mod: goMod(goVersion, `replace ${modulePath} => ../evaluator/go\n`) }));
+      const block = run(withGoModule("go-replace-block", { mod: goMod(goVersion, `replace (\n\t${modulePath} ${goVersion} => ../evaluator/go\n)\n`) }));
+      const unrelated = run(withGoModule("go-replace-other", { mod: goMod(goVersion, "replace example.com/other => ../other\n") }));
+      return (
+        (fails(line, "go.mod has a replace directive") === true && fails(block, "go.mod has a replace directive") === true && unrelated.status === 0) ||
+        `line ${line.stderr}; block ${block.stderr}; unrelated ${unrelated.status}: ${unrelated.stderr}`
+      );
+    });
+    await test("STO-115.05 a go.sum without the hashes fails and names go.sum", () => {
+      const noModule = run(withGoModule("go-sum-no-module", { sum: `${modulePath} ${goVersion}/go.mod h1:bbbb=\n` }));
+      const noGoMod = run(withGoModule("go-sum-no-gomod", { sum: `${modulePath} ${goVersion} h1:aaaa=\n` }));
+      const noHash = run(withGoModule("go-sum-no-hash", { sum: `${modulePath} ${goVersion} aaaa=\n${modulePath} ${goVersion}/go.mod bbbb=\n` }));
+      const missing = run(withGoModule("go-sum-missing", { sum: null }));
+      return (
+        (fails(noModule, "go.sum has no line") === true && fails(noGoMod, "go.sum has no line") === true && fails(noHash, "go.sum has no line") === true && fails(missing, "go.sum does not exist") === true) ||
+        `${noModule.stderr}; ${noGoMod.stderr}; ${noHash.stderr}; ${missing.stderr}`
+      );
+    });
+    await test("SRF-023.04 a version of another release makes the record invalid", () => {
+      return fails(run(withGoModule("go-record-version", { recorded: otherVersion })), `version ${otherVersion} is not ${goVersion}`);
+    });
+    await test("SRF-023.05 a replace directive for the module makes the binding not conform", () => {
+      return fails(run(withGoModule("go-record-replace", { mod: goMod(goVersion, `replace ${modulePath} => ./evaluator\n`) })), "go.mod has a replace directive");
+    });
+    await test("SRF-023.06 a go.sum without the hashes makes the binding not conform", () => {
+      return fails(run(withGoModule("go-record-sum", { sum: "" })), "go.sum has no line");
+    });
+
+    /** A Go fixture that also holds the file `rel`. */
+    const withGoFile = (name: string, rel: string) => {
+      const dir = withGoModule(name);
+      fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
+      fs.writeFileSync(path.join(dir, rel), "x\n");
+      return dir;
+    };
+    const vendored = `vendor/${modulePath}/Api/Api.go`;
+    await test("STO-116.01 a go.work file fails and names go.work", () => fails(run(withGoFile("go-work", "go.work")), "go.work exists"));
+    await test("STO-116.02 a vendored module fails and names the directory", () => fails(run(withGoFile("go-vendor", vendored)), `vendor/${modulePath} exists`));
+    await test("STO-116.03 a vendor directory without the module passes", () => {
+      const r = run(withGoFile("go-vendor-other", "vendor/example.com/other/other.go"));
+      return (r.status === 0 && !r.stderr.includes("[evaluator]")) || `exit ${r.status}: ${r.stderr}`;
+    });
+    await test("SRF-024.01 a workspace file makes the binding not conform", () => fails(run(withGoFile("go-record-work", "go.work")), "(SRF-024)"));
+    await test("SRF-024.02 a vendored module makes the binding not conform", () => fails(run(withGoFile("go-record-vendor", vendored)), "(SRF-024)"));
+
+    await test("a quoted module path in go.mod is read, and a quoted replace fails", () => {
+      const quoted = run(withGoModule("go-quoted-require", { mod: `module example.com/binding\n\ngo 1.27\n\nrequire "${modulePath}" ${goVersion}\n` }));
+      const replace = run(withGoModule("go-quoted-replace", { mod: goMod(goVersion, `replace "${modulePath}" => ../evaluator/go\n`) }));
+      return (
+        (quoted.status === 0 && !quoted.stderr.includes("[evaluator]") && fails(replace, "go.mod has a replace directive") === true) ||
+        `quoted ${quoted.status}: ${quoted.stderr}; replace ${replace.status}: ${replace.stderr}`
+      );
+    });
+
+    await test("a pinned store without evaluator/go/go.mod fails once", () => {
+      const store = storeCopy("store-no-go-mod", (dir) => fs.rmSync(path.join(dir, "evaluator/go/go.mod")));
+      const r = run(withGoModule("go-no-pinned-module"), store);
+      const lines = r.stderr.split("\n").filter((line) => line.startsWith("[evaluator]"));
+      return (
+        (r.status === 1 && lines.length === 1 && lines[0].includes("the pinned spec artifact has no evaluator/go/go.mod (SRF-023)")) ||
+        `exit ${r.status}: ${r.stderr}`
+      );
+    });
+
+    await test("a pinned go.mod without a module line fails", () => {
+      const store = storeCopy("store-no-module-line", (dir) => fs.writeFileSync(path.join(dir, "evaluator/go/go.mod"), "go 1.27\n"));
+      const r = run(withGoModule("go-no-module-line"), store);
+      return (
+        (r.status === 1 && r.stderr.includes("[evaluator] evaluator/go/go.mod of the pinned spec artifact has no module line (SRF-023)")) ||
+        `exit ${r.status}: ${r.stderr}`
+      );
+    });
+
+    await test("go.sum lines of another version do not satisfy the pinned version", () => {
+      const sum = `${modulePath} ${otherVersion} h1:aaaa=\n${modulePath} ${otherVersion}/go.mod h1:bbbb=\n`;
+      const r = run(withGoModule("go-sum-other-version", { sum }));
+      return fails(r, "go.sum has no line");
+    });
+
+    await test("a module path in another directive block is not a require", () => {
+      const mod = `module example.com/binding\n\ngo 1.27\n\nexclude (\n\t${modulePath} ${goVersion}\n)\n`;
+      const r = run(withGoModule("go-exclude-block", { mod }));
+      return fails(r, "go.mod has no require");
+    });
+
+    await test("a Go member with an extra member fails the record schema", () => {
+      const dir = withGoModule("go-extra-member");
+      const file = path.join(dir, "openspec/traceability.json");
+      const record = JSON.parse(fs.readFileSync(file, "utf8"));
+      record.evaluator = { language: "go", version: goVersion, checksum: "h1:aaaa=" };
+      fs.writeFileSync(file, JSON.stringify(record, null, 2) + "\n");
+      writeReport(dir);
+      const r = run(dir);
+      return (r.status === 1 && r.stderr.includes("[record-schema]") && r.stderr.includes("/evaluator")) || `exit ${r.status}: ${r.stderr}`;
+    });
+
+    await test("a Go version that is not v<MAJOR>.<MINOR>.<PATCH> fails the record schema", () => {
+      for (const [i, bad] of ["0.14.0", "v0.14", "v01.4.0", "v0.14.0-rc.1", `${goVersion}+oscal.1.2.3`].entries()) {
+        const r = run(withGoModule(`go-bad-version-${i}`, { recorded: bad }));
+        if (r.status !== 1 || !r.stderr.includes("[record-schema]") || !r.stderr.includes("/evaluator")) {
+          return `version ${bad}: exit ${r.status}: ${r.stderr}`;
+        }
+      }
+      return true;
     });
 
     /** The path and the text of each file in `dir`, and the target of each symbolic link, except the git directory. */

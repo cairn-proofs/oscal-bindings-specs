@@ -80,7 +80,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { EVALUATOR_DIR, GO_MODULE, GO_PATH, LANGUAGES, realRunner, type Language, type Runner, type Result } from "./evaluator.js";
+import { EVALUATOR_DIR, EVALUATOR_GO_MODULE, LANGUAGES, readTree, realRunner, writeGoCheckModule, writeTree, type Language, type Runner, type Result } from "./evaluator.js";
 import { inputSet, type Input } from "./check-evaluator-corpus.js";
 import { buildSized } from "./check-evaluator-large.js";
 import { UNSUPPORTED_MATCHES } from "./formal-check.js";
@@ -704,6 +704,23 @@ export const spawnAsync: AsyncRunner = (command, args, cwd, env, signal) =>
   });
 
 /**
+ * The directory of the Go module of the evaluator in `lib`. That is `lib`, except when it has no `go.mod`, as the
+ * directory of a `--against` ref from before evaluator/go/ was a module: its imports end in `internal/evaluator/<package>`.
+ * Then the result is a copy in `scratch` with a `go.mod` and with imports of {@link EVALUATOR_GO_MODULE}.
+ */
+function goModuleDir(lib: string, scratch: string): string {
+  if (fs.existsSync(path.join(lib, "go.mod"))) return lib;
+  const files = readTree(lib);
+  for (const [name, content] of files) {
+    if (name.endsWith(".go")) files.set(name, Buffer.from(content.toString("utf8").replace(/"[^"\s]+\/internal\/evaluator\//g, `"${EVALUATOR_GO_MODULE}/`)));
+  }
+  files.set("go.mod", Buffer.from(`module ${EVALUATOR_GO_MODULE}\n\ngo 1.27\n`));
+  const copy = path.join(scratch, "go-evaluator");
+  writeTree(files, copy);
+  return copy;
+}
+
+/**
  * The program of a language for the evaluator in `root`. `scratch` is a directory that the program may fill: the copy of
  * the JavaScript directory, or the Go module that is built here. With phases `require`, a missing internal step throws a
  * MissingStepError that names it. With `optional`, the program skips the phases and the step is `skippedStep`. With
@@ -754,15 +771,14 @@ export function prepareProgram(
     case "go": {
       const module = path.join(scratch, "go-module");
       fs.mkdirSync(path.join(module, "cmd", "bench"), { recursive: true });
-      fs.writeFileSync(path.join(module, "go.mod"), `module ${GO_MODULE}\n\ngo 1.27\n`);
-      copyTree(lib, path.join(module, GO_PATH));
+      writeGoCheckModule(module, goModuleDir(lib, scratch));
       fs.copyFileSync(path.join(programs, "run.go"), path.join(module, "cmd", "bench", "main.go"));
       const withPhases = phases !== "off" && skippedStep === undefined;
       fs.copyFileSync(path.join(programs, withPhases ? "run-phases.go" : "run-nophases.go"), path.join(module, "cmd", "bench", "phases.go"));
       // The build tags `phases` and `unique` choose between each of these files and its stub.
       fs.copyFileSync(path.join(programs, unique ? "run-unique.go" : "run-nounique.go"), path.join(module, "cmd", "bench", "uniquecalls.go"));
       if (withPhases) fs.copyFileSync(path.join(programs, unique ? "run-phases-unique.go" : "run-phases-nounique.go"), path.join(module, "cmd", "bench", "uniquephases.go"));
-      const env = { GOTOOLCHAIN: "local", GOWORK: "off", GOFLAGS: "-mod=mod" };
+      const env = { GOTOOLCHAIN: "local", GOWORK: "off", GOFLAGS: "-mod=mod", GOPROXY: "off" };
       const binary = path.join(module, "bench");
       // The build tags `phases`, `unique`, `indexes`, `expect` and `matches` choose between each of these files and its stub.
       fs.copyFileSync(path.join(programs, indexes ? "run-indexes.go" : "run-noindexes.go"), path.join(module, "cmd", "bench", "indexescalls.go"));
@@ -1158,7 +1174,8 @@ export function parsePprofTop(output: string, kind: "cpu" | "alloc", top: number
     if (m === null) continue;
     const value = Number(m[1]) * (UNIT[m[2]] ?? Number.NaN);
     if (!Number.isFinite(value)) continue;
-    const name = m[4].replace(/\s*\(inline\)$/, "").replace(/^github\.com\/cairn-proofs\/oscal-bindings-go\/internal\/evaluator\//, "");
+    const unwrapped = m[4].replace(/\s*\(inline\)$/, "");
+    const name = unwrapped.startsWith(`${EVALUATOR_GO_MODULE}/`) ? unwrapped.slice(EVALUATOR_GO_MODULE.length + 1) : unwrapped;
     rows.push(kind === "cpu" ? { name, selfMs: value, selfPct: Number(m[3]) } : { name, bytes: value, selfPct: Number(m[3]) });
     if (rows.length === top) break;
   }
@@ -2206,6 +2223,16 @@ async function selfTest(): Promise<number> {
       }
       return out.length === 0 || text(out);
     }],
+    ["the Go program builds with an evaluator directory with no go.mod, as --against extracts from a ref before the Go module", () => {
+      const root = path.join(tmp, "no-go-mod");
+      copyTree(path.join(EVALUATOR_DIR, "go"), path.join(root, "go"));
+      const files = readTree(path.join(root, "go"));
+      files.delete("go.mod");
+      for (const [name, content] of files) files.set(name, Buffer.from(content.toString("utf8").replaceAll(`"${EVALUATOR_GO_MODULE}/`, '"example.com/binding/internal/evaluator/')));
+      writeTree(files, path.join(root, "go"));
+      prepareProgram("go", root, sub(tmp, "no-go-mod-program"), "require");
+      return true;
+    }],
     ["with optional phases, an evaluator that lacks a step gives a program without phases that names the step, for each language", () => {
       const out: string[] = [];
       for (const language of LANGUAGES) {
@@ -2225,7 +2252,7 @@ async function selfTest(): Promise<number> {
       return (fs.existsSync(path.join(root, "javascript", "index.js")) && fs.existsSync(path.join(root, "python")) && fs.existsSync(path.join(root, "go")) && message.includes("does not name a commit")) || `${root} ${message}`;
     }],
     ["the rows of go tool pprof -top become self time in ms and allocated bytes", () => {
-      const cpu = parsePprofTop("File: bench\nType: cpu\nDuration: 1s, Total samples = 1.5s\n      flat  flat%   sum%        cum   cum%\n     1.20s 80.00% 80.00%      1.20s 80.00%  github.com/cairn-proofs/oscal-bindings-go/internal/evaluator/Impl.f (inline)\n     300ms 20.00%   100%      300ms 20.00%  runtime.gcDrain\n", "cpu", 5);
+      const cpu = parsePprofTop("File: bench\nType: cpu\nDuration: 1s, Total samples = 1.5s\n      flat  flat%   sum%        cum   cum%\n     1.20s 80.00% 80.00%      1.20s 80.00%  github.com/cairn-proofs/oscal-bindings-specs/evaluator/go/Impl.f (inline)\n     300ms 20.00%   100%      300ms 20.00%  runtime.gcDrain\n", "cpu", 5);
       const alloc = parsePprofTop("      flat  flat%   sum%        cum   cum%\n 1041.09kB 28.38% 28.38%  1041.09kB 28.38%  math/big.nat.make (inline)\n   1.50MB 10.00% 38.38%    1.50MB 10.00%  runtime.malg\n", "alloc", 1);
       const ok = cpu.length === 2 && cpu[0].selfMs === 1200 && cpu[0].name === "Impl.f" && cpu[1].selfMs === 300 && alloc.length === 1 && Math.round(alloc[0].bytes!) === Math.round(1041.09 * 1024) && alloc[0].name === "math/big.nat.make";
       return ok || JSON.stringify([cpu, alloc]);

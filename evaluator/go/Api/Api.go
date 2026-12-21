@@ -6,12 +6,12 @@ package Api
 import (
 	os "os"
 
-	m_Data "github.com/cairn-proofs/oscal-bindings-go/internal/evaluator/Data"
-	m_Impl "github.com/cairn-proofs/oscal-bindings-go/internal/evaluator/Impl"
-	m_Parser "github.com/cairn-proofs/oscal-bindings-go/internal/evaluator/Parser"
-	m_Spec "github.com/cairn-proofs/oscal-bindings-go/internal/evaluator/Spec"
-	m__System "github.com/cairn-proofs/oscal-bindings-go/internal/evaluator/System_"
-	_dafny "github.com/cairn-proofs/oscal-bindings-go/internal/evaluator/dafny"
+	m_Data "github.com/cairn-proofs/oscal-bindings-specs/evaluator/go/Data"
+	m_Impl "github.com/cairn-proofs/oscal-bindings-specs/evaluator/go/Impl"
+	m_Parser "github.com/cairn-proofs/oscal-bindings-specs/evaluator/go/Parser"
+	m_Spec "github.com/cairn-proofs/oscal-bindings-specs/evaluator/go/Spec"
+	m__System "github.com/cairn-proofs/oscal-bindings-specs/evaluator/go/System_"
+	_dafny "github.com/cairn-proofs/oscal-bindings-specs/evaluator/go/dafny"
 )
 
 var _ = os.Args

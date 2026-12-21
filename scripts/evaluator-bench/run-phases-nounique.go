@@ -19,6 +19,6 @@
 // scripts/bench-evaluator.ts builds with this file when the evaluator lacks Api.CheckIsUnique.
 package main
 
-import spec "github.com/cairn-proofs/oscal-bindings-go/internal/evaluator/Spec"
+import spec "github.com/cairn-proofs/oscal-bindings-specs/evaluator/go/Spec"
 
 func uniqueSteps(spec.Json, func(string)) int { panic("built without Api.CheckIsUnique") }
