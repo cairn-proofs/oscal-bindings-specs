@@ -167,12 +167,14 @@ Each case has these fields:
       `DateTimeWithTimezoneDatatype`. The operation uses it for the metadata and for the content-derived `uuid`.
    18. `strict`: for `check-remote-constraints`, `true` or `false`, the strict flag of the operation. A case of this
       operation always has it.
-   19. `expected-version-property`: for a `parse` case with `expected-category`, whether the parse error carries the
-      version property
+   19. `expected-version-property`: for a `parse` or a `yaml-parse` case with `expected-category`, whether the parse
+      error carries the version property
       ([PRS-027](../../openspec/specs/document-parsing/spec.md#requirement-prs-027-a-parse-error-carries-the-version-property-of-another-release)).
       The value is `null` when the parse error does not carry it. Otherwise it is an object with the strings `declared`
       and `release`: the declared version of the input and the active release, which is the `oscal-release` of
-      `cases.json`. A case without the field does not test the property.
+      `cases.json`. For a YAML input, the declared version is the one of the JSON text of
+      [YML-005](../../openspec/specs/yaml-documents/spec.md#requirement-yml-005-parse-an-oscal-document-from-yaml-text-or-bytes).
+      A case without the field does not test the property.
    20. `expected-departures`: for a `parse` case with `expected-locations`, the departure of each fault of the schema whose
       structured entry carries one
       ([PRS-030](../../openspec/specs/document-parsing/spec.md#requirement-prs-030-a-schema-fault-of-a-rule-that-departs-from-oscal-carries-its-departure)).
@@ -267,7 +269,8 @@ what each form means for them.
    With `expected-absent-keys`, the runner also reads the serialized YAML as generic YAML, with no schema, and no
    mapping at any depth may have a key in the list. The runner can use any YAML reader for this check. The reader
    does not need to be part of the binding.
-8. `yaml-parse`: parse the YAML input with the YAML parse operation. The parser must report `expected-category`.
+8. `yaml-parse`: parse the YAML input with the YAML parse operation. The parser must report `expected-category`. With
+   `expected-version-property`, the runner tests the version property of the parse error as for `parse`.
 9. `yaml-parse-file`: the YAML form of `parse-file`. Parse the YAML file at the input path with the YAML
    parse-from-file operation. The parser must report `expected-category` and name the path. The only category of a
    case is not-found, and the path does not exist, because

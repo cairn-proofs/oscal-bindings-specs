@@ -174,6 +174,13 @@ document-parsing capability.
   input does not
 - **THEN** the YAML parse operation reports a parse error, as [PRS-010] requires
 
+#### Scenario: YML-005.06 A document of another major version
+
+- **WHEN** the active release of the binding is `1.2.3`, and a YAML input is a catalog that is
+  valid, except that its `oscal-version` is `2.0.0`
+- **THEN** the YAML parse operation reports a parse error that carries the version property of
+  [PRS-027], with the declared version `2.0.0` and the active release `1.2.3`
+
 ### Requirement: YML-006 Parse an OSCAL document from a YAML file path
 
 The implementation SHALL provide a YAML parse-from-file operation. The operation reads the file at a path and parses its

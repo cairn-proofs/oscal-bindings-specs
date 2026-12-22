@@ -773,7 +773,8 @@ Source: NIST sets no rule.
 
 A parse error SHALL carry the version property of [ERR-010] when all of these conditions are true:
 
-1. The input is a JSON text with no fault of [PRS-020] or [PRS-023].
+1. The input is a JSON text with no fault of [PRS-020] or [PRS-023]. For a YAML input, use the
+   JSON text of [YML-005].
 2. The input has a declared version of [PRS-025], and it is not the same text as the active
    release of [VER-002].
 3. The parse error identifies no limit of [PRS-010].

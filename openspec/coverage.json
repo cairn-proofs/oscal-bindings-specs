@@ -2416,6 +2416,9 @@
     },
     {
       "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/version-none"
+      ],
       "id": "PRR-027.05",
       "self-test": [
         {
@@ -2426,6 +2429,9 @@
     },
     {
       "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/version-leading-zero"
+      ],
       "id": "PRR-027.06",
       "self-test": [
         {
@@ -2436,6 +2442,9 @@
     },
     {
       "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/version-numeric"
+      ],
       "id": "PRR-027.07",
       "self-test": [
         {
@@ -2826,7 +2835,8 @@
     {
       "capability": "profile-resolution",
       "corpus": [
-        "resolve-profile/major"
+        "resolve-profile/major",
+        "resolve-profile/major-rc"
       ],
       "id": "PRR-041.02",
       "self-test": [
@@ -2867,6 +2877,20 @@
       "by-design": "Each binding sets and documents its own limit, so no store script can observe the rule.",
       "capability": "profile-resolution",
       "id": "PRR-041.05"
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/major-yaml-syntax"
+      ],
+      "id": "PRR-041.06"
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/major-yaml"
+      ],
+      "id": "PRR-041.07"
     },
     {
       "capability": "profile-resolution",
@@ -3114,6 +3138,9 @@
     },
     {
       "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/marker-title"
+      ],
       "id": "PRR-053.01",
       "self-test": [
         {
@@ -9841,6 +9868,19 @@
       "by-design": "Each binding sets and documents its own limit, so no store script can observe the rule.",
       "capability": "yaml-documents",
       "id": "YML-005.05"
+    },
+    {
+      "capability": "yaml-documents",
+      "corpus": [
+        "yaml-parse/oscal-version-major-2"
+      ],
+      "id": "YML-005.06",
+      "self-test": [
+        {
+          "script": "scripts/check-corpus.ts",
+          "test": "YML-005.06: a YAML document of another major version"
+        }
+      ]
     },
     {
       "capability": "yaml-documents",
