@@ -77,11 +77,11 @@
 
 ## 5. Sync the spec
 
-- [ ] 5.1 Sync the delta spec into `openspec/specs/contract-store/spec.md` at the place of [D7],
+- [x] 5.1 Sync the delta spec into `openspec/specs/contract-store/spec.md` at the place of [D7],
       and set `next` of `STO` in `openspec/spec-ids.yaml` to 121. Verify `npm run spec-ids`,
       `npm run requirements:check`, `npm run shipped:check` and `npm run validate` pass, and
       verify that `git diff --quiet -- openspec/requirements.json` exits with code 0.
-- [ ] 5.2 Run `npm run coverage:write`. Verify `npm run coverage:check` passes, and verify that
+- [x] 5.2 Run `npm run coverage:write`. Verify `npm run coverage:check` passes, and verify that
       `openspec/coverage.json` lists a self-test for each scenario of STO-117 to STO-120 and that
       `openspec/scenario-checks.yaml` has no entry for them.
 
