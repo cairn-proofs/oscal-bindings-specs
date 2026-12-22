@@ -27,6 +27,11 @@ directories in `evaluator/`. A JavaScript or Python binding copies its directory
 is a Go module of its own, and each release has a Git tag for it. The other `matches` entries and
 element mode stay with the bindings. The store holds no binding implementation or binding state.
 
+The store also publishes a static site on GitHub Pages: the spek app of `main`, a release list and
+the identifier URL `?id=<ID>`. The site is a pre-built snapshot, redeployed on a push to `main` that
+changes the specs, the docs or the site tooling, and when a release is published. It is not in the
+archive. Releases have no spek pages of their own yet.
+
 ## Routing table
 
 1. [codebase_info.md](codebase_info.md): Identity, content types, directory map, capability prefixes
@@ -34,23 +39,26 @@ element mode stay with the bindings. The store holds no binding implementation o
    prefix belongs to a capability?"
 
 2. [architecture.md](architecture.md): Store/binding boundary, archive interface, generation
-   pipeline, independent checks, CI and release. Tags: `architecture`, `boundary`, `generation`,
-   `release`. Consult it for: "How do the pieces fit?", "Can the store hold this data?"
+   pipeline, independent checks, CI, release and the Pages site and workflow. Tags: `architecture`,
+   `boundary`, `generation`, `release`, `site`. Consult it for: "How do the pieces fit?", "Can the
+   store hold this data?", "What does the Pages site show, and when does it deploy?"
 
 3. [components.md](components.md): Contract files, script ownership, generated files, evaluator
    components and CI jobs. Tags: `components`, `scripts`, `generated-files`, `formal`. Consult it
    for: "Which script checks X?", "May I edit this file?"
 
 4. [interfaces.md](interfaces.md): Archive contents, binding tools, evaluator API and Go module,
-   workflow interface and environment variables. Tags: `interfaces`, `bindings`, `evaluator-api`, `ci`.
-   Consult it for: "What does a binding consume?", "How do I call the evaluator?"
+   the published site URL and files, workflow interface and environment variables. Tags:
+   `interfaces`, `bindings`, `evaluator-api`, `ci`, `site`.
+   Consult it for: "What does a binding consume?", "How do I call the evaluator?", "What does the
+   identifier URL accept?"
 
 5. [data_models.md](data_models.md): Identifiers, ledger, requirement index, coverage, departure
    ledger, traceability record, manifests, corpus and evaluator values. Tags: `data`, `schemas`, `identifiers`, `corpus`.
    Consult it for: "What fields does X have?", "Which schema defines this?"
 
 6. [workflows.md](workflows.md): Requirement, departure, manifest, corpus, evaluator and release
-   workflows.
+   workflows, with the steps to change the published site.
    Tags: `workflows`, `openspec`, `verification`, `release`. Consult it for: "How do I change X?",
    "Which generators must run?"
 
@@ -108,7 +116,10 @@ graph TD
 12. `formal/REPORT.md`: Dafny design, verification results, runtime measurements and historical
     pilot notes.
 13. `formal/BENCHMARK.md`: the evaluator runtime benchmark, its commands and its baseline.
-14. Header comments in `scripts/`: script behavior and usage.
+14. Header comments in `scripts/`: script behavior and usage. `scripts/site.ts` and
+    `scripts/autolinks.ts` are the references for the site build and the autolinks.
+    `openspec/specs/spec-site/spec.md` holds the `SITE` requirements, and
+    `.github/workflows/pages.yml` holds the deployment.
 15. Archived `design.md` files in `openspec/changes/archive/`: decisions that scripts cite.
 
 ## Question examples
@@ -122,3 +133,5 @@ graph TD
 6. “Where does the contract differ from OSCAL?” Read `data_models.md`, then
    `../../docs/oscal-departures.md`.
 7. “How does a Go binding get the evaluator?” Read `interfaces.md`, then `../../docs/evaluator.md`.
+8. “Why does the Pages site not show my change?” Read `architecture.md` ("The Pages workflow"), then
+   `../../.github/workflows/pages.yml`.

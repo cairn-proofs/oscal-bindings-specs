@@ -139,6 +139,12 @@
  *     each parse input of one document type, also for a case without `expected-max-failures`: a case without the field
  *     states that no fault of its input carries one (`parseInputFaults`).
  *
+ * 25. The document register and the index (STO-117 to STO-120). `document-register.yaml` has one entry for each document
+ *     that a person writes, and the entries meet the rules of their origin and fault (scripts/corpus-index.ts). A
+ *     `README.md` under `documents/` and `elements/` is not a document. The `README.md` of each directory equals the
+ *     index that the generator renders from the register and `cases.json`. `--write` writes the index, when the register
+ *     has no failure.
+ *
  * The validator of a document (`loadSchema`) also applies PRS-026. A parse input with a declared version of another major
  * version is not valid, and its fault is at the value of `oscal-version`. That value is one fault of PRS-021 item 1, also
  * when it fails the schema too. A parse case lists that location in `expected-locations`.
@@ -157,6 +163,7 @@ import { assertNoDuplicateKeys, canonicalize, findLoneSurrogateEscape, normalize
 import { addDatatypeFormats, correctDatePatterns } from "./datatype-rules.js";
 import { CorpusConstraints, type EntryFailure, type RemoteRun } from "./corpus-constraints.js";
 import type { Entry } from "./constraints-lib.js";
+import { checkRegister, indexFailures, isDocumentName, parseRegister, REGISTER_FILE, renderIndex, type IndexCase, type Register, type RegisterEntry } from "./corpus-index.js";
 import { declaredVersion, majorNumber, versionFault } from "./oscal-version.js";
 import { isUri, resolveDocumentLink, resolveReference, type Resolution, type ResolverTable } from "./reference-resolver.js";
 import { resolveProfile, type ProfileResolution } from "./profile-resolver.js";
@@ -1032,7 +1039,7 @@ function specIdentifiers(): Set<string> {
 /** The kebab-case form of a canonical type name: a hyphen before each capital that follows a lowercase letter or a digit. */
 const kebab = (name: string) => name.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
 
-/** Every file under documents/ and elements/, relative to the corpus root. */
+/** Every document under documents/ and elements/, relative to the corpus root. A `README.md` is the index of its directory, not a document. */
 function corpusFiles(): string[] {
   const out: string[] = [];
   const walk = (rel: string) => {
@@ -1041,12 +1048,44 @@ function corpusFiles(): string[] {
     for (const entry of fs.readdirSync(abs, { withFileTypes: true })) {
       const child = path.posix.join(rel, entry.name);
       if (entry.isDirectory()) walk(child);
-      else out.push(child);
+      else if (isDocumentName(entry.name)) out.push(child);
     }
   };
   walk("documents");
   walk("elements");
   return out.sort();
+}
+
+/**
+ * Check 25 (STO-117 to STO-120): the register of the documents and the generated index. With `write`, the index files
+ * are written first, so the comparison passes. When the register has a failure, the index is neither rendered, written
+ * nor compared, because it would state the faulty entries.
+ */
+function checkDocumentRegister(cases: Case[], write: boolean, fail: (id: string, message: string) => void) {
+  const report = (line: string) => {
+    const at = line.indexOf(": ");
+    fail(line.slice(0, at), line.slice(at + 2));
+  };
+  const registerPath = path.join(ROOT, REGISTER_FILE);
+  if (!fs.existsSync(registerPath)) return fail(REGISTER_FILE, "the file does not exist (STO-117)");
+  const parsed = parseRegister(fs.readFileSync(registerPath, "utf8"));
+  parsed.failures.forEach(report);
+  if (parsed.register === undefined) return;
+  const files = corpusFiles();
+  const failures = checkRegister(parsed.register, files, cases);
+  failures.forEach(report);
+  if (failures.length > 0) return;
+  const documents = files.map((file) => ({ path: file, size: fs.statSync(path.join(ROOT, file)).size }));
+  const rendered = renderIndex(parsed.register, documents, cases);
+  if (write) {
+    for (const [file, text] of rendered) {
+      const target = path.join(ROOT, file);
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      if (!fs.existsSync(target) || fs.readFileSync(target, "utf8") !== text) fs.writeFileSync(target, text);
+    }
+  }
+  const read = (file: string) => (fs.existsSync(path.join(ROOT, file)) ? fs.readFileSync(path.join(ROOT, file), "utf8") : undefined);
+  indexFailures(rendered, read).forEach(report);
 }
 
 /** The checks of a builder case (check 14). The validators come from the schema. */
@@ -1852,6 +1891,7 @@ function main(write: boolean): number {
   const required = (JSON.parse(fs.readFileSync(`${ROOT}/required-keys.json`, "utf8")) as { pairs: string[] }).pairs;
   for (const pair of unusedKeyPairs(required, validDocuments))
     fail("required-keys.json", `no JSON document in documents/valid/ uses the key pair ${pair} (STO-005)`);
+  checkDocumentRegister(index.cases, write, fail);
 
   for (const failure of failures) console.error(failure);
   console.log(
@@ -1860,6 +1900,293 @@ function main(write: boolean): number {
       : `corpus: ok (${index.cases.length} cases, ${covered.size} error categories)`,
   );
   return failures.length ? 1 : 0;
+}
+
+/** The self-tests of check 25 (STO-117 to STO-120), on in-memory registers, cases and documents. */
+function registerSelfTests(): Array<[string, () => boolean | string]> {
+  const source = { repository: "https://github.com/usnistgov/oscal-content", commit: "c0ffee", path: "examples/catalog/json/basic_catalog.json", sha256: "ab12" };
+  const entry = (more: Partial<RegisterEntry> = {}): RegisterEntry => ({ use: "Tests a thing.", origin: "written", ...more });
+  const register = (documents: Record<string, RegisterEntry>, limits: Register["limits"] = []): Register => ({ limits, documents: new Map(Object.entries(documents)) });
+  const generated = "documents/invalid/constraints/oscal-activity-values.json";
+  const cases: IndexCase[] = [
+    { id: "round-trip/catalog", input: "documents/valid/catalog.json", requirements: ["PRS-001"], source },
+    { id: "parse/nested", input: "documents/invalid/nested-control-part-name.json", requirements: ["PRS-002"] },
+    { id: "validate-element/hash-wrong-length", input: "elements/hash-wrong-length.json", requirements: ["ELV-001"], "expected-valid": false },
+    { id: "parse/constraint/oscal-activity-values", input: generated, requirements: ["CNS-001"], "expected-constraints": [{ id: "oscal-activity-values", location: "$['catalog']" }] },
+    { id: "resolve-import/basic", input: "documents/resolution/profile.json", requirements: ["REF-001"], resolver: { "https://example.org/rp-basic.json": { input: "documents/resolution/rp-basic.json" } } },
+    { id: "resolve-import/other", input: "documents/resolution/profile.json", requirements: ["REF-002", "REF-001"], resolver: { "https://example.org/c.json": { input: "documents/resolution/rp-basic.json" } } },
+  ];
+  const documents = [
+    "documents/valid/catalog.json",
+    "documents/invalid/nested-control-part-name.json",
+    "elements/hash-wrong-length.json",
+    generated,
+    "documents/resolution/profile.json",
+    "documents/resolution/rp-basic.json",
+  ];
+  const complete = (): Record<string, RegisterEntry> => ({
+    "documents/valid/catalog.json": entry({ origin: "copy" }),
+    "documents/invalid/nested-control-part-name.json": entry({ fault: "A part name is nested." }),
+    "elements/hash-wrong-length.json": entry({ fault: "The value is too short." }),
+    "documents/resolution/profile.json": entry(),
+    "documents/resolution/rp-basic.json": entry(),
+  });
+  const failuresOf = (documents_: Record<string, RegisterEntry>, files: string[] = documents, cs: IndexCase[] = cases) => checkRegister(register(documents_), files, cs);
+  /** True when there is no failure, and the failure lines otherwise, for a self-test to print. */
+  const noFailures = (failures: string[]) => failures.length === 0 || JSON.stringify(failures);
+  /** True when exactly one failure names `path`, and no other failure exists. */
+  const namesOnly = (failures: string[], path: string) => (failures.length === 1 && failures[0].startsWith(`${path}: `)) || JSON.stringify(failures);
+  const sizes = (extra: Array<[string, number]> = []) => [...documents.map((path, n) => ({ path, size: 100 + n })), ...extra.map(([path, size]) => ({ path, size }))];
+  const render = (r: Register = register(complete()), docs = sizes(), cs = cases) => renderIndex(r, docs, cs);
+  return [
+    ["extra: STO-117: a complete register has no failure", () => noFailures(failuresOf(complete()))],
+    ["STO-117.01: a document without an entry", () => {
+      const { "documents/valid/catalog.json": _gone, ...rest } = complete();
+      void _gone;
+      return namesOnly(failuresOf(rest), "documents/valid/catalog.json");
+    }],
+    ["STO-117.02: an entry of a removed document", () => namesOnly(failuresOf({ ...complete(), "documents/valid/gone.json": entry() }), "documents/valid/gone.json")],
+    ["STO-117.03: an entry of a generated document", () => namesOnly(failuresOf({ ...complete(), [generated]: entry({ fault: "x" }) }), generated)],
+    ["STO-117.04: a README file is not a document", () => {
+      // The checker walks the corpus with isDocumentName, so a README.md needs no case and no entry.
+      const readme = "documents/valid/README.md";
+      const listed = [...documents, readme].filter((file) => isDocumentName(file.slice(file.lastIndexOf("/") + 1)));
+      const failures = failuresOf(complete(), listed);
+      return (!listed.includes(readme) && !failures.some((f) => f.includes(readme)) && failures.length === 0) || JSON.stringify([listed, failures]);
+    }],
+    ["STO-118.01: a copy without a source", () => {
+      const docs = { ...complete(), "documents/valid/minimal-catalog.json": entry({ origin: "copy" }) };
+      const cs = [...cases, { id: "round-trip/minimal", input: "documents/valid/minimal-catalog.json", requirements: [] }];
+      return namesOnly(failuresOf(docs, [...documents, "documents/valid/minimal-catalog.json"], cs), "documents/valid/minimal-catalog.json");
+    }],
+    ["STO-118.02: a source without a copy", () => namesOnly(failuresOf({ ...complete(), "documents/valid/catalog.json": entry() }), "documents/valid/catalog.json")],
+    ["STO-118.03: an extract that does not state what was removed", () =>
+      namesOnly(failuresOf({ ...complete(), "documents/resolution/profile.json": entry({ origin: "extract" }) }), "documents/resolution/profile.json")],
+    ["STO-118.04: an invalid document without a fault", () =>
+      namesOnly(failuresOf({ ...complete(), "documents/invalid/nested-control-part-name.json": entry() }), "documents/invalid/nested-control-part-name.json")],
+    ["STO-118.05: an invalid element without a fault", () => namesOnly(failuresOf({ ...complete(), "elements/hash-wrong-length.json": entry() }), "elements/hash-wrong-length.json")],
+    ["STO-118.06: a valid document with a fault", () =>
+      namesOnly(failuresOf({ ...complete(), "documents/valid/catalog.json": entry({ origin: "copy", fault: "x" }) }), "documents/valid/catalog.json")],
+    ["extra: STO-118: a document of documents/resolution/ can state a fault, and an extract states what was removed", () => {
+      const docs = { ...complete(), "documents/resolution/profile.json": entry({ origin: "extract", removed: "Removed the imports.", fault: "The href is empty." }) };
+      return noFailures(failuresOf(docs));
+    }],
+    ["extra: STO-118: removed is allowed only for the origin extract", () =>
+      namesOnly(failuresOf({ ...complete(), "documents/resolution/profile.json": entry({ removed: "x" }) }), "documents/resolution/profile.json")],
+    ["extra: STO-117: a YAML error is one failure that names the register", () => {
+      const out = parseRegister("limits: [\ndocuments: {}");
+      return (out.register === undefined && out.failures.length === 1 && out.failures[0].startsWith(`${REGISTER_FILE}: `)) || JSON.stringify(out);
+    }],
+    ["extra: STO-117: a duplicate key is a failure of the register", () => {
+      const out = parseRegister("limits: []\ndocuments:\n  a.json: {use: x, origin: written}\n  a.json: {use: y, origin: written}\n");
+      return (out.register === undefined && out.failures.length === 1 && out.failures[0].startsWith(`${REGISTER_FILE}: `)) || JSON.stringify(out);
+    }],
+    ["extra: STO-117: an unknown member of the register or of an entry is a failure", () => {
+      const root = parseRegister("limits: []\ndocuments: {}\nother: 1\n");
+      const member = parseRegister("limits: []\ndocuments:\n  a.json: {use: x, origin: written, note: y}\n");
+      return (
+        (root.failures.length === 1 && root.failures[0].includes("other") && member.failures.length === 1 && member.failures[0].startsWith("a.json: ") && member.failures[0].includes("note")) ||
+        JSON.stringify([root, member])
+      );
+    }],
+    ["extra: STO-117: an empty use is a failure that names the path", () => {
+      const out = parseRegister("limits: []\ndocuments:\n  a.json: {use: '  ', origin: written}\n");
+      return (out.register === undefined && out.failures.length === 1 && out.failures[0].startsWith("a.json: ")) || JSON.stringify(out);
+    }],
+    ["extra: STO-117: a limit with a missing reason is a failure", () => {
+      const out = parseRegister("limits:\n  - limit: a\ndocuments: {}\n");
+      return (out.failures.length === 1 && out.failures[0].startsWith(`${REGISTER_FILE}: limits item 1`)) || JSON.stringify(out);
+    }],
+    ["extra: STO-117: a valid register parses, with trimmed text", () => {
+      const out = parseRegister("limits:\n  - limit: ' a '\n    reason: b\ndocuments:\n  a.json: {use: ' x ', origin: written}\n");
+      return (out.failures.length === 0 && out.register?.limits[0].limit === "a" && out.register.documents.get("a.json")?.use === "x") || JSON.stringify(out);
+    }],
+    ["extra: STO-117: a root of the wrong shape is a failure and no register", () => {
+      const out = parseRegister("- one\n- two\n");
+      return (out.register === undefined && out.failures.length === 1 && out.failures[0] === `${REGISTER_FILE}: the root is not a mapping`) || JSON.stringify(out);
+    }],
+    ["extra: STO-117: a missing root member or wrong member types are failures and no register", () => {
+      const missing = parseRegister("limits: []\n");
+      const wrong = parseRegister("limits: {}\ndocuments: []\n");
+      return (
+        (missing.register === undefined && missing.failures.length === 1 && missing.failures[0] === `${REGISTER_FILE}: the member documents is missing` &&
+          wrong.register === undefined && wrong.failures.length === 2 && wrong.failures[0] === `${REGISTER_FILE}: limits is not a list` &&
+          wrong.failures[1] === `${REGISTER_FILE}: documents is not a mapping`) || JSON.stringify([missing, wrong])
+      );
+    }],
+    ["extra: STO-117: an entry with a bad origin, an empty removed or an empty fault is a failure that names the path", () => {
+      const out = parseRegister("limits: []\ndocuments:\n  a.json: {use: x, origin: copied}\n  b.json: {use: x, origin: written, removed: ' ', fault: ' '}\n");
+      return (
+        (out.register === undefined && out.failures.length === 3 &&
+          out.failures[0].startsWith("a.json: origin ") && out.failures[0].includes("copied") &&
+          out.failures[1] === "b.json: removed has no text" && out.failures[2] === "b.json: fault has no text") || JSON.stringify(out)
+      );
+    }],
+    ["extra: STO-117: a limits list with bad items reports each position and no register", () => {
+      const out = parseRegister("limits:\n  - 1\n  - {limit: a, reason: b, extra: c}\n  - {reason: b}\ndocuments: {}\n");
+      return (
+        (out.register === undefined && out.failures.length === 3 &&
+          out.failures[0] === `${REGISTER_FILE}: limits item 1 is not a mapping` &&
+          out.failures[1] === `${REGISTER_FILE}: limits item 2 has the member extra, which is not allowed` &&
+          out.failures[2] === `${REGISTER_FILE}: limits item 3 has no text in limit`) || JSON.stringify(out)
+      );
+    }],
+    ["extra: STO-118: a source in a resolver table does not make a copy", () => {
+      const target = "documents/resolution/rp-basic.json";
+      const docs = { ...complete(), "documents/resolution/profile.json": entry({ origin: "copy" }) };
+      const cs: IndexCase[] = [
+        { id: "round-trip/catalog", input: "documents/valid/catalog.json", requirements: [], source },
+        {
+          id: "resolve-import/with-source",
+          input: "documents/resolution/profile.json",
+          requirements: [],
+          source,
+          resolver: { "https://example.org/rp-basic.json": { input: target } },
+        },
+      ];
+      return noFailures(failuresOf(docs, documents, cs));
+    }],
+    ["extra: STO-118: a valid element may state a fault", () => {
+      const path = "elements/valid-note.json";
+      const r = register({ [path]: entry({ fault: "The note is absent by design." }) });
+      const cs: IndexCase[] = [{ id: "validate-element/note", input: path, requirements: [], "expected-valid": true }];
+      return noFailures(checkRegister(r, [path], cs));
+    }],
+    ["STO-119.01: a new case without a new index fails and names the file of the directory", () => {
+      const committed = render();
+      const more: IndexCase[] = [...cases, { id: "resolve-import/new", input: "documents/resolution/profile.json", requirements: ["REF-009"], resolver: { "https://example.org/n.json": { input: "documents/valid/catalog.json" } } }];
+      const failures = indexFailures(render(register(complete()), sizes(), more), (file) => committed.get(file));
+      return failures.some((f) => f.startsWith("documents/valid/README.md: ")) || JSON.stringify(failures);
+    }],
+    ["STO-119.02: an index edit by hand fails and names the file", () => {
+      const committed = render();
+      committed.set("documents/resolution/README.md", `${committed.get("documents/resolution/README.md")}edited by hand\n`);
+      return namesOnly(indexFailures(render(), (file) => committed.get(file)), "documents/resolution/README.md");
+    }],
+    ["extra: STO-119: an index file that does not exist fails and names the file", () => {
+      const committed = render();
+      committed.delete("elements/README.md");
+      return namesOnly(indexFailures(render(), (file) => committed.get(file)), "elements/README.md");
+    }],
+    ["STO-119.03: a document that only a resolver table names lists those cases and their requirements", () => {
+      const text = render().get("documents/resolution/README.md") ?? "";
+      const section = text.slice(text.indexOf("## `rp-basic.json`"));
+      return (
+        (section.includes("**Cases.** `resolve-import/basic` (resolver), `resolve-import/other` (resolver)") && section.includes("**Requirements.** `REF-001`, `REF-002`")) || section
+      );
+    }],
+    ["STO-119.04: a copy gives the repository, the commit, the path and the sha256 of its source", () => {
+      const text = render().get("documents/valid/README.md") ?? "";
+      const ok = [source.repository, source.commit, source.path, source.sha256].every((value) => text.includes(value));
+      return (ok && text.includes("**Origin.** A copy of `examples/catalog/json/basic_catalog.json`")) || text;
+    }],
+    ["STO-119.05: a generated document states its writer, lists its case and the items of expected-constraints", () => {
+      const text = render().get("documents/invalid/constraints/README.md") ?? "";
+      return (
+        (text.includes("Written by `npm run corpus:cases`") &&
+          text.includes("**Cases.** `parse/constraint/oscal-activity-values`") &&
+          text.includes("1. `oscal-activity-values` at `$['catalog']`")) ||
+        text
+      );
+    }],
+    ["extra: STO-119: the index has a file for each directory, each ends with one line feed and links the corpus index", () => {
+      const files = render();
+      const names = [...files.keys()].sort().join();
+      const ends = [...files.values()].every((text) => text.endsWith("\n") && !text.endsWith("\n\n"));
+      const link = files.get("documents/invalid/constraints/README.md")?.includes("[The corpus index](../../README.md)");
+      const none = !files.get("elements/README.md")?.includes("corpus index") && !files.get("documents/README.md")?.includes("corpus index");
+      return (
+        (names === "documents/README.md,documents/invalid/README.md,documents/invalid/constraints/README.md,documents/resolution/README.md,documents/valid/README.md,elements/README.md" &&
+          ends &&
+          link &&
+          none) ||
+        JSON.stringify([names, ends, link, none])
+      );
+    }],
+    ["extra: STO-119: an extract states what was removed, and a written document states that it was written", () => {
+      const docs = { ...complete(), "documents/resolution/profile.json": entry({ origin: "extract", removed: "Removed the back matter." }) };
+      const text = render(register(docs)).get("documents/resolution/README.md") ?? "";
+      return (text.includes("An extract of an upstream document. Removed the back matter.") && text.includes("Written for the corpus.")) || text;
+    }],
+    ["extra: STO-119: a case that names a document as input and in a resolver lists it once as input", () => {
+      const path = "documents/resolution/rp-basic.json";
+      const cs: IndexCase[] = [{
+        id: "resolve-import/both",
+        input: path,
+        requirements: ["REF-001"],
+        resolver: { "https://example.org/rp-basic.json": { input: path } },
+      }];
+      const text = render(register(complete()), sizes(), cs).get("documents/resolution/README.md") ?? "";
+      const section = text.slice(text.indexOf("## `rp-basic.json`"));
+      return (
+        (section.includes("**Cases.** `resolve-import/both`") && !section.includes("(resolver)") && section.includes("**Requirements.** `REF-001`")) || section
+      );
+    }],
+    ["extra: STO-119: a copy states each distinct source once", () => {
+      const other = { ...source, sha256: "cd34" };
+      const cs: IndexCase[] = [
+        { id: "round-trip/a", input: "documents/valid/catalog.json", requirements: [], source },
+        { id: "round-trip/b", input: "documents/valid/catalog.json", requirements: [], source: other },
+        { id: "round-trip/c", input: "documents/valid/catalog.json", requirements: [], source },
+      ];
+      const text = render(register(complete()), sizes(), cs).get("documents/valid/README.md") ?? "";
+      const sentence = (s: typeof source) => `A copy of \`${s.path}\` in ${s.repository} at commit \`${s.commit}\`. The SHA-256 of the file is \`${s.sha256}\`.`;
+      const count = (part: string) => text.split(part).length - 1;
+      return (count(sentence(source)) === 1 && count(sentence(other)) === 1) || text;
+    }],
+    ["extra: STO-119: the index does not depend on the order of cases", () => {
+      const other = { ...source, sha256: "cd34" };
+      const forward: IndexCase[] = [
+        { id: "round-trip/a", input: "documents/valid/catalog.json", requirements: [], source },
+        { id: "round-trip/b", input: "documents/valid/catalog.json", requirements: [], source: other },
+      ];
+      const first = render(register(complete()), sizes(), forward).get("documents/valid/README.md") ?? "";
+      const second = render(register(complete()), sizes(), [...forward].reverse()).get("documents/valid/README.md") ?? "";
+      const origin = (text: string) => text.match(/\*\*Origin\.\*\*.*$/m)?.[0];
+      return first === second || JSON.stringify([origin(first), origin(second)]);
+    }],
+    ["extra: STO-119: the index lists documents in code-point order for any input order", () => {
+      const docs = sizes();
+      const first = [...render(register(complete()), docs, cases)];
+      const second = [...render(register(complete()), [...docs].reverse(), cases)];
+      return JSON.stringify(first) === JSON.stringify(second) || JSON.stringify([first.map(([file]) => file), second.map(([file]) => file)]);
+    }],
+    ["extra: STO-119: every index links to the corpus index at the right depth", () => {
+      const files = render();
+      const expected = new Map([
+        ["documents/valid/README.md", "[The corpus index](../README.md)"],
+        ["documents/invalid/README.md", "[The corpus index](../README.md)"],
+        ["documents/invalid/constraints/README.md", "[The corpus index](../../README.md)"],
+        ["documents/resolution/README.md", "[The corpus index](../README.md)"],
+      ]);
+      const wrong = [...expected].filter(([file, link]) => !files.get(file)?.includes(link)).map(([file]) => file);
+      return (wrong.length === 0 && !files.get("documents/README.md")?.includes("The corpus index") && !files.get("elements/README.md")?.includes("The corpus index")) || JSON.stringify(wrong);
+    }],
+    ["STO-120.01: a limit of the register is stated with its reason", () => {
+      const text = render(register(complete(), [{ limit: "No case has a larger document.", reason: "No rule needs one." }])).get("documents/README.md") ?? "";
+      return (text.includes("## Limits of the corpus") && text.includes("No case has a larger document.") && text.includes("**Reason.** No rule needs one.")) || text;
+    }],
+    ["extra: STO-120: limits appear in register order with their reasons", () => {
+      const text = render(register(complete(), [
+        { limit: "No case has a larger document.", reason: "No rule needs one." },
+        { limit: "The limit-exceeded category has no case.", reason: "Only a binding documents its own limit." },
+      ])).get("documents/README.md") ?? "";
+      const first = text.indexOf("No case has a larger document.");
+      const second = text.indexOf("The limit-exceeded category has no case.");
+      return (
+        (first >= 0 && second > first && text.includes("**Reason.** No rule needs one.") && text.includes("**Reason.** Only a binding documents its own limit.") &&
+          text.indexOf("The largest document") < first) || text
+      );
+    }],
+    ["STO-120.02: a larger document is named with its size", () => {
+      const text = render(register(complete()), sizes([["documents/valid/large-catalog.json", 30000]])).get("documents/README.md") ?? "";
+      return text.includes("The largest document is `documents/valid/large-catalog.json`, with 30000 bytes.") || text;
+    }],
+    ["extra: STO-120: a tie of sizes goes to the first path in code-point order", () => {
+      const text = render(register(complete()), [{ path: "documents/valid/b.json", size: 5 }, { path: "documents/valid/a.json", size: 5 }]).get("documents/README.md") ?? "";
+      return text.includes("`documents/valid/a.json`, with 5 bytes") || text;
+    }],
+  ];
 }
 
 /** The self-tests of check 20: the fields of a resolve-import, resolve-link or resolve-document-link case, and the comparison with its resolution. */
@@ -2596,6 +2923,7 @@ function selfTest(): number {
       return (withMax.failures.length === 1 && withMax.failures[0].includes("two or more root keys") && without.failures.length === 0 && without.departures === undefined) || JSON.stringify([withMax, without]);
     }],
     ...resolutionSelfTests(),
+    ...registerSelfTests(),
   ];
   let failed = 0;
   for (const [name, fn] of cases) {

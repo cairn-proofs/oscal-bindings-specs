@@ -1,0 +1,1793 @@
+# Purpose and origin of each corpus document. `npm run corpus:write` writes the README.md files of documents/ and
+# elements/ from this file and cases.json. People write the entries of this file. The generator takes every other fact
+# from cases.json and the files.
+#
+# An entry is the use of a document, its origin, and for an invalid document its fault. The origin is `copy` (a copy of
+# an upstream file: a case with `source` uses it), `extract` (a part of an upstream document: `removed` says what was
+# removed and why) or `written` (written for the corpus). The documents in documents/invalid/constraints/ have no entry,
+# because `npm run corpus:cases` writes them.
+limits:
+  - limit: >-
+      No document is larger than the NIST examples that the corpus copies. The corpus has no case for a document of
+      several megabytes.
+    reason: >-
+      Each document that is not a copy holds only what its rule needs, so it is small. A binding documents its own
+      size limits, and the corpus checks no binding against a size.
+  - limit: >-
+      No case has the error category `limit-exceeded`.
+    reason: >-
+      Only a documented limit of a binding reaches that category, so no portable document can cause it. The
+      `categories` list of cases.json does not hold it.
+documents:
+  elements/back-matter-empty-resources.json:
+    use: >-
+      Tests that the `back-matter` element type rejects a `resources` list with no item.
+    origin: written
+    fault: >-
+      The `resources` list is empty, and the schema needs at least one resource. The element has no other member, so
+      this is its only fault.
+  elements/back-matter-rlink-href-space.json:
+    use: >-
+      Tests that a `back-matter` element fails when an `rlink` `href` is not a valid URI reference.
+    origin: written
+    fault: >-
+      The `href` of the only `rlink` is `a b`, and a space is not allowed in a URI reference. The `uuid` of the
+      resource is valid, so the `href` is the only fault.
+  elements/back-matter-valid.json:
+    use: >-
+      Tests that a valid `back-matter` element passes element validation. The resource is a reference to the NIST
+      OSCAL content archive, with an `rlink` that has an `href` and a `media-type`.
+    origin: written
+  elements/hash-wrong-length.json:
+    use: >-
+      Tests that a `hash` with the algorithm `SHA-256` fails the constraint that checks the length of its value. The
+      schema accepts the element, so only the constraint manifest rejects it.
+    origin: written
+    fault: >-
+      The `value` has 63 hexadecimal digits, and SHA-256 needs 64. The value uses only hexadecimal digits and the
+      algorithm is a valid one, so the length is the only fault.
+  elements/mapping-collection-mappings-list.json:
+    use: >-
+      Tests the location of a failure in a `mapping-collection-mappings` element, which is a list of two mappings. The
+      location of the failure starts with the index of the item in the list.
+    origin: written
+    fault: >-
+      The second mapping holds a property with the name `bogus`, which the constraint manifest does not allow. The
+      first mapping is valid, and the schema accepts both, so the failure is a constraint failure of the second item
+      only.
+  elements/observation-missing-collected.json:
+    use: >-
+      Tests that an `observation` fails the schema when its `collected` member is missing.
+    origin: extract
+    removed: >-
+      The observation `8807eb6e-0c05-43bc-8438-799739615e34` of `documents/valid/assessment-results.json`, which
+      is a copy of the NIST example `ifa_assessment-results.json`, without its `collected` member. The member is
+      removed to cause the fault.
+    fault: >-
+      The element has no `collected` member, and the schema requires one. Each other member is the member of the
+      NIST observation.
+  elements/observation-valid.json:
+    use: >-
+      Tests that a valid `observation` passes element validation. It is the valid twin of
+      `observation-missing-collected.json`.
+    origin: extract
+    removed: >-
+      The observation `8807eb6e-0c05-43bc-8438-799739615e34` of `documents/valid/assessment-results.json`, which
+      is a copy of the NIST example `ifa_assessment-results.json`. The element has the members of the observation
+      with no change. The corpus takes the observation out of its result, because an element is validated alone.
+  elements/parameter-select-out-of-set.json:
+    use: >-
+      Tests the location of a schema failure in a `parameter` element: the failure is in the `select` of the
+      parameter, and the location starts with the member `select`.
+    origin: written
+    fault: >-
+      The `how-many` of the `select` is `seven`, and the schema allows only `one` and `one-or-more`. The `id` of the
+      parameter is valid.
+  elements/parameter-selection-out-of-set.json:
+    use: >-
+      Tests the location of a schema failure in a `parameter-selection` element, which is the `select` object itself.
+    origin: written
+    fault: >-
+      The `how-many` is `seven`, and the schema allows only `one` and `one-or-more`. The element has no other member.
+  elements/property-invalid-name.json:
+    use: >-
+      Tests that a `property` element fails when its `name` is not a token.
+    origin: written
+    fault: >-
+      The `name` is `cloud deployment model`, and a token has no spaces. The `value` is valid.
+  elements/property-name-of-parent-entry.json:
+    use: >-
+      Tests that a standalone `property` passes the constraint manifest although its name belongs to an entry of a
+      parent element. The property entry for a standalone property lists only the name `marking`, and an element
+      cannot tell which entry of a parent applies to it.
+    origin: written
+  elements/property-valid.json:
+    use: >-
+      Tests that a valid `property` passes element validation. The case `element/unknown-element-type` also uses it, to
+      test that a name that is not an element type is an error before the element is read.
+    origin: written
+  elements/responsible-party-unknown-party.json:
+    use: >-
+      Tests that a `responsible-party` element is valid although its `party-uuids` item names a party that the element
+      does not hold. A reference to a party needs the document around it, so a standalone element cannot fail it.
+    origin: written
+  documents/valid/assessment-plan-at-frequency.json:
+    use: >-
+      Tests the assessment period of an assessment plan whose tasks have only `at-frequency` timing. A task and its
+      nested task give no datetime, so both bounds are empty and the period holds `null` for each.
+    origin: written
+  documents/valid/assessment-plan-equal-instant.json:
+    use: >-
+      Tests the assessment period of an assessment plan in which two timing values share one instant. The outer task
+      comes first in document order.
+    origin: written
+  documents/valid/assessment-plan-mixed-offsets.json:
+    use: >-
+      Tests the assessment period of an assessment plan whose timing values have different UTC offsets. The start is
+      the later calendar date in its own offset, and the end is the earlier one, so a binding that compares the text
+      of the values gives another period.
+    origin: written
+  documents/valid/assessment-plan-on-date.json:
+    use: >-
+      Tests the assessment period of an assessment plan whose only task has an `on-date`. The `on-date` is both the
+      start and the end, and its offset stays as written.
+    origin: written
+  documents/valid/assessment-plan-timing-kinds.json:
+    use: >-
+      Tests the assessment period of an assessment plan whose tasks use each kind of timing, in an order that is not
+      the order of the dates, with a nested task. A binding that takes the first start or the last end in document
+      order, or skips nested tasks, gives another period. The `at-frequency` timing of the third task gives no
+      datetime.
+    origin: written
+  documents/valid/assessment-plan.json:
+    use: >-
+      The valid assessment plan of the corpus, with the content of a full NIST example. Round-trip, facade and
+      reference cases use it. Two import cases use it as the document that holds an `import-ssp` whose target is XML
+      bytes (parse error) or a profile (document type mismatch).
+    origin: copy
+  documents/valid/assessment-plan.yaml:
+    use: >-
+      The YAML form of `assessment-plan.json`. Tests that a binding reads the YAML of a full assessment plan and
+      writes the document of its JSON twin.
+    origin: copy
+  documents/valid/assessment-results-open-last-result.json:
+    use: >-
+      Tests the assessment period of assessment results whose last result has no end, so the end is empty. A binding
+      that checks only the first result for a missing end gives the end of the earlier result.
+    origin: written
+  documents/valid/assessment-results-open-result.json:
+    use: >-
+      Tests the assessment period of assessment results whose first result has no end, so the end is empty. A binding
+      that ignores the open result gives the bounds of the other result.
+    origin: written
+  documents/valid/assessment-results-seventh-fraction-digit.json:
+    use: >-
+      Tests the assessment period of assessment results whose bounds differ in the seventh fraction digit of a second.
+      A binding that keeps six fraction digits sees equal instants.
+    origin: written
+  documents/valid/assessment-results.json:
+    use: >-
+      The valid assessment results of the corpus, with the content of a full NIST example. Round-trip and facade
+      cases use it. Two import cases use it as the document that holds an `import-ap` whose target is XML bytes (parse
+      error) or a system security plan (document type mismatch).
+    origin: copy
+  documents/valid/assessment-results.yaml:
+    use: >-
+      The YAML form of `assessment-results.json`. Tests that a binding reads the YAML of full assessment results and
+      writes the document of its JSON twin.
+    origin: copy
+  documents/valid/boolean-scalar.yaml:
+    use: >-
+      Tests that the plain scalar `true` at a location where the YAML schema allows a boolean is read as the boolean
+      `true`.
+    origin: written
+  documents/valid/catalog-unused-structures.json:
+    use: >-
+      Tests the round trip of the catalog, metadata and back matter structures that no other valid document uses,
+      including the recursive `controls` in `controls`.
+    origin: written
+  documents/valid/catalog.json:
+    use: >-
+      The valid catalog of the corpus, with the content of a NIST example and characters outside ASCII. Round-trip
+      cases read it as text, as bytes and from a path, a facade case reads it, and an assessment-period case reads it
+      to get the error for a document that has no period. Many resolution cases give it as the target that a resolver
+      table returns for a URI.
+    origin: copy
+  documents/valid/catalog.yaml:
+    use: >-
+      The YAML form of `catalog.json`. Tests that a binding reads the YAML of a catalog as text and as bytes. Cases of
+      the resolution rules give it as a YAML target.
+    origin: copy
+  documents/valid/component-definition.json:
+    use: >-
+      The valid component definition of the corpus, with the content of a NIST example. Round-trip and facade cases
+      use it. The resolution cases of component definition imports give it as the target that a resolver table
+      returns for a URI.
+    origin: copy
+  documents/valid/component-definition.yaml:
+    use: >-
+      The YAML form of `component-definition.json`. Tests that a binding reads the YAML of a component definition.
+    origin: copy
+  documents/valid/datetime-forms.json:
+    use: >-
+      Tests the canonical form of the datetimes of a catalog: an offset `+00:00` with a trailing fraction zero, and an
+      offset `-05:00`.
+    origin: written
+  documents/valid/email-forms.json:
+    use: >-
+      Tests that a catalog with two email addresses passes the round trip: `a@b`, which the pattern accepts and a
+      format check rejects, and an address with international characters.
+    origin: written
+  documents/valid/group-without-distinguishing-property.json:
+    use: >-
+      Tests a catalog group that has a title and neither `groups` nor `controls`, so the group conforms to both
+      branches of the group union of the catalog schema.
+    origin: written
+  documents/valid/leap-day-date-1904.json:
+    use: >-
+      Tests that a system security plan with the `date-authorized` 29 February 1904 is valid. 1904 is the first year
+      of the date correction, so it is the earliest leap day that the correction covers.
+    origin: written
+  documents/valid/leap-day-date-time.json:
+    use: >-
+      Tests that a catalog whose `last-modified` and whose back-matter property `published` are 29 February 1996 is
+      valid.
+    origin: written
+  documents/valid/leap-day-date.json:
+    use: >-
+      Tests that a system security plan whose `date-authorized` is 29 February 1996 is valid.
+    origin: written
+  documents/valid/mapping-collection.json:
+    use: >-
+      The valid mapping collection of the corpus. Round-trip and facade cases use it. The round trip also tests that
+      the source text `0.50` has the canonical form `0.5`.
+    origin: written
+  documents/valid/minimal-catalog.json:
+    use: >-
+      The smallest valid catalog: it holds only the required members. It is the base of each minimal invalid document,
+      the serialization case for a catalog with no optional member, and the bytes that a resolver table gives when a
+      case tests a hash that differs from the bytes.
+    origin: written
+  documents/valid/minimal-catalog.yaml:
+    use: >-
+      The YAML form of `minimal-catalog.json`. Tests that a serializer writes an absent optional member as no member,
+      and not as the text `null`.
+    origin: written
+  documents/valid/number-scalars.yaml:
+    use: >-
+      Tests the YAML scalars of a component definition: the quoted `"443"` and the plain `443.0` at port-range
+      locations are the number 443, the alias `*port` at a property value is the string `"443"`, and the metadata
+      version `"1.0"` stays a string after serialization.
+    origin: written
+  documents/valid/open-enum-off-list.json:
+    use: >-
+      Tests that a value outside an open enumeration is valid: the hash algorithm `BLAKE3` is not in the open
+      enumeration of `hash/algorithm`.
+    origin: written
+  documents/valid/oscal-version-later-minor.json:
+    use: >-
+      Tests that a parse accepts a document that declares a later minor version of OSCAL, `1.3.0`, because it has the
+      major number of the active release.
+    origin: written
+  documents/valid/oscal-version-milestone.json:
+    use: >-
+      Tests that a parse accepts a document that declares the milestone version `1.0.0-milestone1`, because it has the
+      major number of the active release.
+    origin: written
+  documents/valid/oscal-version-no-major.json:
+    use: >-
+      Tests that a parse accepts a document whose `oscal-version` is `abc`. The text has no major number, so the
+      binding has nothing to compare with the release.
+    origin: written
+  documents/valid/plan-of-action-and-milestones.json:
+    use: >-
+      The valid plan of action and milestones of the corpus, with the content of a full NIST example. Round-trip and
+      facade cases use it. One import case uses it as the document whose import target is XML bytes (parse error).
+    origin: copy
+  documents/valid/plan-of-action-and-milestones.yaml:
+    use: >-
+      The YAML form of `plan-of-action-and-milestones.json`. Tests that a binding reads the YAML of a full plan of
+      action and milestones.
+    origin: copy
+  documents/valid/profile-unused-structures.json:
+    use: >-
+      Tests the round trip of the profile structures that no other valid document uses: `merge` with `as-is`, and
+      `back-matter` of the profile.
+    origin: written
+  documents/valid/profile.json:
+    use: >-
+      The valid profile of the corpus, with the content of a NIST example. A round-trip case, a facade case and a case
+      of a typed parse for the wrong document type use it. The resolution cases for relative references, profile
+      imports and component definition imports use it as a document or as the target of a resolver table.
+    origin: copy
+  documents/valid/profile.yaml:
+    use: >-
+      The YAML form of `profile.json`. Tests that a binding reads a YAML profile as text, from a path and with a typed
+      parse for the wrong document type.
+    origin: copy
+  documents/valid/seven-fraction-digits.json:
+    use: >-
+      Tests that a datetime with seven fraction digits keeps all seven digits in the round trip.
+    origin: written
+  documents/valid/string-scalars.yaml:
+    use: >-
+      Tests that plain YAML scalars at string locations keep their text: `1.0`, `1.10`, `yes`, `null`, `~`, an empty
+      scalar and a datetime with seven fraction digits. The tag `!!int` and the tag `!!omap` do not change a value.
+    origin: written
+  documents/valid/surrogate-pair.json:
+    use: >-
+      Tests that a title written as the escape `\ud83d` followed by the escape `\ude00` is the one character U+1F600,
+      so a surrogate pair is not a lone surrogate.
+    origin: written
+  documents/valid/system-security-plan-fragment-links.json:
+    use: >-
+      Tests the key of a link to a component in a system security plan. The links `depends-on`, `uses-service` and
+      `validation` of the first component have the `href` `#<uuid>` of a component of the index, and the second link
+      `depends-on` has an `href` without `#`, so it has no key.
+    origin: written
+  documents/valid/system-security-plan.json:
+    use: >-
+      The valid system security plan of the corpus, with the content of a full NIST example. It is the largest
+      document of the corpus. Round-trip and facade cases use it. The resolution cases for a zip `rlink`, a link to a
+      component, and the document links of a leveraged authorization use it as their input, and the cases that test a
+      document type mismatch give it as the target of a resolver table.
+    origin: copy
+  documents/valid/system-security-plan.yaml:
+    use: >-
+      The YAML form of `system-security-plan.json`. Tests that a binding reads the YAML of a full system security
+      plan.
+    origin: copy
+  documents/valid/uri-forms.json:
+    use: >-
+      Tests that a catalog with each form of URI reference that the schema accepts is valid and keeps each value. The
+      `rlink` hrefs are `#a`, `../x`, `a%20b`, `./a:b`, `//h/p`, `?q`, `https://example.org/a`,
+      `ftp://u:pw@h:21/x`, `http://[::1]/` and the empty string. The two property namespaces are an `https` URI and a
+      `urn` URI.
+    origin: written
+  documents/invalid/allowed-value-case.json:
+    use: >-
+      Tests that a value that differs from a listed value only in case fails a closed allowed-values entry of the
+      constraint manifest: one failure at the `value` of the property.
+    origin: extract
+    removed: >-
+      `documents/invalid/constraints/oscal-activity-type-values.json`, which `npm run corpus:cases` writes, with the
+      value `test` in place of `zz-invalid`. Nothing else is removed.
+    fault: >-
+      The `method` property of the activity has the value `test`. The entry `oscal-activity-type-values` is closed
+      and lists `INTERVIEW`, `EXAMINE` and `TEST`. The document conforms to the schema, and the entry gives the one
+      failure.
+  documents/invalid/closed-enum-out-of-set.json:
+    use: >-
+      Tests that a parse reports a value that is outside a closed enumeration of the schema.
+    origin: written
+    fault: >-
+      The `how-many` of the `select` of a parameter is `seven`, and the schema allows only `one` and
+      `one-or-more`. The rest is the minimal catalog.
+  documents/invalid/date-leap-day-1900.json:
+    use: >-
+      Tests that a parse rejects a `date` that is a leap day of a year that is a multiple of 100 and not of 400.
+    origin: written
+    fault: >-
+      The `date-authorized` is `1900-02-29`. 4 divides 1900, but 100 divides it and 400 does not, so 1900 has no leap
+      day. The rest is a valid system security plan.
+  documents/invalid/date-leap-day-1997.json:
+    use: >-
+      Tests that a parse rejects a `date` that is the leap day of a year that is not a leap year. The field is a date,
+      and not a date-time.
+    origin: written
+    fault: >-
+      The `date-authorized` is `1997-02-29`, and 1997 is not a leap year. The rest is a valid system security plan.
+  documents/invalid/date-two-digit-year.json:
+    use: >-
+      Tests that a parse rejects a `date` with a two-digit year. The vendored pattern accepts the date `19-02-29`, and
+      the correction of the contract rejects it.
+    origin: written
+    fault: >-
+      The `date-authorized` is `19-02-29`. The rest is a valid system security plan.
+  documents/invalid/datetime-leap-day-1997.json:
+    use: >-
+      Tests that a parse rejects a date-time that is the leap day of a year that is not a leap year.
+    origin: written
+    fault: >-
+      The `last-modified` is `1997-02-29T00:00:00Z`, and 1997 is not a leap year. The rest is the minimal catalog.
+  documents/invalid/datetime-leap-day-2100.json:
+    use: >-
+      Tests that a parse rejects a date-time that is a leap day of a year that is a multiple of 100 and not of 400.
+    origin: written
+    fault: >-
+      The `last-modified` is `2100-02-29T00:00:00Z`. 4 and 100 divide 2100, and 400 does not, so 2100 has no leap
+      day. The rest is the minimal catalog.
+  documents/invalid/datetime-lowercase-zone.json:
+    use: >-
+      Tests that a parse rejects a date-time whose zone designator is a lowercase `z`, and that the failure is at
+      the `last-modified` member.
+    origin: written
+    fault: >-
+      The `last-modified` is `2026-01-01T00:00:00z`, and the schema needs an uppercase `Z` or an offset. The rest is
+      the minimal catalog.
+  documents/invalid/datetime-two-digit-year.json:
+    use: >-
+      Tests that a parse rejects a date-time with a two-digit year, a fault of a rule that the contract adds to the
+      vendored schema, so its failure carries a departure.
+    origin: written
+    fault: >-
+      The `last-modified` is `19-02-29T00:00:00Z`. The rest is the minimal catalog.
+  documents/invalid/datetime-without-timezone.json:
+    use: >-
+      Tests that a parse rejects a date-time that has no time zone. The value fails two keywords of the schema, and it
+      is one fault at the `last-modified`.
+    origin: written
+    fault: >-
+      The `last-modified` is `2024-01-02T03:04:05`, with no `Z` and no offset. The rest is the minimal catalog.
+  documents/invalid/departures-three-faults.json:
+    use: >-
+      Tests which failures of one parse carry a departure. Two faults are faults of rules that the contract adds, so
+      they carry a departure. The third is a fault of the vendored schema, so it carries none.
+    origin: written
+    fault: >-
+      The `last-modified` is `19-02-29T00:00:00Z` (a date-time with a two-digit year), the `href` of the first link of
+      the metadata is `a b` (a space in a URI reference), and the catalog has the member `unknown-field`, which the
+      schema does not define. The rest is the minimal catalog.
+  documents/invalid/duplicate-key-escaped.json:
+    use: >-
+      Tests that a parse rejects an object with a duplicate key when one of the two keys is written with a JSON
+      escape.
+    origin: written
+    fault: >-
+      The metadata holds the key `title` and the same key written as `\u0074itle`. A reader that keeps one value
+      reads a valid document. The rest is the minimal catalog.
+  documents/invalid/duplicate-key.json:
+    use: >-
+      Tests that a parse rejects an object with a duplicate key, although a reader that keeps one value reads a valid
+      document.
+    origin: written
+    fault: >-
+      The metadata holds the key `title` two times. The rest is the minimal catalog.
+  documents/invalid/email-control-character.json:
+    use: >-
+      Tests that a parse rejects an email address that holds a control character.
+    origin: written
+    fault: >-
+      The first email address of the party is `a@b\u0001.org`, which holds the control character U+0001. The party has
+      another valid member, an address, and the rest is the minimal catalog.
+  documents/invalid/email-delete-character.json:
+    use: >-
+      Tests that a parse rejects an email address that holds the delete character.
+    origin: written
+    fault: >-
+      The first email address of the party is `a@b\u007f.org`, which holds the character U+007F. The party has another
+      valid member, an address, and the rest is the minimal catalog.
+  documents/invalid/index-control-ids-2-and-10.json:
+    use: >-
+      Tests the location of a failure of a key rule when the duplicates are at the indexes 2 and 10 of a list. The
+      checker orders the nodes by the index as a number, and an order of the text of the locations puts the index 10
+      first.
+    origin: written
+    fault: >-
+      The controls at the indexes 2 and 10 of the catalog have the `id` `ac-3`. The failure is at the control at the
+      index 10, because index 2 comes first. The ids of the other controls are different.
+  documents/invalid/index-nested-control-id.json:
+    use: >-
+      Tests the location of a failure of a key rule when a control inside an earlier control has the same `id` as a
+      later control. A selection in the order of the query and the order of the locations give different failures.
+    origin: written
+    fault: >-
+      The second control of the catalog has the `id` `ac-2`, and so has a control inside the first control. The
+      failure is at the second control. Every other part of the catalog is valid.
+  documents/invalid/index-parts-in-two-members.json:
+    use: >-
+      Tests the location of a failure of a key rule when the duplicate parts are in two members of the catalog. The
+      catalog gives the member `groups` before the member `controls`, and by code point `controls` comes first.
+    origin: written
+    fault: >-
+      A part of the first group and a part of the first control have the `id` `ac_smt`. The failure is at the part in
+      the group. Each other member is valid.
+  documents/invalid/invalid-utf8.json:
+    use: >-
+      Tests that a parse of bytes rejects a document that is not UTF-8. The case gives the bytes to the parser, because
+      a string cannot hold them.
+    origin: written
+    fault: >-
+      The title is `Minimal ` followed by the byte 0xFF, which UTF-8 does not allow, and then `catalog`. The text is
+      otherwise the minimal catalog.
+  documents/invalid/invalid-uuid.json:
+    use: >-
+      Tests that a parse rejects a `uuid` that has not the form of a UUID.
+    origin: written
+    fault: >-
+      The `uuid` of the catalog is `not-a-uuid`. The rest is the minimal catalog.
+  documents/invalid/lone-high-surrogate.json:
+    use: >-
+      Tests that a parse rejects a string that holds a lone high surrogate escape. The document conforms to the schema
+      when a reader keeps the lone surrogate.
+    origin: written
+    fault: >-
+      The title of the metadata is the escape `\ud800` and nothing else. The rest is the minimal catalog.
+  documents/invalid/lone-low-surrogate.json:
+    use: >-
+      Tests that a parse rejects a string that holds a lone low surrogate escape. The document conforms to the schema
+      when a reader keeps the lone surrogate.
+    origin: written
+    fault: >-
+      The title of the metadata is the escape `\udc00` and nothing else. The rest is the minimal catalog.
+  documents/invalid/many-failures.json:
+    use: >-
+      Tests that the parse error reports at least 100 failures for a document that has more faults than that.
+    origin: written
+    fault: >-
+      The metadata holds 101 properties, and each has the `name` `x` and no `value`, which the schema requires. Each
+      is one fault, and the rest is the minimal catalog.
+  documents/invalid/missing-required-field.json:
+    use: >-
+      Tests that a parse rejects a document that lacks a required member.
+    origin: written
+    fault: >-
+      The metadata has no `title`. The rest is the minimal catalog.
+  documents/invalid/name-keyed-field.json:
+    use: >-
+      Tests that a parse reads the OSCAL name of a field and not an internal field name.
+    origin: written
+    fault: >-
+      The `rlink` has the member `media_type`, an internal field name, in place of the OSCAL member `media-type`. The
+      `rlink` has a valid `href`, and the rest is the minimal catalog.
+  documents/invalid/nested-control-part-name-three-levels.json:
+    use: >-
+      Tests that a constraint with a target query that selects a part from each ancestor control gives one failure for
+      a part in a control at the third level. The target query of `oscal-control-statement-part-name` selects the part
+      from each of the three ancestors.
+    origin: extract
+    removed: >-
+      The controls AC-2 and AC-2(1) of the SP 800-53 rev5 catalog in `usnistgov/oscal-content` at commit
+      `78650f02ad9321bb7b817846f8fbd4f2bcd620de`, and the group of AC. The extract keeps the identifiers, the class,
+      the title, the `label` and `sort-id` properties and a statement part, and removes the other properties,
+      the parameters, the links and the text of the parts, so that the document is small. The control `ac-2.1.1` is
+      not in SP 800-53. It is written for this document, because SP 800-53 has no third level.
+    fault: >-
+      The control `ac-2.1.1` has a part with the name `bogus`. Every control has a statement part, so the entry
+      `oscal-catalog-control-require-statement-when-appropriate` does not fail, and the document conforms to the
+      schema.
+  documents/invalid/nested-control-part-name.json:
+    use: >-
+      Tests that a constraint with a target query that selects a part from each ancestor control gives one failure for
+      a part in a nested control, and not one failure for each ancestor.
+    origin: extract
+    removed: >-
+      The controls AC-2 and AC-2(1) of the SP 800-53 rev5 catalog in `usnistgov/oscal-content` at commit
+      `78650f02ad9321bb7b817846f8fbd4f2bcd620de`, and the group of AC. The extract keeps the identifiers, the class,
+      the title, the `label` and `sort-id` properties and a statement part, and removes the other properties,
+      the parameters, the links and the text of the parts, so that the document is small.
+    fault: >-
+      The control `ac-2.1`, which is in `ac-2`, has a part with the name `bogus`. Every control has a statement part,
+      so the entry `oscal-catalog-control-require-statement-when-appropriate` does not fail, and the document
+      conforms to the schema.
+  documents/invalid/not-json.json:
+    use: >-
+      Tests that a parse reports a parse error for text that is not JSON.
+    origin: written
+    fault: >-
+      The text stops after the `uuid` member of the catalog and its comma, so no object is closed. The part that
+      exists is the start of the minimal catalog.
+  documents/invalid/oscal-version-earlier-unknown-field.json:
+    use: >-
+      Tests that a parse error carries the version property for a document that declares an earlier minor version and
+      has a fault of the schema.
+    origin: written
+    fault: >-
+      The catalog has the member `unknown-field`, which the schema does not define, and declares the `oscal-version`
+      `1.2.2`, an earlier version of the release. The rest is the minimal catalog.
+  documents/invalid/oscal-version-major-0.json:
+    use: >-
+      Tests that a parse rejects a document that declares a version with the major number 0.
+    origin: written
+    fault: >-
+      The `oscal-version` is `0.9.0`, and the major number of the release is 1. The rest is the minimal catalog.
+  documents/invalid/oscal-version-major-10.json:
+    use: >-
+      Tests that a parse rejects a document that declares a version with the major number 10. The check compares the
+      whole major number, so 10 is not 1.
+    origin: written
+    fault: >-
+      The `oscal-version` is `10.0.0`, and the major number of the release is 1. The rest is the minimal catalog.
+  documents/invalid/oscal-version-major-2-rc.json:
+    use: >-
+      Tests that a parse rejects a document that declares a release candidate of another major version.
+    origin: written
+    fault: >-
+      The `oscal-version` is `2.0.0-rc1`, and the major number of the release is 1. The rest is the minimal catalog.
+  documents/invalid/oscal-version-major-2.json:
+    use: >-
+      Tests that a parse rejects a document that declares another major version, and that the parse error carries the
+      version property.
+    origin: written
+    fault: >-
+      The `oscal-version` is `2.0.0`, and the major number of the release is 1. The rest is the minimal catalog.
+  documents/invalid/oscal-version-missing.json:
+    use: >-
+      Tests that a parse error for a document with no declared version carries no version property.
+    origin: written
+    fault: >-
+      The metadata has no `oscal-version`, which the schema requires. The rest is the minimal catalog.
+  documents/invalid/schema-and-constraint-failure.json:
+    use: >-
+      Tests that a parse error lists the failures of the schema and no failure of the constraint manifest when the
+      document fails the schema, even if it also fails a constraint.
+    origin: written
+    fault: >-
+      The metadata has no `title`, so the schema reports one failure. The property `priority` with the value `P1`
+      also fails a constraint, and the parse error carries no entry for it.
+  documents/invalid/two-failures.json:
+    use: >-
+      Tests that a parse error lists two failures, each at the metadata, for a document with two missing members.
+    origin: written
+    fault: >-
+      The metadata has no `title` and no `last-modified`. Each is one fault of the schema, and the rest is the
+      minimal catalog.
+  documents/invalid/unknown-field-nested.json:
+    use: >-
+      Tests that a parse rejects a member that the schema does not define, in the metadata.
+    origin: written
+    fault: >-
+      The metadata has the member `unknown-field`. The rest is the minimal catalog.
+  documents/invalid/unknown-field-top.json:
+    use: >-
+      Tests that a parse rejects a member that the schema does not define, in the catalog. The location of the failure
+      is the catalog object.
+    origin: written
+    fault: >-
+      The catalog has the member `unknown-field`. The rest is the minimal catalog.
+  documents/invalid/unknown-root.json:
+    use: >-
+      Tests that a parse rejects a JSON object whose root key is not the name of an OSCAL document type.
+    origin: written
+    fault: >-
+      The only root key is `not-an-oscal-document`.
+  documents/invalid/uri-no-path-after-scheme.json:
+    use: >-
+      Tests that a parse rejects a URI that has a scheme and nothing after it.
+    origin: written
+    fault: >-
+      The `ns` of a property of the metadata is `http:`. The property has a valid `name` and `value`, and the rest is
+      the minimal catalog.
+  documents/invalid/uri-reference-and-constraint-failure.json:
+    use: >-
+      Tests that a parse error lists only the schema failure when a document has a fault of a URI reference and a
+      property that fails the constraint manifest more often than the parse error can list.
+    origin: written
+    fault: >-
+      The `href` of an `rlink` is `a b`, so the schema reports one failure. The property `priority` with the value
+      `P1` in the metadata also fails the manifest. It alone gives three constraint failures, which is more than the
+      maximum, so the parse error carries no entry for them.
+  documents/invalid/uri-reference-backslash.json:
+    use: >-
+      Tests that a parse rejects a URI reference that holds a backslash.
+    origin: written
+    fault: >-
+      The `href` of the `rlink` is `/a\b`. The resource has a valid `uuid`, and the rest is the minimal catalog.
+  documents/invalid/uri-reference-control-character.json:
+    use: >-
+      Tests that a parse rejects a URI reference that holds a control character, the form that is a known way to hide
+      a scheme.
+    origin: written
+    fault: >-
+      The `href` of the `rlink` is `java`, a tab and `script:alert(1)`. The resource has a valid `uuid`, and the rest
+      is the minimal catalog.
+  documents/invalid/uri-reference-invalid-escape.json:
+    use: >-
+      Tests that a parse rejects a URI reference with a percent sign that is not followed by two hexadecimal digits.
+    origin: written
+    fault: >-
+      The `href` of the `rlink` is `%zz`. The resource has a valid `uuid`, and the rest is the minimal catalog.
+  documents/invalid/uri-reference-non-ascii.json:
+    use: >-
+      Tests that a parse rejects a URI reference that holds a character outside ASCII.
+    origin: written
+    fault: >-
+      The `href` of the `rlink` is `http://é.example/`, with the character U+00E9. The resource has a valid `uuid`,
+      and the rest is the minimal catalog.
+  documents/invalid/uri-reference-open-bracket.json:
+    use: >-
+      Tests that a parse rejects a URI reference with an opening bracket that has no closing bracket.
+    origin: written
+    fault: >-
+      The `href` of the `rlink` is `http://[x`. The resource has a valid `uuid`, and the rest is the minimal catalog.
+  documents/invalid/uri-reference-space.json:
+    use: >-
+      Tests that a parse rejects a URI reference that holds a space. The vendored schema as NIST writes it accepts
+      the value, so the failure is the fault of a rule that the contract adds.
+    origin: written
+    fault: >-
+      The `href` of the `rlink` is `a b`. The resource has a valid `uuid`, and the rest is the minimal catalog.
+  documents/invalid/uri-reference-trailing-line-feed.json:
+    use: >-
+      Tests that a parse rejects a URI reference that ends with a line feed. A pattern that ends with `$` accepts it.
+    origin: written
+    fault: >-
+      The `href` of the `rlink` is `#a` followed by a line feed. The resource has a valid `uuid`, and the rest is the
+      minimal catalog.
+  documents/invalid/uri-reference-trailing-space.json:
+    use: >-
+      Tests that a parse rejects a URI reference that ends with a space.
+    origin: written
+    fault: >-
+      The `href` of the `rlink` is `#a` followed by a space. The resource has a valid `uuid`, and the rest is the
+      minimal catalog.
+  documents/invalid/uri-space.json:
+    use: >-
+      Tests that a parse rejects a URI that holds a space.
+    origin: written
+    fault: >-
+      The `ns` of a property of the metadata is `http://exa mple.org`. The property has a valid `name` and `value`,
+      and the rest is the minimal catalog.
+  documents/invalid/yaml-alias-cycle.yaml:
+    use: >-
+      Tests that the YAML reader rejects an alias that refers to a node that contains it. The expected reader fault is
+      `alias-cycle`.
+    origin: written
+    fault: >-
+      The `back-matter` is anchored as `&bm` and holds the alias `*bm` as an item of `resources`. The rest is the
+      minimal catalog.
+  documents/invalid/yaml-boolean-form.yaml:
+    use: >-
+      Tests that the YAML reader rejects a boolean in a form other than `true` and `false`. The expected reader fault
+      is `grammar`.
+    origin: written
+    fault: >-
+      The `as-is` of the `merge` of a profile is `yes`, and the location takes a boolean. The rest is a minimal
+      profile.
+  documents/invalid/yaml-duplicate-key.yaml:
+    use: >-
+      Tests that the YAML reader rejects a mapping with a duplicate key. The expected reader fault is `duplicate-key`.
+    origin: written
+    fault: >-
+      The metadata holds the key `title` two times. The rest is the minimal catalog.
+  documents/invalid/yaml-merge-key.yaml:
+    use: >-
+      Tests that the YAML reader reads the key `<<` as an ordinary key, and not as a merge. The expected reader fault
+      is `schema`.
+    origin: written
+    fault: >-
+      The metadata holds the key `<<` with an alias to a property. The key is an ordinary key, so it is a member that
+      the schema does not define. The rest is the minimal catalog.
+  documents/invalid/yaml-no-document.yaml:
+    use: >-
+      Tests that the YAML reader rejects a stream with no document. The expected reader fault is `no-document`.
+    origin: written
+    fault: >-
+      The stream holds one comment and no document.
+  documents/invalid/yaml-non-scalar-key.yaml:
+    use: >-
+      Tests that the YAML reader rejects a mapping with a key that is not a scalar. The expected reader fault is
+      `non-scalar-key`.
+    origin: written
+    fault: >-
+      A key of the metadata is the sequence `[a, b]`. The rest is the minimal catalog.
+  documents/invalid/yaml-number-form.yaml:
+    use: >-
+      Tests that the YAML reader rejects a number in a form that the JSON number grammar does not allow. The expected
+      reader fault is `grammar`.
+    origin: written
+    fault: >-
+      The `start` of a port range of a component definition is `0x1BB`, and the location takes a number. The rest is
+      a valid component definition with one service.
+  documents/invalid/yaml-plus-sign.yaml:
+    use: >-
+      Tests that the YAML reader rejects a number with a plus sign, which the JSON number grammar does not allow. The
+      expected reader fault is `grammar`.
+    origin: written
+    fault: >-
+      The `start` of a port range of a component definition is `+443`, and the location takes a number. The rest is a
+      valid component definition with one service.
+  documents/invalid/yaml-same-text-keys.yaml:
+    use: >-
+      Tests that the YAML reader finds a duplicate key when a plain key and a quoted key have the same text. The
+      expected reader fault is `duplicate-key`.
+    origin: written
+    fault: >-
+      The metadata holds the plain key `title` and the quoted key `"title"`. The rest is the minimal catalog.
+  documents/invalid/yaml-syntax-error.yaml:
+    use: >-
+      Tests that the YAML reader rejects text that is not YAML. The expected reader fault is `syntax`.
+    origin: written
+    fault: >-
+      The flow sequence of `props` has no closing bracket. The rest is the minimal catalog.
+  documents/invalid/yaml-two-documents.yaml:
+    use: >-
+      Tests that the YAML reader rejects a stream with more than one document. The expected reader fault is
+      `two-documents`.
+    origin: written
+    fault: >-
+      A line `---` separates two minimal catalogs, and each is valid alone.
+  documents/invalid/yaml-unknown-field.yaml:
+    use: >-
+      Tests that the YAML reader reports a member that the schema does not define. The expected reader fault is
+      `schema`.
+    origin: written
+    fault: >-
+      The metadata holds the member `colour`. The rest is the minimal catalog.
+  documents/invalid/yaml-utf-16.yaml:
+    use: >-
+      Tests that the YAML reader rejects bytes that are not UTF-8. The case gives the bytes to the parser. The
+      expected reader fault is `not-utf-8`.
+    origin: written
+    fault: >-
+      The text is the minimal catalog in UTF-16 with a byte order mark.
+  documents/resolution/catalog-after-line-feed.json:
+    use: >-
+      The target that a resolver table gives for a URI, to test that a binding reads bytes that start with a line feed
+      and an opening brace as JSON. It is the minimal catalog with a line feed before the brace.
+    origin: written
+  documents/resolution/catalog-with-resource.json:
+    use: >-
+      A catalog with a control whose links have the rel `reference`, and a back-matter resource that one link names by
+      its `uuid`. The `resolve-link` cases read the links, and one import case gives it as the target of an import that
+      a profile fragment must not search.
+    origin: written
+  documents/resolution/component-definition-chained-imports.json:
+    use: >-
+      The input that tests that a search through the imports of a component definition resolves an earlier import once
+      for each URI. The first import is a URL, and the second and third are fragments of two resources that other
+      documents hold.
+    origin: written
+  documents/resolution/component-definition-missing-fragment.json:
+    use: >-
+      The input that tests that the error of an earlier import is the error of the resolution. The first import is a
+      URL whose target is a profile, and the second import is a fragment.
+    origin: written
+  documents/resolution/component-definition-three-imports.json:
+    use: >-
+      The input that tests that the search for a fragment stops at the first import that holds the resource. The
+      first import is a URL, the second a URL that the resolver table does not list, and the third a fragment.
+    origin: written
+  documents/resolution/component-definition-two-imports.json:
+    use: >-
+      The input of two import cases: a component definition may import a component definition, and a fragment that its
+      own back matter lacks is searched in the first import.
+    origin: written
+  documents/resolution/component-definition-with-resource-a.json:
+    use: >-
+      The target that a resolver table gives for the first import of a component definition. Its back matter holds a
+      resource with a relative `rlink`, `second.json`, that resolves against the retrieval URI of this target.
+    origin: written
+  documents/resolution/component-definition-with-resource-b.json:
+    use: >-
+      The target that a resolver table gives for the second import of a chained search. Its back matter holds a
+      resource with the relative `rlink` `third.json`.
+    origin: written
+  documents/resolution/profile-fragments.json:
+    use: >-
+      The input of the import cases for a fragment `href`, a resource with each kind of `rlink` and `base64`, and a
+      hash of the bytes. Its imports name resources of its own back matter, with the media types, the hashes, the
+      base64 values and the order of rlinks that each case tests.
+    origin: written
+  documents/resolution/profile-hrefs.json:
+    use: >-
+      The input of the import cases for the `href` of an import: an absolute URL, a relative reference, a fragment, dot
+      segments, a host in uppercase and a scheme with no authority. The cases also test the base URI, the errors of
+      the resolver, the retrieval URI and the form of the bytes that the resolver gives.
+    origin: written
+  documents/resolution/profile-nist-sp800-53-rev5-low-baseline.json:
+    use: >-
+      The NIST SP 800-53 rev5 low baseline profile. Its import names a resource with three relative `rlink` objects, in
+      the order XML, JSON and YAML. The case tests that the binding picks the JSON `rlink`, resolves it against the
+      location of the profile in the NIST repository and reads the bytes that the resolver table gives.
+    origin: copy
+  documents/resolution/short.xml:
+    use: >-
+      The bytes of the XML target that a resolver table gives for an import of an assessment plan, assessment results
+      and a plan of action and milestones. It is not OSCAL JSON, so the import is a parse error.
+    origin: written
+  documents/resolution/ssp-leveraged-links.json:
+    use: >-
+      The input of the document-link cases: a leveraged authorization with a link whose rel is `system-security-plan`,
+      other rels, a link of a component, an absolute `href` and a fragment `href` that names a back-matter resource.
+      The cases test the target, the rel check and the base URI.
+    origin: written
+  documents/resolution/ssp-leveraged-local-key.json:
+    use: >-
+      The leveraged system security plan that a resolver table returns for a check of remote constraints. It has a
+      by-component with the same `uuid` as a by-component of the plan.
+    origin: written
+  documents/resolution/ssp-leveraged-remote-key.json:
+    use: >-
+      The leveraged system security plan that a resolver table returns for a check of remote constraints. It holds the
+      by-component that the `provided-by` link of the plan names, and the plan itself does not hold it.
+    origin: written
+  documents/resolution/ssp-leveraged-with-link.json:
+    use: >-
+      The leveraged system security plan that a resolver table returns for a check of remote constraints. It has a
+      leveraged authorization with a link whose rel is `system-security-plan`, which the operation must not read.
+    origin: written
+  documents/resolution/ssp-links.json:
+    use: >-
+      The input of the link cases: a system security plan whose `import-profile` resolves to a catalog, and links with
+      the rel `diagram` at a diagram and at a component, whose `href` names a resource of the back matter.
+    origin: written
+  documents/resolution/ssp-remote-local-key.json:
+    use: >-
+      The input of the check of remote constraints in which a by-component of the plan and a by-component of the
+      leveraged plan have the same `uuid`.
+    origin: written
+  documents/resolution/ssp-remote-no-link.json:
+    use: >-
+      The input of the check of remote constraints for a plan with no leveraged authorization. Its `provided-by` link
+      names a `uuid` that no by-component holds, so the index is complete and the check gives one failure.
+    origin: written
+  documents/resolution/ssp-remote-satisfied.json:
+    use: >-
+      The input of the check of remote constraints in which a `provided-by` link names a by-component that only the
+      leveraged plan holds. The same document tests a resolver that does not find the plan, a resolver that gives a
+      catalog, and a base URI that is not a URI.
+    origin: written
+  documents/resolution/ssp-remote-two-links.json:
+    use: >-
+      The input of the check of remote constraints for a plan with two document links. The cases test one link that
+      does not resolve and two links that do not resolve, with the strict flag.
+    origin: written
+  documents/resolution/ssp-remote-unsatisfied.json:
+    use: >-
+      The input of the check of remote constraints in which a `provided-by` link names a `uuid` that neither the plan
+      nor the leveraged plan holds, so the check gives one failure at the link.
+    origin: written
+  documents/resolution/rp-basic.json:
+    use: >-
+      The catalog that most of the profile-resolution cases import. It holds the controls `ac-1` (with a parameter, a
+      property, a link and a statement part), `ac-2` with the child `ac-2.1`, and `au-1`. The cases select its
+      controls by id, by pattern and with or without children, exclude them, include them twice, and test the order,
+      the metadata and the base URI of the resolved catalog. One case imports it through a chain of profiles, and
+      another through a profile that is its own import.
+    origin: written
+  documents/resolution/rp-case.json:
+    use: >-
+      The catalog of the case that tests the order of the resolved controls by code point. It holds the controls `ac-1`
+      and `AC-1`, which differ only in case.
+    origin: written
+  documents/resolution/rp-catalog-input.json:
+    use: >-
+      The input of the case that gives a catalog to the profile resolver. The resolver accepts a profile only, so it
+      reports an access error.
+    origin: written
+  documents/resolution/rp-custom-params.json:
+    use: >-
+      The catalog of the case that tests the parameters of a custom group. Its group `g1` holds a parameter with a link
+      to a back-matter resource, and the custom group copies the parameter.
+    origin: written
+  documents/resolution/rp-custom-source-a.json:
+    use: >-
+      The first catalog of the case in which two imports include a group with the same id. Its group `g1` has a class,
+      a title and a `marking` property, and the case tests which values the custom group takes.
+    origin: written
+  documents/resolution/rp-custom-source-b.json:
+    use: >-
+      The second catalog of the case in which two imports include a group with the same id. Its group `g1` has another
+      title and a `marking` property with another value than the group of the first catalog.
+    origin: written
+  documents/resolution/rp-custom-source.json:
+    use: >-
+      The catalog of the case that tests the properties of a custom group and the properties of the group that it
+      includes. Its group `g1` holds the property `p2`.
+    origin: written
+  documents/resolution/rp-cycle-a.json:
+    use: >-
+      The profile that imports `rp-cycle-b.json`, which imports it back. The case tests that a chain of imports that
+      comes back to its start is a resolution error.
+    origin: written
+  documents/resolution/rp-cycle-b.json:
+    use: >-
+      The profile that `rp-cycle-a.json` imports, and that imports `rp-cycle-a.json`. It closes the cycle of the case.
+    origin: written
+  documents/resolution/rp-dup-part.json:
+    use: >-
+      The catalog of the case that tests two parts with one id: the resolver does not choose between them.
+    origin: written
+    fault: >-
+      The control `ac-1` holds two parts with the `id` `p1`, so the id does not name one object.
+  documents/resolution/rp-empty-subgroup.json:
+    use: >-
+      The catalog of the case that tests an empty subgroup. Its group `g1` holds the subgroup `g-child` with a control
+      and the subgroup `g-empty` with no control.
+    origin: written
+  documents/resolution/rp-equal-first.json:
+    use: >-
+      The first catalog of the case that tests two included controls with equal ids. Its control `ac-1` has the title
+      `First`.
+    origin: written
+  documents/resolution/rp-equal-second.json:
+    use: >-
+      The second catalog of the case that tests two included controls with equal ids. Its control `ac-1` has the title
+      `Second`, and it holds the control `ac-2`.
+    origin: written
+  documents/resolution/rp-grouped.json:
+    use: >-
+      The catalog with groups for the cases of the structure of the result. It holds a control `top`, the group `g1`
+      (with a parameter, a property, the control `ac-1` that inserts the parameter, and `ac-2` with the child
+      `ac-2.1`), the group `g2` with `au-1`, and an empty group. The cases test the flat and the grouped result, the
+      groups that stay, a control that moves up, a custom group, selections that match nothing or a child only, and
+      the parameters of a group.
+    origin: written
+  documents/resolution/rp-keep-group.json:
+    use: >-
+      The catalog of the case that tests a group with the property `keep` with the value `always`: the group stays
+      in the result with no included control.
+    origin: written
+  documents/resolution/rp-kept-subgroup.json:
+    use: >-
+      The catalog of the case that tests a subgroup that is kept. The group `outer` holds the subgroup `inner`
+      with the property `keep` with the value `always`, and the group `g2` holds a control.
+    origin: written
+  documents/resolution/rp-links.json:
+    use: >-
+      The catalog of the case that tests that a modification adds links. Its control `ac-1` has a parameter with a link
+      of the rel `reference`.
+    origin: written
+  documents/resolution/rp-longest.json:
+    use: >-
+      The catalog of the case that tests the longest identifier in a reference. The parameter `ac-1` and the controls
+      `ac-1` and `ac-10` exist, and a part of `ac-10` has the prose `#ac-10`.
+    origin: written
+  documents/resolution/rp-loose.json:
+    use: >-
+      The catalog of the cases for a parameter outside a control. It holds the parameters `p1` (with the property
+      `keep`) and `p2`, and the control `ac-1` that inserts `p1` in its statement.
+    origin: written
+  documents/resolution/rp-marker-prop.json:
+    use: >-
+      The catalog of the case that tests an insert marker in a string that is not markup. A property of `ac-1` holds
+      the marker for the parameter `p1`.
+    origin: written
+  documents/resolution/rp-marker.json:
+    use: >-
+      The catalog of the case that tests that an insert marker keeps a loose parameter. The statement of `ac-1` holds
+      the marker for the parameter `p1`.
+    origin: written
+  documents/resolution/rp-modify.json:
+    use: >-
+      The catalog of the cases for the modifications of a profile: `set-parameter`, `alter` with `add` at each
+      position, and `alter` with `remove`. It holds a loose parameter `p1`, the control `ac-2` (with a parameter `p1`,
+      the properties `label` and `remove`, a link, a statement part with a property and the child `ac-2.1`) and the
+      control `ac-1` with two parameters.
+    origin: written
+  documents/resolution/rp-nested-order.json:
+    use: >-
+      The catalog of the case that tests the ascending order of nested controls. The control `c2` holds `c2.b` before
+      `c2.a`, and it comes before `c1`.
+    origin: written
+  documents/resolution/rp-one-char.json:
+    use: >-
+      The catalog of the case that tests a pattern of one character, and of the case that tests that other content
+      gives another `uuid`. It holds the controls `ac-1` and `ac-10`.
+    origin: written
+  documents/resolution/rp-order-first.json:
+    use: >-
+      The first catalog of the case that tests the ascending order of the controls across imports. It holds `ac-1`.
+    origin: written
+  documents/resolution/rp-order-second.json:
+    use: >-
+      The second catalog of the case that tests the ascending order of the controls across imports. It holds `ac-2`.
+    origin: written
+  documents/resolution/rp-removed-ref.json:
+    use: >-
+      The catalog of the case that tests a reference that is in an object that the resolution removes. The parameter
+      `p2` holds a property with a reference to `#p1`.
+    origin: written
+  documents/resolution/rp-res-a.json:
+    use: >-
+      The first catalog of the cases for the back-matter resources of a resolved catalog. Its control `ac-1` links to
+      three resources. The cases test the order of the resources, a resource that a later import replaces, and the
+      position of a replaced resource.
+    origin: written
+  documents/resolution/rp-res-b.json:
+    use: >-
+      The second catalog of the case that tests the order of the resources. Its resource `e2` has the title `R2-later`.
+    origin: written
+  documents/resolution/rp-res-c.json:
+    use: >-
+      The catalog of the case in which a resource has the same `uuid` as a resource of an earlier import. Its resource
+      `e2` has the title `R2-c`.
+    origin: written
+  documents/resolution/rp-res-d.json:
+    use: >-
+      The catalog of the case that tests that a replaced resource keeps its position. Its control `ac-9` links to the
+      resource `e1`, which has the title `R1-d`.
+    origin: written
+  documents/resolution/rp-res-drop.json:
+    use: >-
+      The later catalog of the case that tests a resource with `keep` `always`. Its resource `e1` has no `keep`
+      property, and the resource with the same `uuid` of `rp-res-keep.json`, which an earlier import gives, has it.
+    origin: written
+  documents/resolution/rp-res-keep.json:
+    use: >-
+      The catalog of the cases for a resource with the property `keep` with the value `always`. In the first case it
+      is the earlier resource, and the later resource with the same `uuid` does not have the property. In the second
+      case both resources have it.
+    origin: written
+  documents/resolution/rp-res-keep2.json:
+    use: >-
+      The later catalog of the case in which two resources with the same `uuid` both have the property `keep` with the
+      value `always`.
+    origin: written
+  documents/resolution/rp-roles.json:
+    use: >-
+      The catalog of the case that tests a role with the property `keep` with the value `always`: the role stays in the
+      metadata of the resolved catalog.
+    origin: written
+  documents/resolution/rp-select.json:
+    use: >-
+      The catalog that two cases import to test that the resolver reports a schema-invalid result. Its control `ac-1`
+      has the parameter `p` with a `select`. The cases use a profile whose `set-parameter` gives the parameter a value
+      that the schema rejects, directly and through a chain of profiles.
+    origin: written
+  documents/resolution/rp-small.json:
+    use: >-
+      The catalog of the case that tests the `uuid` of a small resolved catalog. It holds the control `ac-1`.
+    origin: written
+  documents/resolution/rp-supplementary.json:
+    use: >-
+      The catalog of the case that tests the order of the controls by code point for a character above U+FFFF. It holds
+      the controls U+1D400 and U+FF21.
+    origin: written
+  documents/resolution/rp-two-groups.json:
+    use: >-
+      The catalog of the case that tests that `include-all` includes each control and each group that holds a control.
+      The group `g1` holds a control, and the group `g2` holds none.
+    origin: written
+  documents/resolution/rp-unused-param.json:
+    use: >-
+      The catalog of the case that tests a loose parameter that no included object uses, and a property that is not in
+      the scope of a rule. It holds the parameter `p1` and the control `ac-1` with a property `x`.
+    origin: written
+  documents/resolution/rp-unused-res.json:
+    use: >-
+      The catalog of the case that tests the removal of the last resource. It holds one resource and no control, so
+      pruning removes the resource and the result has no `back-matter`.
+    origin: written
+  documents/resolution/rp-v110.json:
+    use: >-
+      The catalog that declares the `oscal-version` `1.1.0`. The case tests the version of the resolved catalog when
+      the profile declares `1.2.3` and the imported catalog declares this earlier minor version.
+    origin: written
+  documents/resolution/rp-v120.json:
+    use: >-
+      The catalog that declares the `oscal-version` `1.2.3`. The case tests that a later patch version than the one that
+      the profile declares, `1.2.0`, is the version of the resolved catalog.
+    origin: written
+  documents/resolution/rp-v130.json:
+    use: >-
+      The catalog that declares the `oscal-version` `1.3.0`, which is more recent than the release of the binding. The
+      case tests that the resolved catalog does not take a version that is more recent than the binding.
+    origin: written
+  documents/resolution/rp-v200-field.json:
+    use: >-
+      The catalog of the case that tests that an imported document of another major version that also fails the schema
+      is a resolution error.
+    origin: written
+    fault: >-
+      The catalog declares the `oscal-version` `2.0.0` and holds the member `unknown-field`, which the schema does not
+      define.
+  documents/resolution/rp-v200.json:
+    use: >-
+      The catalog that declares the `oscal-version` `2.0.0`. The case tests that an imported document of another major
+      version is a resolution error.
+    origin: written
+  documents/resolution/rp-values.json:
+    use: >-
+      The catalog of the case that tests that a value of a `set-parameter` replaces the values of a parameter. The
+      parameter `p` has the values `a` and `b`.
+    origin: written
+  documents/resolution/rp-vbad.json:
+    use: >-
+      The catalog that declares the `oscal-version` `1.0.0-rc2`. The case tests that a declared version that is not
+      numeric does not stop the resolution, and the resolved catalog has the version of the profile.
+    origin: written
+  documents/resolution/rp-profile-after-part.json:
+    use: >-
+      Tests that an `alter` adds a part after the part that `by-id` names. The profile imports `rp-modify.json`
+      in full and adds a part `note` after the part `ac-2_smt` of the control `ac-2`.
+    origin: written
+  documents/resolution/rp-profile-alter-first.json:
+    use: >-
+      Tests an `alter` of a control that two imports include. The profile imports `rp-basic.json` two times and
+      adds a title to the control `ac-1`. The result holds two controls with that `id`, and the `alter` applies
+      to the first one only.
+    origin: written
+  documents/resolution/rp-profile-alter-missing.json:
+    use: >-
+      Tests an `alter` whose `control-id` names no included control. The profile imports `rp-modify.json` in
+      full and alters the control `ac-9`, which the catalog does not hold.
+    origin: written
+  documents/resolution/rp-profile-alter.json:
+    use: >-
+      Tests an `alter` of an included control. The profile imports `rp-modify.json` in full and adds a link to
+      the control `ac-1`.
+    origin: written
+  documents/resolution/rp-profile-ancestor.json:
+    use: >-
+      Tests that the result holds the ancestor of an included control. The profile imports `rp-basic.json` and
+      includes only the control `ac-2.1`, which is in `ac-2`.
+    origin: written
+  documents/resolution/rp-profile-as-is-false.json:
+    use: >-
+      Tests the merge with `as-is` `false`. The profile imports `rp-grouped.json` in full.
+    origin: written
+  documents/resolution/rp-profile-as-is.json:
+    use: >-
+      Tests the merge with `as-is` `true`, where the groups of the imported catalog stay. The profile imports
+      `rp-grouped.json` in full.
+    origin: written
+  documents/resolution/rp-profile-ascending.json:
+    use: >-
+      Tests the order `ascending` of a custom merge. The profile imports `rp-basic.json` in full and inserts all
+      controls in ascending order.
+    origin: written
+  documents/resolution/rp-profile-basic.json:
+    use: >-
+      The basic profile: it imports `rp-basic.json` in full, with `include-all`, and has no other member. The
+      resolution cases use it for the result of a plain import, the metadata of the result and the base URI.
+    origin: written
+  documents/resolution/rp-profile-before-part.json:
+    use: >-
+      Tests that an `alter` adds a part before the control content when the `position` is `before` and no
+      `by-id` is given. The profile imports `rp-modify.json` in full and adds a part `note` to the control
+      `ac-2`.
+    origin: written
+  documents/resolution/rp-profile-chain-b.json:
+    use: >-
+      The inner profile of a chain: it imports `rp-basic.json` in full. `rp-profile-chain.json` imports it.
+    origin: written
+  documents/resolution/rp-profile-chain-fails-manifest.json:
+    use: >-
+      The inner profile of a chain whose resolved target fails the constraint manifest. It imports
+      `rp-basic.json` and adds a property `not-allowed` to the control `ac-1`.
+    origin: written
+  documents/resolution/rp-profile-chain.json:
+    use: >-
+      Tests a profile that imports a profile. It imports `rp-profile-chain-b.json` in full, and the cases use it
+      for a chain whose target is valid and for a chain whose target fails the constraint manifest.
+    origin: written
+  documents/resolution/rp-profile-child-only.json:
+    use: >-
+      Tests a selected child that has no selected ancestor. The profile imports `rp-grouped.json` in full and
+      inserts only the control `ac-2.1` in a custom merge.
+    origin: written
+  documents/resolution/rp-profile-codepoint.json:
+    use: >-
+      Tests the order of controls by code point. The profile imports `rp-case.json`, with the controls `ac-1`
+      and `AC-1`, and inserts all controls in ascending order.
+    origin: written
+  documents/resolution/rp-profile-combine.json:
+    use: >-
+      Tests a `combine` object next to a `flat` object in the merge. The profile imports `rp-basic.json` in
+      full.
+    origin: written
+  documents/resolution/rp-profile-cumulative.json:
+    use: >-
+      Tests two inclusions of one control in one import. The profile includes the control `ac-1` by id and the
+      controls that match the pattern `ac-*` from `rp-basic.json`.
+    origin: written
+  documents/resolution/rp-profile-custom-params.json:
+    use: >-
+      Tests the parameters that a custom group copies. The profile imports `rp-custom-params.json` in full and
+      builds the custom group `g1` with the title `Custom`.
+    origin: written
+  documents/resolution/rp-profile-custom-props.json:
+    use: >-
+      Tests the properties of a custom group and of the group that it includes. The profile imports
+      `rp-custom-source.json` and builds the custom group `g1` with the property `marking`.
+    origin: written
+  documents/resolution/rp-profile-custom-title.json:
+    use: >-
+      Tests the title of a custom group when it takes a control of an included group with the same id. The
+      profile imports `rp-grouped.json` and builds the group `g1` with the title `Custom` and the control
+      `ac-1`.
+    origin: written
+  documents/resolution/rp-profile-custom-two-sources.json:
+    use: >-
+      Tests a custom group that two imported groups with the same id feed. The profile imports
+      `rp-custom-source-a.json` and `rp-custom-source-b.json` and builds the group `g1` with the property
+      `marking`.
+    origin: written
+  documents/resolution/rp-profile-custom.json:
+    use: >-
+      Tests a custom group. The profile imports `rp-grouped.json` in full and builds the custom group `cg`, with
+      the title `Custom`, that holds all controls.
+    origin: written
+  documents/resolution/rp-profile-descending-equal.json:
+    use: >-
+      Tests the order `descending` when two included controls have the same `id`. The profile imports
+      `rp-equal-first.json` and `rp-equal-second.json` and inserts all controls in descending order.
+    origin: written
+  documents/resolution/rp-profile-discarded-param.json:
+    use: >-
+      Tests a parameter of a group that the resolution discards. The profile imports `rp-grouped.json` in full,
+      with no merge member, so the result holds no group.
+    origin: written
+  documents/resolution/rp-profile-dup-part.json:
+    use: >-
+      Tests an `alter` with a `by-id` that two parts hold. The profile imports `rp-dup-part.json` in full and
+      adds a property at the start of the part `p1` of the control `ac-1`, which only the first of the two parts
+      gets.
+    origin: written
+  documents/resolution/rp-profile-duplicate-groups.json:
+    use: >-
+      Tests one group that two imports include. The profile imports `rp-grouped.json` two times with the merge
+      `as-is`.
+    origin: written
+  documents/resolution/rp-profile-embedded.json:
+    use: >-
+      Tests an import of a profile that the back matter of the profile holds as a `base64` object. The import is
+      the fragment of the resource, and the embedded profile imports `rp-basic.json` in full.
+    origin: written
+  documents/resolution/rp-profile-empty-group.json:
+    use: >-
+      Tests a group with no included control. The profile imports `rp-grouped.json` with the merge `as-is` and
+      excludes the control `au-1`, which is the only control of the group `g2`.
+    origin: written
+  documents/resolution/rp-profile-empty-subgroup.json:
+    use: >-
+      Tests an empty subgroup. The profile imports `rp-empty-subgroup.json` in full with the merge `as-is`.
+    origin: written
+  documents/resolution/rp-profile-ending-prop.json:
+    use: >-
+      Tests an `alter` that adds a property with no `position`. The profile imports `rp-modify.json` in full and
+      adds the property `label` to the control `ac-2`.
+    origin: written
+  documents/resolution/rp-profile-exclude-child.json:
+    use: >-
+      Tests that excluding a child control keeps its parent. The profile imports `rp-basic.json` in full and
+      excludes the control `ac-2.1`.
+    origin: written
+  documents/resolution/rp-profile-exclude-wins.json:
+    use: >-
+      Tests that an exclusion wins over an inclusion. The profile imports `rp-basic.json`, includes the control
+      `ac-1` and excludes the controls that match the pattern `ac-*`.
+    origin: written
+  documents/resolution/rp-profile-flat.json:
+    use: >-
+      Tests the `flat` merge. The profile imports `rp-grouped.json` in full, so the grouped catalog becomes a
+      flat list of controls and the nested control stays nested.
+    origin: written
+  documents/resolution/rp-profile-glob.json:
+    use: >-
+      Tests a glob pattern. The profile imports `rp-basic.json` and includes the controls that match the pattern
+      `ac-*`.
+    origin: written
+  documents/resolution/rp-profile-group-param.json:
+    use: >-
+      Tests a parameter of a group that stays. The profile imports `rp-grouped.json` in full with the merge
+      `as-is`, and the control `ac-1` inserts the parameter `gp` of its group.
+    origin: written
+  documents/resolution/rp-profile-include-all.json:
+    use: >-
+      Tests `include-all`. The profile imports `rp-two-groups.json` in full with the merge `as-is`, so the
+      result holds each control and each group that holds a control.
+    origin: written
+  documents/resolution/rp-profile-inside-part.json:
+    use: >-
+      Tests an `alter` that adds a part inside a part. The profile imports `rp-modify.json` in full and adds a
+      part `note` at the start of the part `ac-2_smt`.
+    origin: written
+  documents/resolution/rp-profile-invalid-imported.json:
+    use: >-
+      Tests an import of a profile that has an invalid object and excludes the control that holds it. The
+      profile imports `rp-profile-invalid-param.json` and excludes the control `ac-1`.
+    origin: written
+  documents/resolution/rp-profile-invalid-param.json:
+    use: >-
+      Tests a `set-parameter` that gives a parameter a value that the schema rejects. The profile imports
+      `rp-select.json` in full and sets the values of the parameter `p`, which has a `select`. Another profile
+      imports it.
+    origin: written
+  documents/resolution/rp-profile-keep-group.json:
+    use: >-
+      Tests a group with the property `keep` `always` that has no included control. The profile imports
+      `rp-keep-group.json` in full with the merge `as-is`.
+    origin: written
+  documents/resolution/rp-profile-keep.json:
+    use: >-
+      Tests two imports that hold one control. The profile imports `rp-basic.json` two times, so the result
+      keeps the two controls with the same `id`.
+    origin: written
+  documents/resolution/rp-profile-kept-subgroup.json:
+    use: >-
+      Tests a subgroup that stays. The profile imports `rp-kept-subgroup.json` in full with the merge `as-is`.
+    origin: written
+  documents/resolution/rp-profile-links.json:
+    use: >-
+      Tests that a `set-parameter` adds links to a parameter. The profile imports `rp-links.json` in full and
+      sets the links of the parameter `p`.
+    origin: written
+  documents/resolution/rp-profile-longest.json:
+    use: >-
+      Tests the longest identifier in a reference. The profile imports `rp-longest.json` in full, where `ac-1`
+      and `ac-10` both exist and a part cites `#ac-10`.
+    origin: written
+  documents/resolution/rp-profile-loose-twice.json:
+    use: >-
+      Tests two loose parameters with one id. The profile imports `rp-loose.json` two times.
+    origin: written
+  documents/resolution/rp-profile-loose.json:
+    use: >-
+      Tests a loose parameter of an imported catalog. The profile imports `rp-loose.json` in full.
+    origin: written
+  documents/resolution/rp-profile-major-field.json:
+    use: >-
+      Tests an imported document of another major version that also fails the schema. The profile imports
+      `rp-v200-field.json` in full.
+    origin: written
+  documents/resolution/rp-profile-major.json:
+    use: >-
+      Tests an imported document of another major version. The profile imports `rp-v200.json` in full.
+    origin: written
+  documents/resolution/rp-profile-marker-prop.json:
+    use: >-
+      Tests an insert marker in a string that is not markup. The profile imports `rp-marker-prop.json` in full.
+    origin: written
+  documents/resolution/rp-profile-marker.json:
+    use: >-
+      Tests that an insert marker keeps a loose parameter. The profile imports `rp-marker.json` in full.
+    origin: written
+  documents/resolution/rp-profile-metadata.json:
+    use: >-
+      Tests the members of the metadata of the resolved catalog. The profile imports `rp-basic.json` in full.
+    origin: written
+  documents/resolution/rp-profile-move-up.json:
+    use: >-
+      Tests a control that moves up when its parent is excluded. The profile imports `rp-grouped.json`, includes
+      the control `ac-2.1`, excludes `ac-2` and uses the merge `as-is`.
+    origin: written
+  documents/resolution/rp-profile-nested-alter.json:
+    use: >-
+      Tests an `alter` of a nested control. The profile imports `rp-modify.json` in full and adds a property
+      `label` to the control `ac-2.1`.
+    origin: written
+  documents/resolution/rp-profile-nested-order.json:
+    use: >-
+      Tests the ascending order of nested controls. The profile imports `rp-nested-order.json` in full and
+      inserts all controls in ascending order.
+    origin: written
+  documents/resolution/rp-profile-no-byid.json:
+    use: >-
+      Tests an `alter` whose `by-id` names no object. The profile imports `rp-modify.json` in full and adds a
+      part to the control `ac-2` after the id `nope`.
+    origin: written
+  documents/resolution/rp-profile-no-match.json:
+    use: >-
+      Tests a selection that matches no control. The profile imports `rp-grouped.json` in full and inserts only
+      the control `xx-1`, which the catalog does not hold.
+    origin: written
+  documents/resolution/rp-profile-no-merge.json:
+    use: >-
+      Tests a profile with no `merge`. The profile imports `rp-grouped.json` in full.
+    origin: written
+  documents/resolution/rp-profile-no-pattern.json:
+    use: >-
+      Tests a `matching` entry with no `pattern`. The profile imports `rp-basic.json` and includes the controls
+      of that entry.
+    origin: written
+  documents/resolution/rp-profile-not-included.json:
+    use: >-
+      Tests a child control that the profile does not include. The profile imports `rp-basic.json` and includes
+      only the control `ac-2`, which holds the child `ac-2.1`.
+    origin: written
+  documents/resolution/rp-profile-one-char.json:
+    use: >-
+      Tests a pattern with one wildcard character. The profile imports `rp-one-char.json` and includes the
+      controls that match the pattern `ac-?`.
+    origin: written
+  documents/resolution/rp-profile-order-imports.json:
+    use: >-
+      Tests the ascending order across imports. The profile imports `rp-order-second.json` and then
+      `rp-order-first.json` and inserts all controls in ascending order.
+    origin: written
+  documents/resolution/rp-profile-other-a.json:
+    use: >-
+      The profile that `rp-profile-other-root.json` imports. It has the same `uuid` as that profile and imports
+      `rp-basic.json` in full. The case tests that a profile that the chain reaches again, from another URI, is
+      a resolution error.
+    origin: written
+  documents/resolution/rp-profile-other-root.json:
+    use: >-
+      Tests the same profile from another URI. The profile imports `rp-profile-other-a.json`, which has the
+      `uuid` of this profile, so the resolution is an error.
+    origin: written
+  documents/resolution/rp-profile-pair.json:
+    use: >-
+      Tests two unused objects that reference each other. The profile imports `rp-pair.json` in full.
+    origin: written
+  documents/resolution/rp-profile-parent-child.json:
+    use: >-
+      Tests a selected parent and child. The profile imports `rp-grouped.json` in full and inserts the controls
+      `ac-2` and `ac-2.1` in a custom merge.
+    origin: written
+  documents/resolution/rp-profile-prop-after.json:
+    use: >-
+      Tests an `alter` that adds a property after a part. The profile imports `rp-modify.json` in full and adds
+      the property `label` after the part `ac-2_smt`.
+    origin: written
+  documents/resolution/rp-profile-prop-start.json:
+    use: >-
+      Tests an `alter` that adds a property at the start of a part. The profile imports `rp-modify.json` in full
+      and adds the property `label` at the start of the part `ac-2_smt`.
+    origin: written
+  documents/resolution/rp-profile-prop.json:
+    use: >-
+      Tests that a `set-parameter` replaces a property with the same `uuid`. The profile imports `rp-props.json`
+      in full and sets the property `marking` of the parameter `p`.
+    origin: written
+  documents/resolution/rp-profile-prune-ancestor.json:
+    use: >-
+      Tests that a link of an ancestor control keeps its resource. The profile imports `rp-prune-ancestor.json`
+      and includes only the control `ac-2.1`, and no other object references the resource that its ancestor
+      `ac-2` links to.
+    origin: written
+  documents/resolution/rp-profile-prune-group-param.json:
+    use: >-
+      Tests that the resolution prunes a parameter of a group that stays. The profile imports
+      `rp-prune-group-param.json` in full with the merge `as-is`.
+    origin: written
+  documents/resolution/rp-profile-prune-group.json:
+    use: >-
+      Tests that the resolution prunes a group that stays. The profile imports `rp-prune-group.json` in full
+      with the merge `as-is`.
+    origin: written
+  documents/resolution/rp-profile-relative.json:
+    use: >-
+      Tests a base URI that is a relative reference. The profile imports `rp-basic.json` in full, and the case
+      gives the base URI `p/profile.json`, so the operation reports a reference error and does not call the
+      resolver.
+    origin: written
+  documents/resolution/rp-profile-remove-add.json:
+    use: >-
+      Tests that a removal comes before an addition in one `alter`. The profile imports `rp-modify.json` in
+      full, removes the part `ac-2_smt` of the control `ac-2` and adds a part with the same id.
+    origin: written
+  documents/resolution/rp-profile-remove-nested.json:
+    use: >-
+      Tests that a `remove` of the control `ac-2` removes the property of its part and not the property of its
+      child control `ac-2.1`. The profile imports `rp-modify.json` in full and removes the `prop` items by item
+      name.
+    origin: written
+  documents/resolution/rp-profile-remove-none.json:
+    use: >-
+      Tests a `remove` with no criterion. The profile imports `rp-modify.json` in full and gives the control
+      `ac-2` an empty `removes` entry.
+    origin: written
+  documents/resolution/rp-profile-remove-ns.json:
+    use: >-
+      Tests a `remove` by namespace. The profile imports `rp-modify.json` in full and removes the `prop` items
+      of the control `ac-2` in the default OSCAL namespace.
+    origin: written
+  documents/resolution/rp-profile-remove-param-prop.json:
+    use: >-
+      Tests a `remove` of the properties of a control when a parameter of the control has one. The profile
+      imports `rp-param-props.json` in full and removes the `prop` items of the control `ac-1`.
+    origin: written
+  documents/resolution/rp-profile-remove-props.json:
+    use: >-
+      Tests that a `remove` by the item name `prop` removes each property of the control, so the control has no
+      `props` member. The profile imports `rp-modify.json` in full and removes the `prop` items of the control
+      `ac-2`.
+    origin: written
+  documents/resolution/rp-profile-remove-two.json:
+    use: >-
+      Tests a `remove` with two criteria. The profile imports `rp-modify.json` in full and removes the `prop`
+      items of the control `ac-2` that have the class `test`.
+    origin: written
+  documents/resolution/rp-profile-removed-ref.json:
+    use: >-
+      Tests a reference in an object that the resolution removes. The profile imports `rp-removed-ref.json` in
+      full.
+    origin: written
+  documents/resolution/rp-profile-resources-both.json:
+    use: >-
+      Tests two resources with the same `uuid` that both have `keep` `always`. The profile imports
+      `rp-res-keep.json` and then `rp-res-keep2.json`.
+    origin: written
+  documents/resolution/rp-profile-resources-in-place.json:
+    use: >-
+      Tests that a replaced resource keeps its position. The profile imports `rp-res-a.json` and then
+      `rp-res-d.json`, whose resource has the `uuid` of a resource of the first catalog.
+    origin: written
+  documents/resolution/rp-profile-resources-keep.json:
+    use: >-
+      Tests a resource with `keep` `always`. The profile imports `rp-res-keep.json` and then `rp-res-drop.json`,
+      whose resource has the same `uuid` and no `keep` property.
+    origin: written
+  documents/resolution/rp-profile-resources-order.json:
+    use: >-
+      Tests the order of the resources of the result. The profile imports `rp-res-a.json` and `rp-res-b.json`
+      and holds the resource `R3` in its own back matter.
+    origin: written
+  documents/resolution/rp-profile-resources-replace.json:
+    use: >-
+      Tests a resource with the same `uuid` in two imports. The profile imports `rp-res-a.json` and then
+      `rp-res-c.json`.
+    origin: written
+  documents/resolution/rp-profile-rlink-cycle.json:
+    use: >-
+      Tests a tracked URI that comes from an `rlink`. The profile imports the fragment of a resource of its own
+      back matter, and the `rlink` of the resource has the `href` `profile.json`, which resolves to the base URI
+      of the profile.
+    origin: written
+  documents/resolution/rp-profile-role.json:
+    use: >-
+      Tests a role with `keep` `always`. The profile imports `rp-roles.json` in full.
+    origin: written
+  documents/resolution/rp-profile-self.json:
+    use: >-
+      Tests a profile that imports itself. Its only import has the `href` of the profile, so the operation
+      reports a resolution error and does not call the resolver.
+    origin: written
+  documents/resolution/rp-profile-separate.json:
+    use: >-
+      Tests two imports of one catalog with different inclusions. The profile imports `rp-basic.json` and
+      includes `ac-1`, and imports it again and includes `ac-2`.
+    origin: written
+  documents/resolution/rp-profile-set-added-param.json:
+    use: >-
+      Tests a `set-parameter` for a parameter that an `alter` adds. The profile imports `rp-modify.json` in
+      full, adds the parameter `p2` to the control `ac-1` and sets its values.
+    origin: written
+  documents/resolution/rp-profile-set-control.json:
+    use: >-
+      Tests a `set-parameter` for the parameter of a control. The profile imports `rp-modify.json` in full and
+      sets the label of the parameter `ac-1_prm_1`.
+    origin: written
+  documents/resolution/rp-profile-set-first.json:
+    use: >-
+      Tests a `set-parameter` for an id that two parameters hold, a loose parameter and a parameter of a
+      control. The profile imports `rp-modify.json` in full and sets the label of `p1`, and the operation
+      applies it to the loose parameter.
+    origin: written
+  documents/resolution/rp-profile-set-missing.json:
+    use: >-
+      Tests a `set-parameter` for an id that no parameter holds. The profile imports `rp-modify.json` in full
+      and sets the label of the parameter `nope`.
+    origin: written
+  documents/resolution/rp-profile-set-then-remove.json:
+    use: >-
+      Tests a `remove` of a property that a `set-parameter` adds. The profile imports `rp-modify.json` in full,
+      adds the property `foo` to the parameter `ac-1_prm_1` and removes `foo` from the control `ac-1`.
+    origin: written
+  documents/resolution/rp-profile-small.json:
+    use: >-
+      Tests the `uuid` of a small resolved catalog. The profile imports `rp-small.json` in full.
+    origin: written
+  documents/resolution/rp-profile-source-link.json:
+    use: >-
+      Tests the `source-profile` link of the metadata. The profile imports `rp-basic.json` in full, and the case
+      gives a base URI.
+    origin: written
+  documents/resolution/rp-profile-source-prop.json:
+    use: >-
+      Tests the `source-profile-uuid` property of the metadata. The profile imports `rp-basic.json` in full, and
+      the case gives no base URI.
+    origin: written
+  documents/resolution/rp-profile-start-part.json:
+    use: >-
+      Tests an `alter` that adds a part at the start of a control. The profile imports `rp-modify.json` in full
+      and adds a part `note` with the position `starting` to the control `ac-2`.
+    origin: written
+  documents/resolution/rp-profile-starting-link.json:
+    use: >-
+      Tests an `alter` that adds a link at the start of a control. The profile imports `rp-modify.json` in full
+      and adds a link with the position `starting` to the control `ac-2`.
+    origin: written
+  documents/resolution/rp-profile-supplementary.json:
+    use: >-
+      Tests the order of controls by code point for a character above U+FFFF. The profile imports
+      `rp-supplementary.json` in full and inserts all controls in ascending order.
+    origin: written
+  documents/resolution/rp-profile-title-after.json:
+    use: >-
+      Tests an `add` with a `title` after and before a part. The profile imports `rp-modify.json` in full and
+      adds a `title` with the positions `after` and `before` the part `ac-2_smt`. No `title` of the result
+      changes.
+    origin: written
+  documents/resolution/rp-profile-title-inside.json:
+    use: >-
+      Tests an `add` with a `title` inside an object. The profile imports `rp-modify.json` in full and adds a
+      `title` at the start of the part `ac-2_smt` and at the end of the control `ac-2.1`. No `title` of the
+      result changes.
+    origin: written
+  documents/resolution/rp-profile-title-param.json:
+    use: >-
+      Tests an `add` with a `title` to a parameter. The profile imports `rp-modify.json` in full and adds a
+      `title` and a property at the start of the parameter `p1`. The parameter gets the property, and no `title`
+      of the result changes.
+    origin: written
+  documents/resolution/rp-profile-twice-selected.json:
+    use: >-
+      Tests one control that two `insert-controls` select. The profile imports `rp-grouped.json` in full and
+      inserts the control `ac-1` two times.
+    origin: written
+  documents/resolution/rp-profile-twice.json:
+    use: >-
+      Tests one catalog in two imports. The profile imports `rp-basic.json` two times in full.
+    origin: written
+  documents/resolution/rp-profile-unused-param.json:
+    use: >-
+      Tests a loose parameter that nothing uses. The profile imports `rp-unused-param.json` in full.
+    origin: written
+  documents/resolution/rp-profile-unused-res.json:
+    use: >-
+      Tests the removal of the last resource. The profile imports `rp-unused-res.json` in full, whose only
+      resource no object links to.
+    origin: written
+  documents/resolution/rp-profile-uuid-content.json:
+    use: >-
+      Tests that other content gives another `uuid`. The profile imports `rp-one-char.json` in full, and the
+      case compares the result with the result of `rp-profile-one-char.json`.
+    origin: written
+  documents/resolution/rp-profile-uuid-time.json:
+    use: >-
+      Tests that the timestamp changes the `uuid` of the result. The profile imports `rp-basic.json` in full,
+      and the case resolves it with two timestamps.
+    origin: written
+  documents/resolution/rp-profile-values.json:
+    use: >-
+      Tests that a `set-parameter` value replaces the values of a parameter. The profile imports
+      `rp-values.json` in full and sets the values of the parameter `p` to `new`.
+    origin: written
+  documents/resolution/rp-profile-version-bad.json:
+    use: >-
+      Tests an imported catalog whose version is not numeric. The profile imports `rp-vbad.json` in full.
+    origin: written
+  documents/resolution/rp-profile-version-cap.json:
+    use: >-
+      Tests an imported catalog whose version is more recent than the binding. The profile imports
+      `rp-v130.json` in full.
+    origin: written
+  documents/resolution/rp-profile-version-minor.json:
+    use: >-
+      Tests the version of the result for an imported catalog of an earlier minor version. The profile imports
+      `rp-v110.json` in full.
+    origin: written
+  documents/resolution/rp-profile-version-patch.json:
+    use: >-
+      Tests the version of the result for an imported catalog of a later patch version. The profile imports
+      `rp-v120.json` in full.
+    origin: written
+  documents/resolution/rp-profile-with-children.json:
+    use: >-
+      Tests `with-child-controls`. The profile imports `rp-basic.json` and includes the control `ac-2` with its
+      descendants.
+    origin: written
+  documents/resolution/rp-profile-with-ids.json:
+    use: >-
+      Tests `with-ids`. The profile imports `rp-basic.json` and includes the control `ac-1`.
+    origin: written
+  documents/resolution/rp-profile-without-children.json:
+    use: >-
+      Tests an inclusion with no `with-child-controls`. The profile imports `rp-basic.json` and includes the
+      control `ac-2`, so its descendants are not included.
+    origin: written
+  documents/resolution/rp-pair.json:
+    use: >-
+      The catalog of the case that tests two unused objects that reference each other. The parameters `p1` and
+      `p2` link to each other, and the control `ac-1` uses neither.
+    origin: written
+  documents/resolution/rp-param-props.json:
+    use: >-
+      The catalog of the case that tests a `remove` of properties when a parameter of the control has a
+      property. The control `ac-1` holds a property `y` and a parameter `p1` with a property `x`.
+    origin: written
+  documents/resolution/rp-props.json:
+    use: >-
+      The catalog of the case that tests a property that a `set-parameter` replaces. The parameter `p` of the
+      control `ac-1` holds a property with a given `uuid`.
+    origin: written
+  documents/resolution/rp-prune-ancestor.json:
+    use: >-
+      The catalog of the case that tests that a link of an ancestor control keeps its resource. The group `ac`
+      and the control `ac-2` link to the resources `e5` and `e4`, and `ac-2` holds the child `ac-2.1`.
+    origin: written
+  documents/resolution/rp-prune-group-param.json:
+    use: >-
+      The catalog of the case that tests the pruning of a parameter of a group that stays. The parameter `gp` of
+      the group `ac` links to the resource `e6`.
+    origin: written
+  documents/resolution/rp-prune-group.json:
+    use: >-
+      The catalog of the case that tests the pruning of a group that stays. The group `ac` links to the resource
+      `e5`.
+    origin: written

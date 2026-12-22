@@ -124,6 +124,24 @@ ratio is not a limit.
 4. Read `formal/BENCHMARK.md` before you compare ratios. They hold for one machine only. A slow
    result never fails the benchmark. A wrong result or a program that does not run does.
 
+## Change the published site
+
+1. A change to the identifier URL, the version rule or the release list is a `SITE` requirement
+   change. Use the workflow "Change a requirement". `SITE` has its own spec and prefix, and it is not
+   in the requirement index.
+2. Edit `site/` (the page, `lookup.ts` and `site.ts`) or `scripts/site.ts`. Run `npm run site:self-test`
+   and `npm run site:test`. A self-test name that starts with a scenario identifier is that scenario's
+   check.
+3. A full local build needs the spek index and a release list. The pull request run of `pages.yml`
+   builds both and runs the identifier check, so it is the integration test.
+4. A change to the look of the spek app (title, header, banner) is a change in the fork
+   `dfkunstler/spek`. Merge it to the fork's `master`, then change the commit in both `uses:` and
+   `spek-version` of `pages.yml`.
+5. A push to `main` that changes the specs, the docs, the site tooling, `VERSION` or the package files
+   redeploys the site. A change to other paths, such as `corpus/` or `evaluator/`, does not.
+6. Run `npm run autolinks` to see the autolinks. An administrator runs `npm run autolinks -- --apply`
+   once to create the missing ones.
+
 ## Add a binding operation
 
 1. Use an existing contract requirement when one defines the operation.
@@ -158,7 +176,9 @@ sequenceDiagram
 2. Push `v<VERSION>` on that commit of `main`. The tag run promotes the archive of the push run.
 3. Push `evaluator/go/v<MAJOR.MINOR.PATCH>` on the same commit. Go cannot resolve the module of a
    subdirectory without it.
-4. Review and publish the draft release. Record the `sha256` in the notes.
+4. Review and publish the draft release. Record the `sha256` in the notes. The publication also
+   starts `pages.yml`, which redeploys the site so that the release list shows the new release. The
+   site build fails when the release has no `SHA256SUMS` asset.
 5. Open a pin-move issue for each binding that does not call `pin-move-check.yml`.
 6. After the first release that holds `evaluator/go/go.mod`, confirm that the job `go-module` of
    "Verify releases" passes.

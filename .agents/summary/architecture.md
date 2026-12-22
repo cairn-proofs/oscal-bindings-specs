@@ -78,6 +78,44 @@ The store must not hold binding state:
 Each binding keeps its own expected failures and traceability record. `npm run binding-links:check`
 enforces the link rule. `templates/binding/AGENTS.md` states the boundary on the binding side.
 
+## The published site
+
+The store also publishes a site on GitHub Pages at `https://cairn-proofs.github.io/oscal-bindings-specs/`
+(capability `spec-site`, prefix `SITE`). Pages serves static files only, so the site does its work at
+build time and in the reader's browser. The site is not in the release archive and no binding
+depends on it. The release list and `?id=` links are for readers.
+
+```mermaid
+graph LR
+    specs[openspec/specs/] --> spek[spek action: static app of main]
+    spek --> mainApp[_site/main/index.html]
+    spek --> spekIds[spek identifier index]
+    releases[Published releases and SHA256SUMS] --> build[scripts/site.ts]
+    ledger[openspec/spec-ids.yaml] --> build
+    spekIds --> build
+    build --> root[_site/index.html, site.js, versions.json, ids/main.json]
+    mainApp --> deploy[deploy-pages]
+    root --> deploy
+    deploy --> pages[GitHub Pages]
+```
+
+1. **Root.** `site/index.html` and `site/site.ts` (bundled to `site.js` by `esbuild`) give the release
+   list, the links to the manifest and corpus files on GitHub, and the identifier lookup. The query
+   `?id=<ID>` opens the heading of a live identifier under `main/`. The query `&v=<version>` names
+   `main` or a release. `site/lookup.ts` holds the pure lookup rules, shared with the self-test.
+2. **`main/`.** A single HTML file that the action of the fork `dfkunstler/spek` builds from the
+   specs. It is a pre-built static snapshot, not a live server, so it changes only when the workflow
+   deploys. It states that it shows unreleased content (SITE-001).
+3. **Identifier check.** `scripts/site.ts` fails the build when a live identifier has no heading in
+   the spek app, or when the app has a target for an identifier that is not live (SITE-003). Nothing
+   deploys from a failed build.
+4. **Releases.** The release list reads the published releases and their `SHA256SUMS`. No release has
+   its own spek page yet, so a lookup with a release version names the release, links its release
+   page and links the heading under `main/` as unreleased (SITE-004). The design of the first site
+   change left per-release pages to a later change, which does not exist yet.
+5. **Autolinks.** `scripts/autolinks.ts` prints, or with `--apply` creates, one GitHub autolink for
+   each ledger prefix, so that `BMB-001` in an issue links to `?id=BMB-001`.
+
 ## Generation pipeline
 
 ```mermaid
@@ -158,7 +196,9 @@ the list of requirements without a `Source:` line can only shrink (STO-100 to ST
    `evaluator:corpus:check` and `evaluator:large:check` run all three language copies.
 9. **Runtime benchmark.** `bench-evaluator.ts` measures the three copies. It gates nothing and is
    not part of `npm run check`.
-10. **Repository hygiene.** `headers.ts` checks the license header of each owned source file and
+10. **Site identifiers.** `site.ts` compares the live identifiers of `openspec/specs/` with the spek
+    index of the built app and with the ledger (SITE-003).
+11. **Repository hygiene.** `headers.ts` checks the license header of each owned source file and
     `.git-blame-ignore-revs`. `check-tenets.ts` checks that `README.md` and `openspec/config.yaml`
     publish the same tenets (STO-088). `check-binding-links.ts` enforces the boundary links.
 
@@ -223,5 +263,35 @@ graph TD
    holds `evaluator/go/go.mod`. Both take their checker from the default branch, not from the tag.
 Both run on publish, every Monday and by hand.
 8. Actions and toolchain installs use pinned versions or commit hashes.
-9. `evaluator-bench.yml` runs only by hand. It compares the evaluator of a branch with
+9. `pages.yml` is separate from the release flow. See [The Pages workflow](#the-pages-workflow).
+10. `evaluator-bench.yml` runs only by hand. It compares the evaluator of a branch with
    `origin/main` and gates nothing.
+
+## The Pages workflow
+
+`.github/workflows/pages.yml` has four jobs.
+
+```mermaid
+graph TD
+    pr[pull request] --> build
+    push[push to main] --> build
+    dispatch_run[workflow_dispatch] --> build
+    release[release published] --> dispatch[dispatch: gh workflow run on main]
+    dispatch --> build
+    build --> deploy[deploy: push, dispatch only]
+```
+
+1. A pull request that changes the specs, the docs, the site tooling, `VERSION` or the package files
+   runs `build` and deploys nothing. This run is the integration test of the spek fork and of
+   `scripts/site.ts`.
+2. A push to `main` with the same paths runs `build` and then `deploy`. `workflow_dispatch` does the
+   same.
+3. A published release starts only `dispatch`, which starts the workflow on `main`. The environment
+   `github-pages` lets `main` deploy and a `v*` tag would need a wider rule. `dispatch` has no
+   checkout and runs no repository code.
+4. `build` writes the release list with `gh api`, builds the spek app, runs `site:build` and uploads
+   `_site/`. `deploy` is the only job with `id-token: write`, and it runs no npm and no spek code.
+5. The spek action is pinned to one commit of `master` of the fork, in `uses:` and in
+   `spek-version`. The two values must match. A change to the look of the app is a change in the
+   fork and then a new pin here.
+6. The Pages source is "GitHub Actions". An administrator turns it on.

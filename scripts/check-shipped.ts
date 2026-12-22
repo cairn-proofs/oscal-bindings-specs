@@ -33,8 +33,12 @@ import path from "node:path";
 import { CONTENTS } from "./build-archive.js";
 import { CITATION, LEDGER, parseLedger } from "./spec-ids.js";
 
-/** Files that hold no text of the contract store: the NIST schema files and modules, and the OSCAL data of a corpus. */
-const NOT_STORE_TEXT = /^(?:schemas|metaschema)\/|^corpus\/[^/]+\/(?:documents|elements|expected)\//;
+/**
+ * Files that hold no text of the contract store: the NIST schema files and modules, and the OSCAL data of a corpus. A
+ * `README.md` under `documents/`, `elements/` or `expected/` is not data: the corpus index writes it from the document
+ * register, which holds text of the contract store, so the lookahead leaves it to the check.
+ */
+const NOT_STORE_TEXT = /^(?:schemas|metaschema)\/|^corpus\/[^/]+\/(?:documents|elements|expected)\/(?!(?:.*\/)?README\.md$)/;
 const BARE_ID = /^([A-Z]{2,5})-\d+(?:\.\d+)?$/;
 /** The target of an inline Markdown link, or of a link reference definition. */
 const LINK_TARGET = /\]\(\s*<?([^)\s>]+)|^\s*\[[^\]]+\]:\s*<?(\S+?)>?(?:\s|$)/g;
@@ -121,9 +125,12 @@ function selfTest(): number {
     "  STO:\n    capability: contract-store\n    next: 2\n    implemented-by: contract-store\n" +
     "retired: []\n";
   let failed = 0;
-  const scenario = (name: string, files: Record<string, string>, expect: { file: string } | null) => {
+  const scenario = (name: string, files: Record<string, string>, expect: { file: string } | { files: string[] } | null) => {
     const out = checkShipped(files, ledger);
-    const ok = expect === null ? out.length === 0 : out.length > 0 && out.every((f) => f.includes(expect.file));
+    const expected = expect === null ? [] : "files" in expect ? expect.files : [expect.file];
+    const ok = expect === null
+      ? out.length === 0
+      : out.length > 0 && expected.every((file) => out.some((f) => f.includes(file))) && out.every((f) => expected.some((file) => f.includes(file)));
     if (!ok) failed++;
     console.log(`${ok ? "PASS" : "FAIL"}  ${name}${ok ? "" : `\n      ${JSON.stringify(out)}`}`);
   };
@@ -159,6 +166,17 @@ function selfTest(): number {
   scenario("the NIST schema files and the OSCAL data of the corpus are not read", {
     "schemas/1.2.3/a.json": JSON.stringify({ description: "[STO-001]" }),
     "corpus/1.2.3/documents/valid/a.json": JSON.stringify({ remarks: "[STO-001]" }),
+  }, null);
+  scenario("a corpus index file that cites a requirement of the contract store fails and names the file", {
+    "corpus/1.2.3/documents/valid/README.md": "# Documents in `documents/valid/`\n\n**Use.** The rule is [STO-005].\n",
+  }, { file: "corpus/1.2.3/documents/valid/README.md" });
+  scenario("the index of documents, elements and expected is read as text of the contract store", {
+    "corpus/1.2.3/documents/README.md": "[STO-005]\n",
+    "corpus/1.2.3/elements/README.md": "[STO-005]\n",
+    "corpus/1.2.3/expected/README.md": "[STO-005]\n",
+  }, { files: ["corpus/1.2.3/documents/README.md", "corpus/1.2.3/elements/README.md", "corpus/1.2.3/expected/README.md"] });
+  scenario("a corpus index that cites only binding requirements passes", {
+    "corpus/1.2.3/documents/README.md": "See [PRS-001](../document-parsing/spec.md).\n",
   }, null);
   console.log(failed ? `\n${failed} FAILED` : "\nall shipped file scenarios pass");
   return failed ? 1 : 0;

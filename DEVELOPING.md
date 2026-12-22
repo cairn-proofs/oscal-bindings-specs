@@ -138,7 +138,7 @@ Do not edit a generated file by hand. Run its generator and commit both the inpu
 | A scenario added to the main specs | `npm run coverage:write` |
 | The identifier checks | `npm run templates:write` |
 | `formal/dafny/` | `npm run evaluator:write` |
-| Corpus inputs or cases | `npm run corpus:write` |
+| Corpus inputs, cases or `document-register.yaml` | `npm run corpus:write` |
 | `openspec/oscal-departures.yaml`, or the title of a requirement that it names | `npm run requirements:write`, then `npm run departures:write` |
 
 After a change to naming or constraint inputs, regenerate in this order: `names:write`, `constraints:write`,
