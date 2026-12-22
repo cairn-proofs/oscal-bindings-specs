@@ -33,8 +33,12 @@ import path from "node:path";
 import { CONTENTS } from "./build-archive.js";
 import { CITATION, LEDGER, parseLedger } from "./spec-ids.js";
 
-/** Files that hold no text of the contract store: the NIST schema files and modules, and the OSCAL data of a corpus. */
-const NOT_STORE_TEXT = /^(?:schemas|metaschema)\/|^corpus\/[^/]+\/(?:documents|elements|expected)\//;
+/**
+ * Files that hold no text of the contract store: the NIST schema files and modules, and the OSCAL data of a corpus. A
+ * `README.md` under `documents/`, `elements/` or `expected/` is not data: the corpus index writes it from the document
+ * register, which holds text of the contract store, so the lookahead leaves it to the check.
+ */
+const NOT_STORE_TEXT = /^(?:schemas|metaschema)\/|^corpus\/[^/]+\/(?:documents|elements|expected)\/(?!(?:.*\/)?README\.md$)/;
 const BARE_ID = /^([A-Z]{2,5})-\d+(?:\.\d+)?$/;
 /** The target of an inline Markdown link, or of a link reference definition. */
 const LINK_TARGET = /\]\(\s*<?([^)\s>]+)|^\s*\[[^\]]+\]:\s*<?(\S+?)>?(?:\s|$)/g;
@@ -160,6 +164,9 @@ function selfTest(): number {
     "schemas/1.2.3/a.json": JSON.stringify({ description: "[STO-001]" }),
     "corpus/1.2.3/documents/valid/a.json": JSON.stringify({ remarks: "[STO-001]" }),
   }, null);
+  scenario("a corpus index file that cites a requirement of the contract store fails and names the file", {
+    "corpus/1.2.3/documents/valid/README.md": "# Documents in `documents/valid/`\n\n**Use.** The rule is [STO-005].\n",
+  }, { file: "corpus/1.2.3/documents/valid/README.md" });
   console.log(failed ? `\n${failed} FAILED` : "\nall shipped file scenarios pass");
   return failed ? 1 : 0;
 }
