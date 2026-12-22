@@ -30,7 +30,7 @@
 
 ## 3. Corpus cases
 
-- [ ] 3.1 Add `documents/invalid/yaml-oscal-version-major-2.yaml`, its register entry with
+- [x] 3.1 Add `documents/invalid/yaml-oscal-version-major-2.yaml`, its register entry with
       `fault`, and the case `yaml-parse/oscal-version-major-2`, as [D5] states, in
       `corpus/1.2.3/`. Run `npm run corpus:write`. Verify that `npm run corpus:check` passes.
 - [x] 3.2 Add the documents, register entries and cases `resolve-profile/version-none`,
