@@ -1,0 +1,346 @@
+# Purpose and origin of each corpus document. `npm run corpus:write` writes the README.md files of documents/ and
+# elements/ from this file and cases.json. People write the entries of this file. The generator takes every other fact
+# from cases.json and the files.
+#
+# An entry is the use of a document, its origin, and for an invalid document its fault. The origin is `copy` (a copy of
+# an upstream file: a case with `source` uses it), `extract` (a part of an upstream document: `removed` says what was
+# removed and why) or `written` (written for the corpus). The documents in documents/invalid/constraints/ have no entry,
+# because `npm run corpus:cases` writes them.
+limits:
+  - limit: >-
+      No document is larger than the NIST examples that the corpus copies. The corpus has no case for a document of
+      several megabytes.
+    reason: >-
+      Each document that is not a copy holds only what its rule needs, so it is small. A binding documents its own
+      size limits, and the corpus checks no binding against a size.
+  - limit: >-
+      No case has the error category `limit-exceeded`.
+    reason: >-
+      Only a documented limit of a binding reaches that category, so no portable document can cause it. The
+      `categories` list of cases.json does not hold it.
+documents:
+  elements/back-matter-empty-resources.json:
+    use: >-
+      Tests that the `back-matter` element type rejects a `resources` list with no item.
+    origin: written
+    fault: >-
+      The `resources` list is empty, and the schema needs at least one resource. The element has no other member, so
+      this is its only fault.
+  elements/back-matter-rlink-href-space.json:
+    use: >-
+      Tests that a `back-matter` element fails when an `rlink` `href` is not a valid URI reference.
+    origin: written
+    fault: >-
+      The `href` of the only `rlink` is `a b`, and a space is not allowed in a URI reference. The `uuid` of the
+      resource is valid, so the `href` is the only fault.
+  elements/back-matter-valid.json:
+    use: >-
+      Tests that a valid `back-matter` element passes element validation. The resource is a reference to the NIST
+      OSCAL content archive, with an `rlink` that has an `href` and a `media-type`.
+    origin: written
+  elements/hash-wrong-length.json:
+    use: >-
+      Tests that a `hash` with the algorithm `SHA-256` fails the constraint that checks the length of its value. The
+      schema accepts the element, so only the constraint manifest rejects it.
+    origin: written
+    fault: >-
+      The `value` has 63 hexadecimal digits, and SHA-256 needs 64. The value uses only hexadecimal digits and the
+      algorithm is a valid one, so the length is the only fault.
+  elements/mapping-collection-mappings-list.json:
+    use: >-
+      Tests the location of a failure in a `mapping-collection-mappings` element, which is a list of two mappings. The
+      location of the failure starts with the index of the item in the list.
+    origin: written
+    fault: >-
+      The second mapping holds a property with the name `bogus`, which the constraint manifest does not allow. The
+      first mapping is valid, and the schema accepts both, so the failure is a constraint failure of the second item
+      only.
+  elements/observation-missing-collected.json:
+    use: >-
+      Tests that an `observation` fails the schema when its `collected` member is missing.
+    origin: extract
+    removed: >-
+      The observation `8807eb6e-0c05-43bc-8438-799739615e34` of `documents/valid/assessment-results.json`, which
+      is a copy of the NIST example `ifa_assessment-results.json`, without its `collected` member. The member is
+      removed to cause the fault.
+    fault: >-
+      The element has no `collected` member, and the schema requires one. Each other member is the member of the
+      NIST observation.
+  elements/observation-valid.json:
+    use: >-
+      Tests that a valid `observation` passes element validation. It is the valid twin of
+      `observation-missing-collected.json`.
+    origin: extract
+    removed: >-
+      The observation `8807eb6e-0c05-43bc-8438-799739615e34` of `documents/valid/assessment-results.json`, which
+      is a copy of the NIST example `ifa_assessment-results.json`. The element has the members of the observation
+      with no change. The corpus takes the observation out of its result, because an element is validated alone.
+  elements/parameter-select-out-of-set.json:
+    use: >-
+      Tests the location of a schema failure in a `parameter` element: the failure is in the `select` of the
+      parameter, and the location starts with the member `select`.
+    origin: written
+    fault: >-
+      The `how-many` of the `select` is `seven`, and the schema allows only `one` and `one-or-more`. The `id` of the
+      parameter is valid.
+  elements/parameter-selection-out-of-set.json:
+    use: >-
+      Tests the location of a schema failure in a `parameter-selection` element, which is the `select` object itself.
+    origin: written
+    fault: >-
+      The `how-many` is `seven`, and the schema allows only `one` and `one-or-more`. The element has no other member.
+  elements/property-invalid-name.json:
+    use: >-
+      Tests that a `property` element fails when its `name` is not a token.
+    origin: written
+    fault: >-
+      The `name` is `cloud deployment model`, and a token has no spaces. The `value` is valid.
+  elements/property-name-of-parent-entry.json:
+    use: >-
+      Tests that a standalone `property` passes the constraint manifest although its name belongs to an entry of a
+      parent element. The property entry for a standalone property lists only the name `marking`, and an element
+      cannot tell which entry of a parent applies to it.
+    origin: written
+  elements/property-valid.json:
+    use: >-
+      Tests that a valid `property` passes element validation. The case `element/unknown-element-type` also uses it, to
+      test that a name that is not an element type is an error before the element is read.
+    origin: written
+  elements/responsible-party-unknown-party.json:
+    use: >-
+      Tests that a `responsible-party` element is valid although its `party-uuids` item names a party that the element
+      does not hold. A reference to a party needs the document around it, so a standalone element cannot fail it.
+    origin: written
+  documents/valid/assessment-plan-at-frequency.json:
+    use: >-
+      Tests the assessment period of an assessment plan whose tasks have only `at-frequency` timing. A task and its
+      nested task give no datetime, so both bounds are empty and the period holds `null` for each.
+    origin: written
+  documents/valid/assessment-plan-equal-instant.json:
+    use: >-
+      Tests the assessment period of an assessment plan in which two timing values share one instant. The outer task
+      comes first in document order.
+    origin: written
+  documents/valid/assessment-plan-mixed-offsets.json:
+    use: >-
+      Tests the assessment period of an assessment plan whose timing values have different UTC offsets. The start is
+      the later calendar date in its own offset, and the end is the earlier one, so a binding that compares the text
+      of the values gives another period.
+    origin: written
+  documents/valid/assessment-plan-on-date.json:
+    use: >-
+      Tests the assessment period of an assessment plan whose only task has an `on-date`. The `on-date` is both the
+      start and the end, and its offset stays as written.
+    origin: written
+  documents/valid/assessment-plan-timing-kinds.json:
+    use: >-
+      Tests the assessment period of an assessment plan whose tasks use each kind of timing, in an order that is not
+      the order of the dates, with a nested task. A binding that takes the first start or the last end in document
+      order, or skips nested tasks, gives another period. The `at-frequency` timing of the third task gives no
+      datetime.
+    origin: written
+  documents/valid/assessment-plan.json:
+    use: >-
+      The valid assessment plan of the corpus, with the content of a full NIST example. Round-trip, facade and
+      reference cases use it. Two import cases use it as the document that holds an `import-ssp` whose target is XML
+      bytes (parse error) or a profile (document type mismatch).
+    origin: copy
+  documents/valid/assessment-plan.yaml:
+    use: >-
+      The YAML form of `assessment-plan.json`. Tests that a binding reads the YAML of a full assessment plan and
+      writes the document of its JSON twin.
+    origin: copy
+  documents/valid/assessment-results-open-last-result.json:
+    use: >-
+      Tests the assessment period of assessment results whose last result has no end, so the end is empty. A binding
+      that checks only the first result for a missing end gives the end of the earlier result.
+    origin: written
+  documents/valid/assessment-results-open-result.json:
+    use: >-
+      Tests the assessment period of assessment results whose first result has no end, so the end is empty. A binding
+      that ignores the open result gives the bounds of the other result.
+    origin: written
+  documents/valid/assessment-results-seventh-fraction-digit.json:
+    use: >-
+      Tests the assessment period of assessment results whose bounds differ in the seventh fraction digit of a second.
+      A binding that keeps six fraction digits sees equal instants.
+    origin: written
+  documents/valid/assessment-results.json:
+    use: >-
+      The valid assessment results of the corpus, with the content of a full NIST example. Round-trip and facade
+      cases use it. Two import cases use it as the document that holds an `import-ap` whose target is XML bytes (parse
+      error) or a system security plan (document type mismatch).
+    origin: copy
+  documents/valid/assessment-results.yaml:
+    use: >-
+      The YAML form of `assessment-results.json`. Tests that a binding reads the YAML of full assessment results and
+      writes the document of its JSON twin.
+    origin: copy
+  documents/valid/boolean-scalar.yaml:
+    use: >-
+      Tests that the plain scalar `true` at a location where the YAML schema allows a boolean is read as the boolean
+      `true`.
+    origin: written
+  documents/valid/catalog-unused-structures.json:
+    use: >-
+      Tests the round trip of the catalog, metadata and back matter structures that no other valid document uses,
+      including the recursive `controls` in `controls`.
+    origin: written
+  documents/valid/catalog.json:
+    use: >-
+      The valid catalog of the corpus, with the content of a NIST example and characters outside ASCII. Round-trip
+      cases read it as text, as bytes and from a path, a facade case reads it, and an assessment-period case reads it
+      to get the error for a document that has no period. Many resolution cases give it as the target that a resolver
+      table returns for a URI.
+    origin: copy
+  documents/valid/catalog.yaml:
+    use: >-
+      The YAML form of `catalog.json`. Tests that a binding reads the YAML of a catalog as text and as bytes. Cases of
+      the resolution rules give it as a YAML target.
+    origin: copy
+  documents/valid/component-definition.json:
+    use: >-
+      The valid component definition of the corpus, with the content of a NIST example. Round-trip and facade cases
+      use it. The resolution cases of component definition imports give it as the target that a resolver table
+      returns for a URI.
+    origin: copy
+  documents/valid/component-definition.yaml:
+    use: >-
+      The YAML form of `component-definition.json`. Tests that a binding reads the YAML of a component definition.
+    origin: copy
+  documents/valid/datetime-forms.json:
+    use: >-
+      Tests the canonical form of the datetimes of a catalog: an offset `+00:00` with a trailing fraction zero, and an
+      offset `-05:00`.
+    origin: written
+  documents/valid/email-forms.json:
+    use: >-
+      Tests that a catalog with two email addresses passes the round trip: `a@b`, which the pattern accepts and a
+      format check rejects, and an address with international characters.
+    origin: written
+  documents/valid/group-without-distinguishing-property.json:
+    use: >-
+      Tests a catalog group that has a title and neither `groups` nor `controls`, so the group conforms to both
+      branches of the group union of the catalog schema.
+    origin: written
+  documents/valid/leap-day-date-1904.json:
+    use: >-
+      Tests that a system security plan with the `date-authorized` 29 February 1904 is valid. 1904 is the first year
+      of the date correction, so it is the earliest leap day that the correction covers.
+    origin: written
+  documents/valid/leap-day-date-time.json:
+    use: >-
+      Tests that a catalog whose `last-modified` and whose back-matter property `published` are 29 February 1996 is
+      valid.
+    origin: written
+  documents/valid/leap-day-date.json:
+    use: >-
+      Tests that a system security plan whose `date-authorized` is 29 February 1996 is valid.
+    origin: written
+  documents/valid/mapping-collection.json:
+    use: >-
+      The valid mapping collection of the corpus. Round-trip and facade cases use it. The round trip also tests that
+      the source text `0.50` has the canonical form `0.5`.
+    origin: written
+  documents/valid/minimal-catalog.json:
+    use: >-
+      The smallest valid catalog: it holds only the required members. It is the base of each minimal invalid document,
+      the serialization case for a catalog with no optional member, and the bytes that a resolver table gives when a
+      case tests a hash that differs from the bytes.
+    origin: written
+  documents/valid/minimal-catalog.yaml:
+    use: >-
+      The YAML form of `minimal-catalog.json`. Tests that a serializer writes an absent optional member as no member,
+      and not as the text `null`.
+    origin: written
+  documents/valid/number-scalars.yaml:
+    use: >-
+      Tests the YAML scalars of a component definition: the quoted `"443"` and the plain `443.0` at port-range
+      locations are the number 443, the alias `*port` at a property value is the string `"443"`, and the metadata
+      version `"1.0"` stays a string after serialization.
+    origin: written
+  documents/valid/open-enum-off-list.json:
+    use: >-
+      Tests that a value outside an open enumeration is valid: the hash algorithm `BLAKE3` is not in the open
+      enumeration of `hash/algorithm`.
+    origin: written
+  documents/valid/oscal-version-later-minor.json:
+    use: >-
+      Tests that a parse accepts a document that declares a later minor version of OSCAL, `1.3.0`, because it has the
+      major number of the active release.
+    origin: written
+  documents/valid/oscal-version-milestone.json:
+    use: >-
+      Tests that a parse accepts a document that declares the milestone version `1.0.0-milestone1`, because it has the
+      major number of the active release.
+    origin: written
+  documents/valid/oscal-version-no-major.json:
+    use: >-
+      Tests that a parse accepts a document whose `oscal-version` is `abc`. The text has no major number, so the
+      binding has nothing to compare with the release.
+    origin: written
+  documents/valid/plan-of-action-and-milestones.json:
+    use: >-
+      The valid plan of action and milestones of the corpus, with the content of a full NIST example. Round-trip and
+      facade cases use it. One import case uses it as the document whose import target is XML bytes (parse error).
+    origin: copy
+  documents/valid/plan-of-action-and-milestones.yaml:
+    use: >-
+      The YAML form of `plan-of-action-and-milestones.json`. Tests that a binding reads the YAML of a full plan of
+      action and milestones.
+    origin: copy
+  documents/valid/profile-unused-structures.json:
+    use: >-
+      Tests the round trip of the profile structures that no other valid document uses: `merge` with `as-is`, and
+      `back-matter` of the profile.
+    origin: written
+  documents/valid/profile.json:
+    use: >-
+      The valid profile of the corpus, with the content of a NIST example. A round-trip case, a facade case and a case
+      of a typed parse for the wrong document type use it. The resolution cases for relative references, profile
+      imports and component definition imports use it as a document or as the target of a resolver table.
+    origin: copy
+  documents/valid/profile.yaml:
+    use: >-
+      The YAML form of `profile.json`. Tests that a binding reads a YAML profile as text, from a path and with a typed
+      parse for the wrong document type.
+    origin: copy
+  documents/valid/seven-fraction-digits.json:
+    use: >-
+      Tests that a datetime with seven fraction digits keeps all seven digits in the round trip.
+    origin: written
+  documents/valid/string-scalars.yaml:
+    use: >-
+      Tests that plain YAML scalars at string locations keep their text: `1.0`, `1.10`, `yes`, `null`, `~`, an empty
+      scalar and a datetime with seven fraction digits. The tag `!!int` and the tag `!!omap` do not change a value.
+    origin: written
+  documents/valid/surrogate-pair.json:
+    use: >-
+      Tests that a title written as the escape `\ud83d` followed by the escape `\ude00` is the one character U+1F600,
+      so a surrogate pair is not a lone surrogate.
+    origin: written
+  documents/valid/system-security-plan-fragment-links.json:
+    use: >-
+      Tests the key of a link to a component in a system security plan. The links `depends-on`, `uses-service` and
+      `validation` of the first component have the `href` `#<uuid>` of a component of the index, and the second link
+      `depends-on` has an `href` without `#`, so it has no key.
+    origin: written
+  documents/valid/system-security-plan.json:
+    use: >-
+      The valid system security plan of the corpus, with the content of a full NIST example. It is the largest
+      document of the corpus. Round-trip and facade cases use it. The resolution cases for a zip `rlink`, a link to a
+      component, and the document links of a leveraged authorization use it as their input, and the cases that test a
+      document type mismatch give it as the target of a resolver table.
+    origin: copy
+  documents/valid/system-security-plan.yaml:
+    use: >-
+      The YAML form of `system-security-plan.json`. Tests that a binding reads the YAML of a full system security
+      plan.
+    origin: copy
+  documents/valid/uri-forms.json:
+    use: >-
+      Tests that a catalog with each form of URI reference that the schema accepts is valid and keeps each value. The
+      `rlink` hrefs are `#a`, `../x`, `a%20b`, `./a:b`, `//h/p`, `?q`, `https://example.org/a`,
+      `ftp://u:pw@h:21/x`, `http://[::1]/` and the empty string. The two property namespaces are an `https` URI and a
+      `urn` URI.
+    origin: written

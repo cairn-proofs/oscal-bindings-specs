@@ -25,12 +25,12 @@
 
 ## 2. The register entries
 
-- [ ] 2.1 Add `corpus/1.2.3/document-register.yaml` with the header comment and `limits` of [D1]
+- [x] 2.1 Add `corpus/1.2.3/document-register.yaml` with the header comment and `limits` of [D1]
       and [D5], and the entries of the 13 documents of `elements/`. Write each entry from the
       document and the cases that use it. Verify that `npm run corpus:check` reports no failure
       that names a path under `elements/`, and no failure of the file, of `limits` or of a member
       type.
-- [ ] 2.2 Add the entries of the 44 documents of `documents/valid/`. Verify that
+- [x] 2.2 Add the entries of the 44 documents of `documents/valid/`. Verify that
       `npm run corpus:check` reports no failure that names a path under `documents/valid/`, and
       that the `copy` entries are
       the 14 documents of `documents/valid/` that are the `input` of a case with `source`, and
