@@ -928,3 +928,866 @@ documents:
       The input of the check of remote constraints in which a `provided-by` link names a `uuid` that neither the plan
       nor the leveraged plan holds, so the check gives one failure at the link.
     origin: written
+  documents/resolution/rp-basic.json:
+    use: >-
+      The catalog that most of the profile-resolution cases import. It holds the controls `ac-1` (with a parameter, a
+      property, a link and a statement part), `ac-2` with the child `ac-2.1`, and `au-1`. The cases select its
+      controls by id, by pattern and with or without children, exclude them, include them twice, and test the order,
+      the metadata and the base URI of the resolved catalog. One case imports it through a chain of profiles, and
+      another through a profile that is its own import.
+    origin: written
+  documents/resolution/rp-case.json:
+    use: >-
+      The catalog of the case that tests the order of the resolved controls by code point. It holds the controls `ac-1`
+      and `AC-1`, which differ only in case.
+    origin: written
+  documents/resolution/rp-catalog-input.json:
+    use: >-
+      The input of the case that gives a catalog to the profile resolver. The resolver accepts a profile only, so it
+      reports an access error.
+    origin: written
+  documents/resolution/rp-custom-params.json:
+    use: >-
+      The catalog of the case that tests the parameters of a custom group. Its group `g1` holds a parameter with a link
+      to a back-matter resource, and the custom group copies the parameter.
+    origin: written
+  documents/resolution/rp-custom-source-a.json:
+    use: >-
+      The first catalog of the case in which two imports include a group with the same id. Its group `g1` has a class,
+      a title and a `marking` property, and the case tests which values the custom group takes.
+    origin: written
+  documents/resolution/rp-custom-source-b.json:
+    use: >-
+      The second catalog of the case in which two imports include a group with the same id. Its group `g1` has another
+      title and a `marking` property with another value than the group of the first catalog.
+    origin: written
+  documents/resolution/rp-custom-source.json:
+    use: >-
+      The catalog of the case that tests the properties of a custom group and the properties of the group that it
+      includes. Its group `g1` holds the property `p2`.
+    origin: written
+  documents/resolution/rp-cycle-a.json:
+    use: >-
+      The profile that imports `rp-cycle-b.json`, which imports it back. The case tests that a chain of imports that
+      comes back to its start is a resolution error.
+    origin: written
+  documents/resolution/rp-cycle-b.json:
+    use: >-
+      The profile that `rp-cycle-a.json` imports, and that imports `rp-cycle-a.json`. It closes the cycle of the case.
+    origin: written
+  documents/resolution/rp-dup-part.json:
+    use: >-
+      The catalog of the case that tests two parts with one id: the resolver does not choose between them.
+    origin: written
+    fault: >-
+      The control `ac-1` holds two parts with the `id` `p1`, so the id does not name one object.
+  documents/resolution/rp-empty-subgroup.json:
+    use: >-
+      The catalog of the case that tests an empty subgroup. Its group `g1` holds the subgroup `g-child` with a control
+      and the subgroup `g-empty` with no control.
+    origin: written
+  documents/resolution/rp-equal-first.json:
+    use: >-
+      The first catalog of the case that tests two included controls with equal ids. Its control `ac-1` has the title
+      `First`.
+    origin: written
+  documents/resolution/rp-equal-second.json:
+    use: >-
+      The second catalog of the case that tests two included controls with equal ids. Its control `ac-1` has the title
+      `Second`, and it holds the control `ac-2`.
+    origin: written
+  documents/resolution/rp-grouped.json:
+    use: >-
+      The catalog with groups for the cases of the structure of the result. It holds a control `top`, the group `g1`
+      (with a parameter, a property, the control `ac-1` that inserts the parameter, and `ac-2` with the child
+      `ac-2.1`), the group `g2` with `au-1`, and an empty group. The cases test the flat and the grouped result, the
+      groups that stay, a control that moves up, a custom group, selections that match nothing or a child only, and
+      the parameters of a group.
+    origin: written
+  documents/resolution/rp-keep-group.json:
+    use: >-
+      The catalog of the case that tests a group with the property `keep` with the value `always`: the group stays
+      in the result with no included control.
+    origin: written
+  documents/resolution/rp-kept-subgroup.json:
+    use: >-
+      The catalog of the case that tests a subgroup that is kept. The group `outer` holds the subgroup `inner`
+      with the property `keep` with the value `always`, and the group `g2` holds a control.
+    origin: written
+  documents/resolution/rp-links.json:
+    use: >-
+      The catalog of the case that tests that a modification adds links. Its control `ac-1` has a parameter with a link
+      of the rel `reference`.
+    origin: written
+  documents/resolution/rp-longest.json:
+    use: >-
+      The catalog of the case that tests the longest identifier in a reference. The parameter `ac-1` and the controls
+      `ac-1` and `ac-10` exist, and a part of `ac-10` has the prose `#ac-10`.
+    origin: written
+  documents/resolution/rp-loose.json:
+    use: >-
+      The catalog of the cases for a parameter outside a control. It holds the parameters `p1` (with the property
+      `keep`) and `p2`, and the control `ac-1` that inserts `p1` in its statement.
+    origin: written
+  documents/resolution/rp-marker-prop.json:
+    use: >-
+      The catalog of the case that tests an insert marker in a string that is not markup. A property of `ac-1` holds
+      the marker for the parameter `p1`.
+    origin: written
+  documents/resolution/rp-marker.json:
+    use: >-
+      The catalog of the case that tests that an insert marker keeps a loose parameter. The statement of `ac-1` holds
+      the marker for the parameter `p1`.
+    origin: written
+  documents/resolution/rp-modify.json:
+    use: >-
+      The catalog of the cases for the modifications of a profile: `set-parameter`, `alter` with `add` at each
+      position, and `alter` with `remove`. It holds a loose parameter `p1`, the control `ac-2` (with a parameter `p1`,
+      the properties `label` and `remove`, a link, a statement part with a property and the child `ac-2.1`) and the
+      control `ac-1` with two parameters.
+    origin: written
+  documents/resolution/rp-nested-order.json:
+    use: >-
+      The catalog of the case that tests the ascending order of nested controls. The control `c2` holds `c2.b` before
+      `c2.a`, and it comes before `c1`.
+    origin: written
+  documents/resolution/rp-one-char.json:
+    use: >-
+      The catalog of the case that tests a pattern of one character, and of the case that tests that other content
+      gives another `uuid`. It holds the controls `ac-1` and `ac-10`.
+    origin: written
+  documents/resolution/rp-order-first.json:
+    use: >-
+      The first catalog of the case that tests the ascending order of the controls across imports. It holds `ac-1`.
+    origin: written
+  documents/resolution/rp-order-second.json:
+    use: >-
+      The second catalog of the case that tests the ascending order of the controls across imports. It holds `ac-2`.
+    origin: written
+  documents/resolution/rp-removed-ref.json:
+    use: >-
+      The catalog of the case that tests a reference that is in an object that the resolution removes. The parameter
+      `p2` holds a property with a reference to `#p1`.
+    origin: written
+  documents/resolution/rp-res-a.json:
+    use: >-
+      The first catalog of the cases for the back-matter resources of a resolved catalog. Its control `ac-1` links to
+      three resources. The cases test the order of the resources, a resource that a later import replaces, and the
+      position of a replaced resource.
+    origin: written
+  documents/resolution/rp-res-b.json:
+    use: >-
+      The second catalog of the case that tests the order of the resources. Its resource `e2` has the title `R2-later`.
+    origin: written
+  documents/resolution/rp-res-c.json:
+    use: >-
+      The catalog of the case in which a resource has the same `uuid` as a resource of an earlier import. Its resource
+      `e2` has the title `R2-c`.
+    origin: written
+  documents/resolution/rp-res-d.json:
+    use: >-
+      The catalog of the case that tests that a replaced resource keeps its position. Its control `ac-9` links to the
+      resource `e1`, which has the title `R1-d`.
+    origin: written
+  documents/resolution/rp-res-drop.json:
+    use: >-
+      The later catalog of the case that tests a resource with `keep` `always`. Its resource `e1` has no `keep`
+      property, and the resource with the same `uuid` of `rp-res-keep.json`, which an earlier import gives, has it.
+    origin: written
+  documents/resolution/rp-res-keep.json:
+    use: >-
+      The catalog of the cases for a resource with the property `keep` with the value `always`. In the first case it
+      is the earlier resource, and the later resource with the same `uuid` does not have the property. In the second
+      case both resources have it.
+    origin: written
+  documents/resolution/rp-res-keep2.json:
+    use: >-
+      The later catalog of the case in which two resources with the same `uuid` both have the property `keep` with the
+      value `always`.
+    origin: written
+  documents/resolution/rp-roles.json:
+    use: >-
+      The catalog of the case that tests a role with the property `keep` with the value `always`: the role stays in the
+      metadata of the resolved catalog.
+    origin: written
+  documents/resolution/rp-select.json:
+    use: >-
+      The catalog that two cases import to test that the resolver reports a schema-invalid result. Its control `ac-1`
+      has the parameter `p` with a `select`. The cases use a profile whose `set-parameter` gives the parameter a value
+      that the schema rejects, directly and through a chain of profiles.
+    origin: written
+  documents/resolution/rp-small.json:
+    use: >-
+      The catalog of the case that tests the `uuid` of a small resolved catalog. It holds the control `ac-1`.
+    origin: written
+  documents/resolution/rp-supplementary.json:
+    use: >-
+      The catalog of the case that tests the order of the controls by code point for a character above U+FFFF. It holds
+      the controls U+1D400 and U+FF21.
+    origin: written
+  documents/resolution/rp-two-groups.json:
+    use: >-
+      The catalog of the case that tests that `include-all` includes each control and each group that holds a control.
+      The group `g1` holds a control, and the group `g2` holds none.
+    origin: written
+  documents/resolution/rp-unused-param.json:
+    use: >-
+      The catalog of the case that tests a loose parameter that no included object uses, and a property that is not in
+      the scope of a rule. It holds the parameter `p1` and the control `ac-1` with a property `x`.
+    origin: written
+  documents/resolution/rp-unused-res.json:
+    use: >-
+      The catalog of the case that tests the removal of the last resource. It holds one resource and no control, so
+      pruning removes the resource and the result has no `back-matter`.
+    origin: written
+  documents/resolution/rp-v110.json:
+    use: >-
+      The catalog that declares the `oscal-version` `1.1.0`. The case tests the version of the resolved catalog when
+      the profile declares `1.2.3` and the imported catalog declares this earlier minor version.
+    origin: written
+  documents/resolution/rp-v120.json:
+    use: >-
+      The catalog that declares the `oscal-version` `1.2.3`. The case tests that a later patch version than the one that
+      the profile declares, `1.2.0`, is the version of the resolved catalog.
+    origin: written
+  documents/resolution/rp-v130.json:
+    use: >-
+      The catalog that declares the `oscal-version` `1.3.0`, which is more recent than the release of the binding. The
+      case tests that the resolved catalog does not take a version that is more recent than the binding.
+    origin: written
+  documents/resolution/rp-v200-field.json:
+    use: >-
+      The catalog of the case that tests that an imported document of another major version that also fails the schema
+      is a resolution error.
+    origin: written
+    fault: >-
+      The catalog declares the `oscal-version` `2.0.0` and holds the member `unknown-field`, which the schema does not
+      define.
+  documents/resolution/rp-v200.json:
+    use: >-
+      The catalog that declares the `oscal-version` `2.0.0`. The case tests that an imported document of another major
+      version is a resolution error.
+    origin: written
+  documents/resolution/rp-values.json:
+    use: >-
+      The catalog of the case that tests that a value of a `set-parameter` replaces the values of a parameter. The
+      parameter `p` has the values `a` and `b`.
+    origin: written
+  documents/resolution/rp-vbad.json:
+    use: >-
+      The catalog that declares the `oscal-version` `1.0.0-rc2`. The case tests that a declared version that is not
+      numeric does not stop the resolution, and the resolved catalog has the version of the profile.
+    origin: written
+  documents/resolution/rp-profile-after-part.json:
+    use: >-
+      Tests that an `alter` adds a part after the part that `by-id` names. The profile imports `rp-modify.json`
+      in full and adds a part `note` after the part `ac-2_smt` of the control `ac-2`.
+    origin: written
+  documents/resolution/rp-profile-alter-first.json:
+    use: >-
+      Tests an `alter` of a control that two imports include. The profile imports `rp-basic.json` two times and
+      adds a title to the control `ac-1`. The result holds two controls with that `id`, and the `alter` applies
+      to the first one only.
+    origin: written
+  documents/resolution/rp-profile-alter-missing.json:
+    use: >-
+      Tests an `alter` whose `control-id` names no included control. The profile imports `rp-modify.json` in
+      full and alters the control `ac-9`, which the catalog does not hold.
+    origin: written
+  documents/resolution/rp-profile-alter.json:
+    use: >-
+      Tests an `alter` of an included control. The profile imports `rp-modify.json` in full and adds a link to
+      the control `ac-1`.
+    origin: written
+  documents/resolution/rp-profile-ancestor.json:
+    use: >-
+      Tests that the result holds the ancestor of an included control. The profile imports `rp-basic.json` and
+      includes only the control `ac-2.1`, which is in `ac-2`.
+    origin: written
+  documents/resolution/rp-profile-as-is-false.json:
+    use: >-
+      Tests the merge with `as-is` `false`. The profile imports `rp-grouped.json` in full.
+    origin: written
+  documents/resolution/rp-profile-as-is.json:
+    use: >-
+      Tests the merge with `as-is` `true`, where the groups of the imported catalog stay. The profile imports
+      `rp-grouped.json` in full.
+    origin: written
+  documents/resolution/rp-profile-ascending.json:
+    use: >-
+      Tests the order `ascending` of a custom merge. The profile imports `rp-basic.json` in full and inserts all
+      controls in ascending order.
+    origin: written
+  documents/resolution/rp-profile-basic.json:
+    use: >-
+      The basic profile: it imports `rp-basic.json` in full, with `include-all`, and has no other member. The
+      resolution cases use it for the result of a plain import, the metadata of the result and the base URI.
+    origin: written
+  documents/resolution/rp-profile-before-part.json:
+    use: >-
+      Tests that an `alter` adds a part before the control content when the `position` is `before` and no
+      `by-id` is given. The profile imports `rp-modify.json` in full and adds a part `note` to the control
+      `ac-2`.
+    origin: written
+  documents/resolution/rp-profile-chain-b.json:
+    use: >-
+      The inner profile of a chain: it imports `rp-basic.json` in full. `rp-profile-chain.json` imports it.
+    origin: written
+  documents/resolution/rp-profile-chain-fails-manifest.json:
+    use: >-
+      The inner profile of a chain whose resolved target fails the constraint manifest. It imports
+      `rp-basic.json` and adds a property `not-allowed` to the control `ac-1`.
+    origin: written
+  documents/resolution/rp-profile-chain.json:
+    use: >-
+      Tests a profile that imports a profile. It imports `rp-profile-chain-b.json` in full, and the cases use it
+      for a chain whose target is valid and for a chain whose target fails the constraint manifest.
+    origin: written
+  documents/resolution/rp-profile-child-only.json:
+    use: >-
+      Tests a selected child that has no selected ancestor. The profile imports `rp-grouped.json` in full and
+      inserts only the control `ac-2.1` in a custom merge.
+    origin: written
+  documents/resolution/rp-profile-codepoint.json:
+    use: >-
+      Tests the order of controls by code point. The profile imports `rp-case.json`, with the controls `ac-1`
+      and `AC-1`, and inserts all controls in ascending order.
+    origin: written
+  documents/resolution/rp-profile-combine.json:
+    use: >-
+      Tests a `combine` object next to a `flat` object in the merge. The profile imports `rp-basic.json` in
+      full.
+    origin: written
+  documents/resolution/rp-profile-cumulative.json:
+    use: >-
+      Tests two inclusions of one control in one import. The profile includes the control `ac-1` by id and the
+      controls that match the pattern `ac-*` from `rp-basic.json`.
+    origin: written
+  documents/resolution/rp-profile-custom-params.json:
+    use: >-
+      Tests the parameters that a custom group copies. The profile imports `rp-custom-params.json` in full and
+      builds the custom group `g1` with the title `Custom`.
+    origin: written
+  documents/resolution/rp-profile-custom-props.json:
+    use: >-
+      Tests the properties of a custom group and of the group that it includes. The profile imports
+      `rp-custom-source.json` and builds the custom group `g1` with the property `marking`.
+    origin: written
+  documents/resolution/rp-profile-custom-title.json:
+    use: >-
+      Tests the title of a custom group when it takes a control of an included group with the same id. The
+      profile imports `rp-grouped.json` and builds the group `g1` with the title `Custom` and the control
+      `ac-1`.
+    origin: written
+  documents/resolution/rp-profile-custom-two-sources.json:
+    use: >-
+      Tests a custom group that two imported groups with the same id feed. The profile imports
+      `rp-custom-source-a.json` and `rp-custom-source-b.json` and builds the group `g1` with the property
+      `marking`.
+    origin: written
+  documents/resolution/rp-profile-custom.json:
+    use: >-
+      Tests a custom group. The profile imports `rp-grouped.json` in full and builds the custom group `cg`, with
+      the title `Custom`, that holds all controls.
+    origin: written
+  documents/resolution/rp-profile-descending-equal.json:
+    use: >-
+      Tests the order `descending` when two included controls have the same `id`. The profile imports
+      `rp-equal-first.json` and `rp-equal-second.json` and inserts all controls in descending order.
+    origin: written
+  documents/resolution/rp-profile-discarded-param.json:
+    use: >-
+      Tests a parameter of a group that the resolution discards. The profile imports `rp-grouped.json` in full,
+      with no merge member, so the result holds no group.
+    origin: written
+  documents/resolution/rp-profile-dup-part.json:
+    use: >-
+      Tests an `alter` with a `by-id` that two parts hold. The profile imports `rp-dup-part.json` in full and
+      adds a property at the start of the part `p1` of the control `ac-1`, which only the first of the two parts
+      gets.
+    origin: written
+  documents/resolution/rp-profile-duplicate-groups.json:
+    use: >-
+      Tests one group that two imports include. The profile imports `rp-grouped.json` two times with the merge
+      `as-is`.
+    origin: written
+  documents/resolution/rp-profile-embedded.json:
+    use: >-
+      Tests an import of a profile that the back matter of the profile holds as a `base64` object. The import is
+      the fragment of the resource, and the embedded profile imports `rp-basic.json` in full.
+    origin: written
+  documents/resolution/rp-profile-empty-group.json:
+    use: >-
+      Tests a group with no included control. The profile imports `rp-grouped.json` with the merge `as-is` and
+      excludes the control `au-1`, which is the only control of the group `g2`.
+    origin: written
+  documents/resolution/rp-profile-empty-subgroup.json:
+    use: >-
+      Tests an empty subgroup. The profile imports `rp-empty-subgroup.json` in full with the merge `as-is`.
+    origin: written
+  documents/resolution/rp-profile-ending-prop.json:
+    use: >-
+      Tests an `alter` that adds a property with no `position`. The profile imports `rp-modify.json` in full and
+      adds the property `label` to the control `ac-2`.
+    origin: written
+  documents/resolution/rp-profile-exclude-child.json:
+    use: >-
+      Tests that excluding a child control keeps its parent. The profile imports `rp-basic.json` in full and
+      excludes the control `ac-2.1`.
+    origin: written
+  documents/resolution/rp-profile-exclude-wins.json:
+    use: >-
+      Tests that an exclusion wins over an inclusion. The profile imports `rp-basic.json`, includes the control
+      `ac-1` and excludes the controls that match the pattern `ac-*`.
+    origin: written
+  documents/resolution/rp-profile-flat.json:
+    use: >-
+      Tests the `flat` merge. The profile imports `rp-grouped.json` in full, so the grouped catalog becomes a
+      flat list of controls and the nested control stays nested.
+    origin: written
+  documents/resolution/rp-profile-glob.json:
+    use: >-
+      Tests a glob pattern. The profile imports `rp-basic.json` and includes the controls that match the pattern
+      `ac-*`.
+    origin: written
+  documents/resolution/rp-profile-group-param.json:
+    use: >-
+      Tests a parameter of a group that stays. The profile imports `rp-grouped.json` in full with the merge
+      `as-is`, and the control `ac-1` inserts the parameter `gp` of its group.
+    origin: written
+  documents/resolution/rp-profile-include-all.json:
+    use: >-
+      Tests `include-all`. The profile imports `rp-two-groups.json` in full with the merge `as-is`, so the
+      result holds each control and each group that holds a control.
+    origin: written
+  documents/resolution/rp-profile-inside-part.json:
+    use: >-
+      Tests an `alter` that adds a part inside a part. The profile imports `rp-modify.json` in full and adds a
+      part `note` at the start of the part `ac-2_smt`.
+    origin: written
+  documents/resolution/rp-profile-invalid-imported.json:
+    use: >-
+      Tests an import of a profile that has an invalid object and excludes the control that holds it. The
+      profile imports `rp-profile-invalid-param.json` and excludes the control `ac-1`.
+    origin: written
+  documents/resolution/rp-profile-invalid-param.json:
+    use: >-
+      Tests a `set-parameter` that gives a parameter a value that the schema rejects. The profile imports
+      `rp-select.json` in full and sets the values of the parameter `p`, which has a `select`. Another profile
+      imports it.
+    origin: written
+  documents/resolution/rp-profile-keep-group.json:
+    use: >-
+      Tests a group with the property `keep` `always` that has no included control. The profile imports
+      `rp-keep-group.json` in full with the merge `as-is`.
+    origin: written
+  documents/resolution/rp-profile-keep.json:
+    use: >-
+      Tests two imports that hold one control. The profile imports `rp-basic.json` two times, so the result
+      keeps the two controls with the same `id`.
+    origin: written
+  documents/resolution/rp-profile-kept-subgroup.json:
+    use: >-
+      Tests a subgroup that stays. The profile imports `rp-kept-subgroup.json` in full with the merge `as-is`.
+    origin: written
+  documents/resolution/rp-profile-links.json:
+    use: >-
+      Tests that a `set-parameter` adds links to a parameter. The profile imports `rp-links.json` in full and
+      sets the links of the parameter `p`.
+    origin: written
+  documents/resolution/rp-profile-longest.json:
+    use: >-
+      Tests the longest identifier in a reference. The profile imports `rp-longest.json` in full, where `ac-1`
+      and `ac-10` both exist and a part cites `#ac-10`.
+    origin: written
+  documents/resolution/rp-profile-loose-twice.json:
+    use: >-
+      Tests two loose parameters with one id. The profile imports `rp-loose.json` two times.
+    origin: written
+  documents/resolution/rp-profile-loose.json:
+    use: >-
+      Tests a loose parameter of an imported catalog. The profile imports `rp-loose.json` in full.
+    origin: written
+  documents/resolution/rp-profile-major-field.json:
+    use: >-
+      Tests an imported document of another major version that also fails the schema. The profile imports
+      `rp-v200-field.json` in full.
+    origin: written
+  documents/resolution/rp-profile-major.json:
+    use: >-
+      Tests an imported document of another major version. The profile imports `rp-v200.json` in full.
+    origin: written
+  documents/resolution/rp-profile-marker-prop.json:
+    use: >-
+      Tests an insert marker in a string that is not markup. The profile imports `rp-marker-prop.json` in full.
+    origin: written
+  documents/resolution/rp-profile-marker.json:
+    use: >-
+      Tests that an insert marker keeps a loose parameter. The profile imports `rp-marker.json` in full.
+    origin: written
+  documents/resolution/rp-profile-metadata.json:
+    use: >-
+      Tests the members of the metadata of the resolved catalog. The profile imports `rp-basic.json` in full.
+    origin: written
+  documents/resolution/rp-profile-move-up.json:
+    use: >-
+      Tests a control that moves up when its parent is excluded. The profile imports `rp-grouped.json`, includes
+      the control `ac-2.1`, excludes `ac-2` and uses the merge `as-is`.
+    origin: written
+  documents/resolution/rp-profile-nested-alter.json:
+    use: >-
+      Tests an `alter` of a nested control. The profile imports `rp-modify.json` in full and adds a property
+      `label` to the control `ac-2.1`.
+    origin: written
+  documents/resolution/rp-profile-nested-order.json:
+    use: >-
+      Tests the ascending order of nested controls. The profile imports `rp-nested-order.json` in full and
+      inserts all controls in ascending order.
+    origin: written
+  documents/resolution/rp-profile-no-byid.json:
+    use: >-
+      Tests an `alter` whose `by-id` names no object. The profile imports `rp-modify.json` in full and adds a
+      part to the control `ac-2` after the id `nope`.
+    origin: written
+  documents/resolution/rp-profile-no-match.json:
+    use: >-
+      Tests a selection that matches no control. The profile imports `rp-grouped.json` in full and inserts only
+      the control `xx-1`, which the catalog does not hold.
+    origin: written
+  documents/resolution/rp-profile-no-merge.json:
+    use: >-
+      Tests a profile with no `merge`. The profile imports `rp-grouped.json` in full.
+    origin: written
+  documents/resolution/rp-profile-no-pattern.json:
+    use: >-
+      Tests a `matching` entry with no `pattern`. The profile imports `rp-basic.json` and includes the controls
+      of that entry.
+    origin: written
+  documents/resolution/rp-profile-not-included.json:
+    use: >-
+      Tests a child control that the profile does not include. The profile imports `rp-basic.json` and includes
+      only the control `ac-2`, which holds the child `ac-2.1`.
+    origin: written
+  documents/resolution/rp-profile-one-char.json:
+    use: >-
+      Tests a pattern with one wildcard character. The profile imports `rp-one-char.json` and includes the
+      controls that match the pattern `ac-?`.
+    origin: written
+  documents/resolution/rp-profile-order-imports.json:
+    use: >-
+      Tests the ascending order across imports. The profile imports `rp-order-second.json` and then
+      `rp-order-first.json` and inserts all controls in ascending order.
+    origin: written
+  documents/resolution/rp-profile-other-a.json:
+    use: >-
+      The profile that `rp-profile-other-root.json` imports. It has the same `uuid` as that profile and imports
+      `rp-basic.json` in full. The case tests that a profile that the chain reaches again, from another URI, is
+      a resolution error.
+    origin: written
+  documents/resolution/rp-profile-other-root.json:
+    use: >-
+      Tests the same profile from another URI. The profile imports `rp-profile-other-a.json`, which has the
+      `uuid` of this profile, so the resolution is an error.
+    origin: written
+  documents/resolution/rp-profile-pair.json:
+    use: >-
+      Tests two unused objects that reference each other. The profile imports `rp-pair.json` in full.
+    origin: written
+  documents/resolution/rp-profile-parent-child.json:
+    use: >-
+      Tests a selected parent and child. The profile imports `rp-grouped.json` in full and inserts the controls
+      `ac-2` and `ac-2.1` in a custom merge.
+    origin: written
+  documents/resolution/rp-profile-prop-after.json:
+    use: >-
+      Tests an `alter` that adds a property after a part. The profile imports `rp-modify.json` in full and adds
+      the property `label` after the part `ac-2_smt`.
+    origin: written
+  documents/resolution/rp-profile-prop-start.json:
+    use: >-
+      Tests an `alter` that adds a property at the start of a part. The profile imports `rp-modify.json` in full
+      and adds the property `label` at the start of the part `ac-2_smt`.
+    origin: written
+  documents/resolution/rp-profile-prop.json:
+    use: >-
+      Tests that a `set-parameter` replaces a property with the same `uuid`. The profile imports `rp-props.json`
+      in full and sets the property `marking` of the parameter `p`.
+    origin: written
+  documents/resolution/rp-profile-prune-ancestor.json:
+    use: >-
+      Tests that a link of an ancestor control keeps its resource. The profile imports `rp-prune-ancestor.json`
+      and includes only the control `ac-2.1`, and no other object references the resource that its ancestor
+      `ac-2` links to.
+    origin: written
+  documents/resolution/rp-profile-prune-group-param.json:
+    use: >-
+      Tests that the resolution prunes a parameter of a group that stays. The profile imports
+      `rp-prune-group-param.json` in full with the merge `as-is`.
+    origin: written
+  documents/resolution/rp-profile-prune-group.json:
+    use: >-
+      Tests that the resolution prunes a group that stays. The profile imports `rp-prune-group.json` in full
+      with the merge `as-is`.
+    origin: written
+  documents/resolution/rp-profile-relative.json:
+    use: >-
+      Tests a base URI that is a relative reference. The profile imports `rp-basic.json` in full, and the case
+      gives the base URI `p/profile.json`, so the operation reports a reference error and does not call the
+      resolver.
+    origin: written
+  documents/resolution/rp-profile-remove-add.json:
+    use: >-
+      Tests that a removal comes before an addition in one `alter`. The profile imports `rp-modify.json` in
+      full, removes the part `ac-2_smt` of the control `ac-2` and adds a part with the same id.
+    origin: written
+  documents/resolution/rp-profile-remove-nested.json:
+    use: >-
+      Tests that a `remove` of the control `ac-2` removes the property of its part and not the property of its
+      child control `ac-2.1`. The profile imports `rp-modify.json` in full and removes the `prop` items by item
+      name.
+    origin: written
+  documents/resolution/rp-profile-remove-none.json:
+    use: >-
+      Tests a `remove` with no criterion. The profile imports `rp-modify.json` in full and gives the control
+      `ac-2` an empty `removes` entry.
+    origin: written
+  documents/resolution/rp-profile-remove-ns.json:
+    use: >-
+      Tests a `remove` by namespace. The profile imports `rp-modify.json` in full and removes the `prop` items
+      of the control `ac-2` in the default OSCAL namespace.
+    origin: written
+  documents/resolution/rp-profile-remove-param-prop.json:
+    use: >-
+      Tests a `remove` of the properties of a control when a parameter of the control has one. The profile
+      imports `rp-param-props.json` in full and removes the `prop` items of the control `ac-1`.
+    origin: written
+  documents/resolution/rp-profile-remove-props.json:
+    use: >-
+      Tests that a `remove` by the item name `prop` removes each property of the control, so the control has no
+      `props` member. The profile imports `rp-modify.json` in full and removes the `prop` items of the control
+      `ac-2`.
+    origin: written
+  documents/resolution/rp-profile-remove-two.json:
+    use: >-
+      Tests a `remove` with two criteria. The profile imports `rp-modify.json` in full and removes the `prop`
+      items of the control `ac-2` that have the class `test`.
+    origin: written
+  documents/resolution/rp-profile-removed-ref.json:
+    use: >-
+      Tests a reference in an object that the resolution removes. The profile imports `rp-removed-ref.json` in
+      full.
+    origin: written
+  documents/resolution/rp-profile-resources-both.json:
+    use: >-
+      Tests two resources with the same `uuid` that both have `keep` `always`. The profile imports
+      `rp-res-keep.json` and then `rp-res-keep2.json`.
+    origin: written
+  documents/resolution/rp-profile-resources-in-place.json:
+    use: >-
+      Tests that a replaced resource keeps its position. The profile imports `rp-res-a.json` and then
+      `rp-res-d.json`, whose resource has the `uuid` of a resource of the first catalog.
+    origin: written
+  documents/resolution/rp-profile-resources-keep.json:
+    use: >-
+      Tests a resource with `keep` `always`. The profile imports `rp-res-keep.json` and then `rp-res-drop.json`,
+      whose resource has the same `uuid` and no `keep` property.
+    origin: written
+  documents/resolution/rp-profile-resources-order.json:
+    use: >-
+      Tests the order of the resources of the result. The profile imports `rp-res-a.json` and `rp-res-b.json`
+      and holds the resource `R3` in its own back matter.
+    origin: written
+  documents/resolution/rp-profile-resources-replace.json:
+    use: >-
+      Tests a resource with the same `uuid` in two imports. The profile imports `rp-res-a.json` and then
+      `rp-res-c.json`.
+    origin: written
+  documents/resolution/rp-profile-rlink-cycle.json:
+    use: >-
+      Tests a tracked URI that comes from an `rlink`. The profile imports the fragment of a resource of its own
+      back matter, and the `rlink` of the resource has the `href` `profile.json`, which resolves to the base URI
+      of the profile.
+    origin: written
+  documents/resolution/rp-profile-role.json:
+    use: >-
+      Tests a role with `keep` `always`. The profile imports `rp-roles.json` in full.
+    origin: written
+  documents/resolution/rp-profile-self.json:
+    use: >-
+      Tests a profile that imports itself. Its only import has the `href` of the profile, so the operation
+      reports a resolution error and does not call the resolver.
+    origin: written
+  documents/resolution/rp-profile-separate.json:
+    use: >-
+      Tests two imports of one catalog with different inclusions. The profile imports `rp-basic.json` and
+      includes `ac-1`, and imports it again and includes `ac-2`.
+    origin: written
+  documents/resolution/rp-profile-set-added-param.json:
+    use: >-
+      Tests a `set-parameter` for a parameter that an `alter` adds. The profile imports `rp-modify.json` in
+      full, adds the parameter `p2` to the control `ac-1` and sets its values.
+    origin: written
+  documents/resolution/rp-profile-set-control.json:
+    use: >-
+      Tests a `set-parameter` for the parameter of a control. The profile imports `rp-modify.json` in full and
+      sets the label of the parameter `ac-1_prm_1`.
+    origin: written
+  documents/resolution/rp-profile-set-first.json:
+    use: >-
+      Tests a `set-parameter` for an id that two parameters hold, a loose parameter and a parameter of a
+      control. The profile imports `rp-modify.json` in full and sets the label of `p1`, and the operation
+      applies it to the loose parameter.
+    origin: written
+  documents/resolution/rp-profile-set-missing.json:
+    use: >-
+      Tests a `set-parameter` for an id that no parameter holds. The profile imports `rp-modify.json` in full
+      and sets the label of the parameter `nope`.
+    origin: written
+  documents/resolution/rp-profile-set-then-remove.json:
+    use: >-
+      Tests a `remove` of a property that a `set-parameter` adds. The profile imports `rp-modify.json` in full,
+      adds the property `foo` to the parameter `ac-1_prm_1` and removes `foo` from the control `ac-1`.
+    origin: written
+  documents/resolution/rp-profile-small.json:
+    use: >-
+      Tests the `uuid` of a small resolved catalog. The profile imports `rp-small.json` in full.
+    origin: written
+  documents/resolution/rp-profile-source-link.json:
+    use: >-
+      Tests the `source-profile` link of the metadata. The profile imports `rp-basic.json` in full, and the case
+      gives a base URI.
+    origin: written
+  documents/resolution/rp-profile-source-prop.json:
+    use: >-
+      Tests the `source-profile-uuid` property of the metadata. The profile imports `rp-basic.json` in full, and
+      the case gives no base URI.
+    origin: written
+  documents/resolution/rp-profile-start-part.json:
+    use: >-
+      Tests an `alter` that adds a part at the start of a control. The profile imports `rp-modify.json` in full
+      and adds a part `note` with the position `starting` to the control `ac-2`.
+    origin: written
+  documents/resolution/rp-profile-starting-link.json:
+    use: >-
+      Tests an `alter` that adds a link at the start of a control. The profile imports `rp-modify.json` in full
+      and adds a link with the position `starting` to the control `ac-2`.
+    origin: written
+  documents/resolution/rp-profile-supplementary.json:
+    use: >-
+      Tests the order of controls by code point for a character above U+FFFF. The profile imports
+      `rp-supplementary.json` in full and inserts all controls in ascending order.
+    origin: written
+  documents/resolution/rp-profile-title-after.json:
+    use: >-
+      Tests an `add` with a `title` after and before a part. The profile imports `rp-modify.json` in full and
+      adds a `title` with the positions `after` and `before` the part `ac-2_smt`. No `title` of the result
+      changes.
+    origin: written
+  documents/resolution/rp-profile-title-inside.json:
+    use: >-
+      Tests an `add` with a `title` inside an object. The profile imports `rp-modify.json` in full and adds a
+      `title` at the start of the part `ac-2_smt` and at the end of the control `ac-2.1`. No `title` of the
+      result changes.
+    origin: written
+  documents/resolution/rp-profile-title-param.json:
+    use: >-
+      Tests an `add` with a `title` to a parameter. The profile imports `rp-modify.json` in full and adds a
+      `title` and a property at the start of the parameter `p1`. The parameter gets the property, and no `title`
+      of the result changes.
+    origin: written
+  documents/resolution/rp-profile-twice-selected.json:
+    use: >-
+      Tests one control that two `insert-controls` select. The profile imports `rp-grouped.json` in full and
+      inserts the control `ac-1` two times.
+    origin: written
+  documents/resolution/rp-profile-twice.json:
+    use: >-
+      Tests one catalog in two imports. The profile imports `rp-basic.json` two times in full.
+    origin: written
+  documents/resolution/rp-profile-unused-param.json:
+    use: >-
+      Tests a loose parameter that nothing uses. The profile imports `rp-unused-param.json` in full.
+    origin: written
+  documents/resolution/rp-profile-unused-res.json:
+    use: >-
+      Tests the removal of the last resource. The profile imports `rp-unused-res.json` in full, whose only
+      resource no object links to.
+    origin: written
+  documents/resolution/rp-profile-uuid-content.json:
+    use: >-
+      Tests that other content gives another `uuid`. The profile imports `rp-one-char.json` in full, and the
+      case compares the result with the result of `rp-profile-one-char.json`.
+    origin: written
+  documents/resolution/rp-profile-uuid-time.json:
+    use: >-
+      Tests that the timestamp changes the `uuid` of the result. The profile imports `rp-basic.json` in full,
+      and the case resolves it with two timestamps.
+    origin: written
+  documents/resolution/rp-profile-values.json:
+    use: >-
+      Tests that a `set-parameter` value replaces the values of a parameter. The profile imports
+      `rp-values.json` in full and sets the values of the parameter `p` to `new`.
+    origin: written
+  documents/resolution/rp-profile-version-bad.json:
+    use: >-
+      Tests an imported catalog whose version is not numeric. The profile imports `rp-vbad.json` in full.
+    origin: written
+  documents/resolution/rp-profile-version-cap.json:
+    use: >-
+      Tests an imported catalog whose version is more recent than the binding. The profile imports
+      `rp-v130.json` in full.
+    origin: written
+  documents/resolution/rp-profile-version-minor.json:
+    use: >-
+      Tests the version of the result for an imported catalog of an earlier minor version. The profile imports
+      `rp-v110.json` in full.
+    origin: written
+  documents/resolution/rp-profile-version-patch.json:
+    use: >-
+      Tests the version of the result for an imported catalog of a later patch version. The profile imports
+      `rp-v120.json` in full.
+    origin: written
+  documents/resolution/rp-profile-with-children.json:
+    use: >-
+      Tests `with-child-controls`. The profile imports `rp-basic.json` and includes the control `ac-2` with its
+      descendants.
+    origin: written
+  documents/resolution/rp-profile-with-ids.json:
+    use: >-
+      Tests `with-ids`. The profile imports `rp-basic.json` and includes the control `ac-1`.
+    origin: written
+  documents/resolution/rp-profile-without-children.json:
+    use: >-
+      Tests an inclusion with no `with-child-controls`. The profile imports `rp-basic.json` and includes the
+      control `ac-2`, so its descendants are not included.
+    origin: written
+  documents/resolution/rp-pair.json:
+    use: >-
+      The catalog of the case that tests two unused objects that reference each other. The parameters `p1` and
+      `p2` link to each other, and the control `ac-1` uses neither.
+    origin: written
+  documents/resolution/rp-param-props.json:
+    use: >-
+      The catalog of the case that tests a `remove` of properties when a parameter of the control has a
+      property. The control `ac-1` holds a property `y` and a parameter `p1` with a property `x`.
+    origin: written
+  documents/resolution/rp-props.json:
+    use: >-
+      The catalog of the case that tests a property that a `set-parameter` replaces. The parameter `p` of the
+      control `ac-1` holds a property with a given `uuid`.
+    origin: written
+  documents/resolution/rp-prune-ancestor.json:
+    use: >-
+      The catalog of the case that tests that a link of an ancestor control keeps its resource. The group `ac`
+      and the control `ac-2` link to the resources `e5` and `e4`, and `ac-2` holds the child `ac-2.1`.
+    origin: written
+  documents/resolution/rp-prune-group-param.json:
+    use: >-
+      The catalog of the case that tests the pruning of a parameter of a group that stays. The parameter `gp` of
+      the group `ac` links to the resource `e6`.
+    origin: written
+  documents/resolution/rp-prune-group.json:
+    use: >-
+      The catalog of the case that tests the pruning of a group that stays. The group `ac` links to the resource
+      `e5`.
+    origin: written

@@ -42,10 +42,10 @@
       with `rp-`. Verify that `npm run corpus:check` reports no failure that names one of them,
       and that `documents/resolution/profile-nist-sp800-53-rev5-low-baseline.json`, the 15th
       document with a `source`, is the only `copy` entry there.
-- [ ] 2.5 Add the entries of the 48 documents of `documents/resolution/` whose name starts with
+- [x] 2.5 Add the entries of the 48 documents of `documents/resolution/` whose name starts with
       `rp-` and not with `rp-p`. Verify that `npm run corpus:check` reports no failure that names
       one of them.
-- [ ] 2.6 Add the entries of the 123 documents of `documents/resolution/` whose name starts with
+- [x] 2.6 Add the entries of the 123 documents of `documents/resolution/` whose name starts with
       `rp-p`. Verify that `npm run corpus:check` reports no failure that names a document, and
       that the register holds 313 entries under `documents`.
 
