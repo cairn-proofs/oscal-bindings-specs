@@ -717,9 +717,9 @@ export function expectedVersionPropertyProblem(
     if (validate === undefined) throw new Error("validate is required for a yaml-parse case");
     // YML-005: the declared version is the one of the JSON text. Only the `schema` fault of the reader sets `value`.
     if (text !== undefined) found = declaredVersion(readYaml(new TextEncoder().encode(text), validate).value, DOCUMENT_TYPES)?.value;
-  } else {
+  } else if (text !== undefined && findLoneSurrogateEscape(text) === undefined) {
     try {
-      if (text !== undefined && findLoneSurrogateEscape(text) === undefined) found = declaredVersion(readJsonInput(text), DOCUMENT_TYPES)?.value;
+      found = declaredVersion(readJsonInput(text), DOCUMENT_TYPES)?.value;
     } catch {
       // The input is not JSON, or has a duplicate key (PRS-020): it has no declared version.
     }
