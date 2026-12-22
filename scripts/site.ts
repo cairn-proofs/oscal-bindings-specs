@@ -65,7 +65,7 @@ import {
   type Result,
   type VersionsFile,
 } from "../site/lookup.js";
-import { canonical, ID, LEDGER, parseSpec, render } from "./spec-ids.js";
+import { ID, LEDGER, parseSpec, render } from "./spec-ids.js";
 import { readRepository, SPEC_PATH, type Files } from "./spec-markdown.js";
 import { parseVersion, precedence } from "./version-lib.js";
 
@@ -92,10 +92,13 @@ export interface LinkSource {
 /** The text of `value` for a message. */
 const show = (value: unknown) => JSON.stringify(value) ?? String(value);
 
-/** The identifier `id` in the published form, or undefined when it has no identifier form. */
+/**
+ * The identifier `id` in the published form, or undefined when it has no identifier form or its numbers are too
+ * large to keep exactly. The first check keeps the exact form rule of the callers: `normalizeId` also accepts lower
+ * case and surrounding white space, which a heading, a spek entry and a ledger entry do not allow.
+ */
 function published(id: string): string | undefined {
-  const key = canonical(id);
-  return key === undefined ? undefined : render(key);
+  return ID.test(id) ? normalizeId(id) : undefined;
 }
 
 /** The identifiers of the headings of the main specs in `files`, in the published form, and the heading failures. */
