@@ -64,11 +64,11 @@
 
 ## 4. Documentation
 
-- [ ] 4.1 In `corpus/1.2.3/README.md`, "Layout", add an item for `document-register.yaml` and
+- [x] 4.1 In `corpus/1.2.3/README.md`, "Layout", add an item for `document-register.yaml` and
       state that each directory of `documents/` and `elements/` holds a generated `README.md`
       with the index of its documents, and that `documents/README.md` states the limits of the
       corpus. Verify `npm run shipped:check` and `npm run binding-links:check` pass.
-- [ ] 4.2 In `AGENTS.md`, "Find your way", add a row for `corpus/<release>/document-register.yaml`
+- [x] 4.2 In `AGENTS.md`, "Find your way", add a row for `corpus/<release>/document-register.yaml`
       (edit by hand: yes) and a row for the `README.md` files of `corpus/<release>/documents/`
       and `elements/` (edit by hand: no, run `npm run corpus:write`). In `DEVELOPING.md`,
       "Generated files", change the row "Corpus inputs or cases" so that it names

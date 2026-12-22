@@ -24,6 +24,16 @@ A binding that fails a case records the expected failure in its own repository, 
 6. `expected/`: the canonical form of each `round-trip` and `yaml-round-trip` input, and of each target that a
    `resolve-import`, `resolve-document-link`, or `resolve-profile` case returns. It also holds the list of element-type names of the `element-types` case.
    `npm run corpus:write` generates these files. Do not edit them.
+7. `document-register.yaml`: the use, the origin and, for an invalid document, the fault of each document in
+   `documents/` and `elements/`, and the limits of the corpus. People write it. The documents in
+   `documents/invalid/constraints/` have no entry, because `npm run corpus:cases` writes them.
+
+Each directory of `documents/` and `elements/` holds a generated `README.md` with the index of its documents: each
+document with its use, its origin, its fault, the cases that use it and the requirements of those cases.
+`documents/README.md` also states the limits of the corpus, and the path and size of the largest document.
+`npm run corpus:write` generates these files from `document-register.yaml` and `cases.json`. Do not edit them. A
+`README.md` is not a document, and no case uses it. A binding runs the cases of `cases.json`, and the inputs are the
+files that the cases name, so a binding that reads every file of a directory must skip each `README.md`.
 
 ## Cases
 

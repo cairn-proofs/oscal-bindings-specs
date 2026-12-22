@@ -141,6 +141,8 @@ The release steps are in [DEVELOPING.md, Release](DEVELOPING.md#release).
 | `corpus/<release>/documents/`, `elements/` | Inputs | Yes, except generated constraint inputs |
 | `corpus/<release>/required-keys.json` | Key pairs ([STO-005]) | Yes |
 | `corpus/<release>/expected/` | Canonical expected outputs | No. Run `npm run corpus:write` |
+| `corpus/<release>/document-register.yaml` | Use, origin and fault of each document, and the limits of the corpus | Yes |
+| `corpus/<release>/documents/**/README.md`, `corpus/<release>/elements/README.md` | Generated index of each directory | No. Run `npm run corpus:write` |
 | `schemas/<release>/` | NIST schema files, byte-for-byte | Never |
 | `metaschema/<release>/` | NIST Metaschema and datatypes XSD, byte-for-byte | Never |
 | `evaluator/` | `javascript/`, `python/`, `go/`. Generated evaluator | No. See note 14 |
