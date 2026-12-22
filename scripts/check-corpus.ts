@@ -120,10 +120,12 @@
  *     equals the expected failures or category, and the expected requests when the case lists them. A case with no `yaml`
  *     field runs with each value of the YAML flag, and the results are equal. `--write` writes nothing for it.
  *
- * 23. A case field `expected-version-property` (PRS-027) is on a parse case with `expected-category`. It is `null`, or an
- *     object with the strings `declared` and `release`, and `release` is the `oscal-release` of the index. It is `null`
- *     when the input is not JSON text with no fault of PRS-020 or PRS-023, has no declared version (PRS-025), or declares
- *     the active release. Otherwise `declared` is the declared version of the input.
+ * 23. A case field `expected-version-property` (PRS-027) is on a parse or yaml-parse case with `expected-category`. It is
+ *     `null`, or an object with the strings `declared` and `release`, and `release` is the `oscal-release` of the index. For
+ *     a parse case, it is `null` when the input is not JSON text with no fault of PRS-020 or PRS-023, has no declared
+ *     version (PRS-025), or declares the active release. For a yaml-parse case, the declared version is the one of the
+ *     JSON text of YML-005, and it is `null` when that text has no declared version or declares the active release.
+ *     Otherwise `declared` is the declared version of the input.
  *
  * 24. The departure of each failure of a parse case (STO-112, ERR-017). A constraint failure has the `departure` of the
  *     entry of the constraint manifest, and an object of `expected-constraints` states it (`departure`), so the triples
@@ -682,32 +684,45 @@ export function expectedLocationsProblem(
 /**
  * PRS-027: the rules of `expected-version-property` of a case. `release` is the `oscal-release` of the index and the
  * active release. `text` is the decoded text of the input, or `undefined` when the input cannot be read or decoded.
- * Undefined when the case meets the rules, and otherwise the first rule that it breaks:
+ * `validate` is the document validator of the schema, and a `yaml-parse` case needs it. Undefined when the case meets
+ * the rules, and otherwise the first rule that it breaks:
  *
- * 1. The field is on a `parse` case with `expected-category`.
+ * 1. The field is on a `parse` or `yaml-parse` case with `expected-category`.
  * 2. The value is `null`, or an object with exactly the string members `declared` and `release`.
  * 3. `release` of the value is the active release.
- * 4. The value is `null` when the input is not JSON text with no fault of PRS-020 or PRS-023, when it has no declared
- *    version (PRS-025), or when the declared version is the active release. In any other case, `declared` is the
- *    declared version of the input.
+ * 4. The value is `null` when the input has no declared version (PRS-025) or declares the active release. For a `parse`
+ *    case, the input is JSON text with no fault of PRS-020 or PRS-023. For a `yaml-parse` case, the declared version is
+ *    the one of the JSON text of YML-005, which only the `schema` fault of the YAML reader gives. In any other case,
+ *    `declared` is the declared version of the input.
+ *
+ * @throws {Error} when the case is a `yaml-parse` case and `validate` is `undefined`.
  */
 export function expectedVersionPropertyProblem(
   c: Pick<Case, "operation" | "expected-category" | "expected-version-property">,
   release: string,
   text: string | undefined,
+  validate?: ValidateFunction,
 ): string | undefined {
   const listed: unknown = c["expected-version-property"];
   if (listed === undefined) return undefined;
-  if (c.operation !== "parse" || c["expected-category"] === undefined) return "expected-version-property applies only to a parse case with expected-category";
+  if ((c.operation !== "parse" && c.operation !== "yaml-parse") || c["expected-category"] === undefined)
+    return "expected-version-property applies only to a parse or yaml-parse case with expected-category";
   const members = isObject(listed) ? listed : undefined;
   if (listed !== null && (members === undefined || Object.keys(members).sort().join() !== "declared,release" || typeof members.declared !== "string" || typeof members.release !== "string"))
     return "expected-version-property is null or an object with declared and release";
   if (members !== undefined && members.release !== release) return `the release of expected-version-property is not ${release}`;
   let found: string | undefined;
-  try {
-    if (text !== undefined && findLoneSurrogateEscape(text) === undefined) found = declaredVersion(readJsonInput(text), DOCUMENT_TYPES)?.value;
-  } catch {
-    // The input is not JSON, or has a duplicate key (PRS-020): it has no declared version.
+  if (c.operation === "yaml-parse") {
+    // The caller always passes the validator. A missing one is a fault of the caller, not of the case data.
+    if (validate === undefined) throw new Error("validate is required for a yaml-parse case");
+    // YML-005: the declared version is the one of the JSON text. Only the `schema` fault of the reader sets `value`.
+    if (text !== undefined) found = declaredVersion(readYaml(new TextEncoder().encode(text), validate).value, DOCUMENT_TYPES)?.value;
+  } else {
+    try {
+      if (text !== undefined && findLoneSurrogateEscape(text) === undefined) found = declaredVersion(readJsonInput(text), DOCUMENT_TYPES)?.value;
+    } catch {
+      // The input is not JSON, or has a duplicate key (PRS-020): it has no declared version.
+    }
   }
   if (found === release) found = undefined;
   if (members === undefined) return found === undefined ? undefined : `expected-version-property is null, but the declared version of the input is ${JSON.stringify(found)}`;
@@ -1464,15 +1479,16 @@ function main(write: boolean): number {
     // Check 24: the rules of `expected-departures`. The list against the departures of the faults is compared in the parse case.
     const departuresProblem = expectedDeparturesProblem(c);
     if (departuresProblem) fail(c.id, departuresProblem);
-    // Check 23: the rules of `expected-version-property`. The input text is read only for a parse case.
+    // Check 23: the rules of `expected-version-property`. The input text is read for a parse and a yaml-parse case.
     if (c["expected-version-property"] !== undefined) {
       let text: string | undefined;
       try {
-        if (c.operation === "parse" && c.input !== undefined) text = new TextDecoder("utf-8", { fatal: true }).decode(fs.readFileSync(path.join(ROOT, c.input)));
+        if ((c.operation === "parse" || c.operation === "yaml-parse") && c.input !== undefined)
+          text = new TextDecoder("utf-8", { fatal: true }).decode(fs.readFileSync(path.join(ROOT, c.input)));
       } catch {
         // An input that cannot be read or decoded has no declared version.
       }
-      const problem = expectedVersionPropertyProblem(c, index["oscal-release"], text);
+      const problem = expectedVersionPropertyProblem(c, index["oscal-release"], text, validateDocument);
       if (problem) fail(c.id, problem);
     }
     if (isBuilder) {
@@ -2419,7 +2435,11 @@ function selfTest(): number {
   const withRevision = catalogOf({}, { ...metadata, revisions: [{ version: "0.9", "oscal-version": "2.0.0" }] });
   const versionText = (version: string, members: object = {}) => JSON.stringify(withVersion(version, members));
   const parseCase = (value: Case["expected-version-property"], extra: Partial<Case> = {}) => ({ operation: "parse", "expected-category": "parse-error", "expected-version-property": value, ...extra });
+  const yamlParseCase = (value: Case["expected-version-property"], extra: Partial<Case> = {}) => ({ operation: "yaml-parse", "expected-category": "parse-error", "expected-version-property": value, ...extra });
   const declared2 = { declared: "2.0.0", release: RELEASE };
+  const yamlVersionText = (version: string) =>
+    `catalog:\n  uuid: ${uuid}\n  metadata:\n    title: t\n    last-modified: 2024-01-02T03:04:05Z\n    version: "1"\n    oscal-version: ${version}\n`;
+  const yamlSyntaxText = `${yamlVersionText("2.0.0")}    props: [{name: a, value: x}\n`;
   // Check 24: the faults of the contract and of the schema as NIST writes it, for a document of one root key.
   const nistBranches = rootKeyBranches(asWritten.schema, asWritten.ajv);
   const departureOfEntry = (entry: number) => constraints.entries[entry].departure;
@@ -2477,11 +2497,27 @@ function selfTest(): number {
       const keywords = (validateDocument.errors ?? []).map((e) => `${e.keyword}@${e.instancePath}`);
       return fine === false && keywords.includes("oscal-version@/catalog/metadata/oscal-version") && keywords.some((k) => k.startsWith("additionalProperties@/catalog")) || keywords.join();
     }],
-    ["PRS-027: expected-version-property applies only to a parse case with expected-category", () =>
+    ["PRS-027: expected-version-property applies only to a parse or yaml-parse case with expected-category", () =>
       expectedVersionPropertyProblem(parseCase(null), RELEASE, undefined) === undefined &&
+      expectedVersionPropertyProblem(yamlParseCase(null), RELEASE, undefined, validateDocument) === undefined &&
       expectedVersionPropertyProblem(parseCase(null, { operation: "round-trip" }), RELEASE, undefined) !== undefined &&
+      expectedVersionPropertyProblem(yamlParseCase(null, { operation: "yaml-round-trip" }), RELEASE, undefined, validateDocument) !== undefined &&
       expectedVersionPropertyProblem(parseCase(null, { "expected-category": undefined }), RELEASE, undefined) !== undefined &&
       expectedVersionPropertyProblem({ operation: "round-trip" }, RELEASE, undefined) === undefined],
+    ["YML-005.06: a YAML document of another major version", () =>
+      expectedVersionPropertyProblem(yamlParseCase(declared2), RELEASE, yamlVersionText("2.0.0"), validateDocument) === undefined &&
+      expectedVersionPropertyProblem(yamlParseCase(null), RELEASE, yamlVersionText("2.0.0"), validateDocument)?.includes('"2.0.0"') === true],
+    ["PRS-027: a YAML input that the reader rejects before the JSON text has no declared version", () =>
+      expectedVersionPropertyProblem(yamlParseCase(null), RELEASE, yamlSyntaxText, validateDocument) === undefined &&
+      expectedVersionPropertyProblem(yamlParseCase(declared2), RELEASE, yamlSyntaxText, validateDocument) !== undefined],
+    ["PRS-027: a yaml-parse case needs the validator", () => {
+      try {
+        expectedVersionPropertyProblem(yamlParseCase(null), RELEASE, undefined);
+      } catch (error) {
+        return error instanceof Error && error.message === "validate is required for a yaml-parse case";
+      }
+      return false;
+    }],
     ["PRS-027: expected-version-property is null or an object with declared and release", () =>
       expectedVersionPropertyProblem(parseCase(declared2), RELEASE, versionText("2.0.0")) === undefined &&
       [{ declared: "2.0.0" }, { release: RELEASE }, { ...declared2, extra: "x" }, { declared: 2, release: RELEASE }, [], "2.0.0"].every((v) =>

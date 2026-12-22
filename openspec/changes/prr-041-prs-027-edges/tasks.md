@@ -15,13 +15,13 @@
 
 ## 2. Check 23 for a `yaml-parse` case
 
-- [ ] 2.1 In `scripts/check-corpus.ts`, change `expectedVersionPropertyProblem` and the check 23
+- [x] 2.1 In `scripts/check-corpus.ts`, change `expectedVersionPropertyProblem` and the check 23
       code of the main loop as [D4] items 1 to 8 state, and change the file comment of check 23.
       Add and rename the self-tests of [D4]. Verify that `npm run corpus:self-test`,
       `npm run typecheck` and `npm run lint` pass, and that the self-test output holds
       `YML-005.06: a YAML document of another major version` and the three other tests of [D4],
       each with `PASS`.
-- [ ] 2.2 In `corpus/1.2.3/README.md`, "Case fields", item 19, state that
+- [x] 2.2 In `corpus/1.2.3/README.md`, "Case fields", item 19, state that
       `expected-version-property` applies to a `parse` or a `yaml-parse` case with
       `expected-category`, and that for a YAML input the declared version is the one of the JSON
       text of YML-005. In item 8 of the operation list (`yaml-parse`), add that the runner tests
