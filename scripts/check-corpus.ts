@@ -2001,6 +2001,57 @@ function registerSelfTests(): Array<[string, () => boolean | string]> {
       const out = parseRegister("limits:\n  - limit: ' a '\n    reason: b\ndocuments:\n  a.json: {use: ' x ', origin: written}\n");
       return (out.failures.length === 0 && out.register?.limits[0].limit === "a" && out.register.documents.get("a.json")?.use === "x") || JSON.stringify(out);
     }],
+    ["extra: STO-117: a root of the wrong shape is a failure and no register", () => {
+      const out = parseRegister("- one\n- two\n");
+      return (out.register === undefined && out.failures.length === 1 && out.failures[0] === `${REGISTER_FILE}: the root is not a mapping`) || JSON.stringify(out);
+    }],
+    ["extra: STO-117: a missing root member or wrong member types are failures and no register", () => {
+      const missing = parseRegister("limits: []\n");
+      const wrong = parseRegister("limits: {}\ndocuments: []\n");
+      return (
+        (missing.register === undefined && missing.failures.length === 1 && missing.failures[0] === `${REGISTER_FILE}: the member documents is missing` &&
+          wrong.register === undefined && wrong.failures.length === 2 && wrong.failures[0] === `${REGISTER_FILE}: limits is not a list` &&
+          wrong.failures[1] === `${REGISTER_FILE}: documents is not a mapping`) || JSON.stringify([missing, wrong])
+      );
+    }],
+    ["extra: STO-117: an entry with a bad origin, an empty removed or an empty fault is a failure that names the path", () => {
+      const out = parseRegister("limits: []\ndocuments:\n  a.json: {use: x, origin: copied}\n  b.json: {use: x, origin: written, removed: ' ', fault: ' '}\n");
+      return (
+        (out.register === undefined && out.failures.length === 3 &&
+          out.failures[0].startsWith("a.json: origin ") && out.failures[0].includes("copied") &&
+          out.failures[1] === "b.json: removed has no text" && out.failures[2] === "b.json: fault has no text") || JSON.stringify(out)
+      );
+    }],
+    ["extra: STO-117: a limits list with bad items reports each position and no register", () => {
+      const out = parseRegister("limits:\n  - 1\n  - {limit: a, reason: b, extra: c}\n  - {reason: b}\ndocuments: {}\n");
+      return (
+        (out.register === undefined && out.failures.length === 3 &&
+          out.failures[0] === `${REGISTER_FILE}: limits item 1 is not a mapping` &&
+          out.failures[1] === `${REGISTER_FILE}: limits item 2 has the member extra, which is not allowed` &&
+          out.failures[2] === `${REGISTER_FILE}: limits item 3 has no text in limit`) || JSON.stringify(out)
+      );
+    }],
+    ["extra: STO-118: a source in a resolver table does not make a copy", () => {
+      const target = "documents/resolution/rp-basic.json";
+      const docs = { ...complete(), "documents/resolution/profile.json": entry({ origin: "copy" }) };
+      const cs: IndexCase[] = [
+        { id: "round-trip/catalog", input: "documents/valid/catalog.json", requirements: [], source },
+        {
+          id: "resolve-import/with-source",
+          input: "documents/resolution/profile.json",
+          requirements: [],
+          source,
+          resolver: { "https://example.org/rp-basic.json": { input: target } },
+        },
+      ];
+      return noFailures(failuresOf(docs, documents, cs));
+    }],
+    ["extra: STO-118: a valid element may state a fault", () => {
+      const path = "elements/valid-note.json";
+      const r = register({ [path]: entry({ fault: "The note is absent by design." }) });
+      const cs: IndexCase[] = [{ id: "validate-element/note", input: path, requirements: [], "expected-valid": true }];
+      return noFailures(checkRegister(r, [path], cs));
+    }],
     ["STO-119.01: a new case without a new index fails and names the file of the directory", () => {
       const committed = render();
       const more: IndexCase[] = [...cases, { id: "resolve-import/new", input: "documents/resolution/profile.json", requirements: ["REF-009"], resolver: { "https://example.org/n.json": { input: "documents/valid/catalog.json" } } }];
@@ -2057,9 +2108,75 @@ function registerSelfTests(): Array<[string, () => boolean | string]> {
       const text = render(register(docs)).get("documents/resolution/README.md") ?? "";
       return (text.includes("An extract of an upstream document. Removed the back matter.") && text.includes("Written for the corpus.")) || text;
     }],
+    ["extra: STO-119: a case that names a document as input and in a resolver lists it once as input", () => {
+      const path = "documents/resolution/rp-basic.json";
+      const cs: IndexCase[] = [{
+        id: "resolve-import/both",
+        input: path,
+        requirements: ["REF-001"],
+        resolver: { "https://example.org/rp-basic.json": { input: path } },
+      }];
+      const text = render(register(complete()), sizes(), cs).get("documents/resolution/README.md") ?? "";
+      const section = text.slice(text.indexOf("## `rp-basic.json`"));
+      return (
+        (section.includes("**Cases.** `resolve-import/both`") && !section.includes("(resolver)") && section.includes("**Requirements.** `REF-001`")) || section
+      );
+    }],
+    ["extra: STO-119: a copy states each distinct source once", () => {
+      const other = { ...source, sha256: "cd34" };
+      const cs: IndexCase[] = [
+        { id: "round-trip/a", input: "documents/valid/catalog.json", requirements: [], source },
+        { id: "round-trip/b", input: "documents/valid/catalog.json", requirements: [], source: other },
+        { id: "round-trip/c", input: "documents/valid/catalog.json", requirements: [], source },
+      ];
+      const text = render(register(complete()), sizes(), cs).get("documents/valid/README.md") ?? "";
+      const sentence = (s: typeof source) => `A copy of \`${s.path}\` in ${s.repository} at commit \`${s.commit}\`. The SHA-256 of the file is \`${s.sha256}\`.`;
+      const count = (part: string) => text.split(part).length - 1;
+      return (count(sentence(source)) === 1 && count(sentence(other)) === 1) || text;
+    }],
+    ["extra: STO-119: the index does not depend on the order of cases", () => {
+      const other = { ...source, sha256: "cd34" };
+      const forward: IndexCase[] = [
+        { id: "round-trip/a", input: "documents/valid/catalog.json", requirements: [], source },
+        { id: "round-trip/b", input: "documents/valid/catalog.json", requirements: [], source: other },
+      ];
+      const first = render(register(complete()), sizes(), forward).get("documents/valid/README.md") ?? "";
+      const second = render(register(complete()), sizes(), [...forward].reverse()).get("documents/valid/README.md") ?? "";
+      const origin = (text: string) => text.match(/\*\*Origin\.\*\*.*$/m)?.[0];
+      return first === second || JSON.stringify([origin(first), origin(second)]);
+    }],
+    ["extra: STO-119: the index lists documents in code-point order for any input order", () => {
+      const docs = sizes();
+      const first = [...render(register(complete()), docs, cases)];
+      const second = [...render(register(complete()), [...docs].reverse(), cases)];
+      return JSON.stringify(first) === JSON.stringify(second) || JSON.stringify([first.map(([file]) => file), second.map(([file]) => file)]);
+    }],
+    ["extra: STO-119: every index links to the corpus index at the right depth", () => {
+      const files = render();
+      const expected = new Map([
+        ["documents/valid/README.md", "[The corpus index](../README.md)"],
+        ["documents/invalid/README.md", "[The corpus index](../README.md)"],
+        ["documents/invalid/constraints/README.md", "[The corpus index](../../README.md)"],
+        ["documents/resolution/README.md", "[The corpus index](../README.md)"],
+      ]);
+      const wrong = [...expected].filter(([file, link]) => !files.get(file)?.includes(link)).map(([file]) => file);
+      return (wrong.length === 0 && !files.get("documents/README.md")?.includes("The corpus index") && !files.get("elements/README.md")?.includes("The corpus index")) || JSON.stringify(wrong);
+    }],
     ["STO-120.01: a limit of the register is stated with its reason", () => {
       const text = render(register(complete(), [{ limit: "No case has a larger document.", reason: "No rule needs one." }])).get("documents/README.md") ?? "";
       return (text.includes("## Limits of the corpus") && text.includes("No case has a larger document.") && text.includes("**Reason.** No rule needs one.")) || text;
+    }],
+    ["extra: STO-120: limits appear in register order with their reasons", () => {
+      const text = render(register(complete(), [
+        { limit: "No case has a larger document.", reason: "No rule needs one." },
+        { limit: "The limit-exceeded category has no case.", reason: "Only a binding documents its own limit." },
+      ])).get("documents/README.md") ?? "";
+      const first = text.indexOf("No case has a larger document.");
+      const second = text.indexOf("The limit-exceeded category has no case.");
+      return (
+        (first >= 0 && second > first && text.includes("**Reason.** No rule needs one.") && text.includes("**Reason.** Only a binding documents its own limit.") &&
+          text.indexOf("The largest document") < first) || text
+      );
     }],
     ["STO-120.02: a larger document is named with its size", () => {
       const text = render(register(complete()), sizes([["documents/valid/large-catalog.json", 30000]])).get("documents/README.md") ?? "";

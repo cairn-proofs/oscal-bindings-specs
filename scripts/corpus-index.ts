@@ -236,7 +236,7 @@ function copySentences(path: string, cases: IndexCase[]): string {
     const { repository, commit, path: upstream, sha256 } = c.source;
     sentences.add(`A copy of \`${upstream}\` in ${repository} at commit \`${commit}\`. The SHA-256 of the file is \`${sha256}\`.`);
   }
-  return sentences.size > 0 ? [...sentences].join(" ") : "A copy of an upstream document.";
+  return sentences.size > 0 ? [...sentences].sort(byCodePoint).join(" ") : "A copy of an upstream document.";
 }
 
 /** The text of the section of one document, with the heading of its file name. */

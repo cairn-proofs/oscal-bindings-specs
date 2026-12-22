@@ -125,9 +125,12 @@ function selfTest(): number {
     "  STO:\n    capability: contract-store\n    next: 2\n    implemented-by: contract-store\n" +
     "retired: []\n";
   let failed = 0;
-  const scenario = (name: string, files: Record<string, string>, expect: { file: string } | null) => {
+  const scenario = (name: string, files: Record<string, string>, expect: { file: string } | { files: string[] } | null) => {
     const out = checkShipped(files, ledger);
-    const ok = expect === null ? out.length === 0 : out.length > 0 && out.every((f) => f.includes(expect.file));
+    const expected = expect === null ? [] : "files" in expect ? expect.files : [expect.file];
+    const ok = expect === null
+      ? out.length === 0
+      : out.length > 0 && expected.every((file) => out.some((f) => f.includes(file))) && out.every((f) => expected.some((file) => f.includes(file)));
     if (!ok) failed++;
     console.log(`${ok ? "PASS" : "FAIL"}  ${name}${ok ? "" : `\n      ${JSON.stringify(out)}`}`);
   };
@@ -167,6 +170,14 @@ function selfTest(): number {
   scenario("a corpus index file that cites a requirement of the contract store fails and names the file", {
     "corpus/1.2.3/documents/valid/README.md": "# Documents in `documents/valid/`\n\n**Use.** The rule is [STO-005].\n",
   }, { file: "corpus/1.2.3/documents/valid/README.md" });
+  scenario("the index of documents, elements and expected is read as text of the contract store", {
+    "corpus/1.2.3/documents/README.md": "[STO-005]\n",
+    "corpus/1.2.3/elements/README.md": "[STO-005]\n",
+    "corpus/1.2.3/expected/README.md": "[STO-005]\n",
+  }, { files: ["corpus/1.2.3/documents/README.md", "corpus/1.2.3/elements/README.md", "corpus/1.2.3/expected/README.md"] });
+  scenario("a corpus index that cites only binding requirements passes", {
+    "corpus/1.2.3/documents/README.md": "See [PRS-001](../document-parsing/spec.md).\n",
+  }, null);
   console.log(failed ? `\n${failed} FAILED` : "\nall shipped file scenarios pass");
   return failed ? 1 : 0;
 }
