@@ -152,6 +152,8 @@ The release steps are in [DEVELOPING.md, Release](DEVELOPING.md#release).
 | `templates/binding/bin/install.sh`, `hooks/pre-commit` | Installer and hook | Yes |
 | `templates/binding/openspec/spec-ids.yaml` | Empty ledger | Yes |
 | `templates/binding/openspec/traceability.json` | Empty record | Yes |
+| `site/` | Website sources: the page and the identifier lookup of the published site | Yes |
+| `_site/` | Generated site output. It is not committed | No. Run `npm run site:build` |
 | `.agents/summary/` | Generated knowledge base | Regenerate with the codebase-summary workflow |
 
 The directories group files by content, not by source repository. Each `SOURCE.md` records its
@@ -179,7 +181,9 @@ These rules are not obvious from the file names:
     evaluator. `coverage-faults.ts` patches the text of `constraints-manifest.ts`. A patch must
     match exactly once.
 11. The ledger keeps `MDL` and `NAM`, but neither capability has a current spec directory. Prefix
-    entries are permanent. Requirements that the store runs or publishes use `STO`.
+    entries are permanent. A capability that only the contract store implements can have its own spec
+    and prefix, with `implemented-by` `contract-store`. `STO` holds the general rules of the contract
+    store, and `SITE` (`spec-site`) holds the rules of the published site.
 12. `schemas:verify` and `metaschema:verify` name release `1.2.3`. A new OSCAL release needs them
     changed.
 13. `npm run formal:check` verifies the Dafny source and runs the JavaScript harness. It needs the

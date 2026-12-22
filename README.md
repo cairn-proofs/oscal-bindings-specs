@@ -13,6 +13,9 @@ The language-neutral contract for OSCAL data bindings: OpenSpec capability specs
 and Metaschema, the naming manifest, the conformance corpus, and a formally verified constraint evaluator. Each language
 binding implements the contract and passes the corpus.
 
+The specs are also on the web at <https://cairn-proofs.github.io/oscal-bindings-specs/>. The link
+`https://cairn-proofs.github.io/oscal-bindings-specs/?id=BMB-001` opens one requirement or scenario by its identifier.
+
 A **binding** is a library for one programming language that lets programs read, check, change and write OSCAL
 documents as native objects (classes, structs or typed values) instead of raw JSON, YAML or XML. This repo defines what
 every binding must do. It holds no binding itself (see [Known implementations](#known-implementations)).
@@ -109,6 +112,7 @@ none of them has to reimplement and re-test it.
 | `formal/` | The Dafny specification, the implementation and the proofs that `evaluator/` comes from |
 | `templates/binding/` | The files that a binding starts from: ledger, traceability record, checker, hook |
 | `docs/` | Rule documents that the specs cite, and the [README sticker for bindings](docs/sticker.md) |
+| `site/` | The website sources of the [published specs](https://cairn-proofs.github.io/oscal-bindings-specs/). It is not part of the release archive |
 | `scripts/` | The contract store tooling. It is not part of the release archive |
 
 [DEVELOPING.md](DEVELOPING.md#repository-layout) describes each directory in full.

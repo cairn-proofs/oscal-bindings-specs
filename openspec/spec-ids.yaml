@@ -75,6 +75,10 @@ prefixes:
     capability: command-line-validator
     next: 9
     implemented-by: binding
+  SITE:
+    capability: spec-site
+    next: 6
+    implemented-by: contract-store
 
 # One entry for each retired identifier: id, reason and, for a relocation, replaced_by.
 retired:

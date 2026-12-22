@@ -6,7 +6,13 @@
       "corpus": [
         "build-hash/default-algorithm"
       ],
-      "id": "BMB-001.01"
+      "id": "BMB-001.01",
+      "self-test": [
+        {
+          "script": "scripts/site.ts",
+          "test": "BMB-001.01 and BMB-001.02"
+        }
+      ]
     },
     {
       "capability": "backmatter-builders",
@@ -5029,6 +5035,166 @@
         "round-trip/seven-fraction-digits"
       ],
       "id": "SER-005.03"
+    },
+    {
+      "capability": "spec-site",
+      "id": "SITE-001.01",
+      "self-test": [
+        {
+          "script": "scripts/site.ts",
+          "test": "SITE-001.01: a page of main that states the banner passes, and one that does not fails"
+        }
+      ]
+    },
+    {
+      "capability": "spec-site",
+      "id": "SITE-002.01",
+      "self-test": [
+        {
+          "script": "scripts/site.ts",
+          "test": "SITE-002.01: a requirement identifier opens its heading"
+        }
+      ]
+    },
+    {
+      "capability": "spec-site",
+      "id": "SITE-002.02",
+      "self-test": [
+        {
+          "script": "scripts/site.ts",
+          "test": "SITE-002.02: a scenario identifier opens its heading"
+        }
+      ]
+    },
+    {
+      "capability": "spec-site",
+      "id": "SITE-002.03",
+      "self-test": [
+        {
+          "script": "scripts/site.ts",
+          "test": "SITE-002.03: letter case and leading zeros do not matter"
+        }
+      ]
+    },
+    {
+      "capability": "spec-site",
+      "id": "SITE-002.04",
+      "self-test": [
+        {
+          "script": "scripts/site.ts",
+          "test": "SITE-002.04: an identifier that is neither live nor retired"
+        }
+      ]
+    },
+    {
+      "capability": "spec-site",
+      "id": "SITE-002.05",
+      "self-test": [
+        {
+          "script": "scripts/site.ts",
+          "test": "SITE-002.05: a value that is not an identifier"
+        }
+      ]
+    },
+    {
+      "capability": "spec-site",
+      "id": "SITE-003.01",
+      "self-test": [
+        {
+          "script": "scripts/site.ts",
+          "test": "SITE-003.01: a live identifier without a target fails"
+        }
+      ]
+    },
+    {
+      "capability": "spec-site",
+      "id": "SITE-003.02",
+      "self-test": [
+        {
+          "script": "scripts/site.ts",
+          "test": "SITE-003.02: a target for an identifier that is not live fails"
+        }
+      ]
+    },
+    {
+      "capability": "spec-site",
+      "id": "SITE-004.01",
+      "self-test": [
+        {
+          "script": "scripts/site.ts",
+          "test": "SITE-004.01: the version main"
+        }
+      ]
+    },
+    {
+      "capability": "spec-site",
+      "id": "SITE-004.02",
+      "self-test": [
+        {
+          "script": "scripts/site.ts",
+          "test": "SITE-004.02: a release that has no spec pages"
+        }
+      ]
+    },
+    {
+      "capability": "spec-site",
+      "id": "SITE-004.03",
+      "self-test": [
+        {
+          "script": "scripts/site.ts",
+          "test": "SITE-004.03: the full version with a space for the plus sign"
+        }
+      ]
+    },
+    {
+      "capability": "spec-site",
+      "id": "SITE-004.04",
+      "self-test": [
+        {
+          "script": "scripts/site.ts",
+          "test": "SITE-004.04: a version that names no release"
+        }
+      ]
+    },
+    {
+      "capability": "spec-site",
+      "id": "SITE-004.05",
+      "self-test": [
+        {
+          "script": "scripts/site.ts",
+          "test": "SITE-004.05: a retired identifier with a release version"
+        }
+      ]
+    },
+    {
+      "capability": "spec-site",
+      "id": "SITE-005.01",
+      "self-test": [
+        {
+          "script": "scripts/site.ts",
+          "test": "SITE-005.01: a retired identifier with a replacement"
+        }
+      ]
+    },
+    {
+      "capability": "spec-site",
+      "id": "SITE-005.02",
+      "self-test": [
+        {
+          "script": "scripts/site.ts",
+          "test": "SITE-005.02: a retired identifier without a replacement"
+        }
+      ]
+    },
+    {
+      "capability": "spec-site",
+      "id": "SITE-005.03",
+      "self-test": [
+        {
+          "script": "scripts/site.ts",
+          "test": "SITE-005.03: a scenario of a retired requirement"
+        }
+      ]
     },
     {
       "by-design": "The rule applies to the process of a binding repository, which no store script can observe.",
