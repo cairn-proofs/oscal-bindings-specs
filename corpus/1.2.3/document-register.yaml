@@ -811,3 +811,120 @@ documents:
     origin: written
     fault: >-
       The text is the minimal catalog in UTF-16 with a byte order mark.
+  documents/resolution/catalog-after-line-feed.json:
+    use: >-
+      The target that a resolver table gives for a URI, to test that a binding reads bytes that start with a line feed
+      and an opening brace as JSON. It is the minimal catalog with a line feed before the brace.
+    origin: written
+  documents/resolution/catalog-with-resource.json:
+    use: >-
+      A catalog with a control whose links have the rel `reference`, and a back-matter resource that one link names by
+      its `uuid`. The `resolve-link` cases read the links, and one import case gives it as the target of an import that
+      a profile fragment must not search.
+    origin: written
+  documents/resolution/component-definition-chained-imports.json:
+    use: >-
+      The input that tests that a search through the imports of a component definition resolves an earlier import once
+      for each URI. The first import is a URL, and the second and third are fragments of two resources that other
+      documents hold.
+    origin: written
+  documents/resolution/component-definition-missing-fragment.json:
+    use: >-
+      The input that tests that the error of an earlier import is the error of the resolution. The first import is a
+      URL whose target is a profile, and the second import is a fragment.
+    origin: written
+  documents/resolution/component-definition-three-imports.json:
+    use: >-
+      The input that tests that the search for a fragment stops at the first import that holds the resource. The
+      first import is a URL, the second a URL that the resolver table does not list, and the third a fragment.
+    origin: written
+  documents/resolution/component-definition-two-imports.json:
+    use: >-
+      The input of two import cases: a component definition may import a component definition, and a fragment that its
+      own back matter lacks is searched in the first import.
+    origin: written
+  documents/resolution/component-definition-with-resource-a.json:
+    use: >-
+      The target that a resolver table gives for the first import of a component definition. Its back matter holds a
+      resource with a relative `rlink`, `second.json`, that resolves against the retrieval URI of this target.
+    origin: written
+  documents/resolution/component-definition-with-resource-b.json:
+    use: >-
+      The target that a resolver table gives for the second import of a chained search. Its back matter holds a
+      resource with the relative `rlink` `third.json`.
+    origin: written
+  documents/resolution/profile-fragments.json:
+    use: >-
+      The input of the import cases for a fragment `href`, a resource with each kind of `rlink` and `base64`, and a
+      hash of the bytes. Its imports name resources of its own back matter, with the media types, the hashes, the
+      base64 values and the order of rlinks that each case tests.
+    origin: written
+  documents/resolution/profile-hrefs.json:
+    use: >-
+      The input of the import cases for the `href` of an import: an absolute URL, a relative reference, a fragment, dot
+      segments, a host in uppercase and a scheme with no authority. The cases also test the base URI, the errors of
+      the resolver, the retrieval URI and the form of the bytes that the resolver gives.
+    origin: written
+  documents/resolution/profile-nist-sp800-53-rev5-low-baseline.json:
+    use: >-
+      The NIST SP 800-53 rev5 low baseline profile. Its import names a resource with three relative `rlink` objects, in
+      the order XML, JSON and YAML. The case tests that the binding picks the JSON `rlink`, resolves it against the
+      location of the profile in the NIST repository and reads the bytes that the resolver table gives.
+    origin: copy
+  documents/resolution/short.xml:
+    use: >-
+      The bytes of the XML target that a resolver table gives for an import of an assessment plan, assessment results
+      and a plan of action and milestones. It is not OSCAL JSON, so the import is a parse error.
+    origin: written
+  documents/resolution/ssp-leveraged-links.json:
+    use: >-
+      The input of the document-link cases: a leveraged authorization with a link whose rel is `system-security-plan`,
+      other rels, a link of a component, an absolute `href` and a fragment `href` that names a back-matter resource.
+      The cases test the target, the rel check and the base URI.
+    origin: written
+  documents/resolution/ssp-leveraged-local-key.json:
+    use: >-
+      The leveraged system security plan that a resolver table returns for a check of remote constraints. It has a
+      by-component with the same `uuid` as a by-component of the plan.
+    origin: written
+  documents/resolution/ssp-leveraged-remote-key.json:
+    use: >-
+      The leveraged system security plan that a resolver table returns for a check of remote constraints. It holds the
+      by-component that the `provided-by` link of the plan names, and the plan itself does not hold it.
+    origin: written
+  documents/resolution/ssp-leveraged-with-link.json:
+    use: >-
+      The leveraged system security plan that a resolver table returns for a check of remote constraints. It has a
+      leveraged authorization with a link whose rel is `system-security-plan`, which the operation must not read.
+    origin: written
+  documents/resolution/ssp-links.json:
+    use: >-
+      The input of the link cases: a system security plan whose `import-profile` resolves to a catalog, and links with
+      the rel `diagram` at a diagram and at a component, whose `href` names a resource of the back matter.
+    origin: written
+  documents/resolution/ssp-remote-local-key.json:
+    use: >-
+      The input of the check of remote constraints in which a by-component of the plan and a by-component of the
+      leveraged plan have the same `uuid`.
+    origin: written
+  documents/resolution/ssp-remote-no-link.json:
+    use: >-
+      The input of the check of remote constraints for a plan with no leveraged authorization. Its `provided-by` link
+      names a `uuid` that no by-component holds, so the index is complete and the check gives one failure.
+    origin: written
+  documents/resolution/ssp-remote-satisfied.json:
+    use: >-
+      The input of the check of remote constraints in which a `provided-by` link names a by-component that only the
+      leveraged plan holds. The same document tests a resolver that does not find the plan, a resolver that gives a
+      catalog, and a base URI that is not a URI.
+    origin: written
+  documents/resolution/ssp-remote-two-links.json:
+    use: >-
+      The input of the check of remote constraints for a plan with two document links. The cases test one link that
+      does not resolve and two links that do not resolve, with the strict flag.
+    origin: written
+  documents/resolution/ssp-remote-unsatisfied.json:
+    use: >-
+      The input of the check of remote constraints in which a `provided-by` link names a `uuid` that neither the plan
+      nor the leveraged plan holds, so the check gives one failure at the link.
+    origin: written

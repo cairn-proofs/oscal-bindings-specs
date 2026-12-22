@@ -38,7 +38,7 @@
 - [x] 2.3 Add the entries of the 63 documents directly in `documents/invalid/`, each with
       `fault`. Verify that `npm run corpus:check` reports no failure that names a document
       directly in `documents/invalid/`.
-- [ ] 2.4 Add the entries of the 22 documents of `documents/resolution/` whose name does not start
+- [x] 2.4 Add the entries of the 22 documents of `documents/resolution/` whose name does not start
       with `rp-`. Verify that `npm run corpus:check` reports no failure that names one of them,
       and that `documents/resolution/profile-nist-sp800-53-rev5-low-baseline.json`, the 15th
       document with a `source`, is the only `copy` entry there.
