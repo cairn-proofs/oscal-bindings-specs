@@ -922,11 +922,11 @@ Source: NIST `req-meta-oscal-version`.
 
 ### Requirement: PRR-041 A major version that differs
 
-The major number of [PRS-025] of the `oscal-version` of the profile or of an imported document
-can differ from the major number of the active release. The operation SHALL then report the
-resolution-error category of [ERR-001]. This holds also when the parse of the imported document
-fails for another reason than [PRS-010], [PRS-020] or [PRS-023]. The operation SHALL NOT report the parse
-error.
+The major number of [PRS-025] of the `oscal-version` of the profile or of an import can differ
+from that of the active release. The operation SHALL report the resolution-error category of
+[ERR-001], not a parse error. A differing major number of the profile keeps this result when an
+import fails to parse. Otherwise, the declared version is the one in the version property of
+[PRS-027]. With no such property, the operation SHALL report the parse error.
 
 Source: NIST `req-meta-oscalversion-error`.
 
@@ -961,6 +961,22 @@ Source: NIST `req-meta-oscalversion-error`.
 - **WHEN** a binding documents a limit of [PRS-010], and the limit stops the parse of an imported
   document of another major version
 - **THEN** the operation reports the parse error that identifies the limit
+
+#### Scenario: PRR-041.06 An imported document that is not well-formed YAML
+
+- **WHEN** the active release of the binding is `1.2.3`, the profile has `oscal-version` `1.2.3`,
+  and the bytes of an imported catalog start with `catalog:`, hold the `oscal-version` `2.0.0`,
+  and are not well-formed YAML
+- **THEN** the operation reports the parse-error category, and a test for the resolution-error
+  category is false
+
+#### Scenario: PRR-041.07 An imported YAML document of another major version
+
+- **WHEN** a binding offers YAML, the active release of the binding is `1.2.3`, the profile has
+  `oscal-version` `1.2.3`, and an imported catalog is valid YAML, except that its `oscal-version`
+  is `2.0.0`
+- **THEN** the operation reports the resolution-error category, and a test for the parse-error
+  category is false
 
 ### Requirement: PRR-035 The source-profile link and prop
 
