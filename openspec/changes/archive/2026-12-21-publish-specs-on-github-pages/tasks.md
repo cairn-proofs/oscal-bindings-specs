@@ -38,7 +38,7 @@
 
 ## 3. The Pages workflow and the autolinks
 
-- [ ] 3.1 Add `.github/workflows/pages.yml` as [D7] states, with the spek commit of 1.2 in `uses:`
+- [x] 3.1 Add `.github/workflows/pages.yml` as [D7] states, with the spek commit of 1.2 in `uses:`
       and in `spek-version`, and each new action pinned by commit with its version in a comment.
       Verify that the run of the workflow on the pull request passes, and that its log shows the
       identifier check of [D3] and no `configure-pages`, upload or deploy step.
