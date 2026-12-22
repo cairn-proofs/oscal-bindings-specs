@@ -1932,12 +1932,14 @@ function registerSelfTests(): Array<[string, () => boolean | string]> {
     "documents/resolution/rp-basic.json": entry(),
   });
   const failuresOf = (documents_: Record<string, RegisterEntry>, files: string[] = documents, cs: IndexCase[] = cases) => checkRegister(register(documents_), files, cs);
+  /** True when there is no failure, and the failure lines otherwise, for a self-test to print. */
+  const noFailures = (failures: string[]) => failures.length === 0 || JSON.stringify(failures);
   /** True when exactly one failure names `path`, and no other failure exists. */
   const namesOnly = (failures: string[], path: string) => (failures.length === 1 && failures[0].startsWith(`${path}: `)) || JSON.stringify(failures);
   const sizes = (extra: Array<[string, number]> = []) => [...documents.map((path, n) => ({ path, size: 100 + n })), ...extra.map(([path, size]) => ({ path, size }))];
   const render = (r: Register = register(complete()), docs = sizes(), cs = cases) => renderIndex(r, docs, cs);
   return [
-    ["extra: STO-117: a complete register has no failure", () => failuresOf(complete()).length === 0 || JSON.stringify(failuresOf(complete()))],
+    ["extra: STO-117: a complete register has no failure", () => noFailures(failuresOf(complete()))],
     ["STO-117.01: a document without an entry", () => {
       const { "documents/valid/catalog.json": _gone, ...rest } = complete();
       void _gone;
@@ -1967,7 +1969,7 @@ function registerSelfTests(): Array<[string, () => boolean | string]> {
       namesOnly(failuresOf({ ...complete(), "documents/valid/catalog.json": entry({ origin: "copy", fault: "x" }) }), "documents/valid/catalog.json")],
     ["extra: STO-118: a document of documents/resolution/ can state a fault, and an extract states what was removed", () => {
       const docs = { ...complete(), "documents/resolution/profile.json": entry({ origin: "extract", removed: "Removed the imports.", fault: "The href is empty." }) };
-      return failuresOf(docs).length === 0 || JSON.stringify(failuresOf(docs));
+      return noFailures(failuresOf(docs));
     }],
     ["extra: STO-118: removed is allowed only for the origin extract", () =>
       namesOnly(failuresOf({ ...complete(), "documents/resolution/profile.json": entry({ removed: "x" }) }), "documents/resolution/profile.json")],

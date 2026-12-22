@@ -90,6 +90,7 @@ export interface DocumentFile {
   size: number;
 }
 
+const ROOT_MEMBERS = ["limits", "documents"];
 const ENTRY_MEMBERS = ["use", "origin", "removed", "fault"];
 
 const isMapping = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -114,9 +115,9 @@ export function parseRegister(text: string): { register?: Register; failures: st
   }
   if (!isMapping(root)) return { failures: [`${REGISTER_FILE}: the root is not a mapping`] };
   const rootProblems = [
-    ...["limits", "documents"].filter((member) => !(member in root)).map((member) => `${REGISTER_FILE}: the member ${member} is missing`),
+    ...ROOT_MEMBERS.filter((member) => !(member in root)).map((member) => `${REGISTER_FILE}: the member ${member} is missing`),
     ...Object.keys(root)
-      .filter((member) => member !== "limits" && member !== "documents")
+      .filter((member) => !ROOT_MEMBERS.includes(member))
       .map((member) => `${REGISTER_FILE}: the member ${member} is not allowed`),
   ];
   if (rootProblems.length > 0) return { failures: rootProblems };
@@ -229,18 +230,13 @@ function casesOf(path: string, cases: IndexCase[]): { id: string; resolverOnly: 
 
 /** One sentence for each distinct `source` of the cases that have `path` as `input`. */
 function copySentences(path: string, cases: IndexCase[]): string {
-  const seen = new Set<string>();
-  const sentences: string[] = [];
+  const sentences = new Set<string>();
   for (const c of cases) {
     if (c.input !== path || c.source === undefined) continue;
     const { repository, commit, path: upstream, sha256 } = c.source;
-    const sentence = `A copy of \`${upstream}\` in ${repository} at commit \`${commit}\`. The SHA-256 of the file is \`${sha256}\`.`;
-    if (!seen.has(sentence)) {
-      seen.add(sentence);
-      sentences.push(sentence);
-    }
+    sentences.add(`A copy of \`${upstream}\` in ${repository} at commit \`${commit}\`. The SHA-256 of the file is \`${sha256}\`.`);
   }
-  return sentences.length > 0 ? sentences.join(" ") : "A copy of an upstream document.";
+  return sentences.size > 0 ? [...sentences].join(" ") : "A copy of an upstream document.";
 }
 
 /** The text of the section of one document, with the heading of its file name. */
@@ -305,7 +301,7 @@ export function renderIndex(register: Register, documents: DocumentFile[], cases
   const out = new Map<string, string>();
   for (const directory of [...directories].sort(byCodePoint)) {
     const here = documents.filter(({ path }) => path.slice(0, path.lastIndexOf("/")) === directory).sort((a, b) => byCodePoint(a.path, b.path));
-    const children = [...directories].filter((other) => other.slice(0, other.lastIndexOf("/")) === directory && other.includes("/")).sort(byCodePoint);
+    const children = [...directories].filter((other) => other.slice(0, other.lastIndexOf("/")) === directory).sort(byCodePoint);
     const isDocuments = directory === "documents";
     const depth = directory.split("/").length - 1;
     const lines = [
