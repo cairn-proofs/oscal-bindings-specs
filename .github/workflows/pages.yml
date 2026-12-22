@@ -100,17 +100,19 @@ jobs:
             jq -c --arg sums "$sums" '. + {sha256sums: $sums}' <<<"$release" >> tmp/releases-sums.ndjson
           done < tmp/releases.ndjson
           jq -s . tmp/releases-sums.ndjson > tmp/releases.json
-      # The spek fork at the commit that holds the deep-link fix and the inputs `id-index-path`, `link-base` and `banner`.
-      # The commit is in `uses:` and in `spek-version`, and the action builds from that commit of the fork.
+      # The spek fork at the head of its `master`, which holds the deep-link fix and the inputs `id-index-path`,
+      # `link-base`, `banner` and `project`. The commit is in `uses:` and in `spek-version`, and the action builds from
+      # that commit of the fork.
       - name: Build the spek app of main
-        uses: dfkunstler/spek@86deef74558e9b2cb6c40570fafc3717093c3c08  # branch feat/pages-site-inputs of dfkunstler/spek
+        uses: dfkunstler/spek@6184711bcf330dba7bbbbe3e6d73dba4150149e2  # master of dfkunstler/spek
         with:
           spek-repository: dfkunstler/spek
-          spek-version: 86deef74558e9b2cb6c40570fafc3717093c3c08
+          spek-version: 6184711bcf330dba7bbbbe3e6d73dba4150149e2
           output-path: _site/main/index.html
           id-index-path: tmp/spek-ids.json
           link-base: https://github.com/cairn-proofs/oscal-bindings-specs/blob/main/
           banner: ${{ env.SITE_BANNER }}
+          project: cairn-proofs/oscal-bindings-specs
           title: OSCAL bindings specs
       # Also the identifier check: it fails when a live identifier has no heading in the app, and then nothing deploys.
       - name: Build the site and check the identifiers
