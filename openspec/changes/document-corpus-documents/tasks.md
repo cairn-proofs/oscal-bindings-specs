@@ -51,14 +51,14 @@
 
 ## 3. The generated index
 
-- [ ] 3.1 Run `npm run corpus:write`. Verify that it writes `README.md` in `documents/`,
+- [x] 3.1 Run `npm run corpus:write`. Verify that it writes `README.md` in `documents/`,
       `documents/valid/`, `documents/invalid/`, `documents/invalid/constraints/`,
       `documents/resolution/` and `elements/` of `corpus/1.2.3/`, that `npm run corpus:check`
       and `npm run shipped:check` pass, and that a second `npm run corpus:write` followed by
       `git diff --exit-code -- corpus` exits with code 0. Verify that `documents/README.md`
       names `documents/valid/system-security-plan.json` with 22092 bytes, unless a larger
       document exists then.
-- [ ] 3.2 Run `npm run corpus:cases`, then `npm run corpus:write`. Verify that
+- [x] 3.2 Run `npm run corpus:cases`, then `npm run corpus:write`. Verify that
       `git status --short -- corpus` shows no change, so the regeneration order of
       `DEVELOPING.md` restores `documents/invalid/constraints/README.md`.
 
