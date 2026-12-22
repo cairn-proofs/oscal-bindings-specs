@@ -35,7 +35,7 @@
       that the `copy` entries are
       the 14 documents of `documents/valid/` that are the `input` of a case with `source`, and
       no others.
-- [ ] 2.3 Add the entries of the 63 documents directly in `documents/invalid/`, each with
+- [x] 2.3 Add the entries of the 63 documents directly in `documents/invalid/`, each with
       `fault`. Verify that `npm run corpus:check` reports no failure that names a document
       directly in `documents/invalid/`.
 - [ ] 2.4 Add the entries of the 22 documents of `documents/resolution/` whose name does not start

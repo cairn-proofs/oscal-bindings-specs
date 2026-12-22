@@ -344,3 +344,470 @@ documents:
       `ftp://u:pw@h:21/x`, `http://[::1]/` and the empty string. The two property namespaces are an `https` URI and a
       `urn` URI.
     origin: written
+  documents/invalid/allowed-value-case.json:
+    use: >-
+      Tests that a value that differs from a listed value only in case fails a closed allowed-values entry of the
+      constraint manifest: one failure at the `value` of the property.
+    origin: extract
+    removed: >-
+      `documents/invalid/constraints/oscal-activity-type-values.json`, which `npm run corpus:cases` writes, with the
+      value `test` in place of `zz-invalid`. Nothing else is removed.
+    fault: >-
+      The `method` property of the activity has the value `test`. The entry `oscal-activity-type-values` is closed
+      and lists `INTERVIEW`, `EXAMINE` and `TEST`. The document conforms to the schema, and the entry gives the one
+      failure.
+  documents/invalid/closed-enum-out-of-set.json:
+    use: >-
+      Tests that a parse reports a value that is outside a closed enumeration of the schema.
+    origin: written
+    fault: >-
+      The `how-many` of the `select` of a parameter is `seven`, and the schema allows only `one` and
+      `one-or-more`. The rest is the minimal catalog.
+  documents/invalid/date-leap-day-1900.json:
+    use: >-
+      Tests that a parse rejects a `date` that is a leap day of a year that is a multiple of 100 and not of 400.
+    origin: written
+    fault: >-
+      The `date-authorized` is `1900-02-29`. 4 divides 1900, but 100 divides it and 400 does not, so 1900 has no leap
+      day. The rest is a valid system security plan.
+  documents/invalid/date-leap-day-1997.json:
+    use: >-
+      Tests that a parse rejects a `date` that is the leap day of a year that is not a leap year. The field is a date,
+      and not a date-time.
+    origin: written
+    fault: >-
+      The `date-authorized` is `1997-02-29`, and 1997 is not a leap year. The rest is a valid system security plan.
+  documents/invalid/date-two-digit-year.json:
+    use: >-
+      Tests that a parse rejects a `date` with a two-digit year. The vendored pattern accepts the date `19-02-29`, and
+      the correction of the contract rejects it.
+    origin: written
+    fault: >-
+      The `date-authorized` is `19-02-29`. The rest is a valid system security plan.
+  documents/invalid/datetime-leap-day-1997.json:
+    use: >-
+      Tests that a parse rejects a date-time that is the leap day of a year that is not a leap year.
+    origin: written
+    fault: >-
+      The `last-modified` is `1997-02-29T00:00:00Z`, and 1997 is not a leap year. The rest is the minimal catalog.
+  documents/invalid/datetime-leap-day-2100.json:
+    use: >-
+      Tests that a parse rejects a date-time that is a leap day of a year that is a multiple of 100 and not of 400.
+    origin: written
+    fault: >-
+      The `last-modified` is `2100-02-29T00:00:00Z`. 4 and 100 divide 2100, and 400 does not, so 2100 has no leap
+      day. The rest is the minimal catalog.
+  documents/invalid/datetime-lowercase-zone.json:
+    use: >-
+      Tests that a parse rejects a date-time whose zone designator is a lowercase `z`, and that the failure is at
+      the `last-modified` member.
+    origin: written
+    fault: >-
+      The `last-modified` is `2026-01-01T00:00:00z`, and the schema needs an uppercase `Z` or an offset. The rest is
+      the minimal catalog.
+  documents/invalid/datetime-two-digit-year.json:
+    use: >-
+      Tests that a parse rejects a date-time with a two-digit year, a fault of a rule that the contract adds to the
+      vendored schema, so its failure carries a departure.
+    origin: written
+    fault: >-
+      The `last-modified` is `19-02-29T00:00:00Z`. The rest is the minimal catalog.
+  documents/invalid/datetime-without-timezone.json:
+    use: >-
+      Tests that a parse rejects a date-time that has no time zone. The value fails two keywords of the schema, and it
+      is one fault at the `last-modified`.
+    origin: written
+    fault: >-
+      The `last-modified` is `2024-01-02T03:04:05`, with no `Z` and no offset. The rest is the minimal catalog.
+  documents/invalid/departures-three-faults.json:
+    use: >-
+      Tests which failures of one parse carry a departure. Two faults are faults of rules that the contract adds, so
+      they carry a departure. The third is a fault of the vendored schema, so it carries none.
+    origin: written
+    fault: >-
+      The `last-modified` is `19-02-29T00:00:00Z` (a date-time with a two-digit year), the `href` of the first link of
+      the metadata is `a b` (a space in a URI reference), and the catalog has the member `unknown-field`, which the
+      schema does not define. The rest is the minimal catalog.
+  documents/invalid/duplicate-key-escaped.json:
+    use: >-
+      Tests that a parse rejects an object with a duplicate key when one of the two keys is written with a JSON
+      escape.
+    origin: written
+    fault: >-
+      The metadata holds the key `title` and the same key written as `\u0074itle`. A reader that keeps one value
+      reads a valid document. The rest is the minimal catalog.
+  documents/invalid/duplicate-key.json:
+    use: >-
+      Tests that a parse rejects an object with a duplicate key, although a reader that keeps one value reads a valid
+      document.
+    origin: written
+    fault: >-
+      The metadata holds the key `title` two times. The rest is the minimal catalog.
+  documents/invalid/email-control-character.json:
+    use: >-
+      Tests that a parse rejects an email address that holds a control character.
+    origin: written
+    fault: >-
+      The first email address of the party is `a@b\u0001.org`, which holds the control character U+0001. The party has
+      another valid member, an address, and the rest is the minimal catalog.
+  documents/invalid/email-delete-character.json:
+    use: >-
+      Tests that a parse rejects an email address that holds the delete character.
+    origin: written
+    fault: >-
+      The first email address of the party is `a@b\u007f.org`, which holds the character U+007F. The party has another
+      valid member, an address, and the rest is the minimal catalog.
+  documents/invalid/index-control-ids-2-and-10.json:
+    use: >-
+      Tests the location of a failure of a key rule when the duplicates are at the indexes 2 and 10 of a list. The
+      checker orders the nodes by the index as a number, and an order of the text of the locations puts the index 10
+      first.
+    origin: written
+    fault: >-
+      The controls at the indexes 2 and 10 of the catalog have the `id` `ac-3`. The failure is at the control at the
+      index 10, because index 2 comes first. The ids of the other controls are different.
+  documents/invalid/index-nested-control-id.json:
+    use: >-
+      Tests the location of a failure of a key rule when a control inside an earlier control has the same `id` as a
+      later control. A selection in the order of the query and the order of the locations give different failures.
+    origin: written
+    fault: >-
+      The second control of the catalog has the `id` `ac-2`, and so has a control inside the first control. The
+      failure is at the second control. Every other part of the catalog is valid.
+  documents/invalid/index-parts-in-two-members.json:
+    use: >-
+      Tests the location of a failure of a key rule when the duplicate parts are in two members of the catalog. The
+      catalog gives the member `groups` before the member `controls`, and by code point `controls` comes first.
+    origin: written
+    fault: >-
+      A part of the first group and a part of the first control have the `id` `ac_smt`. The failure is at the part in
+      the group. Each other member is valid.
+  documents/invalid/invalid-utf8.json:
+    use: >-
+      Tests that a parse of bytes rejects a document that is not UTF-8. The case gives the bytes to the parser, because
+      a string cannot hold them.
+    origin: written
+    fault: >-
+      The title is `Minimal ` followed by the byte 0xFF, which UTF-8 does not allow, and then `catalog`. The text is
+      otherwise the minimal catalog.
+  documents/invalid/invalid-uuid.json:
+    use: >-
+      Tests that a parse rejects a `uuid` that has not the form of a UUID.
+    origin: written
+    fault: >-
+      The `uuid` of the catalog is `not-a-uuid`. The rest is the minimal catalog.
+  documents/invalid/lone-high-surrogate.json:
+    use: >-
+      Tests that a parse rejects a string that holds a lone high surrogate escape. The document conforms to the schema
+      when a reader keeps the lone surrogate.
+    origin: written
+    fault: >-
+      The title of the metadata is the escape `\ud800` and nothing else. The rest is the minimal catalog.
+  documents/invalid/lone-low-surrogate.json:
+    use: >-
+      Tests that a parse rejects a string that holds a lone low surrogate escape. The document conforms to the schema
+      when a reader keeps the lone surrogate.
+    origin: written
+    fault: >-
+      The title of the metadata is the escape `\udc00` and nothing else. The rest is the minimal catalog.
+  documents/invalid/many-failures.json:
+    use: >-
+      Tests that the parse error reports at least 100 failures for a document that has more faults than that.
+    origin: written
+    fault: >-
+      The metadata holds 101 properties, and each has the `name` `x` and no `value`, which the schema requires. Each
+      is one fault, and the rest is the minimal catalog.
+  documents/invalid/missing-required-field.json:
+    use: >-
+      Tests that a parse rejects a document that lacks a required member.
+    origin: written
+    fault: >-
+      The metadata has no `title`. The rest is the minimal catalog.
+  documents/invalid/name-keyed-field.json:
+    use: >-
+      Tests that a parse reads the OSCAL name of a field and not an internal field name.
+    origin: written
+    fault: >-
+      The `rlink` has the member `media_type`, an internal field name, in place of the OSCAL member `media-type`. The
+      `rlink` has a valid `href`, and the rest is the minimal catalog.
+  documents/invalid/nested-control-part-name-three-levels.json:
+    use: >-
+      Tests that a constraint with a target query that selects a part from each ancestor control gives one failure for
+      a part in a control at the third level. The target query of `oscal-control-statement-part-name` selects the part
+      from each of the three ancestors.
+    origin: extract
+    removed: >-
+      The controls AC-2 and AC-2(1) of the SP 800-53 rev5 catalog in `usnistgov/oscal-content` at commit
+      `78650f02ad9321bb7b817846f8fbd4f2bcd620de`, and the group of AC. The extract keeps the identifiers, the class,
+      the title, the `label` and `sort-id` properties and a statement part, and removes the other properties,
+      the parameters, the links and the text of the parts, so that the document is small. The control `ac-2.1.1` is
+      not in SP 800-53. It is written for this document, because SP 800-53 has no third level.
+    fault: >-
+      The control `ac-2.1.1` has a part with the name `bogus`. Every control has a statement part, so the entry
+      `oscal-catalog-control-require-statement-when-appropriate` does not fail, and the document conforms to the
+      schema.
+  documents/invalid/nested-control-part-name.json:
+    use: >-
+      Tests that a constraint with a target query that selects a part from each ancestor control gives one failure for
+      a part in a nested control, and not one failure for each ancestor.
+    origin: extract
+    removed: >-
+      The controls AC-2 and AC-2(1) of the SP 800-53 rev5 catalog in `usnistgov/oscal-content` at commit
+      `78650f02ad9321bb7b817846f8fbd4f2bcd620de`, and the group of AC. The extract keeps the identifiers, the class,
+      the title, the `label` and `sort-id` properties and a statement part, and removes the other properties,
+      the parameters, the links and the text of the parts, so that the document is small.
+    fault: >-
+      The control `ac-2.1`, which is in `ac-2`, has a part with the name `bogus`. Every control has a statement part,
+      so the entry `oscal-catalog-control-require-statement-when-appropriate` does not fail, and the document
+      conforms to the schema.
+  documents/invalid/not-json.json:
+    use: >-
+      Tests that a parse reports a parse error for text that is not JSON.
+    origin: written
+    fault: >-
+      The text stops after the `uuid` member of the catalog and its comma, so no object is closed. The part that
+      exists is the start of the minimal catalog.
+  documents/invalid/oscal-version-earlier-unknown-field.json:
+    use: >-
+      Tests that a parse error carries the version property for a document that declares an earlier minor version and
+      has a fault of the schema.
+    origin: written
+    fault: >-
+      The catalog has the member `unknown-field`, which the schema does not define, and declares the `oscal-version`
+      `1.2.2`, an earlier version of the release. The rest is the minimal catalog.
+  documents/invalid/oscal-version-major-0.json:
+    use: >-
+      Tests that a parse rejects a document that declares a version with the major number 0.
+    origin: written
+    fault: >-
+      The `oscal-version` is `0.9.0`, and the major number of the release is 1. The rest is the minimal catalog.
+  documents/invalid/oscal-version-major-10.json:
+    use: >-
+      Tests that a parse rejects a document that declares a version with the major number 10. The check compares the
+      whole major number, so 10 is not 1.
+    origin: written
+    fault: >-
+      The `oscal-version` is `10.0.0`, and the major number of the release is 1. The rest is the minimal catalog.
+  documents/invalid/oscal-version-major-2-rc.json:
+    use: >-
+      Tests that a parse rejects a document that declares a release candidate of another major version.
+    origin: written
+    fault: >-
+      The `oscal-version` is `2.0.0-rc1`, and the major number of the release is 1. The rest is the minimal catalog.
+  documents/invalid/oscal-version-major-2.json:
+    use: >-
+      Tests that a parse rejects a document that declares another major version, and that the parse error carries the
+      version property.
+    origin: written
+    fault: >-
+      The `oscal-version` is `2.0.0`, and the major number of the release is 1. The rest is the minimal catalog.
+  documents/invalid/oscal-version-missing.json:
+    use: >-
+      Tests that a parse error for a document with no declared version carries no version property.
+    origin: written
+    fault: >-
+      The metadata has no `oscal-version`, which the schema requires. The rest is the minimal catalog.
+  documents/invalid/schema-and-constraint-failure.json:
+    use: >-
+      Tests that a parse error lists the failures of the schema and no failure of the constraint manifest when the
+      document fails the schema, even if it also fails a constraint.
+    origin: written
+    fault: >-
+      The metadata has no `title`, so the schema reports one failure. The property `priority` with the value `P1`
+      also fails a constraint, and the parse error carries no entry for it.
+  documents/invalid/two-failures.json:
+    use: >-
+      Tests that a parse error lists two failures, each at the metadata, for a document with two missing members.
+    origin: written
+    fault: >-
+      The metadata has no `title` and no `last-modified`. Each is one fault of the schema, and the rest is the
+      minimal catalog.
+  documents/invalid/unknown-field-nested.json:
+    use: >-
+      Tests that a parse rejects a member that the schema does not define, in the metadata.
+    origin: written
+    fault: >-
+      The metadata has the member `unknown-field`. The rest is the minimal catalog.
+  documents/invalid/unknown-field-top.json:
+    use: >-
+      Tests that a parse rejects a member that the schema does not define, in the catalog. The location of the failure
+      is the catalog object.
+    origin: written
+    fault: >-
+      The catalog has the member `unknown-field`. The rest is the minimal catalog.
+  documents/invalid/unknown-root.json:
+    use: >-
+      Tests that a parse rejects a JSON object whose root key is not the name of an OSCAL document type.
+    origin: written
+    fault: >-
+      The only root key is `not-an-oscal-document`.
+  documents/invalid/uri-no-path-after-scheme.json:
+    use: >-
+      Tests that a parse rejects a URI that has a scheme and nothing after it.
+    origin: written
+    fault: >-
+      The `ns` of a property of the metadata is `http:`. The property has a valid `name` and `value`, and the rest is
+      the minimal catalog.
+  documents/invalid/uri-reference-and-constraint-failure.json:
+    use: >-
+      Tests that a parse error lists only the schema failure when a document has a fault of a URI reference and a
+      property that fails the constraint manifest more often than the parse error can list.
+    origin: written
+    fault: >-
+      The `href` of an `rlink` is `a b`, so the schema reports one failure. The property `priority` with the value
+      `P1` in the metadata also fails the manifest. It alone gives three constraint failures, which is more than the
+      maximum, so the parse error carries no entry for them.
+  documents/invalid/uri-reference-backslash.json:
+    use: >-
+      Tests that a parse rejects a URI reference that holds a backslash.
+    origin: written
+    fault: >-
+      The `href` of the `rlink` is `/a\b`. The resource has a valid `uuid`, and the rest is the minimal catalog.
+  documents/invalid/uri-reference-control-character.json:
+    use: >-
+      Tests that a parse rejects a URI reference that holds a control character, the form that is a known way to hide
+      a scheme.
+    origin: written
+    fault: >-
+      The `href` of the `rlink` is `java`, a tab and `script:alert(1)`. The resource has a valid `uuid`, and the rest
+      is the minimal catalog.
+  documents/invalid/uri-reference-invalid-escape.json:
+    use: >-
+      Tests that a parse rejects a URI reference with a percent sign that is not followed by two hexadecimal digits.
+    origin: written
+    fault: >-
+      The `href` of the `rlink` is `%zz`. The resource has a valid `uuid`, and the rest is the minimal catalog.
+  documents/invalid/uri-reference-non-ascii.json:
+    use: >-
+      Tests that a parse rejects a URI reference that holds a character outside ASCII.
+    origin: written
+    fault: >-
+      The `href` of the `rlink` is `http://é.example/`, with the character U+00E9. The resource has a valid `uuid`,
+      and the rest is the minimal catalog.
+  documents/invalid/uri-reference-open-bracket.json:
+    use: >-
+      Tests that a parse rejects a URI reference with an opening bracket that has no closing bracket.
+    origin: written
+    fault: >-
+      The `href` of the `rlink` is `http://[x`. The resource has a valid `uuid`, and the rest is the minimal catalog.
+  documents/invalid/uri-reference-space.json:
+    use: >-
+      Tests that a parse rejects a URI reference that holds a space. The vendored schema as NIST writes it accepts
+      the value, so the failure is the fault of a rule that the contract adds.
+    origin: written
+    fault: >-
+      The `href` of the `rlink` is `a b`. The resource has a valid `uuid`, and the rest is the minimal catalog.
+  documents/invalid/uri-reference-trailing-line-feed.json:
+    use: >-
+      Tests that a parse rejects a URI reference that ends with a line feed. A pattern that ends with `$` accepts it.
+    origin: written
+    fault: >-
+      The `href` of the `rlink` is `#a` followed by a line feed. The resource has a valid `uuid`, and the rest is the
+      minimal catalog.
+  documents/invalid/uri-reference-trailing-space.json:
+    use: >-
+      Tests that a parse rejects a URI reference that ends with a space.
+    origin: written
+    fault: >-
+      The `href` of the `rlink` is `#a` followed by a space. The resource has a valid `uuid`, and the rest is the
+      minimal catalog.
+  documents/invalid/uri-space.json:
+    use: >-
+      Tests that a parse rejects a URI that holds a space.
+    origin: written
+    fault: >-
+      The `ns` of a property of the metadata is `http://exa mple.org`. The property has a valid `name` and `value`,
+      and the rest is the minimal catalog.
+  documents/invalid/yaml-alias-cycle.yaml:
+    use: >-
+      Tests that the YAML reader rejects an alias that refers to a node that contains it. The expected reader fault is
+      `alias-cycle`.
+    origin: written
+    fault: >-
+      The `back-matter` is anchored as `&bm` and holds the alias `*bm` as an item of `resources`. The rest is the
+      minimal catalog.
+  documents/invalid/yaml-boolean-form.yaml:
+    use: >-
+      Tests that the YAML reader rejects a boolean in a form other than `true` and `false`. The expected reader fault
+      is `grammar`.
+    origin: written
+    fault: >-
+      The `as-is` of the `merge` of a profile is `yes`, and the location takes a boolean. The rest is a minimal
+      profile.
+  documents/invalid/yaml-duplicate-key.yaml:
+    use: >-
+      Tests that the YAML reader rejects a mapping with a duplicate key. The expected reader fault is `duplicate-key`.
+    origin: written
+    fault: >-
+      The metadata holds the key `title` two times. The rest is the minimal catalog.
+  documents/invalid/yaml-merge-key.yaml:
+    use: >-
+      Tests that the YAML reader reads the key `<<` as an ordinary key, and not as a merge. The expected reader fault
+      is `schema`.
+    origin: written
+    fault: >-
+      The metadata holds the key `<<` with an alias to a property. The key is an ordinary key, so it is a member that
+      the schema does not define. The rest is the minimal catalog.
+  documents/invalid/yaml-no-document.yaml:
+    use: >-
+      Tests that the YAML reader rejects a stream with no document. The expected reader fault is `no-document`.
+    origin: written
+    fault: >-
+      The stream holds one comment and no document.
+  documents/invalid/yaml-non-scalar-key.yaml:
+    use: >-
+      Tests that the YAML reader rejects a mapping with a key that is not a scalar. The expected reader fault is
+      `non-scalar-key`.
+    origin: written
+    fault: >-
+      A key of the metadata is the sequence `[a, b]`. The rest is the minimal catalog.
+  documents/invalid/yaml-number-form.yaml:
+    use: >-
+      Tests that the YAML reader rejects a number in a form that the JSON number grammar does not allow. The expected
+      reader fault is `grammar`.
+    origin: written
+    fault: >-
+      The `start` of a port range of a component definition is `0x1BB`, and the location takes a number. The rest is
+      a valid component definition with one service.
+  documents/invalid/yaml-plus-sign.yaml:
+    use: >-
+      Tests that the YAML reader rejects a number with a plus sign, which the JSON number grammar does not allow. The
+      expected reader fault is `grammar`.
+    origin: written
+    fault: >-
+      The `start` of a port range of a component definition is `+443`, and the location takes a number. The rest is a
+      valid component definition with one service.
+  documents/invalid/yaml-same-text-keys.yaml:
+    use: >-
+      Tests that the YAML reader finds a duplicate key when a plain key and a quoted key have the same text. The
+      expected reader fault is `duplicate-key`.
+    origin: written
+    fault: >-
+      The metadata holds the plain key `title` and the quoted key `"title"`. The rest is the minimal catalog.
+  documents/invalid/yaml-syntax-error.yaml:
+    use: >-
+      Tests that the YAML reader rejects text that is not YAML. The expected reader fault is `syntax`.
+    origin: written
+    fault: >-
+      The flow sequence of `props` has no closing bracket. The rest is the minimal catalog.
+  documents/invalid/yaml-two-documents.yaml:
+    use: >-
+      Tests that the YAML reader rejects a stream with more than one document. The expected reader fault is
+      `two-documents`.
+    origin: written
+    fault: >-
+      A line `---` separates two minimal catalogs, and each is valid alone.
+  documents/invalid/yaml-unknown-field.yaml:
+    use: >-
+      Tests that the YAML reader reports a member that the schema does not define. The expected reader fault is
+      `schema`.
+    origin: written
+    fault: >-
+      The metadata holds the member `colour`. The rest is the minimal catalog.
+  documents/invalid/yaml-utf-16.yaml:
+    use: >-
+      Tests that the YAML reader rejects bytes that are not UTF-8. The case gives the bytes to the parser. The
+      expected reader fault is `not-utf-8`.
+    origin: written
+    fault: >-
+      The text is the minimal catalog in UTF-16 with a byte order mark.
