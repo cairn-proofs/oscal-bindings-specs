@@ -26,7 +26,8 @@
 | Generated JavaScript | `evaluator/javascript/` and binding `bin/` | Evaluator and checker |
 | Generated Python and Go | `evaluator/python/`, `evaluator/go/` | Python package and Go module of the evaluator |
 | POSIX sh and Bash | Binding files and `verify-release.sh` | Installer, hook and release checks |
-| GitHub Actions YAML | `.github/workflows/` | CI, release verification and pin-move notification |
+| Site sources | `site/` | HTML page and browser TypeScript of the published site (identifier lookup). Not in the archive |
+| GitHub Actions YAML | `.github/workflows/` | CI, release verification, pin-move notification and the Pages deployment |
 | License files | `LICENSE`, `NOTICE`, `licenses/`, `.git-blame-ignore-revs` | Apache-2.0 text, owner notice, third-party license text and the revisions that blame skips. `headers:check` enforces the header of each owned source file |
 | Agent tooling | `.agents/skills/`, `.kiro/`, `.claude/` | OpenSpec skills, and the agents and workflow of the threat-model run. Not part of the contract. The `.kiro/` and `.claude/` threat-model files are untracked in the working tree at this analysis |
 
@@ -44,6 +45,7 @@ graph TD
     root --> scripts[scripts/]
     root --> formal[formal/]
     root --> evaluator[evaluator/]
+    root --> site[site/]
     root --> gh[.github/]
     root --> rootdocs[README.md, CONTRIBUTING.md and DEVELOPING.md]
 
@@ -77,9 +79,12 @@ graph TD
     templates --> installer[bin/install.sh]
     templates --> hook[hooks/pre-commit]
     templates --> guide[AGENTS.md]
+
+    site --> lookup[lookup.ts and site.ts]
+    site --> page[index.html]
 ```
 
-The repository ignores `dist/`, `tmp/`, `node_modules/`, `formal/build/`, `formal/node_modules/`,
+The repository ignores `_site/`, `dist/`, `tmp/`, `node_modules/`, `formal/build/`, `formal/node_modules/`,
 `semantic-review/`, `.agents/reviews` and `.agents/tasks`. Benchmark output goes to
 `tmp/evaluator-bench/`.
 Git tracks `evaluator/` because the archive ships it. Do not edit it directly.
@@ -105,21 +110,25 @@ Git tracks `evaluator/` because the archive ships it. Do not edit it directly.
 | VER | schema-versioning | binding | Namespace scope and pinning |
 | SER | serialization | binding | JSON serialization |
 | YML | yaml-documents | binding | Optional YAML support |
+| SITE | spec-site | contract store | The published site of the specs and its identifier URL |
 | MDL | model-derivation | contract store | Prefix retained. Requirements moved to STO |
 | NAM | naming-manifest | contract store | Prefix retained. Requirements moved to STO |
 
-`MDL` and `NAM` have no current spec directory. Their `implemented-by` value remains
-`contract-store` in the ledger. `STO` requirements describe what the contract store publishes or
-runs. The other live prefixes describe binding behavior.
+`SITE` is a store-only capability with its own spec directory. `MDL` and `NAM` have no current
+spec directory. Their `implemented-by` value remains `contract-store` in the ledger. `STO`
+requirements describe what the contract store publishes or runs, and `SITE` requirements describe the
+published site. The other live prefixes describe binding behavior.
 
 ## Technology stack
 
 1. Node and the OpenSpec CLI provide the store tooling runtime and validation.
-2. TypeScript runs through `tsx`. `tsconfig.json` includes `scripts/**/*.ts` only.
+2. TypeScript runs through `tsx`. `tsconfig.json` includes `scripts/**/*.ts` and `site/**/*.ts`.
 3. `mise.toml` and `mise.lock` pin Node, OpenSpec, Dafny, Go, `goimports` and Python.
    `openspec/config.yaml` takes shared authoring rules from the `cairn-spec-driven` preset of
    `cairn-proofs/openspec`, pinned by commit.
-4. npm dependencies are exact and locked. `.npmrc` disables install scripts and enforces the Node
+4. `esbuild` bundles the browser code of `site/` and the binding checker. The site workflow builds
+   the spek app of `main` with the action of a pinned commit of the fork `dfkunstler/spek`.
+   npm dependencies are exact and locked. `.npmrc` disables install scripts and enforces the Node
    engine.
 5. Dafny verifies the evaluator. Z3 comes from the pinned Dafny installation.
 6. The generated evaluator uses its bundled runtime. Only the JavaScript copy includes

@@ -1,7 +1,7 @@
 # Interfaces
 
-The store has no network service. Its interfaces are release files, command-line tools, reusable
-workflows and the language API of the verified evaluator.
+The store runs no server. Its interfaces are release files, command-line tools, reusable workflows,
+the language API of the verified evaluator and the static site on GitHub Pages.
 
 ## Release files that a binding reads
 
@@ -135,6 +135,31 @@ compares its `pin.sha256` with the `SHA256SUMS` of the latest release. It opens 
 caller repository when the pin is old. It needs `contents: read` and `issues: write`. The caller
 uses its own `GITHUB_TOKEN` and pins the workflow by commit SHA.
 
+## The published site
+
+The site root is `https://cairn-proofs.github.io/oscal-bindings-specs/`. A binding or an issue can
+link it, but a binding does not depend on it (STO-003). It is not in the archive.
+
+| URL or file | Content |
+|---|---|
+| `/?id=<ID>` | Opens the heading of the live requirement or scenario `<ID>` under `main/`. The identifier can be in any letter case and can omit leading zeros (SITE-002) |
+| `/?id=<ID>&v=<version>` | `v` is `main`, or a release version without the leading `v` and without build metadata, such as `0.14.0`. The full version also works, with `+` or a space (SITE-004) |
+| `/main/index.html` | The spek app of `main`. Each page states that it is unreleased (SITE-001) |
+| `/versions.json` | Releases in descending precedence, with archive URL and `sha256`, and the manifest and corpus links at each tag |
+| `/ids/main.json` | Live identifiers with their heading fragments, and the retired identifiers with reason and replacement |
+
+1. A retired identifier shows its reason and links its replacement (SITE-005). An identifier that is
+   not live and not retired, or a value that is not an identifier, gets a message and no redirect
+   (SITE-002).
+2. `npm run site:build -- --spek-index <file> --releases <file> --out _site --banner <text>` writes
+   the root files. It reads no network. The workflow gathers the inputs first. It exits 1 with
+   `[site]` messages for an identifier or release-list failure, and 2 for an unknown option.
+3. `npm run autolinks [-- --apply] [-- --repo <owner/name>]` prints, or with `--apply` creates, one
+   numeric GitHub autolink for each prefix of the ledger. `--apply` needs `gh` with repository
+   administrator permission. It never changes or deletes an autolink and stops on a conflict.
+4. The action inputs of the fork that `pages.yml` sets are `output-path`, `id-index-path`,
+   `link-base`, `banner`, `project` and `title`.
+
 ## Store-internal interfaces
 
 1. `npm run <script>`: see [components.md](components.md). `npm run check` is the serial gate.
@@ -171,3 +196,9 @@ uses its own `GITHUB_TOKEN` and pins the workflow by commit SHA.
    `evaluator/go/go.mod`. It fails when the Go tag is missing or on another commit.
 10. `evaluator:check` also fails when the edits that the generation applied differ from `EDITS`, or
     when the `code` edits differ from the list in `docs/evaluator.md` (STO-113).
+11. `site:build` fails when the spek app and the specs disagree on an identifier, when
+    `_site/main/index.html` lacks the banner text, or when a published release lacks its archive or
+    its `SHA256SUMS` asset. A published release without `SHA256SUMS` therefore stops the Pages
+    deployment.
+12. The `pages.yml` pin of the spek fork has two values that must match: the commit in `uses:` and
+    `spek-version`.

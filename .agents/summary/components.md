@@ -30,6 +30,9 @@
 | Shared rules and guides | `docs/` | Yes | `shipped:check` |
 | Verified evaluator | `evaluator/` | No | `evaluator:write`. `evaluator/go/go.mod` is generated too |
 | Binding templates | `templates/binding/` | Depends on the file | `templates:check` |
+| Site sources | `site/` | Yes | `site:self-test`, `site:test` |
+| Site output | `_site/` (not committed) | No | `site:build` |
+| Site spec | `openspec/specs/spec-site/spec.md` | Only via a change | `spec-ids` |
 
 `LICENSE`, `NOTICE` and `licenses/` hold the license text, the owner notice and the third-party
 license text. `headers:check` fails when an owned source file lacks the header. `headers:fix`
@@ -81,6 +84,13 @@ graph TD
         checkCorpus --> corpusCases[corpus-constraint-cases.ts]
         coverage[coverage.ts]
         faults[coverage-faults.ts] --> manifestEval
+    end
+    subgraph site[Published site]
+        siteLookup[site/lookup.ts] --> siteBuild[site.ts]
+        sitePage[site/site.ts] --> siteBuild
+        specIds2[spec-ids.ts] --> siteBuild
+        siteBuild --> siteHarness[site-page-harness.ts]
+        autolinks[autolinks.ts]
     end
     subgraph verified[Verified evaluator]
         bench[bench-evaluator.ts]
@@ -185,6 +195,11 @@ functions.
     `headers:check`, `headers:fix`, `headers:self-test`, `headers:property`. `check-tenets.ts`:
     `tenets:check`, `tenets:self-test`
 
+32. **Published site:** `site.ts` (with `site/lookup.ts` and `site/site.ts`): `site:build`,
+    `site:self-test`. The tests `site.test.ts`, `site-build.test.ts` and `site-page.test.ts` (with
+    the helper `site-page-harness.ts`) run as `site:test`. `autolinks.ts`: `autolinks`,
+    `autolinks:self-test`. `npm run lint` and `tsconfig.json` cover `site/` too
+
 `scripts/evaluator-corpus/` holds the JavaScript, Python and Go test programs that the evaluator
 checks run. `scripts/evaluator-bench/` holds the programs that the benchmark runs, with Go variants
 that select which entry points and phases compile. These programs are store tooling and are not
@@ -218,12 +233,13 @@ shipped.
 |---|---|
 | `.github/workflows/build.yml` | Runs check groups, forms the `build` gate, builds and attests the archive on `main` and promotes it on a tag |
 | `.github/workflows/evaluator-bench.yml` | Manual comparison of the evaluator with `origin/main`. Gates nothing |
+| `.github/workflows/pages.yml` | Builds the site on a pull request, and deploys it to GitHub Pages on a push to `main`, by hand and after a release is published |
 | `.github/workflows/verify-release.yml` | Checks archives and the Go module of each release on publish, weekly and by hand |
 | `.github/workflows/pin-move-check.yml` | Reusable scheduled pin check for binding repositories |
-| `.github/CODEOWNERS` | Code-owner review for contract and tooling paths |
-| `.oxlintrc.json` | Lint rules for `scripts/` and `formal/harness/` |
+| `.github/CODEOWNERS` | Code-owner review for contract, tooling and `site/` paths |
+| `.oxlintrc.json` | Lint rules for `scripts/`, `site/` and `formal/harness/` |
 | `.git-blame-ignore-revs` | Revisions that blame skips, such as the header insertion |
 | `.github/pull_request_template.md` | Pull request summary, naming section and tests |
 | `mise.toml`, `mise.lock` | Toolchain pins and checksums |
 | `.npmrc` | Exact installs, no install scripts and strict engine checks |
-| `tsconfig.json` | Type checking for `scripts/**/*.ts` |
+| `tsconfig.json` | Type checking for `scripts/**/*.ts` and `site/**/*.ts` |

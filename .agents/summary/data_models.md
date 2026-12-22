@@ -34,7 +34,8 @@ erDiagram
 6. A retired entry has `id` and `reason`, and can have `replaced_by`. Do not reuse a retired
    identifier.
 7. `CLI` (command-line-validator) is a binding capability. `MDL` and `NAM` stay as prefixes of
-   `contract-store` with no spec directory.
+   `contract-store` with no spec directory. `SITE` (spec-site) is a `contract-store` capability
+   with a spec directory, so the requirement index leaves it out.
 
 ## Requirement index and coverage
 
@@ -162,6 +163,25 @@ resolution, profile resolution and YAML variants. `corpus/1.2.3/README.md` defin
    to the list needs the same change in `docs/evaluator.md` (STO-113).
 10. The benchmark writes JSON to `tmp/evaluator-bench/`. `formal/benchmark-baseline.json` holds the
    committed baseline.
+
+## Site files
+
+`scripts/site.ts` writes these files into `_site/`. The TypeScript types are in `site/lookup.ts`.
+
+1. `versions.json` is `{ main: { commit, links }, releases: [...] }`. A release has `version` (the tag
+   without `v` and without build metadata, the lookup key), `tag`, `url`, `published`,
+   `archive: { name, url, sha256 }` and `links`. A link is `{ label, url }`. The links name only the
+   manifest and corpus files that exist at the tag.
+2. `ids/main.json` is `{ version: "main", ids, retired }`. `ids` maps each live identifier in the
+   published form (`BMB-001.02`) to `{ href }`, the fragment of its heading in the spek app. `retired`
+   maps each retired identifier to `{ reason, replacedBy? }`.
+3. The spek identifier index, which the spek action writes, is a JSON array of
+   `{ id, kind, href }`. `kind` is `requirement` or `scenario`, and `href` starts with `#`.
+4. The release list that the workflow writes is one `{ tag, url, published, assets, sha256sums }`
+   object for each published release. It leaves out drafts. `sha256sums` is the text of the
+   `SHA256SUMS` asset.
+5. A lookup result is one of `home`, `bad-id`, `bad-version`, `unknown-version`, `unknown-id`,
+   `forward`, `retired` or `release-without-pages`.
 
 ## `VERSION`
 

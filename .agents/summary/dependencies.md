@@ -36,11 +36,11 @@ installation source.
 | `iregexp-check` | `constraints-regex.ts`, `constraints.ts` | Check RFC 9485 I-Regexp |
 | `github-slugger` | `spec-markdown.ts` | GitHub-compatible heading anchors |
 | `yaml` | Ledger, coverage, templates and YAML reader | YAML parsing |
-| `esbuild` | `templates.ts` | Bundle the binding checker |
+| `esbuild` | `templates.ts`, `site.ts` | Bundle the binding checker and the browser code of the site |
 | `fast-check` | `headers.property.ts`, `headers-arbitraries.ts` | Property tests of the license header tool |
 | `tsx` | Scripts and checks | Run TypeScript |
-| `typescript` | `typecheck` | Type check `scripts/**/*.ts` |
-| `oxlint` | `lint` | Lint `scripts/` and `formal/harness/` with the `correctness` rules of `.oxlintrc.json` |
+| `typescript` | `typecheck` | Type check `scripts/**/*.ts` and `site/**/*.ts` |
+| `oxlint` | `lint` | Lint `scripts/`, `site/` and `formal/harness/` with the `correctness` rules of `.oxlintrc.json` |
 | `@types/node` | TypeScript tooling | Node type declarations |
 
 The binding checker bundle includes its required packages. `templates/binding/README.md` lists them
@@ -87,6 +87,12 @@ Released schema and Metaschema files must not change. `check-releases.ts` enforc
 | `actions/upload-artifact` | Keep the spec artifact and the release notes section of the push run, and the benchmark JSON |
 | `actions/download-artifact` | Read the spec artifact in the `attest` job |
 | `actions/attest` | Create build provenance and the release promotion attestation |
+| `dfkunstler/spek` | Builds the spek app of `main`. A fork of `spekhq/spek`, pinned by commit in `pages.yml`. It adds the deep-link fix and the inputs `id-index-path`, `link-base`, `banner` and `project` |
+| `actions/configure-pages`, `actions/upload-pages-artifact`, `actions/deploy-pages` | Publish `_site/` to GitHub Pages. Only `deploy-pages` runs in the job that can mint the OIDC token |
 
-All workflows pin actions by full commit SHA with a readable version comment. The release job has no
-npm execution in the job that can mint the OIDC token.
+All workflows pin actions by full commit SHA with a readable version comment. The release job and
+the Pages `deploy` job run no npm code in the job that can mint the OIDC token.
+
+The Pages workflow reads the published releases and their `SHA256SUMS` assets with `gh` and the
+workflow token. It reads no other external data. The browser code of the site reads only
+`versions.json` and `ids/main.json` of its own deployment.

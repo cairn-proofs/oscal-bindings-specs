@@ -5,22 +5,28 @@
 This review compared the summaries with the root documents (`AGENTS.md`, `README.md`,
 `CONTRIBUTING.md`, `DEVELOPING.md`), `package.json`, `mise.toml`, `openspec/spec-ids.yaml`,
 `openspec/config.yaml`, `scripts/build-archive.ts`, `scripts/check-parallel.ts`, the headers of the
-scripts that changed since the previous generation, the CI workflows, `docs/evaluator.md`, the
+scripts that changed since the previous generation, the CI workflows (including `pages.yml`), the
+`spec-site` spec, the files of `site/`, `docs/evaluator.md`, the
 traceability and departure schemas and the binding templates. It used the supplied codebase overview
 for the wider file inventory. It did not run `npm run check`, because this task changed
 documentation only.
 
-The previous generation predated these changes. This generation corrects the summaries for them:
+The previous generation predated the Pages site (#299, #300). This generation adds it: the
+`spec-site` capability (prefix `SITE`), `site/`, `scripts/site.ts`, `scripts/autolinks.ts`, the
+`pages.yml` workflow and the pin of the spek fork. The spec changes of #292 and #293 (departures of
+the PRS requirements, one statement of each error-model and document-parsing rule) change
+requirement text only. The summaries name no such requirement, so they need no other edit.
+
+Earlier generations covered these changes, and the summaries still describe them:
 
 1. The departure ledger, the requirement classification and the generated departure report.
 2. The `command-line-validator` capability (prefix `CLI`) and the conditional requirements.
 3. The Go module of the evaluator, its release tag and its check (STO-072, STO-114), the bound on
    translation edits (STO-113), and the Go branch of the binding checker (STO-115, STO-116, SRF-023,
-   SRF-024). The benchmark builds a scratch Go module when `--against` names a ref from before
-   `evaluator/go/` had a `go.mod`.
+   SRF-024).
 4. The pin by release asset URL, the conformance report and the status `not-offered`.
-5. The license header tooling, the tenet check and the new CI flow (one build on `main`, a promotion
-   on the tag, a `changes` job, a `go-module` job).
+5. The license header tooling, the tenet check and the CI flow (one build on `main`, a promotion on
+   the tag, a `changes` job, a `go-module` job).
 
 ## Consistency findings
 
@@ -53,6 +59,18 @@ The previous generation predated these changes. This generation corrects the sum
    now requires a module and keeps no copy, and a record with a Go `path` fails the JSON Schema
    (SRF-023). This generation removes the old text.
 
+10. **The site is narrower than issue #148 planned.** The issue proposed a spek app for each
+    release beside the one for `main`. The first change shipped `main` only (design decision 3 on
+    the issue, SITE-004.02), and the summaries say so. No change or open issue tracks the release
+    pages. A reader of the issue can expect `/v<version>/` pages that do not exist.
+11. **The spek pin has two copies.** `pages.yml` names the fork commit in `uses:` and in
+    `spek-version`. Nothing in `npm run check` compares them. The pull request run of the workflow
+    builds with the pin, so a mismatch shows there.
+12. **The Pages deployment redeploys on fewer paths than the content it shows.** The `paths` filter
+    covers the specs, the docs, the site tooling, `VERSION` and the package files. A change to
+    `corpus/` or `manifest/` does not redeploy, although the links of `main` name those files. The
+    links point at the branch, so the target is current anyway.
+
 ## Completeness gaps
 
 1. `docs/` has no index. `data_models.md` lists the shared documents and their subjects.
@@ -75,7 +93,11 @@ The previous generation predated these changes. This generation corrects the sum
 8. `go-module:check` has not run against a real release, because no published release holds
    `evaluator/go/go.mod` yet. The summaries describe its design from the script header and the
    specs. The first release after the change that added the module confirms it.
-9. `.agents/summary/artifacts/` is available for supporting analysis artifacts. This generation
+9. `DEVELOPING.md` describes `site/` and `pages.yml` in one list item. It has no section on the Pages
+   setup: the Pages source set to GitHub Actions, the environment `github-pages` that lets only
+   `main` deploy, the autolink permission and the spek pin. `architecture.md` states the workflow
+   from `pages.yml` and its comments.
+10. `.agents/summary/artifacts/` is available for supporting analysis artifacts. This generation
    produced none, because the documents use Mermaid source.
 
 ## Language support
@@ -84,8 +106,10 @@ The analysis read Markdown, JSON, YAML, XML, TypeScript, shell, Dafny, JavaScrip
 sources directly or through the supplied codebase overview. The analysis supports every language.
 The generated evaluator directories were not read line by line. Their source of truth is
 `formal/dafny/`, and `evaluator:check` compares each directory with a fresh translation. The
-overview listed 100 of 105 files, so a few files at the end of `scripts/` and `evaluator/` were
-read from the file system listing instead.
+overview listed 100 of 113 files, so the files at the end of `scripts/`, `site/` and `evaluator/`
+were read from the file system listing and their headers instead. The spek app is built by the
+fork, outside this repository, and the analysis did not read its source. It checked the live site
+over HTTP only and ran no browser.
 
 ## Corrections made in this generation
 
@@ -100,6 +124,9 @@ read from the file system listing instead.
 5. Replaced the record description: pin by release asset URL, the `report` member, the status
    `not-offered`, and the Go `version` member.
 6. Added the edit identifiers and the edit bound to the evaluator workflow and data model.
+7. Added the published site: the `SITE` prefix, the site URL and files, the Pages workflow and its
+   pin, the autolink script, the change workflow and the new dependencies. Added `site/` to the
+   directory map and `_site/` to the ignored paths.
 
 ## Recommendations
 
@@ -110,5 +137,7 @@ read from the file system listing instead.
    current spec.
 4. After the first release that holds `evaluator/go/go.mod`, confirm the `go-module` job and update
    item 8 of the completeness gaps.
-5. Re-run this summary after a new capability, OSCAL release, record format, evaluator kind or CI
+5. Open an issue for the per-release spek pages, or state on issue #148 that they are out of scope.
+6. Add a Pages section to `DEVELOPING.md` (completeness gap 9).
+7. Re-run this summary after a new capability, OSCAL release, record format, evaluator kind or CI
    job.

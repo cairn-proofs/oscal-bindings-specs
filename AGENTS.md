@@ -39,6 +39,8 @@ bindings:
    agent guide and generated binding checker ([STO-055]).
 7. One runtime implementation: the verified evaluator in `evaluator/`, generated from
    `formal/dafny/`.
+8. The site on GitHub Pages: `site/`, built by `scripts/site.ts` and deployed by
+   `.github/workflows/pages.yml`. It is not in the release archive ([SITE-001]).
 
 The evaluator checks the `allowed-values`, `has-cardinality`, `is-unique`, `index`,
 `index-has-key`, `expect` and `matches` kinds, with six entry points. For the `matches` kind, it
@@ -156,6 +158,7 @@ The release steps are in [DEVELOPING.md, Release](DEVELOPING.md#release).
 | `templates/binding/openspec/traceability.json` | Empty record | Yes |
 | `site/` | Website sources: the page and the identifier lookup of the published site | Yes |
 | `_site/` | Generated site output. It is not committed | No. Run `npm run site:build` |
+| `.github/workflows/pages.yml` | Site build and deploy | Yes. See note 20 |
 | `.agents/summary/` | Generated knowledge base | Regenerate with the codebase-summary workflow |
 
 The directories group files by content, not by source repository. Each `SOURCE.md` records its
@@ -207,7 +210,15 @@ These rules are not obvious from the file names:
     network, so `npm run check` does not run it. CI runs it in "Verify releases" ([STO-114]).
 19. Each owned source file needs the license header. `npm run headers:fix` inserts it. The section
     `## Tenets` of `README.md` must equal the one in the `context` of `openspec/config.yaml`.
+20. The site is a pre-built static spek app of `main`, not a live server. `pages.yml` redeploys it on
+    a push to `main` that changes `openspec/`, `docs/`, `site/`, the site scripts, `VERSION` or the
+    package files, and when a release is published. Releases have no spek pages of their own yet
+    ([SITE-004]). The spek fork commit is in `uses:` and in `spek-version`, and the two must match.
+    A change to the look of the app is a change in the fork `dfkunstler/spek`, then a new pin.
+    `npm run autolinks -- --apply` needs repository administrator permission.
 
+[SITE-001]: openspec/specs/spec-site/spec.md#requirement-site-001-the-contract-store-publishes-the-specs-of-main-on-one-site
+[SITE-004]: openspec/specs/spec-site/spec.md#requirement-site-004-the-version-parameter-names-main-or-one-release
 [STO-087]: openspec/specs/contract-store/spec.md#requirement-sto-087-the-requirement-index-marks-each-conditional-requirement
 [STO-077]: openspec/specs/contract-store/spec.md#requirement-sto-077-the-contract-store-checks-the-matches-entries-that-the-evaluator-rejects
 [STO-073]: openspec/specs/contract-store/spec.md#requirement-sto-073-the-contract-store-generates-the-evaluator-from-the-dafny-source-with-a-pinned-toolchain
