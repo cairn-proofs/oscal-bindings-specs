@@ -141,7 +141,7 @@ const requirementOf = (id: string) => id.split(".")[0];
  *
  * The first rule that matches wins, in this order:
  *
- * 1. No `id`: `home`. A `version` without an `id` has no effect.
+ * 1. No `id`: `home`. A `version` without an `id` has no effect. A blank `version` is the same as no `version`.
  * 2. A value that fails its rule: `bad-id`, then `bad-version`.
  * 3. A version that is neither `main` nor the version of a release of `versions`: `unknown-version`.
  * 4. With no version or `main`, a live identifier gives `forward`, a retired one gives `retired`, and any other gives
@@ -161,7 +161,8 @@ export function resolve(
   const normalId = normalizeId(id);
   if (normalId === undefined) return { kind: "bad-id" };
   let normalVersion: string | undefined = MAIN;
-  if (version !== null) {
+  // The form of the page sends `v=` when its optional version field is blank. A blank value names no version.
+  if (version !== null && version.trim() !== "") {
     normalVersion = normalizeVersion(version);
     if (normalVersion === undefined) return { kind: "bad-version" };
   }

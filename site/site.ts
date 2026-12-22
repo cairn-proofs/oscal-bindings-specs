@@ -20,7 +20,8 @@
  *
  * 1. The page writes each value that comes from the query string or from a JSON file as text (`textContent`), so no
  *    value can add markup.
- * 2. A link `href` is set only for an `https:` URL or a relative URL that the page builds itself.
+ * 2. A link `href` is set only for an `https:` URL or a relative URL that the page builds itself. A protocol-relative
+ *    URL (`//host`) gets no link.
  * 3. When a JSON file cannot be read or has an unexpected shape, the page names the file and stops the lookup. The
  *    release list still shows when versions.json loaded.
  * 4. The page writes nothing to the console.
@@ -88,7 +89,7 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string): 
 
 /** A link to `url`, which is an `https:` URL or a relative URL. Any other URL gives text with no link. */
 function link(text: string, url: string): HTMLElement {
-  if (!url.startsWith("https://") && /^[a-z][a-z0-9+.-]*:/i.test(url)) return element("span", text);
+  if (url.startsWith("//") || (!url.startsWith("https://") && /^[a-z][a-z0-9+.-]*:/i.test(url))) return element("span", text);
   const a = element("a", text);
   a.href = url;
   return a;

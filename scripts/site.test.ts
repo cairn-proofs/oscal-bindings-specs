@@ -281,6 +281,12 @@ test("resolve gives a bad version precedence over an unknown identifier", () => 
   const versions = [{ version: "0.13.0", tag: "v0.13.0+oscal.1.2.3", url: "https://example.test/release" }];
   assert.deepEqual(resolve("BMB-999", "x.y", versions, index), { kind: "bad-version" });
 });
+test("resolve reads a blank version, as the page form sends it, as no version", () => {
+  const index: IdIndex = { version: "main", ids: { "BMB-001": { href: "#/r" } }, retired: {} };
+  const forward = { kind: "forward", id: "BMB-001", href: "#/r" };
+  assert.deepEqual(resolve("BMB-001", "", [], index), forward);
+  assert.deepEqual(resolve("BMB-001", "  ", [], index), forward);
+});
 test("resolve retires a scenario of a retired requirement for a release version", () => {
   const index: IdIndex = {
     version: "main",

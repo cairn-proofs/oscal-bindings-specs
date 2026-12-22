@@ -96,7 +96,7 @@ jobs:
           : > tmp/releases-sums.ndjson
           while read -r release; do
             tag=$(jq -r .tag <<<"$release")
-            sums=$(gh release download "$tag" --pattern SHA256SUMS --output -)
+            sums=$(gh release download "$tag" --pattern SHA256SUMS --output - </dev/null)
             jq -c --arg sums "$sums" '. + {sha256sums: $sums}' <<<"$release" >> tmp/releases-sums.ndjson
           done < tmp/releases.ndjson
           jq -s . tmp/releases-sums.ndjson > tmp/releases.json
