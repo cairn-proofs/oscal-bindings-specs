@@ -1,0 +1,144 @@
+name: Pages
+# Publishes the site of the specs to GitHub Pages (openspec/specs/spec-site).
+#
+# On a pull request the workflow builds the site and checks that each live identifier has a target in it, and it
+# deploys nothing. On a push to main that changes the specs, the docs or the site tooling, it also deploys. A published
+# release starts a run of the workflow on main, so that the release list refreshes. The run on a pull request is the
+# integration test of the spek fork and of scripts/site.ts.
+#
+# The `deploy` job is the only job that can mint an OIDC token, and it runs no npm code and no spek code.
+on:
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "openspec/**"
+      - "docs/**"
+      - "site/**"
+      - "scripts/site.ts"
+      - "scripts/spec-ids.ts"
+      - "scripts/spec-markdown.ts"
+      - "scripts/version-lib.ts"
+      - "VERSION"
+      - "package.json"
+      - "package-lock.json"
+      - "tsconfig.json"
+      - ".github/workflows/pages.yml"
+  push:
+    branches: ["main"]
+    paths:
+      - "openspec/**"
+      - "docs/**"
+      - "site/**"
+      - "scripts/site.ts"
+      - "scripts/spec-ids.ts"
+      - "scripts/spec-markdown.ts"
+      - "scripts/version-lib.ts"
+      - "VERSION"
+      - "package.json"
+      - "package-lock.json"
+      - "tsconfig.json"
+      - ".github/workflows/pages.yml"
+  release:
+    types: [published]
+  workflow_dispatch:
+# A newer push to the same pull request cancels its superseded run. A run for main is never cancelled.
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+permissions:
+  contents: read
+jobs:
+  # A release run has the tag as its ref, and the environment `github-pages` lets only main deploy. This job starts the
+  # run on main instead of letting `v*` tags deploy, which would widen who can deploy. It has no checkout and runs no
+  # repository code.
+  dispatch:
+    if: ${{ github.event_name == 'release' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Start the run on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --ref main --repo "$GITHUB_REPOSITORY"
+  build:
+    if: ${{ github.event_name != 'release' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pages: read
+    env:
+      # The text that each page under main/ states. This is the only place of the text.
+      SITE_BANNER: "Unreleased: this page shows the main branch, not a release."
+    steps:
+      # Full history: the links of each release name the files that exist at its tag.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install toolchain (mise)
+        uses: jdx/mise-action@9b200bcecbfd6303e69a4a261b2e09e3757440a7  # v5.2.0
+        with:
+          version: 2026.9.15
+      - name: Install dependencies
+        run: npm ci
+      # The published releases with the text of their SHA256SUMS asset. Drafts are left out. A failure of `gh` stops the
+      # run, so a release without a SHA256SUMS asset deploys no site.
+      - name: Write the release list
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mkdir -p tmp
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.draft | not) | {tag: .tag_name, url: .html_url, published: .published_at, assets: [.assets[] | {name, url: .browser_download_url}]}' > tmp/releases.ndjson
+          : > tmp/releases-sums.ndjson
+          while read -r release; do
+            tag=$(jq -r .tag <<<"$release")
+            sums=$(gh release download "$tag" --pattern SHA256SUMS --output - </dev/null)
+            jq -c --arg sums "$sums" '. + {sha256sums: $sums}' <<<"$release" >> tmp/releases-sums.ndjson
+          done < tmp/releases.ndjson
+          jq -s . tmp/releases-sums.ndjson > tmp/releases.json
+      # The spek fork at the commit that holds the deep-link fix and the inputs `id-index-path`, `link-base` and `banner`.
+      # The commit is in `uses:` and in `spek-version`, and the action builds from that commit of the fork.
+      - name: Build the spek app of main
+        uses: dfkunstler/spek@86deef74558e9b2cb6c40570fafc3717093c3c08  # branch feat/pages-site-inputs of dfkunstler/spek
+        with:
+          spek-repository: dfkunstler/spek
+          spek-version: 86deef74558e9b2cb6c40570fafc3717093c3c08
+          output-path: _site/main/index.html
+          id-index-path: tmp/spek-ids.json
+          link-base: https://github.com/cairn-proofs/oscal-bindings-specs/blob/main/
+          banner: ${{ env.SITE_BANNER }}
+          title: OSCAL bindings specs
+      # Also the identifier check: it fails when a live identifier has no heading in the app, and then nothing deploys.
+      - name: Build the site and check the identifiers
+        run: npm run site:build -- --spek-index tmp/spek-ids.json --releases tmp/releases.json --out _site --banner "$SITE_BANNER"
+      - name: Configure Pages
+        if: ${{ github.event_name != 'pull_request' }}
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d  # v6.0.0
+      - name: Upload the site
+        if: ${{ github.event_name != 'pull_request' }}
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf  # v5.0.1
+        with:
+          path: _site
+  deploy:
+    needs: build
+    if: ${{ github.event_name != 'pull_request' && github.event_name != 'release' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    # A deploy that is running is never cancelled for a newer one: the newer one waits.
+    concurrency:
+      group: pages-deploy
+      cancel-in-progress: false
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346  # v5.0.1

@@ -57,7 +57,9 @@ git config blame.ignoreRevsFile .git-blame-ignore-revs
 8. `scripts/`: the contract store tooling. The header of each script is its reference. Reference oracles such as
    `metapath.ts`, `yaml-reader.ts`, `reference-resolver.ts` and `profile-resolver.ts` let the corpus checker prove a
    case without a binding. They are not binding implementations.
-9. `formal/` and `evaluator/`: see [The verified evaluator](#the-verified-evaluator).
+9. `site/`: the sources of the website that GitHub Pages publishes, with the identifier lookup. `scripts/site.ts`
+   builds it into `_site/` (not committed). The workflow `.github/workflows/pages.yml` runs the build and deploys it.
+10. `formal/` and `evaluator/`: see [The verified evaluator](#the-verified-evaluator).
 
 [AGENTS.md](AGENTS.md) has a table of every path and whether to edit it by hand.
 
@@ -72,7 +74,7 @@ the last line. The output of a step that passes stays hidden. `npm run check -- 
 `npm run check -- --jobs <n>` limits the steps that run at once. The large-document check runs alone, after the other
 steps pass.
 
-`npm run lint` runs oxlint on `scripts/` and `formal/harness/`. `.oxlintrc.json` sets the `correctness` rules to errors,
+`npm run lint` runs oxlint on `scripts/`, `site/` and `formal/harness/`. `.oxlintrc.json` sets the `correctness` rules to errors,
 and `--deny-warnings` fails the step on any finding. Generated files are not linted. Silence a rule for one line with
 `// oxlint-disable-next-line <rule> -- <reason>`.
 

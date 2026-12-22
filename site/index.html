@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>OSCAL bindings specs</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; }
+      code { font-family: ui-monospace, monospace; }
+      label { margin-right: 0.5rem; }
+      input { font: inherit; margin-right: 1rem; }
+    </style>
+  </head>
+  <body>
+    <h1>OSCAL bindings specs</h1>
+    <p>
+      The language-neutral contract for OSCAL data bindings. The source is the
+      <a href="https://github.com/cairn-proofs/oscal-bindings-specs">repository</a>. The bindings are in the section
+      <a href="https://github.com/cairn-proofs/oscal-bindings-specs#known-implementations">Known implementations</a>
+      of its README.
+    </p>
+    <form method="get" action="">
+      <label for="id">Identifier</label>
+      <input id="id" name="id" required maxlength="32" placeholder="BMB-001" />
+      <label for="v">Version</label>
+      <input id="v" name="v" maxlength="64" placeholder="main" />
+      <button type="submit">Open</button>
+    </form>
+    <div id="result" role="status"></div>
+    <div id="releases"></div>
+    <script src="site.js"></script>
+  </body>
+</html>
