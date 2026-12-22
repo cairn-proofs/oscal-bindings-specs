@@ -2510,6 +2510,51 @@ function selfTest(): number {
     ["PRS-027: a YAML input that the reader rejects before the JSON text has no declared version", () =>
       expectedVersionPropertyProblem(yamlParseCase(null), RELEASE, yamlSyntaxText, validateDocument) === undefined &&
       expectedVersionPropertyProblem(yamlParseCase(declared2), RELEASE, yamlSyntaxText, validateDocument) !== undefined],
+    ["extra: PRS-027: a YAML schema fault with another version carries the version property", () => {
+      const text = yamlVersionText("2.0.0").replace('    version: "1"\n', '    version: "1"\n    colour: blue\n');
+      return (
+        expectedVersionPropertyProblem(yamlParseCase(declared2), RELEASE, text, validateDocument) === undefined &&
+        expectedVersionPropertyProblem(yamlParseCase(null), RELEASE, text, validateDocument)?.includes('"2.0.0"') === true
+      );
+    }],
+    ["extra: PRS-027: a YAML schema fault at the active release carries no version property", () => {
+      const text = yamlVersionText(RELEASE).replace('    version: "1"\n', '    version: "1"\n    colour: blue\n');
+      return (
+        expectedVersionPropertyProblem(yamlParseCase(null), RELEASE, text, validateDocument) === undefined &&
+        expectedVersionPropertyProblem(yamlParseCase(declared2), RELEASE, text, validateDocument) ===
+          `expected-version-property has the declared version "2.0.0", but the input has no declared version that differs from ${RELEASE}`
+      );
+    }],
+    ["extra: PRS-027: a YAML schema fault with no declared version carries no version property", () => {
+      const text = yamlVersionText("2.0.0").replace("    oscal-version: 2.0.0\n", "");
+      return (
+        expectedVersionPropertyProblem(yamlParseCase(null), RELEASE, text, validateDocument) === undefined &&
+        expectedVersionPropertyProblem(yamlParseCase(declared2), RELEASE, text, validateDocument) ===
+          `expected-version-property has the declared version "2.0.0", but the input has no declared version that differs from ${RELEASE}`
+      );
+    }],
+    ["extra: PRS-027: a YAML input with a wrong declared version reports the input version", () => {
+      const listed = { declared: "3.0.0", release: RELEASE };
+      return (
+        expectedVersionPropertyProblem(yamlParseCase(listed), RELEASE, yamlVersionText("2.0.0"), validateDocument) ===
+        'the declared version of expected-version-property is "3.0.0", but the declared version of the input is "2.0.0"'
+      );
+    }],
+    ["extra: PRS-027: an undecodable YAML input has no declared version", () => {
+      const bytes = fs.readFileSync(path.join(ROOT, "documents/invalid/yaml-utf-16.yaml"));
+      let text: string | undefined;
+      try {
+        text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      } catch {
+        text = undefined;
+      }
+      return (
+        text === undefined &&
+        expectedVersionPropertyProblem(yamlParseCase(null), RELEASE, text, validateDocument) === undefined &&
+        expectedVersionPropertyProblem(yamlParseCase(declared2), RELEASE, text, validateDocument) ===
+          `expected-version-property has the declared version "2.0.0", but the input has no declared version that differs from ${RELEASE}`
+      );
+    }],
     ["PRS-027: a yaml-parse case needs the validator", () => {
       try {
         expectedVersionPropertyProblem(yamlParseCase(null), RELEASE, undefined);

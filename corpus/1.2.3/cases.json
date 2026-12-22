@@ -1511,6 +1511,7 @@
       "operation": "yaml-parse",
       "input": "documents/invalid/yaml-syntax-error.yaml",
       "expected-category": "parse-error",
+      "expected-version-property": null,
       "requirements": ["YML-002.01"],
       "notes": "The flow sequence of props has no closing bracket. Reader fault: `syntax`."
     },
@@ -1536,6 +1537,7 @@
       "input": "documents/invalid/yaml-utf-16.yaml",
       "input-form": "bytes",
       "expected-category": "parse-error",
+      "expected-version-property": null,
       "requirements": ["YML-002.04"],
       "notes": "The minimal catalog in UTF-16 with a byte order mark. Reader fault: `not-utf-8`."
     },
@@ -1584,6 +1586,7 @@
       "operation": "yaml-parse",
       "input": "documents/invalid/yaml-unknown-field.yaml",
       "expected-category": "parse-error",
+      "expected-version-property": null,
       "requirements": ["YML-005.03"],
       "notes": "The metadata holds colour, a field that the schema does not define. Reader fault: `schema`."
     },
