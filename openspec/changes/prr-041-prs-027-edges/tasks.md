@@ -55,12 +55,12 @@
 
 ## 4. Coverage
 
-- [ ] 4.1 Run `npm run coverage:write` ([D7] item 2). Verify that `npm run coverage:check`
+- [x] 4.1 Run `npm run coverage:write` ([D7] item 2). Verify that `npm run coverage:check`
       passes, and that `openspec/coverage.json` lists a `corpus` entry for `PRR-027.05`,
       `PRR-027.06`, `PRR-027.07`, `PRR-041.06`, `PRR-041.07`, `PRR-053.01` and `YML-005.06`, and
       `resolve-profile/major-rc` for `PRR-041.02`. Verify that `PRR-041.01` and `PRR-041.03` keep
       their self-test and have no `corpus` entry ([D6]).
-- [ ] 4.2 Verify that `VERSION` is `0.14.0+oscal.1.2.3` ([D7] item 3), and that
+- [x] 4.2 Verify that `VERSION` is `0.14.0+oscal.1.2.3` ([D7] item 3), and that
       `npm run version:check`, `npm run releases:check` and `npm run headers:check` pass.
 
 ## Workflow follow-up
