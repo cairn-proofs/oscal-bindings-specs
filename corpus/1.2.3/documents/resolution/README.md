@@ -317,6 +317,16 @@ This file describes each document in this directory. [The corpus index](../READM
 
 **Requirements.** `PRR-038.04`
 
+## `rp-marker-title.json`
+
+**Use.** The catalog of the case that tests an insert marker in a `title`, which is markup. The `title` of `ac-1` holds the marker for the parameter `p1`.
+
+**Origin.** Written for the corpus.
+
+**Cases.** `resolve-profile/marker-title` (resolver)
+
+**Requirements.** `PRR-053.01`
+
 ## `rp-marker.json`
 
 **Use.** The catalog of the case that tests that an insert marker keeps a loose parameter. The statement of `ac-1` holds the marker for the parameter `p1`.
@@ -867,6 +877,36 @@ This file describes each document in this directory. [The corpus index](../READM
 
 **Requirements.** `PRR-041.04`
 
+## `rp-profile-major-rc.json`
+
+**Use.** Tests an imported document that declares `2.0.0-rc1`, a value that is not comparable and has another major number. The profile imports `rp-v200-rc1.json` in full.
+
+**Origin.** Written for the corpus.
+
+**Cases.** `resolve-profile/major-rc`
+
+**Requirements.** `PRR-041.02`
+
+## `rp-profile-major-yaml-syntax.json`
+
+**Use.** Tests an imported document that is not well-formed YAML. The profile imports `rp-v200-syntax.yaml` in full.
+
+**Origin.** Written for the corpus.
+
+**Cases.** `resolve-profile/major-yaml-syntax`
+
+**Requirements.** `PRR-041.06`
+
+## `rp-profile-major-yaml.json`
+
+**Use.** Tests an imported YAML document of another major version for a binding with YAML. The profile imports `rp-v200.yaml` in full.
+
+**Origin.** Written for the corpus.
+
+**Cases.** `resolve-profile/major-yaml`
+
+**Requirements.** `PRR-041.07`
+
 ## `rp-profile-major.json`
 
 **Use.** Tests an imported document of another major version. The profile imports `rp-v200.json` in full.
@@ -886,6 +926,16 @@ This file describes each document in this directory. [The corpus index](../READM
 **Cases.** `resolve-profile/marker-prop`
 
 **Requirements.** `PRR-038.04`
+
+## `rp-profile-marker-title.json`
+
+**Use.** Tests an insert marker in a `title`, which is markup. The profile imports `rp-marker-title.json` in full.
+
+**Origin.** Written for the corpus.
+
+**Cases.** `resolve-profile/marker-title`
+
+**Requirements.** `PRR-053.01`
 
 ## `rp-profile-marker.json`
 
@@ -1517,6 +1567,16 @@ This file describes each document in this directory. [The corpus index](../READM
 
 **Requirements.** `PRR-027.02`
 
+## `rp-profile-version-leading-zero.json`
+
+**Use.** Tests that a declared version with a leading zero takes no part in the version of the result. The profile imports `rp-v1-02-0.json` in full.
+
+**Origin.** Written for the corpus.
+
+**Cases.** `resolve-profile/version-leading-zero`
+
+**Requirements.** `PRR-027.06`
+
 ## `rp-profile-version-minor.json`
 
 **Use.** Tests the version of the result for an imported catalog of an earlier minor version. The profile imports `rp-v110.json` in full.
@@ -1526,6 +1586,26 @@ This file describes each document in this directory. [The corpus index](../READM
 **Cases.** `resolve-profile/version-minor`
 
 **Requirements.** `PRR-027.01`
+
+## `rp-profile-version-none.json`
+
+**Use.** Tests a profile and an imported catalog that have no comparable version. The profile imports `rp-vbad.json` in full.
+
+**Origin.** Written for the corpus.
+
+**Cases.** `resolve-profile/version-none`
+
+**Requirements.** `PRR-027.05`
+
+## `rp-profile-version-numeric.json`
+
+**Use.** Tests the numeric order of the minor and patch numbers. The profile imports `rp-v1-1-10.json` in full.
+
+**Origin.** Written for the corpus.
+
+**Cases.** `resolve-profile/version-numeric`
+
+**Requirements.** `PRR-027.07`
 
 ## `rp-profile-version-patch.json`
 
@@ -1757,6 +1837,26 @@ This file describes each document in this directory. [The corpus index](../READM
 
 **Requirements.** `PRR-037.02`
 
+## `rp-v1-02-0.json`
+
+**Use.** The catalog that declares the `oscal-version` `1.02.0`. The case tests that a value with a leading zero is not comparable, so the resolved catalog takes the version of the profile.
+
+**Origin.** Written for the corpus.
+
+**Cases.** `resolve-profile/version-leading-zero` (resolver)
+
+**Requirements.** `PRR-027.06`
+
+## `rp-v1-1-10.json`
+
+**Use.** The catalog that declares the `oscal-version` `1.1.10`. The case tests the numeric order of versions, so the resolved catalog takes `1.1.10` and not `1.1.9`.
+
+**Origin.** Written for the corpus.
+
+**Cases.** `resolve-profile/version-numeric` (resolver)
+
+**Requirements.** `PRR-027.07`
+
 ## `rp-v110.json`
 
 **Use.** The catalog that declares the `oscal-version` `1.1.0`. The case tests the version of the resolved catalog when the profile declares `1.2.3` and the imported catalog declares this earlier minor version.
@@ -1799,6 +1899,28 @@ This file describes each document in this directory. [The corpus index](../READM
 
 **Requirements.** `PRR-041.04`
 
+## `rp-v200-rc1.json`
+
+**Use.** The catalog that declares the `oscal-version` `2.0.0-rc1`. The case tests that a value that is not comparable is still a resolution error when its major number differs.
+
+**Origin.** Written for the corpus.
+
+**Cases.** `resolve-profile/major-rc` (resolver)
+
+**Requirements.** `PRR-041.02`
+
+## `rp-v200-syntax.yaml`
+
+**Use.** Tests an imported document that is not well-formed YAML, so its parse error has no version property. The expected reader fault is `syntax`.
+
+**Origin.** Written for the corpus.
+
+**Fault.** The flow sequence of `props` has no closing bracket. The rest is a catalog with `oscal-version` `2.0.0`.
+
+**Cases.** `resolve-profile/major-yaml-syntax` (resolver)
+
+**Requirements.** `PRR-041.06`
+
 ## `rp-v200.json`
 
 **Use.** The catalog that declares the `oscal-version` `2.0.0`. The case tests that an imported document of another major version is a resolution error.
@@ -1808,6 +1930,18 @@ This file describes each document in this directory. [The corpus index](../READM
 **Cases.** `resolve-profile/major` (resolver)
 
 **Requirements.** `PRR-041.02`
+
+## `rp-v200.yaml`
+
+**Use.** The YAML catalog that declares the `oscal-version` `2.0.0`. The case tests that an imported YAML document of another major version is a resolution error for a binding with YAML.
+
+**Origin.** Written for the corpus.
+
+**Fault.** The catalog is valid, except that its `oscal-version` is `2.0.0`.
+
+**Cases.** `resolve-profile/major-yaml` (resolver)
+
+**Requirements.** `PRR-041.07`
 
 ## `rp-values.json`
 
@@ -1825,9 +1959,9 @@ This file describes each document in this directory. [The corpus index](../READM
 
 **Origin.** Written for the corpus.
 
-**Cases.** `resolve-profile/version-bad` (resolver)
+**Cases.** `resolve-profile/version-bad` (resolver), `resolve-profile/version-none` (resolver)
 
-**Requirements.** `PRR-027.04`
+**Requirements.** `PRR-027.04`, `PRR-027.05`
 
 ## `short.xml`
 

@@ -1,0 +1,1 @@
+{"controls":[{"id":"ac-1","title":"AC-1 {{ insert: param, p1 }}"}],"metadata":{"last-modified":"2026-01-02T00:00:00Z","links":[{"href":"https://example.org/p/profile.json","rel":"source-profile"}],"oscal-version":"1.2.3","title":"rp-profile-marker-title","version":"1"},"params":[{"id":"p1","label":"P1"}],"uuid":"53b6a3f0-5920-564b-b7c4-f317ff6473f8"}

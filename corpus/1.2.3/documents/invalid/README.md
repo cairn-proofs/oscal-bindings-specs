@@ -693,6 +693,18 @@ This file describes each document in this directory. [The corpus index](../READM
 
 **Requirements.** `YML-004.07`, `YML-010.01`
 
+## `yaml-oscal-version-major-2.yaml`
+
+**Use.** Tests that a YAML document of another major version is a parse error with the version property. The expected reader fault is `schema`.
+
+**Origin.** Written for the corpus.
+
+**Fault.** The catalog is valid, except that its `oscal-version` is `2.0.0`.
+
+**Cases.** `yaml-parse/oscal-version-major-2`
+
+**Requirements.** `YML-005.06`
+
 ## `yaml-plus-sign.yaml`
 
 **Use.** Tests that the YAML reader rejects a number with a plus sign, which the JSON number grammar does not allow. The expected reader fault is `grammar`.

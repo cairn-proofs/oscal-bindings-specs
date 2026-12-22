@@ -769,6 +769,13 @@ documents:
     fault: >-
       The `start` of a port range of a component definition is `0x1BB`, and the location takes a number. The rest is
       a valid component definition with one service.
+  documents/invalid/yaml-oscal-version-major-2.yaml:
+    use: >-
+      Tests that a YAML document of another major version is a parse error with the version property. The expected
+      reader fault is `schema`.
+    origin: written
+    fault: >-
+      The catalog is valid, except that its `oscal-version` is `2.0.0`.
   documents/invalid/yaml-plus-sign.yaml:
     use: >-
       Tests that the YAML reader rejects a number with a plus sign, which the JSON number grammar does not allow. The
@@ -1034,6 +1041,11 @@ documents:
       The catalog of the case that tests an insert marker in a string that is not markup. A property of `ac-1` holds
       the marker for the parameter `p1`.
     origin: written
+  documents/resolution/rp-marker-title.json:
+    use: >-
+      The catalog of the case that tests an insert marker in a `title`, which is markup. The `title` of `ac-1` holds
+      the marker for the parameter `p1`.
+    origin: written
   documents/resolution/rp-marker.json:
     use: >-
       The catalog of the case that tests that an insert marker keeps a loose parameter. The statement of `ac-1` holds
@@ -1140,6 +1152,16 @@ documents:
       The catalog of the case that tests the removal of the last resource. It holds one resource and no control, so
       pruning removes the resource and the result has no `back-matter`.
     origin: written
+  documents/resolution/rp-v1-02-0.json:
+    use: >-
+      The catalog that declares the `oscal-version` `1.02.0`. The case tests that a value with a leading zero is not
+      comparable, so the resolved catalog takes the version of the profile.
+    origin: written
+  documents/resolution/rp-v1-1-10.json:
+    use: >-
+      The catalog that declares the `oscal-version` `1.1.10`. The case tests the numeric order of versions, so the
+      resolved catalog takes `1.1.10` and not `1.1.9`.
+    origin: written
   documents/resolution/rp-v110.json:
     use: >-
       The catalog that declares the `oscal-version` `1.1.0`. The case tests the version of the resolved catalog when
@@ -1163,11 +1185,30 @@ documents:
     fault: >-
       The catalog declares the `oscal-version` `2.0.0` and holds the member `unknown-field`, which the schema does not
       define.
+  documents/resolution/rp-v200-rc1.json:
+    use: >-
+      The catalog that declares the `oscal-version` `2.0.0-rc1`. The case tests that a value that is not comparable
+      is still a resolution error when its major number differs.
+    origin: written
+  documents/resolution/rp-v200-syntax.yaml:
+    use: >-
+      Tests an imported document that is not well-formed YAML, so its parse error has no version property. The
+      expected reader fault is `syntax`.
+    origin: written
+    fault: >-
+      The flow sequence of `props` has no closing bracket. The rest is a catalog with `oscal-version` `2.0.0`.
   documents/resolution/rp-v200.json:
     use: >-
       The catalog that declares the `oscal-version` `2.0.0`. The case tests that an imported document of another major
       version is a resolution error.
     origin: written
+  documents/resolution/rp-v200.yaml:
+    use: >-
+      The YAML catalog that declares the `oscal-version` `2.0.0`. The case tests that an imported YAML document of
+      another major version is a resolution error for a binding with YAML.
+    origin: written
+    fault: >-
+      The catalog is valid, except that its `oscal-version` is `2.0.0`.
   documents/resolution/rp-values.json:
     use: >-
       The catalog of the case that tests that a value of a `set-parameter` replaces the values of a parameter. The
@@ -1413,6 +1454,20 @@ documents:
       Tests an imported document of another major version that also fails the schema. The profile imports
       `rp-v200-field.json` in full.
     origin: written
+  documents/resolution/rp-profile-major-rc.json:
+    use: >-
+      Tests an imported document that declares `2.0.0-rc1`, a value that is not comparable and has another major
+      number. The profile imports `rp-v200-rc1.json` in full.
+    origin: written
+  documents/resolution/rp-profile-major-yaml.json:
+    use: >-
+      Tests an imported YAML document of another major version for a binding with YAML. The profile imports
+      `rp-v200.yaml` in full.
+    origin: written
+  documents/resolution/rp-profile-major-yaml-syntax.json:
+    use: >-
+      Tests an imported document that is not well-formed YAML. The profile imports `rp-v200-syntax.yaml` in full.
+    origin: written
   documents/resolution/rp-profile-major.json:
     use: >-
       Tests an imported document of another major version. The profile imports `rp-v200.json` in full.
@@ -1420,6 +1475,10 @@ documents:
   documents/resolution/rp-profile-marker-prop.json:
     use: >-
       Tests an insert marker in a string that is not markup. The profile imports `rp-marker-prop.json` in full.
+    origin: written
+  documents/resolution/rp-profile-marker-title.json:
+    use: >-
+      Tests an insert marker in a `title`, which is markup. The profile imports `rp-marker-title.json` in full.
     origin: written
   documents/resolution/rp-profile-marker.json:
     use: >-
@@ -1737,10 +1796,24 @@ documents:
       Tests an imported catalog whose version is more recent than the binding. The profile imports
       `rp-v130.json` in full.
     origin: written
+  documents/resolution/rp-profile-version-leading-zero.json:
+    use: >-
+      Tests that a declared version with a leading zero takes no part in the version of the result. The profile
+      imports `rp-v1-02-0.json` in full.
+    origin: written
   documents/resolution/rp-profile-version-minor.json:
     use: >-
       Tests the version of the result for an imported catalog of an earlier minor version. The profile imports
       `rp-v110.json` in full.
+    origin: written
+  documents/resolution/rp-profile-version-none.json:
+    use: >-
+      Tests a profile and an imported catalog that have no comparable version. The profile imports `rp-vbad.json` in
+      full.
+    origin: written
+  documents/resolution/rp-profile-version-numeric.json:
+    use: >-
+      Tests the numeric order of the minor and patch numbers. The profile imports `rp-v1-1-10.json` in full.
     origin: written
   documents/resolution/rp-profile-version-patch.json:
     use: >-

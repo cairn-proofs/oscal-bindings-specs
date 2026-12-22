@@ -1588,6 +1588,15 @@
       "notes": "The metadata holds colour, a field that the schema does not define. Reader fault: `schema`."
     },
     {
+      "id": "yaml-parse/oscal-version-major-2",
+      "operation": "yaml-parse",
+      "input": "documents/invalid/yaml-oscal-version-major-2.yaml",
+      "expected-category": "parse-error",
+      "expected-version-property": { "declared": "2.0.0", "release": "1.2.3" },
+      "requirements": ["YML-005.06"],
+      "notes": "The catalog is valid, except that its oscal-version is 2.0.0. Reader fault: `schema`."
+    },
+    {
       "id": "yaml-parse/boolean-form",
       "operation": "yaml-parse",
       "input": "documents/invalid/yaml-boolean-form.yaml",
@@ -6878,6 +6887,63 @@
       ]
     },
     {
+      "id": "resolve-profile/version-none",
+      "operation": "resolve-profile",
+      "input": "documents/resolution/rp-profile-version-none.json",
+      "base-uri": "https://example.org/p/profile.json",
+      "resolver": {
+        "https://example.org/rp-vbad.json": {
+          "input": "documents/resolution/rp-vbad.json"
+        }
+      },
+      "timestamp": "2026-01-02T00:00:00Z",
+      "expected": "expected/resolve-profile-version-none.json",
+      "expected-requests": [
+        "https://example.org/rp-vbad.json"
+      ],
+      "requirements": [
+        "PRR-027.05"
+      ]
+    },
+    {
+      "id": "resolve-profile/version-leading-zero",
+      "operation": "resolve-profile",
+      "input": "documents/resolution/rp-profile-version-leading-zero.json",
+      "base-uri": "https://example.org/p/profile.json",
+      "resolver": {
+        "https://example.org/rp-v1-02-0.json": {
+          "input": "documents/resolution/rp-v1-02-0.json"
+        }
+      },
+      "timestamp": "2026-01-02T00:00:00Z",
+      "expected": "expected/resolve-profile-version-leading-zero.json",
+      "expected-requests": [
+        "https://example.org/rp-v1-02-0.json"
+      ],
+      "requirements": [
+        "PRR-027.06"
+      ]
+    },
+    {
+      "id": "resolve-profile/version-numeric",
+      "operation": "resolve-profile",
+      "input": "documents/resolution/rp-profile-version-numeric.json",
+      "base-uri": "https://example.org/p/profile.json",
+      "resolver": {
+        "https://example.org/rp-v1-1-10.json": {
+          "input": "documents/resolution/rp-v1-1-10.json"
+        }
+      },
+      "timestamp": "2026-01-02T00:00:00Z",
+      "expected": "expected/resolve-profile-version-numeric.json",
+      "expected-requests": [
+        "https://example.org/rp-v1-1-10.json"
+      ],
+      "requirements": [
+        "PRR-027.07"
+      ]
+    },
+    {
       "id": "resolve-profile/major",
       "operation": "resolve-profile",
       "input": "documents/resolution/rp-profile-major.json",
@@ -6914,6 +6980,67 @@
       "requirements": [
         "PRR-041.04"
       ]
+    },
+    {
+      "id": "resolve-profile/major-rc",
+      "operation": "resolve-profile",
+      "input": "documents/resolution/rp-profile-major-rc.json",
+      "base-uri": "https://example.org/p/profile.json",
+      "resolver": {
+        "https://example.org/rp-v200-rc1.json": {
+          "input": "documents/resolution/rp-v200-rc1.json"
+        }
+      },
+      "timestamp": "2026-01-02T00:00:00Z",
+      "expected-category": "resolution-error",
+      "expected-requests": [
+        "https://example.org/rp-v200-rc1.json"
+      ],
+      "requirements": [
+        "PRR-041.02"
+      ],
+      "notes": "The value 2.0.0-rc1 is not comparable for PRR-027, and its major number 2 differs from the active release, so PRR-041 reports the resolution error."
+    },
+    {
+      "id": "resolve-profile/major-yaml-syntax",
+      "operation": "resolve-profile",
+      "input": "documents/resolution/rp-profile-major-yaml-syntax.json",
+      "base-uri": "https://example.org/p/profile.json",
+      "resolver": {
+        "https://example.org/rp-v200-syntax.yaml": {
+          "input": "documents/resolution/rp-v200-syntax.yaml"
+        }
+      },
+      "timestamp": "2026-01-02T00:00:00Z",
+      "expected-category": "parse-error",
+      "expected-requests": [
+        "https://example.org/rp-v200-syntax.yaml"
+      ],
+      "requirements": [
+        "PRR-041.06"
+      ],
+      "notes": "The YAML of the imported catalog is not well-formed, so the parse error has no version property, and the operation reports the parse error."
+    },
+    {
+      "id": "resolve-profile/major-yaml",
+      "operation": "resolve-profile",
+      "input": "documents/resolution/rp-profile-major-yaml.json",
+      "base-uri": "https://example.org/p/profile.json",
+      "resolver": {
+        "https://example.org/rp-v200.yaml": {
+          "input": "documents/resolution/rp-v200.yaml"
+        }
+      },
+      "yaml": true,
+      "timestamp": "2026-01-02T00:00:00Z",
+      "expected-category": "resolution-error",
+      "expected-requests": [
+        "https://example.org/rp-v200.yaml"
+      ],
+      "requirements": [
+        "PRR-041.07"
+      ],
+      "notes": "The YAML of the imported catalog is valid, except that its oscal-version is 2.0.0, so the parse error carries the version property, and the operation reports the resolution error."
     },
     {
       "id": "resolve-profile/source-link",
@@ -7237,6 +7364,25 @@
       ],
       "requirements": [
         "PRR-038.04"
+      ]
+    },
+    {
+      "id": "resolve-profile/marker-title",
+      "operation": "resolve-profile",
+      "input": "documents/resolution/rp-profile-marker-title.json",
+      "base-uri": "https://example.org/p/profile.json",
+      "resolver": {
+        "https://example.org/rp-marker-title.json": {
+          "input": "documents/resolution/rp-marker-title.json"
+        }
+      },
+      "timestamp": "2026-01-02T00:00:00Z",
+      "expected": "expected/resolve-profile-marker-title.json",
+      "expected-requests": [
+        "https://example.org/rp-marker-title.json"
+      ],
+      "requirements": [
+        "PRR-053.01"
       ]
     },
     {

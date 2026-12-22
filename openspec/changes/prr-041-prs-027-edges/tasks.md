@@ -33,22 +33,22 @@
 - [ ] 3.1 Add `documents/invalid/yaml-oscal-version-major-2.yaml`, its register entry with
       `fault`, and the case `yaml-parse/oscal-version-major-2`, as [D5] states, in
       `corpus/1.2.3/`. Run `npm run corpus:write`. Verify that `npm run corpus:check` passes.
-- [ ] 3.2 Add the documents, register entries and cases `resolve-profile/version-none`,
+- [x] 3.2 Add the documents, register entries and cases `resolve-profile/version-none`,
       `resolve-profile/version-leading-zero` and `resolve-profile/version-numeric` of [D5]. Run
       `npm run corpus:write`. Verify that `npm run corpus:check` passes, and that the
       `oscal-version` of the three expected files is `1.2.3`, `1.1.0` and `1.1.10`, read with
       `node -e` from `metadata` of each file.
-- [ ] 3.3 Add the documents, register entries and cases `resolve-profile/major-rc`,
+- [x] 3.3 Add the documents, register entries and cases `resolve-profile/major-rc`,
       `resolve-profile/major-yaml-syntax` and `resolve-profile/major-yaml` of [D5], the second with
       no `yaml` field and with the `fault` entry of `rp-v200-syntax.yaml`, the third with
       `"yaml": true` and a `fault` entry for `rp-v200.yaml`. Run `npm run corpus:write`. Verify that
       `npm run corpus:check` passes.
-- [ ] 3.4 Add the documents, register entries and case `resolve-profile/marker-title` of [D5]. Run
+- [x] 3.4 Add the documents, register entries and case `resolve-profile/marker-title` of [D5]. Run
       `npm run corpus:write`. Verify that `npm run corpus:check` passes, and that
       `corpus/1.2.3/expected/resolve-profile-marker-title.json` holds `params` with the `id` `p1`.
       If the check reports a constraint failure for the `title` marker, apply [Risks /
       Trade-offs](design.md#risks--trade-offs) item 2.
-- [ ] 3.5 Run `git add corpus`, then `npm run corpus:write`, then `git diff --exit-code -- corpus`,
+- [x] 3.5 Run `git add corpus`, then `npm run corpus:write`, then `git diff --exit-code -- corpus`,
       and verify that the last command exits with code 0. Verify that
       `git status --short -- corpus/1.2.3/documents` names `documents/invalid/README.md` and
       `documents/resolution/README.md`, and that `npm run shipped:check` passes.
