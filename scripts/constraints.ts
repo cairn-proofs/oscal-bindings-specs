@@ -648,6 +648,10 @@ function selfTest(): number {
     one("oscal-index-inventory-item-responsible-party-party-uuid")["key-fields"]![0].target.some((q) => q.includes("[*]")));
   test("STO-060.05: the generation fails for a key field of an is-unique entry that can select several values", () =>
     failsBuild(custom("oscal-metadata-responsible-party-index-metadata-role-id", { kind: "is-unique", target: ".", keyFields: [{ target: "party-uuid" }] }), "several values"));
+  test("STO-060: the generation accepts a key field of an is-unique entry that selects at most one value", () => {
+    const entry = gen.buildEntry(base("oscal-unique-metadata-responsible-party"), inputs);
+    return (entry["key-fields"]?.length === 1 && entry["key-fields"][0].target.join() === "$[0]['role-id']") || JSON.stringify(entry);
+  });
   test("D7.4: the generation fails for a key field of an index entry that can select several values", () =>
     failsBuild(custom("oscal-metadata-responsible-party-index-metadata-role-id", { kind: "index", target: ".", indexName: "x", keyFields: [{ target: "party-uuid" }] }), "several values"));
   test("the generation fails for a key-field pattern that is not a literal prefix and (.*)", () =>
