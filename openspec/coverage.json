@@ -4209,6 +4209,13 @@
     {
       "capability": "document-parsing",
       "corpus": [
+        "round-trip/oscal-version-no-major"
+      ],
+      "id": "PRS-026.07"
+    },
+    {
+      "capability": "document-parsing",
+      "corpus": [
         "parse/oscal-version-major-2"
       ],
       "id": "PRS-027.01"
@@ -5412,6 +5419,11 @@
       "by-design": "The rule applies to the features of a binding, which no store script can observe.",
       "capability": "binding-surface",
       "id": "SRF-016.06"
+    },
+    {
+      "by-design": "The rule applies to the features of a binding, which no store script can observe.",
+      "capability": "binding-surface",
+      "id": "SRF-016.07"
     },
     {
       "capability": "binding-surface",

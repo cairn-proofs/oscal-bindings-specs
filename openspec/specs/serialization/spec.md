@@ -78,9 +78,10 @@ whitespace, or number format.
 
 ### Requirement: SER-005 A datetime keeps its instant and offset
 
-Serialization of a datetime SHALL write the value that [PRS-008] keeps. A binding MAY write a zero
-offset as `Z` or as `+00:00`, and MAY add or remove trailing zeros of the fractional seconds. The
-canonical form in
+Serialization of a datetime SHALL write the value that [PRS-008] keeps. It SHALL NOT convert the
+datetime to another offset, and SHALL NOT remove or round a significant fraction digit. A binding
+MAY write a zero offset as `Z` or as `+00:00`, and MAY add or remove trailing zeros of the
+fractional seconds. The canonical form in
 [Canonical JSON for conformance comparison](../../../docs/canonical-json.md#datetimes) treats these
 forms as the same.
 

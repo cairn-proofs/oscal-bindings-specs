@@ -266,7 +266,7 @@
       "input": "documents/valid/oscal-version-no-major.json",
       "document-type": "catalog",
       "expected": "expected/oscal-version-no-major.json",
-      "requirements": ["PRS-026.04"]
+      "requirements": ["PRS-026.04", "PRS-026.07"]
     },
     {
       "id": "round-trip/system-security-plan-fragment-links",
