@@ -1660,6 +1660,141 @@ function selfTest(): number {
     return (failures.length === 1 && failures[0].includes("STO-093") && failures[0].includes("the ledger schema has the kinds")) || JSON.stringify(failures);
   });
 
+  test("STO-121: a missing template fails and names the template file", () => {
+    const out = reportMarkdown(report(e1), info, markdownInputs({ template: undefined }));
+    return (out.markdown === undefined && out.failures.length === 1 && out.failures[0] === `${TEMPLATE_FILE} is missing`) || JSON.stringify(out);
+  });
+  test("STO-121: a missing contract-store spec fails and names STO-093 and STO-096", () => {
+    const files = reportSpecs();
+    delete files[CONTRACT_STORE_SPEC];
+    const parsed = readDefinitions(files, schema);
+    const expected = [`${CONTRACT_STORE_SPEC}: STO-093 is missing.`, `${CONTRACT_STORE_SPEC}: STO-096 is missing.`];
+    return (parsed.value === undefined && JSON.stringify(parsed.failures) === JSON.stringify(expected)) || JSON.stringify(parsed);
+  });
+  test("STO-121: a missing STO-093 requirement fails and names STO-093", () => {
+    const files = reportSpecs();
+    files[CONTRACT_STORE_SPEC] = files[CONTRACT_STORE_SPEC].replace("### Requirement: STO-093 ", "### Requirement: STO-993 ");
+    const parsed = readDefinitions(files, schema);
+    return (parsed.value === undefined && parsed.failures.length === 1 && parsed.failures[0] === `${CONTRACT_STORE_SPEC}: STO-093 is missing.`) || JSON.stringify(parsed);
+  });
+  test("STO-121: a missing STO-096 requirement fails and names STO-096", () => {
+    const files = reportSpecs();
+    files[CONTRACT_STORE_SPEC] = files[CONTRACT_STORE_SPEC].replace("### Requirement: STO-096 ", "### Requirement: STO-996 ");
+    const parsed = readDefinitions(files, schema);
+    return (parsed.value === undefined && parsed.failures.length === 1 && parsed.failures[0] === `${CONTRACT_STORE_SPEC}: STO-096 is missing.`) || JSON.stringify(parsed);
+  });
+  test("STO-121: a definition item continues on an indented line", () => {
+    const files = reportSpecs();
+    files[CONTRACT_STORE_SPEC] = files[CONTRACT_STORE_SPEC].replace(
+      "1. `fills-silence`: NIST sets no rule, and the contract chooses one.",
+      "1. `fills-silence`: NIST sets no rule,\n   and the contract chooses one.",
+    );
+    const parsed = readDefinitions(files, schema);
+    const text = parsed.value?.kinds.find((item) => item.name === "fills-silence")?.text;
+    return (parsed.failures.length === 0 && text === "NIST sets no rule, and the contract chooses one.") || JSON.stringify(parsed);
+  });
+  test("STO-121: a status list that differs from the schema enum fails", () => {
+    const changed = JSON.parse(JSON.stringify(schema)) as { definitions: { entry: { properties: { status: { enum: string[] } } } } };
+    changed.definitions.entry.properties.status.enum = [...changed.definitions.entry.properties.status.enum].reverse();
+    const failures = readDefinitions(reportSpecs(), changed).failures;
+    return (failures.length === 1 && failures[0].includes("STO-096") && failures[0].includes("the ledger schema has the statuses")) || JSON.stringify(failures);
+  });
+  test("STO-121: an empty block in the middle removes the blank line after it", () => {
+    const template = [
+      "# T",
+      "",
+      "{{kind-counts}}",
+      "",
+      "{{status-counts}}",
+      "",
+      "{{kinds}}",
+      "",
+      "{{statuses}}",
+      "",
+      "{{by-kind}}",
+      "",
+      "{{by-requirement}}",
+      "",
+      "{{by-capability}}",
+      "",
+      "{{open-entries}}",
+      "",
+      "## Resolved and retired entries",
+      "",
+      "{{other-entries}}",
+      "",
+      "## After",
+      "",
+    ].join("\n");
+    const out = reportMarkdown(report(e1), info, markdownInputs({ template }));
+    const md = out.markdown ?? "";
+    return (out.failures.length === 0 && md.includes("## Resolved and retired entries\n\n## After\n") && !/\n\n\n/.test(md)) || JSON.stringify(out);
+  });
+  test("STO-121: the kind and status lists hold the text of STO-093 and STO-096", () => {
+    const md = markdown(e1);
+    const intro = md.slice(0, md.indexOf("## Summary"));
+    const kindText = intro.split("2. Kind: how the contract departs.\n")[1]?.split("3. Status:")[0];
+    const statusText = intro.split("3. Status: whether the departure continues.\n")[1]?.split("4. OSCAL release:")[0];
+    const kinds = [
+      "1. `fills-silence`: NIST sets no rule, and the contract chooses one.",
+      "2. `corrects-defect`: a NIST source is defective, and the contract follows its intent.",
+      "3. `chooses-between-sources`: NIST sources disagree, and the contract follows one of them.",
+      "4. `restricts`: the contract is stricter than NIST.",
+      "5. `omits`: the contract does not enforce a rule that NIST states.",
+    ];
+    const statuses = [
+      "1. `open`: the contract departs.",
+      "2. `resolved-upstream`: an upstream fix ended the departure.",
+      "3. `retired`: another cause ended the departure.",
+    ];
+    const block = (lines: string[]) => `${lines.map((line) => `   ${line}`).join("\n")}\n`;
+    return (kindText === block(kinds) && statusText === block(statuses)) || JSON.stringify({ kindText, statusText });
+  });
+  const repoIntro = (): string => {
+    const files = readRepository(root, [SPEC_IDS, CONDITIONAL, LEDGER_FILE]);
+    const repoSchema = JSON.parse(fs.readFileSync(SCHEMA_FILE, "utf8")) as object;
+    const parsed = readDefinitions(files, repoSchema);
+    const repoInfo = requirementInfo(files);
+    const out = reportMarkdown(buildReport(readLedger(), repoInfo), repoInfo, {
+      template: readText(root, TEMPLATE_FILE),
+      definitions: parsed.value ?? { kinds: [], statuses: [] },
+      links: requirementLinks(files),
+    });
+    const md = out.markdown ?? "";
+    return md.split("\n## Summary\n")[0];
+  };
+  test("STO-121: the introduction states what a departure is and who reads it", () => {
+    const flat = repoIntro().replace(/\s+/g, " ");
+    const expected = [
+      "A departure is a place where the contract gives a result that a tool that follows the NIST sources of OSCAL would not give",
+      "Binding authors.",
+      "A binding that follows the NIST sources instead fails each corpus case that tests the departure. The corpus does not test each entry.",
+      "Authors of other OSCAL tools.",
+      "NIST. The upstream report of an entry asks NIST to fix a source or to state a rule.",
+    ];
+    return expected.every((text) => flat.includes(text)) || flat;
+  });
+  test("STO-121: the introduction explains each member of an entry", () => {
+    const intro = repoIntro();
+    const labels = ["Identifier", "Kind", "Status", "OSCAL release", "Requirements", "NIST sources", "Follows", "Upstream", "Constraint items", "Difference", "Reason"];
+    const missing = labels.filter((label, i) => !intro.includes(`${i + 1}. ${label}:`));
+    const capabilities =
+      "The tables by requirement and by capability list the entry in the row of each such requirement and of the capability of each such requirement.";
+    return (missing.length === 0 && intro.replace(/\s+/g, " ").includes(capabilities)) || JSON.stringify({ missing, intro });
+  });
+  test("STO-121: the introduction states when the data changes", () => {
+    const flat = repoIntro().replace(/\s+/g, " ");
+    const expected = [
+      "The data of the report changes through an OpenSpec change that edits the ledger or the main specs.",
+      "An entry stays in the report when its departure ends.",
+    ];
+    return expected.every((text) => flat.includes(text)) || flat;
+  });
+  test("STO-104: the description is one line", () => {
+    const description = report().description;
+    return (!description.includes("\n") && !description.includes("\r")) || JSON.stringify(description);
+  });
+
   // The release notes.
   const noteLedger = (...entries: Array<Record<string, unknown>>) => ledgerOf(...entries.map(clean));
   const fakeReleaseGit = (over: Partial<ReleaseGit> & { files?: Record<string, string> }): ReleaseGit => ({
