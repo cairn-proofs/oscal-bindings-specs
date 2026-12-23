@@ -8,24 +8,25 @@ failure.
 
 ## Requirements
 
-### Requirement: CNS-006 A binding evaluates the queries of the manifest as RFC 9535 defines
+### Requirement: CNS-006 A query of the manifest selects the nodes that RFC 9535 defines
 
-A binding SHALL evaluate each query of the constraint manifest, `constraints.json` in `manifest/<release>/`, as RFC 9535
-defines. When several queries of one entry select nodes for the same purpose, the result is the union of their nodes,
-each node once.
+The nodes that a query of the constraint manifest, `constraints.json` in `manifest/<release>/`,
+selects SHALL be the nodes that RFC 9535 defines for the query. When several queries of one entry
+select nodes for the same purpose, the selected nodes SHALL be the union of their nodes, each node
+once.
 
 #### Scenario: CNS-006.01 Two queries select the same node
 
 - **WHEN** two queries of one entry select the same node for the same purpose
 - **THEN** the result holds that node once
 
-### Requirement: CNS-007 A binding runs each query of an entry on its own input
+### Requirement: CNS-007 Each query of an entry selects nodes from its own input
 
-Each entry of the constraint manifest holds document context queries, element context queries for element types, and
-target queries. A binding SHALL run them as follows. It runs the document context queries on the document, and they
-select the context nodes. It runs the element context queries of a type on an array that holds only an element of that
-type. It runs the target queries on an array that holds only one context node, and they select the target nodes of
-that context node.
+An entry of the manifest holds document context queries, element context queries and target
+queries. In a document, the context nodes of an entry SHALL be the nodes that its document context
+queries select. In an element of a type, they SHALL be the nodes that its element context queries
+of the type select from an array that holds only the element. The target nodes of a context node
+SHALL be the nodes that the target queries select from an array that holds only the context node.
 
 #### Scenario: CNS-007.02 Element context queries of a type
 
@@ -35,12 +36,11 @@ that context node.
 
 ### Requirement: CNS-024 The location of a node says when two selections are the same node
 
-A target query SHALL select only the context node or nodes in it. The input is the document, or
-the array that holds only the element. The location of a node of the input is its RFC 9535
-Normalized Path in the input. A query that runs on an array that holds only one node of the input
-selects nodes of the input. The location of a selected node is that of the one node, followed by
-the part of its Normalized Path after `$[0]`. Two selections are the same node when they have the
-same location.
+The input is the document, or the array that holds only the element. The location of a node of the
+input is its RFC 9535 Normalized Path in the input. A query that runs on an array that holds only
+one node of the input selects nodes of the input. The location of a selected node is that of the
+one node, followed by the part of its Normalized Path after `$[0]`. Two selections SHALL be the
+same node when they have the same location.
 
 #### Scenario: CNS-024.01 A node that two context nodes select
 
@@ -77,19 +77,20 @@ segments that differ decides the order:
 - **WHEN** one location is `$['a']` and the other location is `$['a']['b']`
 - **THEN** the location `$['a']` comes first
 
-### Requirement: CNS-023 The element queries of a single-or-many type are those of its item type
+### Requirement: CNS-023 The context nodes of a list of items are those of each item
 
-The element of an element type of kind `single-or-many` is one item or a list of items. The
-element context queries of that type SHALL be those of its item type. An implementation SHALL apply
-them to each item of a list, on an array that holds only the item. The location of a failure in an
-item of a list SHALL be the location of the item in the input, followed by the part of the location
-in that array after `$[0]` ([CNS-024]).
+The element of an element type of kind `single-or-many` is one item or a list of items. For a list,
+the context nodes SHALL be the nodes that the element context queries of the type select from an
+array that holds only one item, for each item of the list. The location of a failure in an item of
+a list SHALL be the location of the item in the input, followed by the part of the location in that
+array after `$[0]` ([CNS-024]).
 
 #### Scenario: CNS-023.01 A list of items
 
 - **WHEN** an element of the type `mapping-collection-mappings` is a list of two mappings
-- **THEN** the implementation applies the element context queries of the type `mapping` to each of
-  the two mappings
+- **THEN** the context nodes are the nodes that the element context queries of the type
+  `mapping-collection-mappings` select from each of the two mappings, on an array that holds only
+  that mapping
 
 #### Scenario: CNS-023.02 A failure in the second item of a list
 
@@ -133,10 +134,8 @@ the value in this comparison.
 
 ### Requirement: CNS-010 A matches entry checks the full value against its pattern
 
-A `matches` entry SHALL hold an I-Regexp pattern of RFC 9485. Each target node SHALL hold a
-string that the pattern matches in full. Each other target node gives one failure. The generation
-SHALL fail for a `matches` constraint whose pattern or datatype gives no pattern that it can write
-as an I-Regexp.
+Each target node of a `matches` entry SHALL hold a string that the pattern of the entry matches in
+full, as RFC 9485 defines the match of an I-Regexp. Each other target node gives one failure.
 
 #### Scenario: CNS-010.01 A hash value with the wrong length
 
@@ -177,8 +176,7 @@ character for character.
 
 For an `is-unique` entry, the target nodes of one context node that have the same key SHALL be in
 the order of their locations ([CNS-026]). The first of these nodes gives no failure, and each other
-of these nodes gives one failure. A key field of an `is-unique` entry selects one value or none. A
-target node without a key gives no failure.
+of these nodes gives one failure. A target node without a key gives no failure.
 
 #### Scenario: CNS-013.01 Three nodes with the same key
 
@@ -189,9 +187,9 @@ target node without a key gives no failure.
 
 The index of a name holds the keys of the target nodes of each `index` entry with that name, over
 the whole document. A target node is in the index once ([CNS-024]). A node without a key is not in
-it. Its nodes with the same key SHALL be in the order of their locations ([CNS-026]).
-The first gives no failure, and each other node gives one. An `index` entry SHALL state when its
-constraint also selects nodes in another document. The index is then partial, and keys of that document can complete it.
+it. Its nodes with the same key SHALL be in the order of their locations ([CNS-026]). The first
+gives no failure, and each other node gives one. The index of a name is partial when an `index`
+entry with that name has `partial` true. Keys of another document can complete a partial index.
 
 #### Scenario: CNS-014.01 Two parties with the same identifier
 
@@ -216,27 +214,28 @@ constraint also selects nodes in another document. The index is then partial, an
   as the second control
 - **THEN** the index of the control identifiers gives one failure, at the second control
 
-### Requirement: CNS-027 An index entry that reads another document holds the queries of that part
+### Requirement: CNS-027 The remote queries of a partial index select its document links and remote nodes
 
-An `index` entry whose index is partial SHALL hold a member `remote` in the manifest. The member
-holds link queries and target queries. A binding runs the link queries on an array that holds only
-the context node. They select the document links of [REF-015]. A binding runs the target queries
-on an array that holds only the value of the root key of a resolved target. They select the remote
-target nodes of the entry.
+An `index` entry whose index is partial holds link queries and target queries in its member
+`remote`. The document links of a context node of the entry SHALL be the nodes that the link
+queries select from an array that holds only the context node. They are document links of
+[REF-015]. The remote target nodes of the entry in a resolved target SHALL be the nodes that the
+target queries of `remote` select. Their input is an array that holds only the value of the root
+key of the target.
 
 #### Scenario: CNS-027.01 The link queries of the system security plan entry
 
 - **WHEN** a system security plan holds a leveraged authorization with a `link` that has the `rel`
-  `system-security-plan`, and a binding runs the link queries of the entry
-  `oscal-ssp-by-component-uuid-index` on the plan
-- **THEN** the queries select that `link`, and no other node
+  `system-security-plan`
+- **THEN** the document links of the plan for the entry `oscal-ssp-by-component-uuid-index` are
+  that `link`, and no other node
 
 #### Scenario: CNS-027.02 The target queries of the system security plan entry
 
-- **WHEN** a binding runs the target queries of the entry `oscal-ssp-by-component-uuid-index` on the
-  value of `system-security-plan` of a leveraged SSP, and the SSP holds a `by-component` in an
-  implemented requirement and a `by-component` in a statement of that requirement
-- **THEN** the queries select both `by-component` objects
+- **WHEN** the value of `system-security-plan` of a resolved leveraged SSP holds a `by-component`
+  in an implemented requirement and a `by-component` in a statement of that requirement
+- **THEN** the remote target nodes of the entry `oscal-ssp-by-component-uuid-index` in that SSP
+  are both `by-component` objects
 
 ### Requirement: CNS-015 An index-has-key entry fails for a key that is not in the index
 
@@ -367,9 +366,9 @@ instead the error of the first such link, in the order of [CNS-026].
 
 ### Requirement: CNS-016 An expect entry fails for a target node that its test does not select
 
-An `expect` entry SHALL hold a test query. A target node passes when the test query, run on an
-array that holds only the target node, selects one node or more. Each other target node gives one
-failure.
+A target node of an `expect` entry SHALL pass when the test query of the entry, in its member
+`test`, selects one node or more from an array that holds only the target node. Each other target
+node gives one failure.
 
 #### Scenario: CNS-016.01 A deprecated flag
 
