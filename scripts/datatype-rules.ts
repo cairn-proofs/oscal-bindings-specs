@@ -230,7 +230,7 @@ export function toEcmaPattern(pattern: string): string {
     }
     if (character === "[") {
       inClass = true;
-    } else if (character === "]" && inClass) {
+    } else if (character === "]") {
       inClass = false;
     } else if (character === "." && !inClass) {
       source += "[^\\n\\r]";
@@ -373,6 +373,26 @@ const cases: Array<[Format, string, boolean]> = [
   ].map((value): [Format, string, boolean] => ["date-time", value, false]),
 ];
 
+/** True when `fn` throws. */
+const throws = (fn: () => unknown): boolean => {
+  try {
+    fn();
+    return false;
+  } catch {
+    return true;
+  }
+};
+
+/** The error message when `fn` throws, and the empty string otherwise. */
+const message = (fn: () => unknown): string => {
+  try {
+    fn();
+    return "";
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+};
+
 /** PRS-028: checks of `correctLeapYears` and `correctDatePatterns`. Returns the number of failures. */
 function selfTestLeapYears(): number {
   let failed = 0;
@@ -380,22 +400,6 @@ function selfTestLeapYears(): number {
     if (!ok) {
       failed++;
       console.log(`FAIL  ${name}`);
-    }
-  };
-  const throws = (fn: () => unknown) => {
-    try {
-      fn();
-      return false;
-    } catch {
-      return true;
-    }
-  };
-  const message = (fn: () => unknown) => {
-    try {
-      fn();
-      return "";
-    } catch (error) {
-      return error instanceof Error ? error.message : String(error);
     }
   };
   const schema = JSON.parse(readFileSync("schemas/1.2.3/oscal_complete_schema.json", "utf8")) as {
@@ -468,25 +472,8 @@ function selfTestXsdPatterns(): number {
       console.log(`FAIL  ${name}`);
     }
   };
-  const throws = (fn: () => unknown) => {
-    try {
-      fn();
-      return false;
-    } catch {
-      return true;
-    }
-  };
-  const message = (fn: () => unknown) => {
-    try {
-      fn();
-      return "";
-    } catch (error) {
-      return error instanceof Error ? error.message : String(error);
-    }
-  };
-
   // 1. Each row of the table of design.md, D2.
-  const outside: Array<[string, string]> = [
+  const translations: Array<[string, string]> = [
     ["\\s", "[\\t\\n\\r ]"],
     ["\\S", "[^\\t\\n\\r ]"],
     [".", "[^\\n\\r]"],
@@ -497,11 +484,6 @@ function selfTestXsdPatterns(): number {
     ["[a\\s]", "[a\\t\\n\\r ]"],
     ["]", "]"],
     ["abc", "abc"],
-  ];
-  for (const [pattern, want] of outside) {
-    check(`PRS-007: toEcmaPattern(${JSON.stringify(pattern)}) is ${JSON.stringify(want)}`, toEcmaPattern(pattern) === want);
-  }
-  const inside: Array<[string, string]> = [
     ["[\\s]", "[\\t\\n\\r ]"],
     ["[.]", "[.]"],
     ["[\\p{L}]", "[\\p{L}]"],
@@ -510,11 +492,8 @@ function selfTestXsdPatterns(): number {
     ["[[]", "[[]"],
     ["[a]\\s", "[a][\\t\\n\\r ]"],
   ];
-  for (const [pattern, want] of inside) {
-    check(
-      `PRS-007: toEcmaPattern(${JSON.stringify(pattern)}) is ${JSON.stringify(want)}`,
-      toEcmaPattern(pattern) === want,
-    );
+  for (const [pattern, want] of translations) {
+    check(`PRS-007: toEcmaPattern(${JSON.stringify(pattern)}) is ${JSON.stringify(want)}`, toEcmaPattern(pattern) === want);
   }
   for (const escape of ["d", "D", "w", "W", "i", "I", "c", "C"]) {
     check(`PRS-007: \\${escape} outside a class throws`, throws(() => toEcmaPattern(`\\${escape}`)));
