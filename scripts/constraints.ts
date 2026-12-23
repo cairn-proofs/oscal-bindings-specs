@@ -82,7 +82,7 @@ export function checkManifest(schema: object, data: unknown): string[] {
         failures.push(`${at}: the query ${q} is not accepted: ${(error as Error).message}`);
       }
     }
-    // CNS-024: a target query runs on an array that holds only the context node, and selects only the context node or
+    // STO-060: a target query runs on an array that holds only the context node, and selects only the context node or
     // nodes in it. On an array, only a query with no segment (`$`) selects the array itself.
     for (const q of [...e.target, ...(e.remote?.target ?? [])]) {
       try {
@@ -240,7 +240,7 @@ function selfTest(): number {
   test("STO-011: the generation fails for a reportable entry without an id", () => failsBuild(custom("oscal-parameter-depends-on-deprecated", { id: null }), "no id"));
 
   // D9, CNS-014, CNS-015
-  test("CNS-014.02: the index entry with a doc() branch states that its index is partial", () => one("oscal-ssp-by-component-uuid-index").partial === true && one("oscal-index-metadata-party-uuid", "index").partial === false);
+  test("STO-069.03: the index entry with a doc() branch states that its index is partial", () => one("oscal-ssp-by-component-uuid-index").partial === true && one("oscal-index-metadata-party-uuid", "index").partial === false);
   test("STO-060.02: the target queries of that entry select the nodes of the same document", () => !one("oscal-ssp-by-component-uuid-index").target.some((q) => q.includes("doc")));
 
   // STO-069, CNS-027
@@ -286,7 +286,7 @@ function selfTest(): number {
   test("STO-059: a remote query that is not RFC 9535 fails the check", () =>
     checkManifest(schema, edited((m) => (m.entries.find((e) => e.id === "oscal-ssp-by-component-uuid-index")!.remote!.link = ["$[0][?"]))).some((f) => f.includes("is not accepted")) &&
     checkManifest(schema, edited((m) => (m.entries.find((e) => e.id === "oscal-ssp-by-component-uuid-index")!.remote!.target = ["$[0]['a'"]))).some((f) => f.includes("is not accepted")));
-  test("CNS-024: a remote target query that selects the array fails the check", () =>
+  test("STO-060: a remote target query that selects the array fails the check", () =>
     checkManifest(schema, edited((m) => (m.entries.find((e) => e.id === "oscal-ssp-by-component-uuid-index")!.remote!.target = ["$"]))).some((f) => f.includes("selects the array")));
 
   // CNS-028 to CNS-030, CNS-015.03: the two evaluators on a plan and its leveraged system security plan
@@ -646,8 +646,12 @@ function selfTest(): number {
   test("CNS-012.02: a key field with the pattern #(.*) has the prefix #", () => JSON.stringify(one("oscal-by-component-uuid-index")["key-fields"]![0].prefix) === '"#"');
   test("D7.3: a key field can select several values in an index-has-key entry", () =>
     one("oscal-index-inventory-item-responsible-party-party-uuid")["key-fields"]![0].target.some((q) => q.includes("[*]")));
-  test("D7.4: the generation fails for a key field of an is-unique entry that can select several values", () =>
+  test("STO-060.05: the generation fails for a key field of an is-unique entry that can select several values", () =>
     failsBuild(custom("oscal-metadata-responsible-party-index-metadata-role-id", { kind: "is-unique", target: ".", keyFields: [{ target: "party-uuid" }] }), "several values"));
+  test("STO-060: the generation accepts a key field of an is-unique entry that selects at most one value", () => {
+    const entry = gen.buildEntry(base("oscal-unique-metadata-responsible-party"), inputs);
+    return (entry["key-fields"]?.length === 1 && entry["key-fields"][0].target.join() === "$[0]['role-id']") || JSON.stringify(entry);
+  });
   test("D7.4: the generation fails for a key field of an index entry that can select several values", () =>
     failsBuild(custom("oscal-metadata-responsible-party-index-metadata-role-id", { kind: "index", target: ".", indexName: "x", keyFields: [{ target: "party-uuid" }] }), "several values"));
   test("the generation fails for a key-field pattern that is not a literal prefix and (.*)", () =>
@@ -660,8 +664,8 @@ function selfTest(): number {
   test("D11: a comma moves out of a character class", () => toIRegexp("[a,b]") === "([ab]|,)" && matchAll(toIRegexp("[a,b]"), ["a", ",", "b", "c"]).length === 3);
   test("D11: a literal hyphen moves to the end of its character class", () => toIRegexp("[a-z-.]") === "[a-z.-]" && toIRegexp("[-ab]") === "[ab-]");
   test("D11: an escaped hyphen and a range stay", () => toIRegexp("[a-zA-Z0-9+\\-.]") === "[a-zA-Z0-9+\\-.]");
-  test("CNS-010: the generation fails for a pattern that is not an I-Regexp", () => failsBuild(custom("oscal-check-hash-length-SHA2-3-256", { regex: "\\d+" }), "not an I-Regexp"));
-  test("CNS-010: the generation fails for a datatype without a pattern", () => failsBuild(custom("oscal-check-hash-length-SHA2-3-256", { regex: undefined, datatype: "nothing" }), "has no pattern"));
+  test("STO-059: the generation fails for a pattern that is not an I-Regexp", () => failsBuild(custom("oscal-check-hash-length-SHA2-3-256", { regex: "\\d+" }), "not an I-Regexp"));
+  test("STO-059: the generation fails for a datatype without a pattern", () => failsBuild(custom("oscal-check-hash-length-SHA2-3-256", { regex: undefined, datatype: "nothing" }), "has no pattern"));
   test("D11: the integer pattern rejects `high` and accepts a signed integer", () => {
     const p = datatypeIRegexp("1.2.3", "integer");
     return JSON.stringify(matchAll(p, ["high", "5", "-7", "+3", "", "1.5"])) === '["5","-7","+3"]';
@@ -756,7 +760,7 @@ function selfTest(): number {
     const e = byId("oscal-assessment-part-values")[0];
     return e.definition === "flag:name" && e.context.document.length > 0 && e.context.document.every((q) => q.endsWith("['name']"));
   });
-  test("CNS-024: a target query that selects the array that holds the context node fails the check", () => {
+  test("STO-060.04: a target query that selects the array that holds the context node fails the check", () => {
     const withTarget = (q: string) => edited((m) => (m.entries[0].target = [q]));
     const bad = checkManifest(schema, withTarget("$"));
     return (bad.length === 1 && bad[0].includes("selects the array that holds the context node") && checkManifest(schema, withTarget("$[0]")).length === 0) || JSON.stringify(bad);
@@ -802,7 +806,7 @@ function selfTest(): number {
   });
 
   // CNS-023.01: the element queries of mapping-collection-mappings are those of mapping, and a list is checked item by item.
-  test("CNS-023.01: the element context queries of mapping-collection-mappings are those of mapping", () => {
+  test("STO-060.03: the element context queries of mapping-collection-mappings are those of mapping", () => {
     const withQueries = entries.filter((e) => e.context.elements["mapping"] !== undefined || e.context.elements["mapping-collection-mappings"] !== undefined);
     return (
       (withQueries.length > 0 && withQueries.every((e) => JSON.stringify(e.context.elements["mapping"]) === JSON.stringify(e.context.elements["mapping-collection-mappings"]))) ||

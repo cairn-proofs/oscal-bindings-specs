@@ -439,6 +439,14 @@ function selfTest(): number {
       run(byId("oscal-unique-metadata-responsible-party"), withMeta({ "responsible-parties": [{ "role-id": "r", "party-uuids": ["a"] }, { "role-id": "r", "party-uuids": ["b"] }, { "role-id": "r", "party-uuids": ["c"] }] })).failures.map((f) => f.location),
       ["$['catalog']['metadata']['responsible-parties'][1]", "$['catalog']['metadata']['responsible-parties'][2]"],
     ));
+  test("CNS-013: distinct keys give no failure", () => {
+    const r = run(byId("oscal-unique-metadata-responsible-party"), withMeta({ "responsible-parties": [{ "role-id": "r" }, { "role-id": "s" }] }));
+    return same([r.errors, r.failures], [[], []]);
+  });
+  test("CNS-013: a target node without a key gives no failure", () => {
+    const r = run(byId("oscal-unique-metadata-responsible-party"), withMeta({ "responsible-parties": [{ uuid: "a" }, { uuid: "b" }] }));
+    return same([r.errors, r.failures], [[], []]);
+  });
   test("CNS-014.01: two parties with the same identifier give one failure", () =>
     same(run(byId("oscal-index-metadata-party-uuid", "index"), withMeta({ parties: parties("p", "p") })).failures.map((f) => f.location), ["$['catalog']['metadata']['parties'][1]"]));
   const refParty = (refs: string[], partyUuids: string[]) => withMeta({ parties: parties(...partyUuids), "responsible-parties": [{ "role-id": "r", "party-uuids": refs }] });
@@ -446,6 +454,10 @@ function selfTest(): number {
     same(run(byId("oscal-index-metadata-party-uuid"), refParty(["p", "q"], ["p"])).failures.map((f) => f.constraint.kind + f.location), ["index-has-key$['catalog']['metadata']['responsible-parties'][0]['party-uuids'][1]"]) && run(byId("oscal-index-metadata-party-uuid"), refParty(["p"], ["p"])).failures.length === 0);
   test("CNS-016.01: a parameter with the flag depends-on gives one failure", () =>
     same(run(byId("oscal-parameter-depends-on-deprecated"), catalog({ params: [{ id: "a", "depends-on": "b" }, { id: "b" }] })).failures.map((f) => f.location), ["$['catalog']['params'][0]"]));
+  test("CNS-016: a parameter without the deprecated flag gives no failure", () => {
+    const r = run(byId("oscal-parameter-depends-on-deprecated"), catalog({ params: [{ id: "a" }] }));
+    return same([r.errors, r.failures], [[], []]);
+  });
 
   // STO-007: the defective constraints that the departure ledger excludes show each rule.
   const excluded = constraintExclusions("1.2.3").excluded.map((x) => x.id);
@@ -580,9 +592,13 @@ function selfTest(): number {
   });
   const byComponent = (uuid: string, links: object[] = []) => ({ "component-uuid": "k", uuid, description: "d", links });
   const sspConstraints = [...byId("oscal-ssp-by-component-uuid-index"), ...byId("oscal-by-component-uuid-index")];
-  test("CNS-014.02 and D9: an index with a part in another document is partial, and still checks the local keys", () => {
+  test("STO-069.03 and D9: an index with a part in another document is partial, and still checks the local keys", () => {
     const r = run(sspConstraints, ssp([byComponent("a"), byComponent("a")]));
     return same([r.partialIndexes, r.failures.map((f) => f.id)], [["by-component-uuid"], ["oscal-ssp-by-component-uuid-index"]]);
+  });
+  test("CNS-014: unique keys in the local part of a partial index give no failure", () => {
+    const r = run(sspConstraints, ssp([byComponent("a"), byComponent("b")]));
+    return same([r.partialIndexes, r.errors, r.failures], [["by-component-uuid"], [], []]);
   });
   test("CNS-015.02 and D9: a provided-by link into the other document gives no failure", () =>
     same(run(sspConstraints, ssp([byComponent("a", [{ href: "#only-in-the-leveraged-ssp", rel: "provided-by" }])])).failures.length, 0));

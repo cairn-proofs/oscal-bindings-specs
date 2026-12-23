@@ -462,6 +462,10 @@ retired:
     reason: >-
       The scenario describes how the constraint manifest is generated, so it moved to the contract-store capability.
     replaced_by: STO-060.02
+  - id: CNS-014.02
+    reason: >-
+      The scenario describes how the constraint manifest is generated, so it moved to the contract-store capability.
+    replaced_by: STO-069.03
   - id: SRF-008
     reason: >-
       The sticker is one badge that reads the traceability record, and the contract store publishes it.
