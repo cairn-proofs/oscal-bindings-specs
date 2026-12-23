@@ -168,7 +168,8 @@ export function checkRecord(
   if ((record as { format?: unknown } | null)?.format === 1) {
     return [
       "[record-format] the record has format 1, and this spec artifact reads format 2. Run templates/binding/bin/install.sh " +
-        "of this spec artifact once, with --archive and --sha256 of the archive: it moves the record to format 2 and keeps its operations.",
+        "of release 0.13.0+oscal.1.2.3 once, with --archive and --sha256 of that archive: it moves the record to format 2 and keeps its operations. " +
+        "Then move the pin to this spec artifact.",
     ];
   }
 
@@ -444,7 +445,7 @@ function selfTest(): number {
     );
   }
   scenario("a record with every status passes", valid, null);
-  scenario("a record of format 1 gets one failure that names the install script", { format: 1, operations: [] }, { rule: "record-format", needle: "install.sh" });
+  scenario("a record of format 1 gets one failure that names the install script", { format: 1, operations: [] }, { rule: "record-format", needle: "0.13.0+oscal.1.2.3" });
   {
     const { "PRS-001": _dropped, ...rest } = statuses();
     scenario("STO-064.04 a missing status fails and names PRS-001", make([], {}, rest), {

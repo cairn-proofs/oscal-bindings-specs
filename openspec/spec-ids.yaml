@@ -610,3 +610,11 @@ retired:
     reason: >-
       The NIST schema already rejects a value of a closed enum that is not in the enum, so the contract states no
       rule for it in element validation.
+  - id: STO-083
+    reason: >-
+      The install script replaces no text above a line "## Binding notes", because the contract keeps no binding
+      state. STO-082 holds the rule for an AGENTS.md with no marker line.
+  - id: STO-083.02
+    reason: >-
+      The rule that this scenario tests moved to STO-082.
+    replaced_by: STO-082.05

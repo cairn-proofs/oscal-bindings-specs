@@ -2347,9 +2347,9 @@ message SHALL hold the value of `pin.archive` and the name `OSCAL_SPECS_ARCHIVE`
 ### Requirement: STO-079 The hook and the install script verify the archive file by its sha256
 
 When the record holds a pin, the hook and the install script SHALL verify the archive file by
-`pin.sha256` before they use the file. When the record does not exist, or has format 1, the install
-script SHALL take `--sha256` and verify the file by it. When the record holds a pin, the install
-script SHALL fail for `--sha256` and change no file.
+`pin.sha256` before they use the file. When the record does not exist, the install script SHALL
+take `--sha256` and verify the file by it. When the record holds a pin, the install script SHALL
+fail for `--sha256` and change no file.
 
 #### Scenario: STO-079.01 Archive with another hash changes no file
 
@@ -2370,11 +2370,10 @@ script SHALL fail for `--sha256` and change no file.
 
 ### Requirement: STO-080 The install script writes the record, the archive URL and the badge
 
-When the record does not exist, or has format 1, the install script SHALL write a pin that holds the
-`--sha256` value. It SHALL keep the `operations` of a record of format 1. On each run, it SHALL
-write `pin.archive`. The value is
+When the record does not exist, the install script SHALL write a pin that holds the `--sha256`
+value. On each run, it SHALL write `pin.archive`. The value is
 `https://github.com/cairn-proofs/oscal-bindings-specs/releases/download/v<VERSION>/oscal-bindings-specs-<VERSION>.tar.gz`.
-Here `<VERSION>` is `VERSION` of the archive with each `+` written as `%2B`. Then it SHALL run the
+Here `<VERSION>` is `VERSION` of the archive with each `+` written as `%2B`. When the record exists and holds no pin, it SHALL fail and change no file. Then it SHALL run the
 binding checker with `--write`.
 
 #### Scenario: STO-080.01 First install writes the record
@@ -2391,7 +2390,7 @@ binding checker with `--write`.
 
 - **WHEN** a binding with a record of format 1 runs the install script with `--archive` and
   `--sha256`
-- **THEN** the record has format 2, that pin, and the operations of the record of format 1
+- **THEN** the script fails and changes no file
 
 #### Scenario: STO-080.04 Install script writes the release asset URL
 
@@ -2420,9 +2419,9 @@ value of `pin.archive`, and SHALL state that the file is not the pinned archive.
 ### Requirement: STO-082 The install script rewrites only the contract store block of AGENTS.md
 
 The install script SHALL write the block of the template between the line `<!-- BEGIN oscal-bindings-specs -->` and
-the line `<!-- END oscal-bindings-specs -->` of `AGENTS.md`. A file that does not exist gets the block only. When the
-file holds marker lines, the script SHALL keep each line outside the block, and SHALL fail and change no file unless it
-holds one start line above one end line.
+the line `<!-- END oscal-bindings-specs -->` of `AGENTS.md`. A file that does not exist gets the block only. A file
+with no marker line keeps its text, and gets the block at the end. When the file holds marker lines, the script SHALL
+keep each line outside the block, and SHALL fail and change no file unless it holds one start line above one end line.
 
 #### Scenario: STO-082.01 New AGENTS.md holds the block only
 
@@ -2446,22 +2445,9 @@ holds one start line above one end line.
 - **WHEN** `AGENTS.md` holds two start lines and one end line
 - **THEN** the install script fails and changes no file
 
-### Requirement: STO-083 The install script adds the block to an AGENTS.md with no marker
+#### Scenario: STO-082.05 File with no marker line gets the block at the end
 
-When `AGENTS.md` holds no marker line of [STO-082], the install script SHALL replace the text above
-a line `## Binding notes` with the block, and keep that line and the text below it. When the file
-holds no such line, the script SHALL add the block at the end of the file.
-
-#### Scenario: STO-083.01 File with a binding notes heading keeps the text below it
-
-- **WHEN** `AGENTS.md` holds no marker line, and holds the line `## Binding notes` with text below
-  it
-- **THEN** the file holds the block, then the line `## Binding notes` and the same text below it,
-  and no text that was above that line
-
-#### Scenario: STO-083.02 File of the binding gets the block at the end
-
-- **WHEN** `AGENTS.md` holds no marker line and no line `## Binding notes`
+- **WHEN** `AGENTS.md` holds text and no marker line, and the binding runs the install script
 - **THEN** the file holds its text unchanged, and then the block
 
 ### Requirement: STO-084 The install script writes only the files that the contract owns by default
