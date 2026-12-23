@@ -196,16 +196,13 @@ function selfTest(): number {
     const root = JSON.parse('{"__proto__": {"x": true}, "constructor": {}}') as Json;
     return resolvePointer(root, "#/__proto__") !== undefined && resolvePointer(root, "#/constructor") !== undefined;
   });
-  test("GEN-005.04 a site with the escape ~1 resolves to the key with /, and ~0 to the key with ~", () => {
+  const siteEscapesResolve = () => {
     const root = JSON.parse('{"a~b": {"k": "tilde"}, "a/b": {"k": "slash"}}') as Json;
     const at = (p: string) => (resolvePointer(root, p) as { k?: string } | undefined)?.k;
     return (at("#/a~1b") === "slash" && at("#/a~0b") === "tilde") || `${at("#/a~1b")} ${at("#/a~0b")}`;
-  });
-  test("STO-015.02 a site with the escape ~1 resolves to the key with /, and ~0 to the key with ~", () => {
-    const root = JSON.parse('{"a~b": {"k": "tilde"}, "a/b": {"k": "slash"}}') as Json;
-    const at = (p: string) => (resolvePointer(root, p) as { k?: string } | undefined)?.k;
-    return (at("#/a~1b") === "slash" && at("#/a~0b") === "tilde") || `${at("#/a~1b")} ${at("#/a~0b")}`;
-  });
+  };
+  test("GEN-005.04 a site with the escape ~1 resolves to the key with /, and ~0 to the key with ~", siteEscapesResolve);
+  test("STO-015.02 a site with the escape ~1 resolves to the key with /, and ~0 to the key with ~", siteEscapesResolve);
   test("pointer: array index rules", () => {
     const root = JSON.parse('{"a": [{}, {}]}') as Json;
     return resolvePointer(root, "#/a/1") !== undefined && resolvePointer(root, "#/a/01") === undefined && resolvePointer(root, "#/a/2") === undefined;
