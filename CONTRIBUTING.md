@@ -186,6 +186,12 @@ These are not sources:
 3. In the ledger `openspec/oscal-departures.yaml`: each departure, with the URL of the upstream
    report, or `none` and the reason that no report exists.
 
+### 6. Dispute an entry
+
+To dispute an entry of the ledger, open an issue in this repository
+(<https://github.com/cairn-proofs/oscal-bindings-specs/issues>) that names the `id` of the entry,
+for example `D-004`.
+
 ## Version
 
 `VERSION` holds the spec artifact version. The version is `MAJOR.MINOR.PATCH+oscal.<release>`, for example

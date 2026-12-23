@@ -5,10 +5,6 @@ presets:
 
 schema: spec-driven
 
-# Project context (optional)
-# Add only constraints that should guide OpenSpec artifacts and workflows.
-# Include constraints an agent cannot infer by reading the files.
-# Keep general project documentation and discoverable facts out.
 context: |
   To find what OSCAL says about a subject, follow `CONTRIBUTING.md`, section "Find OSCAL facts".
   Record each departure from OSCAL in `openspec/oscal-departures.yaml`, as that section states. A `Source:` line is
@@ -38,7 +34,7 @@ context: |
      something yet, build it so we can prove it later.
 
   The tenets are not ordered.
-# Per-artifact rules (optional)
+
 rules:
   specs:
     - >-

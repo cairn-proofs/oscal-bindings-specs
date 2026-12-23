@@ -8831,6 +8831,16 @@
     },
     {
       "capability": "contract-store",
+      "id": "STO-104.04",
+      "self-test": [
+        {
+          "script": "scripts/departures.ts",
+          "test": "STO-104.04: the JSON report holds description after format, and the text names docs/oscal-departures.md"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
       "id": "STO-105.01",
       "self-test": [
         {
@@ -9568,6 +9578,16 @@
         {
           "script": "scripts/check-corpus.ts",
           "test": "STO-120.02: a larger document is named with its size"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-121.01",
+      "self-test": [
+        {
+          "script": "scripts/departures.ts",
+          "test": "STO-121.01: a kind with another definition is in the introduction, before the summary"
         }
       ]
     },
