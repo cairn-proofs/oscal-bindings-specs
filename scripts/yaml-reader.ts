@@ -398,6 +398,17 @@ const cases: Array<[string, string | Uint8Array, Expect[]]> = [
     catalog(METADATA.replace("2024-01-02T03:04:05Z", "1997-02-29T00:00:00Z")),
     [{ fault: "schema", at: "/catalog/metadata/last-modified" }],
   ],
+  // PRS-007: the schema check of the reader uses the XSD reading of the patterns.
+  [
+    "PRS-007: a metadata version with a leading no-break space",
+    catalog(METADATA.replace('version: "1"', 'version: "\\u00a0a"')),
+    [{ at: "/catalog/metadata/version", is: " a" }],
+  ],
+  [
+    "PRS-007: a carriage return inside the metadata version",
+    catalog(METADATA.replace('version: "1"', 'version: "a\\rb"')),
+    [{ fault: "schema", at: "/catalog/metadata/version" }],
+  ],
 ];
 
 function utf16(text: string): Uint8Array {

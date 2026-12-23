@@ -1293,6 +1293,18 @@ function selfTest(): number {
     notLeapDay.kind === "error" && notLeapDay.category === "resolution-error" && notLeapDay.message.includes("not schema-valid") ? [] : [JSON.stringify(notLeapDay)],
   );
 
+  // PRS-007: the schema check of the resolved catalog uses the XSD reading of the patterns.
+  const xsdVersion = run(profile({}, { ...metadata, version: " a" }), { base: "https://example.org/p.json" });
+  check(
+    "PRS-007: a resolved catalog with a leading no-break space in its version",
+    xsdVersion.kind === "catalog" && asObj((xsdVersion.catalog as Obj).metadata)?.version === " a" ? [] : [JSON.stringify(xsdVersion)],
+  );
+  const crVersion = run(profile({}, { ...metadata, version: "a\rb" }), { base: "https://example.org/p.json" });
+  check(
+    "PRS-007: a resolved catalog with a carriage return in its version is a resolution error",
+    crVersion.kind === "error" && crVersion.category === "resolution-error" && crVersion.message.includes("not schema-valid") ? [] : [JSON.stringify(crVersion)],
+  );
+
   // PRR-003.02: profile chaining.
   serve("https://example.org/chain-catalog.json", "chain-catalog", catalog({ controls: [{ id: "ac-1", title: "AC-1" }] }));
   serve("https://example.org/b.json", "chain-b", { profile: profile({ uuid: "00000000-0000-4000-8000-0000000000b1", imports: [{ href: "https://example.org/chain-catalog.json", "include-all": {} }] }, { ...metadata, title: "B" }) });

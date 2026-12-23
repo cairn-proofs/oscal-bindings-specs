@@ -484,6 +484,7 @@ function selfTestXsdPatterns(): number {
     ["[a\\s]", "[a\\t\\n\\r ]"],
     ["]", "]"],
     ["abc", "abc"],
+    ["^a$", "^a$"],
     ["[\\s]", "[\\t\\n\\r ]"],
     ["[.]", "[.]"],
     ["[\\p{L}]", "[\\p{L}]"],
@@ -501,6 +502,14 @@ function selfTestXsdPatterns(): number {
   }
   check("PRS-007: \\S inside a class throws", throws(() => toEcmaPattern("[\\S]")));
   check("PRS-007: a class subtraction throws", throws(() => toEcmaPattern("[a-[b]]")));
+  check(
+    "PRS-007: the error of \\S inside a class names the token and its index",
+    message(() => toEcmaPattern("[\\S]")) === "the pattern holds \\S at 1, which PRS-007 gives no meaning: [\\S]",
+  );
+  check(
+    "PRS-007: the error of a class subtraction names the token and its index",
+    message(() => toEcmaPattern("[a-[b]]")) === "the pattern holds -[ at 2, which PRS-007 gives no meaning: [a-[b]]",
+  );
 
   const schema = JSON.parse(readFileSync("schemas/1.2.3/oscal_complete_schema.json", "utf8")) as {
     definitions: Record<string, { pattern?: string; allOf?: Array<{ pattern?: string }> }>;
@@ -515,6 +524,18 @@ function selfTestXsdPatterns(): number {
   }
   check("PRS-007: StringDatatype rejects a\\rb", !string.test("a\rb"));
 
+  // 2a. The anchors match only the start and the end of the string (rule item 4).
+  const anchored = xsdRegExp("^a$", "u");
+  check(
+    "PRS-007: ^ and $ match only the start and end of the string, never before a final LF",
+    anchored.test("a") &&
+      !anchored.test("a\n") &&
+      !anchored.test("a\r") &&
+      !anchored.test("a\u2028") &&
+      !anchored.test("\na") &&
+      !anchored.test("ba"),
+  );
+
   // 3. The email and URI patterns.
   const emailPattern = schema.definitions.EmailAddressDatatype.allOf?.[1].pattern as string;
   const email = xsdRegExp(emailPattern, "u");
@@ -524,6 +545,34 @@ function selfTestXsdPatterns(): number {
   const uri = xsdRegExp(uriPattern, "u");
   check("PRS-007: the URI pattern accepts ab:c\\u2028d", uri.test("ab:c\u2028d"));
   check("PRS-007: the URI pattern rejects ab:c\\rd", !uri.test("ab:c\rd"));
+
+  // 3a. The property escapes keep their Unicode meaning with the `u` flag.
+  const unicodeLetter = xsdRegExp("^\\p{L}+$", "u");
+  const unicodeNumber = xsdRegExp("^\\p{N}+$", "u");
+  check(
+    "PRS-007: \\p{L} matches a Unicode letter and rejects a non-letter",
+    unicodeLetter.test("é") && !unicodeLetter.test("1"),
+  );
+  check(
+    "PRS-007: \\p{N} matches a Unicode number and rejects a non-number",
+    unicodeNumber.test("١") && !unicodeNumber.test("a"),
+  );
+
+  // 3b. The errors of the translation and of the RegExp constructor stay visible.
+  let syntaxError = false;
+  try {
+    xsdRegExp("[", "u");
+  } catch (error) {
+    syntaxError = error instanceof SyntaxError;
+  }
+  check("PRS-007: xsdRegExp does not catch a SyntaxError of new RegExp", syntaxError);
+  const unsupportedAjv = new Ajv({ strict: false, code: { regExp: xsdRegExp } });
+  check(
+    "PRS-007: Ajv propagates the unsupported-token error of the engine",
+    message(() => unsupportedAjv.compile({ $id: "https://example.org/schema", type: "string", pattern: "\\d" })).includes(
+      "the pattern holds \\d at 0, which PRS-007 gives no meaning: \\d",
+    ),
+  );
 
   // 4. An Ajv instance with the engine compiles the whole vendored schema.
   try {
