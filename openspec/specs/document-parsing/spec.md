@@ -228,7 +228,8 @@ holds also when the regex engine of the implementation cannot express the patter
 
 ### Requirement: PRS-008 Parsing keeps the instant, the offset and the fraction digits of a datetime
 
-Parsing SHALL keep the instant, the timezone offset, and each fraction digit of a datetime value.
+Parsing SHALL keep the instant, the timezone offset, and each significant fraction digit of a
+datetime value. A fraction digit is significant when it or a later fraction digit is not zero.
 
 Source: NIST `DateTimeWithTimezoneDatatype` in `oscal_complete_schema.json`.
 
@@ -768,6 +769,11 @@ Source: NIST sets no rule.
   `oscal-version` is `1.2.3`, and a `revisions` entry of its `metadata` has the `oscal-version`
   `2.0.0`
 - **THEN** the operation returns the typed document value
+
+#### Scenario: PRS-026.07 The validity check of no major number
+
+- **WHEN** the caller runs the validity check on a valid catalog whose `oscal-version` is `abc`
+- **THEN** it returns true
 
 ### Requirement: PRS-027 A parse error carries the version property of another release
 

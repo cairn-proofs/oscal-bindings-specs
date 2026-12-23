@@ -323,7 +323,7 @@ This file describes each document in this directory. [The corpus index](../READM
 
 **Cases.** `round-trip/oscal-version-no-major`
 
-**Requirements.** `PRS-026.04`
+**Requirements.** `PRS-026.04`, `PRS-026.07`
 
 ## `plan-of-action-and-milestones.json`
 

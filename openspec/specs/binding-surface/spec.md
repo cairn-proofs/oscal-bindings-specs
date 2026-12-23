@@ -234,6 +234,12 @@ operation entry cites MUST be `implemented`.
 - **WHEN** a binding offers a resolver, and `requirements` gives [REF-012] the status `not-offered`
 - **THEN** the binding does not conform
 
+#### Scenario: SRF-016.07 Binding that does not offer a feature gives its requirements not offered
+
+- **WHEN** the index entry of [REF-012] has `conditional` `true`, the binding offers no resolver,
+  and `requirements` gives `REF-012` the status `not-implemented`
+- **THEN** the binding does not conform
+
 ### Requirement: SRF-017 The badge text states the version, the implemented share and the pass share
 
 `badge` SHALL be `<V> | <I>% implemented`, where V is `VERSION` of the pinned spec artifact. With

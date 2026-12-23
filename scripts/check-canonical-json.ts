@@ -43,6 +43,8 @@ const cases: Array<[string, () => string, string]> = [
   ["zero offset to Z", () => normalizeDatetime("2024-01-02T03:04:05+00:00"), "2024-01-02T03:04:05Z"],
   ["negative zero offset to Z", () => normalizeDatetime("2024-01-02T03:04:05.00000-00:00"), "2024-01-02T03:04:05Z"],
   ["trailing fraction zeros", () => normalizeDatetime("2024-01-02T03:04:05.120000Z"), "2024-01-02T03:04:05.12Z"],
+  ["interior fraction zeros kept before trailing zeros removed", () => normalizeDatetime("2024-01-02T03:04:05.1200100Z"), "2024-01-02T03:04:05.12001Z"],
+  ["fraction zeros before a later nonzero digit are significant", () => normalizeDatetime("2024-01-02T03:04:05.0000010Z"), "2024-01-02T03:04:05.000001Z"],
   ["other offset kept", () => normalizeDatetime("2024-01-02T03:04:05.000-05:00"), "2024-01-02T03:04:05-05:00"],
   ["fraction digits kept", () => normalizeDatetime("2024-01-02T03:04:05.1234567Z"), "2024-01-02T03:04:05.1234567Z"],
   ["not a datetime", () => normalizeDatetime("private-cloud"), "private-cloud"],
