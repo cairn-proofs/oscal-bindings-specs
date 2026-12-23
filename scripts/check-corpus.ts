@@ -2468,7 +2468,11 @@ function selfTest(): number {
       const document = withVersion("2");
       return validateDocument(document) === false && versionFault(document, DOCUMENT_TYPES, RELEASE) === "$['catalog']['metadata']['oscal-version']";
     }],
-    ["PRS-026: the values 1.2 and 1.0.0-rc2 are not faults", () => ["1.2", "1.0.0-rc2", "1.3.0", "abc"].every((v) => validateDocument(withVersion(v)) === true && versionFault(withVersion(v), DOCUMENT_TYPES, RELEASE) === undefined)],
+    ["PRS-026: the values 1.2 and 1.0.0-rc2 are not faults", () => ["1.2", "1.0.0-rc2", "1.3.0"].every((v) => validateDocument(withVersion(v)) === true && versionFault(withVersion(v), DOCUMENT_TYPES, RELEASE) === undefined)],
+    ["PRS-026: the validity check returns true for a declared version with no major number", () => {
+      const document = withVersion("abc");
+      return validateDocument(document) === true && versionFault(document, DOCUMENT_TYPES, RELEASE) === undefined;
+    }],
     ["PRS-026: every same-major value of the scenario is accepted", () =>
       ["1.0.0", "1.1.3", "1.0.0-rc2", "1.3.0", "1.0.0-milestone1", "1.2"].every((v) => {
         const document = withVersion(v);
