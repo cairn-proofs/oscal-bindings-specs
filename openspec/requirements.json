@@ -268,11 +268,6 @@
       "title": "A uniform facade wraps any document type"
     },
     {
-      "id": "FAC-002",
-      "capability": "document-facade",
-      "title": "The facade reads common fields without type branching"
-    },
-    {
       "id": "FAC-003",
       "capability": "document-facade",
       "title": "The facade can be built from text, bytes, or a file"
@@ -834,17 +829,7 @@
     {
       "id": "SER-001",
       "capability": "serialization",
-      "title": "Serialization emits OSCAL property keys"
-    },
-    {
-      "id": "SER-002",
-      "capability": "serialization",
-      "title": "Serialization never emits null"
-    },
-    {
-      "id": "SER-003",
-      "capability": "serialization",
-      "title": "Pretty output by default, compact output on request"
+      "title": "Serialization output conforms to the schema"
     },
     {
       "id": "SER-004",

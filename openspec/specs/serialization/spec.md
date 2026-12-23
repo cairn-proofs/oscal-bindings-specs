@@ -2,16 +2,17 @@
 
 ## Purpose
 
-Defines how an implementation writes a typed OSCAL document back to OSCAL JSON. Covers the no-null rule, OSCAL property
-keys, the pretty and compact forms, and the round-trip equivalence contract that conformance checks against.
+Defines how an implementation writes a typed OSCAL document back to OSCAL JSON. Covers conformance of the
+output to the schema, the form of a datetime, and the round-trip equivalence contract that conformance checks
+against.
 
 ## Requirements
 
-### Requirement: SER-001 Serialization emits OSCAL property keys
+### Requirement: SER-001 Serialization output conforms to the schema
 
-Serialization SHALL write OSCAL property keys (for example `media-type`), not an implementation's internal field names.
-This MUST hold on every serialization path the binding exposes, so that a document serialized through any path is valid
-OSCAL.
+When a binding serializes a document that conforms to the OSCAL JSON Schema in
+`schemas/<release>/`, the output SHALL conform to that schema. This MUST hold on each serialization
+path that the binding offers. This rule sets no duty to validate a document before serialization.
 
 #### Scenario: SER-001.01 Output uses OSCAL keys
 
@@ -23,43 +24,21 @@ OSCAL.
 - **WHEN** the same document is serialized through two different paths the binding offers
 - **THEN** both produce OSCAL property keys
 
-### Requirement: SER-002 Serialization never emits null
-
-Serialization SHALL omit any field whose value is absent rather than writing a null, because OSCAL forbids null. An
-unset optional field MUST be absent from the output, and no option MAY cause a null to be written.
-
-#### Scenario: SER-002.01 Absent optional field is omitted
+#### Scenario: SER-001.03 Absent optional field is omitted
 
 - **WHEN** an optional field has no value
 - **THEN** the field does not appear in the output
 
-#### Scenario: SER-002.02 No path writes null
+#### Scenario: SER-001.04 No path writes null
 
 - **WHEN** a document with absent optional fields is serialized through any path
 - **THEN** the output contains no null values
 
-### Requirement: SER-003 Pretty output by default, compact output on request
-
-Serialization SHALL produce human-readable, indented output by default, and MUST offer a compact (unindented) form on
-request. Both forms represent the same document and differ only in whitespace.
-
-#### Scenario: SER-003.01 Default is indented
-
-- **WHEN** a document is serialized with default options
-- **THEN** the output is indented for readability
-
-#### Scenario: SER-003.02 Compact form on request
-
-- **WHEN** the caller requests compact output
-- **THEN** the output has no insignificant whitespace and represents the same document
-
 ### Requirement: SER-004 Round-trip equivalence uses the shared canonical form
 
-A document that is parsed and then serialized SHALL be equivalent to the input document. Two documents are equivalent
-when their canonical forms are the same bytes. The canonical form is defined in
-[Canonical JSON for conformance comparison](../../../docs/canonical-json.md#rules), so that the output of each
-language binding is comparable. The canonical form applies to comparison only. A binding MAY write any key order,
-whitespace, or number format.
+A document that is parsed and then serialized SHALL be equivalent to the input document, as
+[Canonical JSON for conformance comparison](../../../docs/canonical-json.md#rules) defines
+equivalence.
 
 #### Scenario: SER-004.01 Parse then serialize yields an equivalent document
 
@@ -79,11 +58,9 @@ whitespace, or number format.
 ### Requirement: SER-005 A datetime keeps its instant and offset
 
 Serialization of a datetime SHALL write the value that [PRS-008] keeps. It SHALL NOT convert the
-datetime to another offset, and SHALL NOT remove or round a significant fraction digit. A binding
-MAY write a zero offset as `Z` or as `+00:00`, and MAY add or remove trailing zeros of the
-fractional seconds. The canonical form in
-[Canonical JSON for conformance comparison](../../../docs/canonical-json.md#datetimes) treats these
-forms as the same.
+datetime to another offset, and SHALL NOT remove or round a significant fraction digit.
+[Canonical JSON for conformance comparison](../../../docs/canonical-json.md#datetimes) states the
+forms of one datetime that are equivalent.
 
 #### Scenario: SER-005.01 Offset is kept
 

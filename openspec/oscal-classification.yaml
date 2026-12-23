@@ -53,7 +53,6 @@ classification:
   ERR-013: false
   ERR-017: false
   FAC-001: false
-  FAC-002: false
   FAC-003: false
   FAC-004: false
   FAC-005: true
@@ -158,8 +157,6 @@ classification:
   REF-015: true
   REF-016: true
   SER-001: true
-  SER-002: true
-  SER-003: false
   SER-004: false
   SER-005: true
   SRF-001: false
@@ -236,7 +233,6 @@ missing-source:
   - REF-015
   - REF-016
   - SER-001
-  - SER-002
   - SER-005
   - YML-002
   - YML-003
