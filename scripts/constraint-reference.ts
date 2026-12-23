@@ -592,7 +592,7 @@ function selfTest(): number {
   });
   const byComponent = (uuid: string, links: object[] = []) => ({ "component-uuid": "k", uuid, description: "d", links });
   const sspConstraints = [...byId("oscal-ssp-by-component-uuid-index"), ...byId("oscal-by-component-uuid-index")];
-  test("CNS-014.02 and D9: an index with a part in another document is partial, and still checks the local keys", () => {
+  test("STO-069.03 and D9: an index with a part in another document is partial, and still checks the local keys", () => {
     const r = run(sspConstraints, ssp([byComponent("a"), byComponent("a")]));
     return same([r.partialIndexes, r.failures.map((f) => f.id)], [["by-component-uuid"], ["oscal-ssp-by-component-uuid-index"]]);
   });

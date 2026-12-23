@@ -570,16 +570,6 @@
     },
     {
       "capability": "constraint-validation",
-      "id": "CNS-014.02",
-      "self-test": [
-        {
-          "script": "scripts/constraint-reference.ts",
-          "test": "CNS-014.02 and D9: an index with a part in another document is partial, and still checks the local keys"
-        }
-      ]
-    },
-    {
-      "capability": "constraint-validation",
       "corpus": [
         "parse/index-parts-in-two-members"
       ],
@@ -7593,6 +7583,10 @@
       "capability": "contract-store",
       "id": "STO-069.03",
       "self-test": [
+        {
+          "script": "scripts/constraint-reference.ts",
+          "test": "STO-069.03 and D9: an index with a part in another document is partial, and still checks the local keys"
+        },
         {
           "script": "scripts/constraints.ts",
           "test": "STO-069.03: the index entry with a doc() branch states that its index is partial"

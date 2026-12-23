@@ -196,12 +196,6 @@ entry with that name has `partial` true. Keys of another document can complete a
 - **WHEN** two parties of a document have the same `uuid`
 - **THEN** the index entry for party identifiers gives one failure
 
-#### Scenario: CNS-014.02 An index with a part in another document
-
-- **WHEN** the constraint of an `index` entry is a union of nodes in the same document and nodes
-  that `doc()` selects in another document
-- **THEN** the entry states it, and the index of its name is partial
-
 #### Scenario: CNS-014.03 Two nodes in different members of an object
 
 - **WHEN** two target nodes of an index have the same key, they are in the members `b` and `a` of an
