@@ -483,7 +483,7 @@ export function derive(input: DeriveInput): DeriveResult {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Validation (GEN-004, GEN-001, STO-021, STO-022)
+// Validation (STO-122, STO-123, STO-021, STO-022)
 
 const cache = new Map<string, ValidateFunction>();
 function validatorFor(file: string): ValidateFunction {
@@ -506,13 +506,13 @@ export function validateOverrides(data: unknown, schemaPath = "manifest/override
   return schemaErrors(validatorFor(schemaPath), data, "overrides.json");
 }
 
-/** The manifest format versions that the contract store supports (GEN-003). */
+/** The manifest format versions that the contract store supports (STO-124). */
 const SUPPORTED_FORMATS: readonly unknown[] = [1];
 
 /**
  * Checks a manifest against its JSON Schema and against the rules that a JSON Schema cannot express. `schemaBytes`
- * are the bytes of the complete schema that the consumer uses, and `release` is its OSCAL release. The format version
- * is the first check (GEN-003, GEN-004).
+ * are the bytes of the complete schema of the release, and `release` is its OSCAL release. The format version
+ * is the first check (STO-124, STO-122).
  */
 export function validateManifest(
   data: unknown,

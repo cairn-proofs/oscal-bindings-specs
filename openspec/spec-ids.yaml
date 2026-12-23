@@ -53,7 +53,7 @@ prefixes:
     implemented-by: binding
   STO:
     capability: contract-store
-    next: 122
+    next: 125
     implemented-by: contract-store
   YML:
     capability: yaml-documents
@@ -190,7 +190,7 @@ retired:
   - id: NAM-003.05
     reason: >-
       The rule that this scenario tests moved to NAM-012.
-    replaced_by: GEN-001.01
+    replaced_by: STO-123.01
   - id: NAM-004.02
     reason: >-
       The rule that this scenario tests moved to NAM-013.
@@ -285,8 +285,8 @@ retired:
     replaced_by: STO-018
   - id: NAM-003
     reason: >-
-      The requirement moved to the generated-models capability.
-    replaced_by: GEN-004
+      The requirement moved to the contract-store capability.
+    replaced_by: STO-122
   - id: NAM-021
     reason: >-
       The requirement moved to the contract-store capability.
@@ -444,16 +444,15 @@ retired:
       The requirement moved to the contract-store capability as STO-058, and STO-058 is retired.
   - id: NAM-012
     reason: >-
-      The requirement moved to the generated-models capability.
-    replaced_by: GEN-001
+      The requirement moved to the contract-store capability.
+    replaced_by: STO-123
   - id: NAM-014
     reason: >-
-      The requirement moved to the generated-models capability.
-    replaced_by: GEN-002
+      The requirement moved to the generated-models capability as GEN-002, and GEN-002 is retired.
   - id: NAM-022
     reason: >-
-      The requirement moved to the generated-models capability.
-    replaced_by: GEN-003
+      The requirement moved to the contract-store capability.
+    replaced_by: STO-124
   - id: MDL-008
     reason: >-
       PRS-004 and VER-002 state the same rule, and PRS-004.01 is the scenario MDL-008.01.
@@ -476,9 +475,8 @@ retired:
     replaced_by: SRF-018
   - id: STO-019
     reason: >-
-      A consumer of the naming manifest applies these rules, so the requirement moved to the generated-models
-      capability.
-    replaced_by: GEN-004
+      STO-122 holds these rules as contract store checks.
+    replaced_by: STO-122
   - id: STO-042
     reason: >-
       The rule that a binding takes each name from the naming manifest moved to the generated-models capability.
@@ -618,3 +616,28 @@ retired:
     reason: >-
       The rule that this scenario tests moved to STO-082.
     replaced_by: STO-082.05
+  - id: GEN-001
+    reason: >-
+      The contract store checks apply the rule to each naming manifest.
+    replaced_by: STO-123
+  - id: GEN-002
+    reason: >-
+      No consumer of a binding can observe how a code generator writes a manifest string.
+  - id: GEN-003
+    reason: >-
+      The contract store checks apply the rule to each naming manifest.
+    replaced_by: STO-124
+  - id: GEN-004
+    reason: >-
+      The contract store checks apply the rules to each naming manifest.
+    replaced_by: STO-122
+  - id: GEN-005.02
+    reason: >-
+      The scenario described how a binding generates its types, which no consumer of a binding can observe.
+  - id: GEN-005.03
+    reason: >-
+      The scenario described how a binding generates an enum, which no consumer of a binding can observe.
+  - id: GEN-005.04
+    reason: >-
+      The scenario moved to the contract-store capability.
+    replaced_by: STO-015.02

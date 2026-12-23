@@ -196,11 +196,12 @@ function selfTest(): number {
     const root = JSON.parse('{"__proto__": {"x": true}, "constructor": {}}') as Json;
     return resolvePointer(root, "#/__proto__") !== undefined && resolvePointer(root, "#/constructor") !== undefined;
   });
-  test("GEN-005.04 a site with the escape ~1 resolves to the key with /, and ~0 to the key with ~", () => {
+  const siteEscapesResolve = () => {
     const root = JSON.parse('{"a~b": {"k": "tilde"}, "a/b": {"k": "slash"}}') as Json;
     const at = (p: string) => (resolvePointer(root, p) as { k?: string } | undefined)?.k;
     return (at("#/a~1b") === "slash" && at("#/a~0b") === "tilde") || `${at("#/a~1b")} ${at("#/a~0b")}`;
-  });
+  };
+  test("STO-015.02 a site with the escape ~1 resolves to the key with /, and ~0 to the key with ~", siteEscapesResolve);
   test("pointer: array index rules", () => {
     const root = JSON.parse('{"a": [{}, {}]}') as Json;
     return resolvePointer(root, "#/a/1") !== undefined && resolvePointer(root, "#/a/01") === undefined && resolvePointer(root, "#/a/2") === undefined;
@@ -734,10 +735,10 @@ function selfTest(): number {
     return schemaOnly(m);
   };
   test("names.schema: the D4 sketch passes", () => schemaOnly(sketch).length === 0 || JSON.stringify(schemaOnly(sketch)));
-  test("GEN-004.03 a name with a final newline fails", () => mutate((m) => (m.types[1].name = "HashAlgorithm\n")).length > 0);
-  test("GEN-004.01 a name with - fails", () => mutate((m) => (m.types[1].name = "Bad-Name")).length > 0);
-  test("GEN-004.01 a name with a quote fails", () => mutate((m) => (m.types[1].name = 'Bad"Name')).length > 0);
-  test("GEN-004.01 a name with a space fails", () => mutate((m) => (m.types[1].name = "Bad Name")).length > 0);
+  test("STO-122.03 a name with a final newline fails", () => mutate((m) => (m.types[1].name = "HashAlgorithm\n")).length > 0);
+  test("STO-122.01 a name with - fails", () => mutate((m) => (m.types[1].name = "Bad-Name")).length > 0);
+  test("STO-122.01 a name with a quote fails", () => mutate((m) => (m.types[1].name = 'Bad"Name')).length > 0);
+  test("STO-122.01 a name with a space fails", () => mutate((m) => (m.types[1].name = "Bad Name")).length > 0);
   test("STO-021.01 an entry without a kind fails", () => mutate((m) => delete (m.types[1] as Partial<Manifest["types"][number]>).kind).length > 0);
   test("STO-022.01 schema file name with a path fails", () => mutate((m) => (m.schema.file = "../x.json")).length > 0);
   test("names.schema: a pointer with % fails", () => mutate((m) => (m.types[1].sites = ["#/definitions/a%20b"])).length > 0);
@@ -746,19 +747,27 @@ function selfTest(): number {
     const passed = sketch.types.map((_, i) => mutate((m) => ((m.types[i] as unknown as Schema).extra = 1)).length > 0);
     return passed.every(Boolean) || JSON.stringify(passed);
   });
-  test("GEN-004.05 a manifest that is not an object, or has no format member, gives one manifest failure", () => {
+  test("STO-122.05 a manifest that is not an object, or has no format member, gives one manifest failure", () => {
     const outs = [validateManifest([], "{}", "1.2.3"), validateManifest("x", "{}", "1.2.3"), validateManifest(null, "{}", "1.2.3"), validateManifest((({ format: _f, ...rest }) => rest)(sketch), "{}", "1.2.3")];
     return outs.every((o) => o.length === 1 && o[0].startsWith("[manifest]")) || JSON.stringify(outs);
   });
-  test("GEN-003.01 format 2 gives one manifest failure that names 2", () => {
+  test("STO-124.01 format 2 gives one manifest failure that names 2", () => {
     const out = validateManifest({ ...sketch, format: 2 }, "{}", "1.2.3");
     return (out.length === 1 && out[0].startsWith("[manifest]") && out[0].includes("2")) || JSON.stringify(out);
   });
-  test("GEN-003.02 format 2 and an unknown member give one failure and no json-schema failure", () => {
+  test("STO-124.02 format 2 and an unknown member give one failure and no json-schema failure", () => {
     const out = validateManifest({ ...sketch, format: 2, extra: 1 }, "{}", "1.2.3");
     return (out.length === 1 && !out.some((f) => f.startsWith("[json-schema]"))) || JSON.stringify(out);
   });
   test("names.schema: a reference with a final newline fails", () => mutate((m) => (m.types[2].item = "Mapping\n")).length > 0);
+  test("STO-122: branch, item and member references reject a non-identifier name", () => {
+    const outs = [
+      mutate((m) => (m.types.find((t) => t.kind === "union")!.variants![0].type = "Bad-Name")),
+      mutate((m) => (m.types.find((t) => t.kind === "single-or-many")!.item = "Bad-Name")),
+      mutate((m) => (m.types.find((t) => t.kind === "document-union")!.members![0] = "Bad-Name")),
+    ];
+    return outs.every((out) => out.length > 0) || JSON.stringify(outs);
+  });
   const overridesSketch = { ...emptyOverrides("1.2.3"), "local-names": { [originsItems]: "origin" }, names: { [riskLog]: "RiskLog" } };
   test("overrides.schema: the D4 sketch passes", () => validateOverrides(overridesSketch).length === 0 || JSON.stringify(validateOverrides(overridesSketch)));
   test("overrides.schema: an unknown member fails", () => validateOverrides({ ...overridesSketch, extra: {} }).length > 0);
@@ -775,12 +784,21 @@ function selfTest(): number {
     return out.some((f) => f.includes(needle)) || JSON.stringify(out);
   };
   test("validate: a generated manifest passes", () => validateManifest(real, mergeSchema, "1.2.3").length === 0 || JSON.stringify(validateManifest(real, mergeSchema, "1.2.3")));
-  test("GEN-004.02 duplicate name is invalid", () => cross((m) => (m.types[1].name = m.types[0].name), "occurs more than once"));
-  test("GEN-004.04 reference to a missing entry is invalid", () => cross((m) => (m.types.find((t) => t.kind === "union")!.variants![0].type = "Missing"), "names no entry"));
+  test("STO-122.02 duplicate name is invalid", () => cross((m) => (m.types[1].name = m.types[0].name), "occurs more than once"));
+  test("STO-122.04 reference to a missing entry is invalid", () => cross((m) => (m.types.find((t) => t.kind === "union")!.variants![0].type = "Missing"), "names no entry"));
+  test("STO-122: an item type and a document union member name an entry", () => {
+    const item = cross((m) => {
+      const union = m.types.find((t) => t.kind === "union")!;
+      m.types.push({ name: "MissingItems", kind: "single-or-many", item: "Missing", sites: [`${union.sites[0]}/anyOf/0/properties`] });
+    }, "names no entry");
+    const member = cross((m) => (m.types.find((t) => t.kind === "document-union")!.members![0] = "Missing"), "names no entry");
+    return (item === true && member === true) || JSON.stringify([item, member]);
+  });
   test("STO-048.02 unresolvable pointer is invalid", () => cross((m) => (m.types[0].sites = ["#/definitions/missing"]), "does not resolve"));
   test("STO-048.01 a pointer in two entries is invalid", () => cross((m) => (m.types[1].sites = [...m.types[0].sites]), "more than one entry"));
-  test("GEN-001.03 a manifest of another schema is rejected", () => cross((m) => (m.schema.sha256 = "0".repeat(64)), "sha256 does not match"));
-  test("GEN-001.02 manifest of another OSCAL release is rejected", () => cross((m) => (m["oscal-release"] = "1.2.4"), "is not 1.2.3"));
+  test("STO-123.03 a manifest of another schema is rejected", () => cross((m) => (m.schema.sha256 = "0".repeat(64)), "sha256 does not match"));
+  test("STO-123.02 manifest of another OSCAL release is rejected", () => cross((m) => (m["oscal-release"] = "1.2.4"), "is not 1.2.3"));
+  test("STO-123.01 a manifest with format 2 is rejected", () => cross((m) => (m.format = 2), "is not supported"));
   // The contract store checks of the committed names.json (STO-016, STO-020): a temporary store holds a copy of the
   // schema and a tampered manifest, and committedProblems() reports what the contract store check reports.
   const storeProblems = (tamper: (text: string) => string) => {

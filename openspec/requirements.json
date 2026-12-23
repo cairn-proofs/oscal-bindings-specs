@@ -301,29 +301,9 @@
       "title": "The bounds of the assessment period are datetime values ordered by instant"
     },
     {
-      "id": "GEN-001",
-      "capability": "generated-models",
-      "title": "The manifest matches the format version and the OSCAL release of the consumer"
-    },
-    {
-      "id": "GEN-002",
-      "capability": "generated-models",
-      "title": "A consumer writes a manifest string into code only as a name or an escaped literal"
-    },
-    {
-      "id": "GEN-003",
-      "capability": "generated-models",
-      "title": "A consumer checks the format version before the other checks of the manifest"
-    },
-    {
-      "id": "GEN-004",
-      "capability": "generated-models",
-      "title": "A consumer rejects an invalid naming manifest"
-    },
-    {
       "id": "GEN-005",
       "capability": "generated-models",
-      "title": "A consumer takes each canonical name from the manifest"
+      "title": "A binding gives each type the canonical name that the manifest records"
     },
     {
       "id": "GEN-006",

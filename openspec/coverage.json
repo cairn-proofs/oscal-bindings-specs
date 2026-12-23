@@ -1364,137 +1364,9 @@
       "id": "FAC-007.03"
     },
     {
-      "by-design": "The rule applies to a consumer of the manifest, which no store script can observe.",
-      "capability": "generated-models",
-      "id": "GEN-001.01"
-    },
-    {
-      "capability": "generated-models",
-      "id": "GEN-001.02",
-      "self-test": [
-        {
-          "script": "scripts/names.ts",
-          "test": "GEN-001.02 manifest of another OSCAL release is rejected"
-        }
-      ]
-    },
-    {
-      "capability": "generated-models",
-      "id": "GEN-001.03",
-      "self-test": [
-        {
-          "script": "scripts/names.ts",
-          "test": "GEN-001.03 a manifest of another schema is rejected"
-        }
-      ]
-    },
-    {
-      "by-design": "The rule applies to a consumer of the manifest, which no store script can observe.",
-      "capability": "generated-models",
-      "id": "GEN-002.01"
-    },
-    {
-      "capability": "generated-models",
-      "id": "GEN-003.01",
-      "self-test": [
-        {
-          "script": "scripts/names.ts",
-          "test": "GEN-003.01 format 2 gives one manifest failure that names 2"
-        }
-      ]
-    },
-    {
-      "capability": "generated-models",
-      "id": "GEN-003.02",
-      "self-test": [
-        {
-          "script": "scripts/names.ts",
-          "test": "GEN-003.02 format 2 and an unknown member give one failure and no json-schema failure"
-        }
-      ]
-    },
-    {
-      "capability": "generated-models",
-      "id": "GEN-004.01",
-      "self-test": [
-        {
-          "script": "scripts/names.ts",
-          "test": "GEN-004.01 a name with - fails"
-        },
-        {
-          "script": "scripts/names.ts",
-          "test": "GEN-004.01 a name with a quote fails"
-        },
-        {
-          "script": "scripts/names.ts",
-          "test": "GEN-004.01 a name with a space fails"
-        }
-      ]
-    },
-    {
-      "capability": "generated-models",
-      "id": "GEN-004.02",
-      "self-test": [
-        {
-          "script": "scripts/names.ts",
-          "test": "GEN-004.02 duplicate name is invalid"
-        }
-      ]
-    },
-    {
-      "capability": "generated-models",
-      "id": "GEN-004.03",
-      "self-test": [
-        {
-          "script": "scripts/names.ts",
-          "test": "GEN-004.03 a name with a final newline fails"
-        }
-      ]
-    },
-    {
-      "capability": "generated-models",
-      "id": "GEN-004.04",
-      "self-test": [
-        {
-          "script": "scripts/names.ts",
-          "test": "GEN-004.04 reference to a missing entry is invalid"
-        }
-      ]
-    },
-    {
-      "capability": "generated-models",
-      "id": "GEN-004.05",
-      "self-test": [
-        {
-          "script": "scripts/names.ts",
-          "test": "GEN-004.05 a manifest that is not an object, or has no format member, gives one manifest failure"
-        }
-      ]
-    },
-    {
       "by-design": "The rule applies to the generation of types by a binding, which no store script can observe.",
       "capability": "generated-models",
       "id": "GEN-005.01"
-    },
-    {
-      "by-design": "The rule applies to the generation of types by a binding, which no store script can observe.",
-      "capability": "generated-models",
-      "id": "GEN-005.02"
-    },
-    {
-      "by-design": "The rule applies to the generation of types by a binding, which no store script can observe.",
-      "capability": "generated-models",
-      "id": "GEN-005.03"
-    },
-    {
-      "capability": "generated-models",
-      "id": "GEN-005.04",
-      "self-test": [
-        {
-          "script": "scripts/names.ts",
-          "test": "GEN-005.04 a site with the escape ~1 resolves to the key with /, and ~0 to the key with ~"
-        }
-      ]
     },
     {
       "capability": "generated-models",
@@ -6149,6 +6021,16 @@
     },
     {
       "capability": "contract-store",
+      "id": "STO-015.02",
+      "self-test": [
+        {
+          "script": "scripts/names.ts",
+          "test": "STO-015.02 a site with the escape ~1 resolves to the key with /, and ~0 to the key with ~"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
       "id": "STO-016.03",
       "self-test": [
         {
@@ -9604,6 +9486,114 @@
         {
           "script": "scripts/departures.ts",
           "test": "STO-121.01: a kind with another definition is in the introduction, before the summary"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-122.01",
+      "self-test": [
+        {
+          "script": "scripts/names.ts",
+          "test": "STO-122.01 a name with - fails"
+        },
+        {
+          "script": "scripts/names.ts",
+          "test": "STO-122.01 a name with a quote fails"
+        },
+        {
+          "script": "scripts/names.ts",
+          "test": "STO-122.01 a name with a space fails"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-122.02",
+      "self-test": [
+        {
+          "script": "scripts/names.ts",
+          "test": "STO-122.02 duplicate name is invalid"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-122.03",
+      "self-test": [
+        {
+          "script": "scripts/names.ts",
+          "test": "STO-122.03 a name with a final newline fails"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-122.04",
+      "self-test": [
+        {
+          "script": "scripts/names.ts",
+          "test": "STO-122.04 reference to a missing entry is invalid"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-122.05",
+      "self-test": [
+        {
+          "script": "scripts/names.ts",
+          "test": "STO-122.05 a manifest that is not an object, or has no format member, gives one manifest failure"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-123.01",
+      "self-test": [
+        {
+          "script": "scripts/names.ts",
+          "test": "STO-123.01 a manifest with format 2 is rejected"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-123.02",
+      "self-test": [
+        {
+          "script": "scripts/names.ts",
+          "test": "STO-123.02 manifest of another OSCAL release is rejected"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-123.03",
+      "self-test": [
+        {
+          "script": "scripts/names.ts",
+          "test": "STO-123.03 a manifest of another schema is rejected"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-124.01",
+      "self-test": [
+        {
+          "script": "scripts/names.ts",
+          "test": "STO-124.01 format 2 gives one manifest failure that names 2"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-124.02",
+      "self-test": [
+        {
+          "script": "scripts/names.ts",
+          "test": "STO-124.02 format 2 and an unknown member give one failure and no json-schema failure"
         }
       ]
     },

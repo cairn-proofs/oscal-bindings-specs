@@ -59,10 +59,6 @@ classification:
   FAC-005: true
   FAC-006: true
   FAC-007: true
-  GEN-001: false
-  GEN-002: false
-  GEN-003: false
-  GEN-004: false
   GEN-005: false
   GEN-006: false
   PRR-001: true
