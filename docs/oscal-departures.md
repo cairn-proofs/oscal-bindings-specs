@@ -73,6 +73,8 @@ of OSCAL would not give ([STO-092](../openspec/specs/contract-store/spec.md#requ
 
 ## Summary
 
+The number of entries of each kind. Each entry has one kind.
+
 | Kind | Entries |
 |---|---|
 | `fills-silence` | 5 |
@@ -80,6 +82,8 @@ of OSCAL would not give ([STO-092](../openspec/specs/contract-store/spec.md#requ
 | `chooses-between-sources` | 4 |
 | `restricts` | 3 |
 | `omits` | 0 |
+
+The number of entries of each status. Each entry has one status.
 
 | Status | Entries |
 |---|---|
@@ -90,6 +94,8 @@ of OSCAL would not give ([STO-092](../openspec/specs/contract-store/spec.md#requ
 Entries with the upstream `none`: 9.
 
 ## By kind
+
+Each entry, grouped by kind, with its status and the requirements that it affects.
 
 | Kind | Entry | Status | Requirements |
 |---|---|---|---|
@@ -116,6 +122,9 @@ Entries with the upstream `none`: 9.
 
 ## By requirement
 
+Each requirement that an entry affects, with the entries that affect it. An entry that affects
+several requirements is in several rows.
+
 | Requirement | Entries |
 |---|---|
 | [CNS-017](../openspec/specs/constraint-validation/spec.md#requirement-cns-017-a-document-meets-the-manifest-when-no-entry-fails-for-it) | [D-001](#d-001), [D-002](#d-002), [D-003](#d-003), [D-004](#d-004), [D-005](#d-005), [D-006](#d-006), [D-007](#d-007) |
@@ -136,6 +145,9 @@ Entries with the upstream `none`: 9.
 | [REF-008](../openspec/specs/reference-resolution/spec.md#requirement-ref-008-the-binding-checks-each-hash-of-an-rlink) | [D-015](#d-015) |
 
 ## By capability
+
+Each capability that has an affected requirement, with the entries that affect the requirements of
+the capability.
 
 | Capability | Entries |
 |---|---|

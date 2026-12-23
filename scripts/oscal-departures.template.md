@@ -67,7 +67,11 @@ of OSCAL would not give ({{STO-092}}). This report lists each departure that the
 
 ## Summary
 
+The number of entries of each kind. Each entry has one kind.
+
 {{kind-counts}}
+
+The number of entries of each status. Each entry has one status.
 
 {{status-counts}}
 
@@ -75,13 +79,21 @@ Entries with the upstream `none`: {{upstream-none}}.
 
 ## By kind
 
+Each entry, grouped by kind, with its status and the requirements that it affects.
+
 {{by-kind}}
 
 ## By requirement
 
+Each requirement that an entry affects, with the entries that affect it. An entry that affects
+several requirements is in several rows.
+
 {{by-requirement}}
 
 ## By capability
+
+Each capability that has an affected requirement, with the entries that affect the requirements of
+the capability.
 
 {{by-capability}}
 
