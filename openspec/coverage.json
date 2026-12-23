@@ -8141,7 +8141,7 @@
       "self-test": [
         {
           "script": "scripts/templates.ts",
-          "test": "STO-080.03 the install script moves a record of format 1 to format 2, and keeps its operations"
+          "test": "STO-080.03 an install with a record of format 1 fails and changes no file"
         }
       ]
     },
@@ -8217,21 +8217,11 @@
     },
     {
       "capability": "contract-store",
-      "id": "STO-083.01",
+      "id": "STO-082.05",
       "self-test": [
         {
           "script": "scripts/templates.ts",
-          "test": "STO-083.01 a file with no marker line and a binding notes heading keeps the text below the heading"
-        }
-      ]
-    },
-    {
-      "capability": "contract-store",
-      "id": "STO-083.02",
-      "self-test": [
-        {
-          "script": "scripts/templates.ts",
-          "test": "STO-083.02 a file with no marker line and no binding notes heading gets the block at the end"
+          "test": "STO-082.05 a file with no marker line gets the block at the end"
         }
       ]
     },

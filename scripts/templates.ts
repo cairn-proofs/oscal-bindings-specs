@@ -128,13 +128,12 @@ environment variable \`OSCAL_SPECS_ARCHIVE\`. \`--archive\` has precedence. The 
 2. It writes the record with \`pin\`: the \`sha256\`, and the \`archive\` URL of the release asset that holds the archive.
    The script writes the URL on each run, from \`VERSION\` of the archive. The record holds no file path, so each clone
    reads the same record. The default record is \`openspec/traceability.json\`. When the record exists, the script keeps
-   its other members, and takes no \`--sha256\`. A record of format 1 has no pin: the script takes \`--archive\` and
-   \`--sha256\` for it, and moves it to format 2 with the same operations.
+   its other members, and takes no \`--sha256\`.
 3. It writes \`<hooks-dir>/pre-commit\` with the record path. The default hooks directory is \`.githooks\`.
 4. It writes the contract store block of \`AGENTS.md\`, from the line \`<!-- BEGIN oscal-bindings-specs -->\` to the line
    \`<!-- END oscal-bindings-specs -->\`. It keeps each line outside the block, so write the notes of the binding there.
-   With no marker line, it adds the block at the end of the file. An \`AGENTS.md\` of an earlier release has a section for
-   the notes of the binding: the script keeps that section, and replaces the text above it. It fails and changes no file when the markers are not one start line above one end line.
+   With no marker line, it adds the block at the end of the file. It fails and changes no file when the markers are not
+   one start line above one end line.
 5. It sets \`core.hooksPath\` to the hooks directory when \`core.hooksPath\` is not set.
 6. It runs the binding checker of the archive with \`--write\`, so that \`badge\` holds \`VERSION\` of the archive.
 
@@ -182,9 +181,7 @@ The pin is in \`pin\` of the record, and in no other file. The workflow \`pin-mo
    requirement of a feature that the binding does not offer, also when the requirement is not new. Run the install
    script again with the same archive file, so that \`badge\` counts the new statuses.
 
-A binding with a record of format 1 has no \`pin\`. Run the install script of the new archive once with \`--archive\`
-and \`--sha256\`. It moves the record to format 2 and keeps its operations. Then follow step 4. If the binding
-passes \`pinned-version\` to \`pin-move-check.yml\`, remove it: the workflow then reads \`pin.sha256\`.
+If the binding passes \`pinned-version\` to \`pin-move-check.yml\`, remove it: the workflow then reads \`pin.sha256\`.
 
 ## Use OpenSpec
 
@@ -344,6 +341,11 @@ async function selfTest(): Promise<number> {
     await test("the committed generated files match the generator output", () => {
       const out = compare(files, committed);
       return out.length === 0 || out.join("; ");
+    });
+    await test("the binding README states no install migration path", () => {
+      const readme = files.get(README)!;
+      const found = ["format 1", "earlier release has a section"].filter((text) => readme.includes(text));
+      return found.length === 0 || `README still holds migration text: ${found.join(", ")}`;
     });
     await test("the bundle starts with the license header and one empty line, then the createRequire lines", () => {
       const text = files.get(BUNDLE)!;
@@ -1159,12 +1161,13 @@ async function selfTest(): Promise<number> {
     await test("STO-082.03 a start line without an end line fails and changes no file", () => refusesGuide("guide-no-end", `Text\n${BEGIN_LINE}\nblock\n`));
     await test("STO-082.04 two start lines fail and change no file", () => refusesGuide("guide-two-starts", `${BEGIN_LINE}\na\n${BEGIN_LINE}\nb\n${END_LINE}\n`));
     await test("an end line above the start line fails and changes no file", () => refusesGuide("guide-reversed", `${END_LINE}\nblock\n${BEGIN_LINE}\n`));
-    await test("STO-083.01 a file with no marker line and a binding notes heading keeps the text below the heading", () => {
-      const dir = repoWithGuide("guide-notes", "Old template text.\n\n## Binding notes\n\n1. Language: Python.\n");
+    await test("a file with no marker line keeps the text above a binding notes heading", () => {
+      const text = "Old template text.\n\n## Binding notes\n\n1. Language: Python.\n";
+      const dir = repoWithGuide("guide-notes", text);
       const r = install(dir, pinArgs(first));
-      return (r.status === 0 && guide(dir) === `${block}\n## Binding notes\n\n1. Language: Python.\n`) || `exit ${r.status}: ${r.stderr}${guide(dir)}`;
+      return (r.status === 0 && guide(dir) === `${text}\n${block}`) || `exit ${r.status}: ${r.stderr}${guide(dir)}`;
     });
-    await test("STO-083.02 a file with no marker line and no binding notes heading gets the block at the end", () => {
+    await test("STO-082.05 a file with no marker line gets the block at the end", () => {
       const dir = repoWithGuide("guide-end", "Text of the binding.\nNo newline at the end");
       const r = install(dir, pinArgs(first));
       return (r.status === 0 && guide(dir) === `Text of the binding.\nNo newline at the end\n\n${block}`) || `exit ${r.status}: ${r.stderr}${guide(dir)}`;
@@ -1436,19 +1439,66 @@ async function selfTest(): Promise<number> {
       const r = install(dir, ["--archive", next.file]);
       return (r.status === 0 && readRecord(dir).badge === `${nextVersion} | 0% implemented`) || `exit ${r.status}: ${r.stderr}${readRecord(dir).badge}`;
     });
-    await test("STO-080.03 the install script moves a record of format 1 to format 2, and keeps its operations", () => {
+    await test("STO-080.03 an install with a record of format 1 fails and changes no file", () => {
       const dir = repo("install-format1");
       const operations = [{ name: "parse_oscal", requirements: ["PRS-001"] }];
       fs.mkdirSync(path.join(dir, "openspec"), { recursive: true });
       fs.writeFileSync(path.join(dir, "openspec/traceability.json"), JSON.stringify({ format: 1, operations }, null, 2) + "\n");
-      const without = install(dir, ["--archive", first.file]);
+      const before = snapshot(dir);
       const r = install(dir, pinArgs(first));
-      const record = readRecord(dir);
       return (
-        (without.status === 1 && without.stderr.includes("has format 1") && r.status === 0 && record.format === 2 &&
-          record.pin.archive === assetUrl(version) && record.pin.sha256 === first.sha &&
-          JSON.stringify(record.operations) === JSON.stringify(operations) && record.badge.startsWith(`${version} | `)) ||
-        `without ${without.status} ${without.stderr}, exit ${r.status}: ${r.stderr}${JSON.stringify(record)}`
+        (r.status === 1 && r.stderr.includes("is not a traceability record of format 2") &&
+          r.stderr.includes("0.13.0+oscal.1.2.3") && snapshot(dir) === before) ||
+        `exit ${r.status}: ${r.stderr}`
+      );
+    });
+    await test("install: an existing record with no pin fails and changes no file", () => {
+      const dir = repo("install-no-pin");
+      fs.mkdirSync(path.join(dir, "openspec"), { recursive: true });
+      const record = { format: 2, operations: [], requirements: {}, badge: "" };
+      fs.writeFileSync(path.join(dir, "openspec/traceability.json"), JSON.stringify(record, null, 2) + "\n");
+      const before = snapshot(dir);
+      const r = install(dir, pinArgs(first));
+      return (
+        (r.status === 1 && r.stderr.includes("is not a traceability record of format 2") &&
+          r.stderr.includes("Fix it, or remove it for a first install.") && snapshot(dir) === before) ||
+        `exit ${r.status}: ${r.stderr}`
+      );
+    });
+    await test("install: a malformed record fails and changes no file", () => {
+      const cases: Array<[string, string]> = [
+        ["invalid-json", "{ not json\n"],
+        ["null", "null\n"],
+        ["number", "7\n"],
+      ];
+      const outcomes = cases.map(([label, text]) => {
+        const dir = repo(`install-malformed-${label}`);
+        fs.mkdirSync(path.join(dir, "openspec"), { recursive: true });
+        fs.writeFileSync(path.join(dir, "openspec/traceability.json"), text);
+        const before = snapshot(dir);
+        const r = install(dir, pinArgs(first));
+        return { label, r, unchanged: snapshot(dir) === before };
+      });
+      const bad = outcomes.filter(
+        ({ r, unchanged }) =>
+          !(r.status === 1 && r.stderr.includes("is not a traceability record of format 2") &&
+            !r.stderr.includes("SyntaxError") && unchanged),
+      );
+      return (
+        bad.length === 0 ||
+        bad.map(({ label, r, unchanged }) => `${label}: exit ${r.status}, unchanged ${unchanged}: ${r.stderr}`).join("; ")
+      );
+    });
+    await test("install: a record whose pin has no sha256 fails and changes no file", () => {
+      const dir = repo("install-pin-no-sha");
+      fs.mkdirSync(path.join(dir, "openspec"), { recursive: true });
+      const record = { format: 2, pin: { archive: "vendor/specs.tar.gz" }, operations: [], requirements: {}, badge: "" };
+      fs.writeFileSync(path.join(dir, "openspec/traceability.json"), JSON.stringify(record, null, 2) + "\n");
+      const before = snapshot(dir);
+      const r = install(dir, ["--archive", first.file]);
+      return (
+        (r.status === 1 && r.stderr.includes("has no pin.sha256.") && !r.stderr.includes("TypeError") && snapshot(dir) === before) ||
+        `exit ${r.status}: ${r.stderr}`
       );
     });
     await test("STO-080.04 the install script writes the release asset URL of the archive version", () => {

@@ -38,13 +38,12 @@ environment variable `OSCAL_SPECS_ARCHIVE`. `--archive` has precedence. The scri
 2. It writes the record with `pin`: the `sha256`, and the `archive` URL of the release asset that holds the archive.
    The script writes the URL on each run, from `VERSION` of the archive. The record holds no file path, so each clone
    reads the same record. The default record is `openspec/traceability.json`. When the record exists, the script keeps
-   its other members, and takes no `--sha256`. A record of format 1 has no pin: the script takes `--archive` and
-   `--sha256` for it, and moves it to format 2 with the same operations.
+   its other members, and takes no `--sha256`.
 3. It writes `<hooks-dir>/pre-commit` with the record path. The default hooks directory is `.githooks`.
 4. It writes the contract store block of `AGENTS.md`, from the line `<!-- BEGIN oscal-bindings-specs -->` to the line
    `<!-- END oscal-bindings-specs -->`. It keeps each line outside the block, so write the notes of the binding there.
-   With no marker line, it adds the block at the end of the file. An `AGENTS.md` of an earlier release has a section for
-   the notes of the binding: the script keeps that section, and replaces the text above it. It fails and changes no file when the markers are not one start line above one end line.
+   With no marker line, it adds the block at the end of the file. It fails and changes no file when the markers are not
+   one start line above one end line.
 5. It sets `core.hooksPath` to the hooks directory when `core.hooksPath` is not set.
 6. It runs the binding checker of the archive with `--write`, so that `badge` holds `VERSION` of the archive.
 
@@ -92,9 +91,7 @@ The pin is in `pin` of the record, and in no other file. The workflow `pin-move-
    requirement of a feature that the binding does not offer, also when the requirement is not new. Run the install
    script again with the same archive file, so that `badge` counts the new statuses.
 
-A binding with a record of format 1 has no `pin`. Run the install script of the new archive once with `--archive`
-and `--sha256`. It moves the record to format 2 and keeps its operations. Then follow step 4. If the binding
-passes `pinned-version` to `pin-move-check.yml`, remove it: the workflow then reads `pin.sha256`.
+If the binding passes `pinned-version` to `pin-move-check.yml`, remove it: the workflow then reads `pin.sha256`.
 
 ## Use OpenSpec
 

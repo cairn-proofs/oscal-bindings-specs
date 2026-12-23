@@ -22,7 +22,6 @@
 #                    [--openspec [--store-dir <dir>]]
 #   pin move:        sh install.sh --archive <spec artifact .tar.gz> [--record <path>] [--hooks-dir <dir>]
 #                    [--openspec [--store-dir <dir>]]
-#   format 1 record: sh install.sh --archive <spec artifact .tar.gz> --sha256 <hex> [--record <path>] [--hooks-dir <dir>]
 #
 # The script stores no option. A pin move gives --record, --hooks-dir and --openspec again. A store directory holds the
 # store of one release, so a pin move gives --store-dir another directory.
@@ -31,9 +30,7 @@
 # the environment variable OSCAL_SPECS_ARCHIVE. --archive has precedence. No record member holds the path.
 #
 # 1. It reads the pin from the record. When the record does not exist, it takes --sha256, and writes a record with
-#    that pin. When the record exists, it takes no --sha256: edit `pin.sha256` in the record. A record of format 1
-#    has no pin. The script takes --sha256 for it, and moves it to format 2: it keeps `operations`, and adds the pin,
-#    an empty `requirements` and `badge`.
+#    that pin. When the record exists, it takes no --sha256: edit `pin.sha256` in the record.
 # 2. It verifies the archive by its sha256. On a different hash, it fails and changes no file.
 # 3. It checks the contract store block of AGENTS.md. With --openspec, it also checks the store id, the store directory
 #    and the OpenSpec registry. A failure up to this point changes no file.
@@ -50,9 +47,8 @@
 #    the line `<!-- BEGIN oscal-bindings-specs -->` to the line `<!-- END oscal-bindings-specs -->`:
 #    1. No AGENTS.md: the file is the block.
 #    2. One start line above one end line: the new block replaces the old block.
-#    3. No marker line, and a line `## Binding notes`: the block replaces the text above that line.
-#    4. No marker line and no such line: the block goes at the end of the file.
-#    5. Any other marker lines: the script fails and changes no file.
+#    3. No marker line: the block goes at the end of the file.
+#    4. Any other marker lines: the script fails and changes no file.
 # 7. It sets core.hooksPath to <hooks-dir> when core.hooksPath is not set. It does not change another value.
 # 8. It writes `pin.archive` on each run: the URL of the release asset for VERSION of the archive. It does not
 #    download the archive.
@@ -70,7 +66,7 @@ usage() {
   echo "usage: sh install.sh [--archive <spec artifact .tar.gz>] [--sha256 <hex>] [--record <path>] [--hooks-dir <dir>]" >&2
   echo "                    [--openspec [--store-dir <dir>]]" >&2
   echo "       The archive is the file of --archive, or the file that OSCAL_SPECS_ARCHIVE names. --archive has precedence." >&2
-  echo "       --sha256 is for the first install, and for a record of format 1, which has no pin." >&2
+  echo "       --sha256 is for the first install only." >&2
   echo "       --openspec also writes openspec/spec-ids.yaml and openspec/config.yaml when they do not exist, and registers" >&2
   echo "       the archive as an OpenSpec store in --store-dir. The default is ~/openspec/<store id>. --store-dir needs --openspec." >&2
   echo "       Write the notes of the binding in AGENTS.md outside the contract store block." >&2
@@ -113,26 +109,19 @@ command -v node >/dev/null 2>&1 || fail "node is not on the PATH."
 top=$(git rev-parse --show-toplevel 2>/dev/null) || fail "run it in a git repository."
 [ "$(pwd -P)" = "$(cd "$top" && pwd -P)" ] || fail "run it in the root directory of the repository, $top."
 
-# The pin is in the record. --sha256 gives the hash only when the record does not exist, or has format 1.
-# record_kind prints "pin" for a record with a pin, "format1" for a record of format 1, and fails for another file.
-record_kind() {
+# The pin is in the record. --sha256 gives the hash only when the record does not exist.
+# check_record fails when the file is not a traceability record with a pin.
+check_record() {
   node -e '
     let record;
     try { record = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); } catch { process.exit(1); }
     if (record === null || typeof record !== "object") process.exit(1);
-    if (record.pin !== undefined) process.stdout.write("pin");
-    else if (record.format === 1) process.stdout.write("format1");
-    else process.exit(1);
+    if (record.pin === undefined) process.exit(1);
   ' "$1"
 }
-migrate=""
+record_exists=""
 if [ -e "$record" ]; then
-  kind=$(record_kind "$record") || fail "the record $record is not a traceability record of format 1 or 2. Fix it, or remove it for a first install."
-fi
-if [ -e "$record" ] && [ "$kind" = "format1" ]; then
-  [ -n "$sha256" ] || fail "the record $record has format 1, so it has no pin. Run the script once with --archive and --sha256 to move it to format 2."
-  migrate=1
-elif [ -e "$record" ]; then
+  check_record "$record" || fail "the record $record is not a traceability record of format 2. Fix it, or remove it for a first install. The install script of release 0.13.0+oscal.1.2.3 moves a record of format 1 to format 2."
   [ -z "$sha256" ] || fail "the record $record exists, so it holds the pin. Edit pin.sha256 in the record, and run the script without --sha256."
   sha256=$(node -e '
     const pin = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).pin;
@@ -140,6 +129,7 @@ elif [ -e "$record" ]; then
     if (typeof value !== "string" || value === "") process.exit(1);
     process.stdout.write(value);
   ' "$record") || fail "the record $record has no pin.sha256."
+  record_exists=1
 else
   [ -n "$sha256" ] || usage
 fi
@@ -176,16 +166,14 @@ archive_url="https://github.com/cairn-proofs/oscal-bindings-specs/releases/downl
 # A line is a marker when it equals the marker text after the removal of one trailing carriage return.
 begin="<!-- BEGIN oscal-bindings-specs -->"
 end="<!-- END oscal-bindings-specs -->"
-notes="## Binding notes"
-# marker_counts prints the number of start lines, the number of end lines, and the line numbers of the first start line,
-# the first end line and the first line "## Binding notes" in the file $1, with 0 for a line that does not exist.
+# marker_counts prints the number of start lines, the number of end lines, and the line numbers of the first start line
+# and the first end line in the file $1, with 0 for a line that does not exist.
 marker_counts() {
-  awk -v begin="$begin" -v end="$end" -v notes="$notes" '
+  awk -v begin="$begin" -v end="$end" '
     { line = $0; sub(/\r$/, "", line) }
     line == begin { starts++; if (!at_start) at_start = NR; next }
     line == end { ends++; if (!at_end) at_end = NR; next }
-    line == notes && !at_notes { at_notes = NR }
-    END { print starts + 0, ends + 0, at_start + 0, at_end + 0, at_notes + 0 }
+    END { print starts + 0, ends + 0, at_start + 0, at_end + 0 }
   ' "$1"
 }
 # The template is the block: one start line first, and one end line last.
@@ -201,14 +189,11 @@ if [ ! -s AGENTS.md ]; then
 else
   counts=$(marker_counts AGENTS.md)
   set -- $counts
-  starts=$1 ends=$2 at_start=$3 at_end=$4 at_notes=$5
+  starts=$1 ends=$2 at_start=$3 at_end=$4
   if [ "$starts" -eq 1 ] && [ "$ends" -eq 1 ] && [ "$at_start" -lt "$at_end" ]; then
     { awk -v n="$at_start" 'NR < n' AGENTS.md; cat "$src/AGENTS.md"; awk -v n="$at_end" 'NR > n' AGENTS.md; } > "$work/AGENTS.md"
   elif [ "$starts" -ne 0 ] || [ "$ends" -ne 0 ]; then
     fail "AGENTS.md holds $starts start lines and $ends end lines of the contract store block. Make it hold one start line above one end line, or no marker line. No file changed."
-  elif [ "$at_notes" -gt 0 ]; then
-    { cat "$src/AGENTS.md"; echo; tail -n "+$at_notes" AGENTS.md; } > "$work/AGENTS.md"
-    agents_note="replaced the text of AGENTS.md above the line \"$notes\" with the contract store block"
   else
     { cat AGENTS.md; [ -z "$(tail -c 1 AGENTS.md)" ] || echo; echo; cat "$src/AGENTS.md"; } > "$work/AGENTS.md"
     agents_note="added the contract store block at the end of AGENTS.md"
@@ -218,22 +203,21 @@ fi
 set -- "$work"/*/
 
 # The record goes to a file in the work directory first, so a failure leaves no partial record.
-# A new record, or a record of format 1, gets the pin. The pin.archive member of each record gets the URL of the archive.
+# A new record gets the pin. The pin.archive member of each record gets the URL of the archive.
 node -e '
   const fs = require("fs");
-  const [template, file, archive, sha256, migrate, exists] = process.argv.slice(1);
+  const [template, file, archive, sha256, exists] = process.argv.slice(1);
   let record;
-  if (exists === "" || migrate !== "") {
+  if (exists === "") {
     record = JSON.parse(fs.readFileSync(template, "utf8"));
     record.pin = { archive, sha256 };
-    if (migrate !== "") record.operations = JSON.parse(fs.readFileSync(file, "utf8")).operations ?? [];
   } else {
     record = JSON.parse(fs.readFileSync(file, "utf8"));
     if (record.pin.archive === archive) process.exit(3);
     record.pin = { ...record.pin, archive };
   }
   process.stdout.write(JSON.stringify(record, null, 2) + "\n");
-' "$src/openspec/traceability.json" "$record" "$archive_url" "$sha256" "$migrate" "${kind:+exists}" > "$work/record.json" && status=0 || status=$?
+' "$src/openspec/traceability.json" "$record" "$archive_url" "$sha256" "$record_exists" > "$work/record.json" && status=0 || status=$?
 [ "$status" -eq 0 ] || [ "$status" -eq 3 ] || fail "the script cannot write the record $record. No file changed."
 
 # With --openspec: the store id, the store directory, and the OpenSpec registry. Each failure here changes no file.
@@ -313,7 +297,7 @@ if [ "$status" -eq 3 ]; then
   echo "kept $record"
 else
   cp "$work/record.json" "$record"
-  if [ -n "$migrate" ]; then echo "moved $record to format 2"; elif [ -n "${kind:-}" ]; then echo "wrote pin.archive in $record"; else echo "wrote $record"; fi
+  if [ -n "$record_exists" ]; then echo "wrote pin.archive in $record"; else echo "wrote $record"; fi
 fi
 cp "$work/AGENTS.md" AGENTS.md
 [ -z "$agents_note" ] || echo "$agents_note"
