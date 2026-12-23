@@ -60,9 +60,9 @@ the test fixture and the coverage. `npm run spec-ids`, `npm run corpus:check` an
 
 ## 2. Version and archive dry run
 
-- [ ] 2.1 Verify that `VERSION` is `0.14.0+oscal.1.2.3` ([D12]), and that `npm run version:check`
+- [x] 2.1 Verify that `VERSION` is `0.14.0+oscal.1.2.3` ([D12]), and that `npm run version:check`
       and `npm run releases:check` pass.
-- [ ] 2.2 In one shell command, copy the repository without `node_modules` to a scratch directory,
+- [x] 2.2 In one shell command, copy the repository without `node_modules` to a scratch directory,
       run the archive there and delete the directory:
       `S=$(mktemp -d) && rsync -a --exclude node_modules ./ "$S/repo/" && (cd "$S/repo" && openspec archive tenet-audit-t5 --yes); rm -rf "$S"`.
       Verify that the output holds the line "Specs already in sync; no files changed." Verify that
