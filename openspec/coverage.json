@@ -1369,26 +1369,6 @@
       "id": "GEN-005.01"
     },
     {
-      "by-design": "The rule applies to the generation of types by a binding, which no store script can observe.",
-      "capability": "generated-models",
-      "id": "GEN-005.02"
-    },
-    {
-      "by-design": "The rule applies to the generation of types by a binding, which no store script can observe.",
-      "capability": "generated-models",
-      "id": "GEN-005.03"
-    },
-    {
-      "capability": "generated-models",
-      "id": "GEN-005.04",
-      "self-test": [
-        {
-          "script": "scripts/names.ts",
-          "test": "GEN-005.04 a site with the escape ~1 resolves to the key with /, and ~0 to the key with ~"
-        }
-      ]
-    },
-    {
       "capability": "generated-models",
       "id": "GEN-006.01",
       "self-test": [

@@ -201,7 +201,6 @@ function selfTest(): number {
     const at = (p: string) => (resolvePointer(root, p) as { k?: string } | undefined)?.k;
     return (at("#/a~1b") === "slash" && at("#/a~0b") === "tilde") || `${at("#/a~1b")} ${at("#/a~0b")}`;
   };
-  test("GEN-005.04 a site with the escape ~1 resolves to the key with /, and ~0 to the key with ~", siteEscapesResolve);
   test("STO-015.02 a site with the escape ~1 resolves to the key with /, and ~0 to the key with ~", siteEscapesResolve);
   test("pointer: array index rules", () => {
     const root = JSON.parse('{"a": [{}, {}]}') as Json;

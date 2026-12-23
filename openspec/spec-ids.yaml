@@ -631,3 +631,13 @@ retired:
     reason: >-
       The contract store checks apply the rules to each naming manifest.
     replaced_by: STO-122
+  - id: GEN-005.02
+    reason: >-
+      The scenario described how a binding generates its types, which no consumer of a binding can observe.
+  - id: GEN-005.03
+    reason: >-
+      The scenario described how a binding generates an enum, which no consumer of a binding can observe.
+  - id: GEN-005.04
+    reason: >-
+      The scenario moved to the contract-store capability.
+    replaced_by: STO-015.02
