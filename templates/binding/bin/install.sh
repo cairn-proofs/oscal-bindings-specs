@@ -110,18 +110,18 @@ top=$(git rev-parse --show-toplevel 2>/dev/null) || fail "run it in a git reposi
 [ "$(pwd -P)" = "$(cd "$top" && pwd -P)" ] || fail "run it in the root directory of the repository, $top."
 
 # The pin is in the record. --sha256 gives the hash only when the record does not exist.
-# record_kind prints "pin" for a record with a pin, and fails for another file.
-record_kind() {
+# check_record fails when the file is not a traceability record with a pin.
+check_record() {
   node -e '
     let record;
     try { record = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); } catch { process.exit(1); }
     if (record === null || typeof record !== "object") process.exit(1);
-    if (record.pin !== undefined) process.stdout.write("pin");
-    else process.exit(1);
+    if (record.pin === undefined) process.exit(1);
   ' "$1"
 }
+record_exists=""
 if [ -e "$record" ]; then
-  kind=$(record_kind "$record") || fail "the record $record is not a traceability record of format 2. Fix it, or remove it for a first install. The install script of release 0.13.0+oscal.1.2.3 moves a record of format 1 to format 2."
+  check_record "$record" || fail "the record $record is not a traceability record of format 2. Fix it, or remove it for a first install. The install script of release 0.13.0+oscal.1.2.3 moves a record of format 1 to format 2."
   [ -z "$sha256" ] || fail "the record $record exists, so it holds the pin. Edit pin.sha256 in the record, and run the script without --sha256."
   sha256=$(node -e '
     const pin = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).pin;
@@ -129,6 +129,7 @@ if [ -e "$record" ]; then
     if (typeof value !== "string" || value === "") process.exit(1);
     process.stdout.write(value);
   ' "$record") || fail "the record $record has no pin.sha256."
+  record_exists=1
 else
   [ -n "$sha256" ] || usage
 fi
@@ -216,7 +217,7 @@ node -e '
     record.pin = { ...record.pin, archive };
   }
   process.stdout.write(JSON.stringify(record, null, 2) + "\n");
-' "$src/openspec/traceability.json" "$record" "$archive_url" "$sha256" "${kind:+exists}" > "$work/record.json" && status=0 || status=$?
+' "$src/openspec/traceability.json" "$record" "$archive_url" "$sha256" "$record_exists" > "$work/record.json" && status=0 || status=$?
 [ "$status" -eq 0 ] || [ "$status" -eq 3 ] || fail "the script cannot write the record $record. No file changed."
 
 # With --openspec: the store id, the store directory, and the OpenSpec registry. Each failure here changes no file.
@@ -296,7 +297,7 @@ if [ "$status" -eq 3 ]; then
   echo "kept $record"
 else
   cp "$work/record.json" "$record"
-  if [ -n "${kind:-}" ]; then echo "wrote pin.archive in $record"; else echo "wrote $record"; fi
+  if [ -n "$record_exists" ]; then echo "wrote pin.archive in $record"; else echo "wrote $record"; fi
 fi
 cp "$work/AGENTS.md" AGENTS.md
 [ -z "$agents_note" ] || echo "$agents_note"
