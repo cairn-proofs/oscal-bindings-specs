@@ -540,7 +540,7 @@ function recordSchemaSelfTest(): number {
   const record = (...operations: unknown[]) => ({ ...base, operations });
   const example = record(
     { name: "parse_oscal", requirements: ["PRS-001", "PRS-003"] },
-    { name: "OscalDoc", requirements: ["FAC-001", "FAC-002", "FAC-003", "FAC-004"] },
+    { name: "OscalDoc", requirements: ["FAC-001", "FAC-003", "FAC-004"] },
     { name: "parse_directory", "binding-local": "PYB-001" },
   );
   const without = (member: string) => {

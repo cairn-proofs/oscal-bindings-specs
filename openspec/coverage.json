@@ -1262,7 +1262,7 @@
         "facade/profile",
         "facade/system-security-plan"
       ],
-      "id": "FAC-002.01"
+      "id": "FAC-001.03"
     },
     {
       "capability": "document-facade",
@@ -1276,7 +1276,7 @@
         "facade/profile",
         "facade/system-security-plan"
       ],
-      "id": "FAC-002.02"
+      "id": "FAC-001.04"
     },
     {
       "capability": "document-facade",
@@ -4866,22 +4866,12 @@
       "corpus": [
         "round-trip/minimal-catalog"
       ],
-      "id": "SER-002.01"
+      "id": "SER-001.03"
     },
     {
-      "by-design": "The corpus runs one serialization path, which SER-002.01 checks. A binding chooses its other paths, which no store script can observe.",
+      "by-design": "The corpus runs one serialization path, which SER-001.03 checks. A binding chooses its other paths, which no store script can observe.",
       "capability": "serialization",
-      "id": "SER-002.02"
-    },
-    {
-      "by-design": "The corpus compares canonical forms, and the canonical form erases formatting.",
-      "capability": "serialization",
-      "id": "SER-003.01"
-    },
-    {
-      "by-design": "The corpus compares canonical forms, and the canonical form erases formatting.",
-      "capability": "serialization",
-      "id": "SER-003.02"
+      "id": "SER-001.04"
     },
     {
       "capability": "serialization",

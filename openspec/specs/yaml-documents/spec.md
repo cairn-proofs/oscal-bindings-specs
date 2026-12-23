@@ -216,8 +216,7 @@ then behave as [PRS-003] defines for its document type.
 
 The implementation SHALL provide a YAML serialize operation. Its output SHALL be a YAML input that [YML-002] accepts.
 The JSON value that [YML-003] reads from the output MUST be equivalent to the document, as [SER-004] defines.
-[SER-001], [SER-002], and [SER-005] apply to the output, and [SER-003] does not apply. The binding chooses these
-properties of the output:
+[SER-001] and [SER-005] apply to that JSON value. The binding chooses these properties of the output:
 
 1. The YAML style.
 2. The quoting.

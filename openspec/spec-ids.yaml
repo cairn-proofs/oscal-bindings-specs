@@ -641,3 +641,31 @@ retired:
     reason: >-
       The scenario moved to the contract-store capability.
     replaced_by: STO-015.02
+  - id: SER-002
+    reason: >-
+      The OSCAL JSON Schema does not allow a null value, so SER-001 states the rule.
+    replaced_by: SER-001
+  - id: SER-002.01
+    reason: >-
+      The scenario moved to SER-001.
+    replaced_by: SER-001.03
+  - id: SER-002.02
+    reason: >-
+      The scenario moved to SER-001.
+    replaced_by: SER-001.04
+  - id: SER-003
+    reason: >-
+      A difference in whitespace does not change a conformance result, so each binding chooses the
+      whitespace of its output.
+  - id: FAC-002
+    reason: >-
+      The requirement folded into FAC-001.
+    replaced_by: FAC-001
+  - id: FAC-002.01
+    reason: >-
+      The scenario moved to FAC-001.
+    replaced_by: FAC-001.03
+  - id: FAC-002.02
+    reason: >-
+      The scenario moved to FAC-001.
+    replaced_by: FAC-001.04

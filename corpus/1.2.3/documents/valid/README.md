@@ -63,7 +63,7 @@ This file describes each document in this directory. [The corpus index](../READM
 
 **Cases.** `facade/assessment-plan`, `resolve-import/ap-imports-profile`, `resolve-import/ap-xml-target`, `round-trip/assessment-plan`
 
-**Requirements.** `FAC-001`, `FAC-002.01`, `FAC-002.02`, `PRS-001.01`, `REF-004.02`, `REF-009.03`, `SER-004.01`, `SER-005.01`
+**Requirements.** `FAC-001`, `FAC-001.03`, `FAC-001.04`, `PRS-001.01`, `REF-004.02`, `REF-009.03`, `SER-004.01`, `SER-005.01`
 
 ## `assessment-plan.yaml`
 
@@ -113,7 +113,7 @@ This file describes each document in this directory. [The corpus index](../READM
 
 **Cases.** `facade/assessment-results`, `resolve-import/ar-imports-ssp`, `resolve-import/ar-xml-target`, `round-trip/assessment-results`
 
-**Requirements.** `FAC-001`, `FAC-002.01`, `FAC-002.02`, `PRS-001.01`, `REF-004.04`, `REF-009.03`, `SER-004.01`, `SER-005.01`
+**Requirements.** `FAC-001`, `FAC-001.03`, `FAC-001.04`, `PRS-001.01`, `REF-004.04`, `REF-009.03`, `SER-004.01`, `SER-005.01`
 
 ## `assessment-results.yaml`
 
@@ -153,7 +153,7 @@ This file describes each document in this directory. [The corpus index](../READM
 
 **Cases.** `assessment-period/catalog`, `check-remote-constraints/document-type-mismatch-strict` (resolver), `facade/catalog`, `resolve-document-link/catalog-target` (resolver), `resolve-import/absolute-href` (resolver), `resolve-import/absolute-href-dot-segments` (resolver), `resolve-import/absolute-href-host-case` (resolver), `resolve-import/base-uri-relative-absolute-href` (resolver), `resolve-import/base-uri-with-fragment` (resolver), `resolve-import/first-candidate-fails` (resolver), `resolve-import/hash-algorithm-unsupported` (resolver), `resolve-import/hash-matches` (resolver), `resolve-import/hash-matches-and-unsupported` (resolver), `resolve-import/hash-uppercase` (resolver), `resolve-import/href-with-fragment` (resolver), `resolve-import/media-type-with-parameter` (resolver), `resolve-import/more-dot-segments-than-base-path` (resolver), `resolve-import/nist-rev5-low-baseline` (resolver), `resolve-import/retrieval-uri-after-redirect` (resolver), `resolve-import/retrieval-uri-relative` (resolver), `resolve-import/ssp-imports-catalog` (resolver), `resolve-import/strict-parser` (resolver), `resolve-import/yaml-rlink-before-json-rlink` (resolver), `round-trip/catalog`, `round-trip/catalog-bytes`, `round-trip/catalog-path`
 
-**Requirements.** `CNS-017.02`, `CNS-030.03`, `ERR-002.01`, `ERR-009.04`, `FAC-001.01`, `FAC-002.01`, `FAC-002.02`, `FAC-004.04`, `PRS-001.01`, `PRS-001.02`, `PRS-002.01`, `PRS-003.01`, `REF-001.01`, `REF-002.02`, `REF-002.03`, `REF-003.02`, `REF-003.04`, `REF-003.05`, `REF-003.06`, `REF-003.07`, `REF-003.08`, `REF-004.01`, `REF-005.01`, `REF-006.01`, `REF-006.03`, `REF-006.05`, `REF-007.01`, `REF-008.01`, `REF-008.03`, `REF-008.04`, `REF-008.05`, `REF-010.01`, `REF-010.03`, `REF-014.01`, `REF-015.02`, `SER-004.01`
+**Requirements.** `CNS-017.02`, `CNS-030.03`, `ERR-002.01`, `ERR-009.04`, `FAC-001.01`, `FAC-001.03`, `FAC-001.04`, `FAC-004.04`, `PRS-001.01`, `PRS-001.02`, `PRS-002.01`, `PRS-003.01`, `REF-001.01`, `REF-002.02`, `REF-002.03`, `REF-003.02`, `REF-003.04`, `REF-003.05`, `REF-003.06`, `REF-003.07`, `REF-003.08`, `REF-004.01`, `REF-005.01`, `REF-006.01`, `REF-006.03`, `REF-006.05`, `REF-007.01`, `REF-008.01`, `REF-008.03`, `REF-008.04`, `REF-008.05`, `REF-010.01`, `REF-010.03`, `REF-014.01`, `REF-015.02`, `SER-004.01`
 
 ## `catalog.yaml`
 
@@ -173,7 +173,7 @@ This file describes each document in this directory. [The corpus index](../READM
 
 **Cases.** `facade/component-definition`, `resolve-import/component-definition-earlier-import-resolves-once` (resolver), `resolve-import/component-definition-fragment-in-earlier-import` (resolver), `resolve-import/component-definition-imports-component-definition` (resolver), `resolve-import/component-definition-search-stops-at-first-match` (resolver), `round-trip/component-definition`
 
-**Requirements.** `FAC-002.01`, `FAC-002.02`, `FAC-003.02`, `PRS-001.01`, `REF-004.05`, `REF-005.04`, `REF-013.01`, `REF-013.03`, `REF-013.04`, `SER-001.01`, `SER-004.01`
+**Requirements.** `FAC-001.03`, `FAC-001.04`, `FAC-003.02`, `PRS-001.01`, `REF-004.05`, `REF-005.04`, `REF-013.01`, `REF-013.03`, `REF-013.04`, `SER-001.01`, `SER-004.01`
 
 ## `component-definition.yaml`
 
@@ -253,7 +253,7 @@ This file describes each document in this directory. [The corpus index](../READM
 
 **Cases.** `facade/mapping-collection`, `round-trip/mapping-collection`
 
-**Requirements.** `FAC-001`, `FAC-002.01`, `FAC-002.02`, `PRS-001.01`, `SER-004.01`
+**Requirements.** `FAC-001`, `FAC-001.03`, `FAC-001.04`, `PRS-001.01`, `SER-004.01`
 
 ## `minimal-catalog.json`
 
@@ -263,7 +263,7 @@ This file describes each document in this directory. [The corpus index](../READM
 
 **Cases.** `resolve-import/hash-differs` (resolver), `round-trip/minimal-catalog`
 
-**Requirements.** `ERR-002.01`, `PRS-001.01`, `REF-008.02`, `SER-002.01`, `SER-004.01`
+**Requirements.** `ERR-002.01`, `PRS-001.01`, `REF-008.02`, `SER-001.03`, `SER-004.01`
 
 ## `minimal-catalog.yaml`
 
@@ -333,7 +333,7 @@ This file describes each document in this directory. [The corpus index](../READM
 
 **Cases.** `facade/plan-of-action-and-milestones`, `resolve-import/poam-xml-target`, `round-trip/plan-of-action-and-milestones`
 
-**Requirements.** `FAC-001`, `FAC-002.01`, `FAC-002.02`, `PRS-001.01`, `REF-009.03`, `SER-004.01`
+**Requirements.** `FAC-001`, `FAC-001.03`, `FAC-001.04`, `PRS-001.01`, `REF-009.03`, `SER-004.01`
 
 ## `plan-of-action-and-milestones.yaml`
 
@@ -363,7 +363,7 @@ This file describes each document in this directory. [The corpus index](../READM
 
 **Cases.** `facade/profile`, `parse-typed/wrong-document-type`, `resolve-import/ap-imports-profile` (resolver), `resolve-import/component-definition-earlier-import-fails` (resolver), `resolve-import/relative-href` (resolver), `resolve-import/rlink-href-fragment` (resolver), `round-trip/profile`
 
-**Requirements.** `ERR-009.01`, `FAC-002.01`, `FAC-002.02`, `FAC-003.01`, `PRS-001.01`, `PRS-003.02`, `REF-003.01`, `REF-004.02`, `REF-004.03`, `REF-007.05`, `REF-013.02`, `SER-004.01`
+**Requirements.** `ERR-009.01`, `FAC-001.03`, `FAC-001.04`, `FAC-003.01`, `PRS-001.01`, `PRS-003.02`, `REF-003.01`, `REF-004.02`, `REF-004.03`, `REF-007.05`, `REF-013.02`, `SER-004.01`
 
 ## `profile.yaml`
 
@@ -423,7 +423,7 @@ This file describes each document in this directory. [The corpus index](../READM
 
 **Cases.** `facade/system-security-plan`, `resolve-document-link/absolute-href` (resolver), `resolve-document-link/component-link` (resolver), `resolve-document-link/fragment-href` (resolver), `resolve-document-link/leveraged-authorization-other-rel` (resolver), `resolve-import/ar-imports-ssp` (resolver), `resolve-import/profile-imports-ssp` (resolver), `resolve-import/ssp-resource-with-zip-rlink`, `resolve-link/ssp-link-to-component`, `round-trip/system-security-plan`
 
-**Requirements.** `CNS-017.02`, `FAC-001`, `FAC-002.01`, `FAC-002.02`, `PRS-001.01`, `REF-004.04`, `REF-004.06`, `REF-006.02`, `REF-011.03`, `REF-015.01`, `REF-016.01`, `REF-016.02`, `REF-016.03`, `REF-016.04`, `SER-004.01`
+**Requirements.** `CNS-017.02`, `FAC-001`, `FAC-001.03`, `FAC-001.04`, `PRS-001.01`, `REF-004.04`, `REF-004.06`, `REF-006.02`, `REF-011.03`, `REF-015.01`, `REF-016.01`, `REF-016.02`, `REF-016.03`, `REF-016.04`, `SER-004.01`
 
 ## `system-security-plan.yaml`
 
