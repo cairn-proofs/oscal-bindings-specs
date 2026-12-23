@@ -342,6 +342,11 @@ async function selfTest(): Promise<number> {
       const out = compare(files, committed);
       return out.length === 0 || out.join("; ");
     });
+    await test("the binding README states no install migration path", () => {
+      const readme = files.get(README)!;
+      const found = ["format 1", "earlier release has a section"].filter((text) => readme.includes(text));
+      return found.length === 0 || `README still holds migration text: ${found.join(", ")}`;
+    });
     await test("the bundle starts with the license header and one empty line, then the createRequire lines", () => {
       const text = files.get(BUNDLE)!;
       const header = renderHeader("slash");
@@ -1444,6 +1449,55 @@ async function selfTest(): Promise<number> {
       return (
         (r.status === 1 && r.stderr.includes("is not a traceability record of format 2") &&
           r.stderr.includes("0.13.0+oscal.1.2.3") && snapshot(dir) === before) ||
+        `exit ${r.status}: ${r.stderr}`
+      );
+    });
+    await test("install: an existing record with no pin fails and changes no file", () => {
+      const dir = repo("install-no-pin");
+      fs.mkdirSync(path.join(dir, "openspec"), { recursive: true });
+      const record = { format: 2, operations: [], requirements: {}, badge: "" };
+      fs.writeFileSync(path.join(dir, "openspec/traceability.json"), JSON.stringify(record, null, 2) + "\n");
+      const before = snapshot(dir);
+      const r = install(dir, pinArgs(first));
+      return (
+        (r.status === 1 && r.stderr.includes("is not a traceability record of format 2") &&
+          r.stderr.includes("Fix it, or remove it for a first install.") && snapshot(dir) === before) ||
+        `exit ${r.status}: ${r.stderr}`
+      );
+    });
+    await test("install: a malformed record fails and changes no file", () => {
+      const cases: Array<[string, string]> = [
+        ["invalid-json", "{ not json\n"],
+        ["null", "null\n"],
+        ["number", "7\n"],
+      ];
+      const outcomes = cases.map(([label, text]) => {
+        const dir = repo(`install-malformed-${label}`);
+        fs.mkdirSync(path.join(dir, "openspec"), { recursive: true });
+        fs.writeFileSync(path.join(dir, "openspec/traceability.json"), text);
+        const before = snapshot(dir);
+        const r = install(dir, pinArgs(first));
+        return { label, r, unchanged: snapshot(dir) === before };
+      });
+      const bad = outcomes.filter(
+        ({ r, unchanged }) =>
+          !(r.status === 1 && r.stderr.includes("is not a traceability record of format 2") &&
+            !r.stderr.includes("SyntaxError") && unchanged),
+      );
+      return (
+        bad.length === 0 ||
+        bad.map(({ label, r, unchanged }) => `${label}: exit ${r.status}, unchanged ${unchanged}: ${r.stderr}`).join("; ")
+      );
+    });
+    await test("install: a record whose pin has no sha256 fails and changes no file", () => {
+      const dir = repo("install-pin-no-sha");
+      fs.mkdirSync(path.join(dir, "openspec"), { recursive: true });
+      const record = { format: 2, pin: { archive: "vendor/specs.tar.gz" }, operations: [], requirements: {}, badge: "" };
+      fs.writeFileSync(path.join(dir, "openspec/traceability.json"), JSON.stringify(record, null, 2) + "\n");
+      const before = snapshot(dir);
+      const r = install(dir, ["--archive", first.file]);
+      return (
+        (r.status === 1 && r.stderr.includes("has no pin.sha256.") && !r.stderr.includes("TypeError") && snapshot(dir) === before) ||
         `exit ${r.status}: ${r.stderr}`
       );
     });

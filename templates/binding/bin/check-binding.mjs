@@ -15335,6 +15335,14 @@ function selfTest2() {
   scenario("a record with every status passes", valid, null);
   scenario("a record of format 1 gets one failure that names the install script", { format: 1, operations: [] }, { rule: "record-format", needle: "0.13.0+oscal.1.2.3" });
   {
+    const out = checkRecord({ format: 1, operations: [] }, schema, index, files, contractStorePrefixes, cases, version);
+    check(
+      "a record of format 1 gets exactly one failure that names the migration release and the next step",
+      out.length === 1 && out[0].startsWith("[record-format]") && out[0].includes("of release 0.13.0+oscal.1.2.3 once, with --archive and --sha256 of that archive") && out[0].endsWith("Then move the pin to this spec artifact."),
+      out
+    );
+  }
+  {
     const { "PRS-001": _dropped, ...rest } = statuses();
     scenario("STO-064.04 a missing status fails and names PRS-001", make([], {}, rest), {
       rule: "record-requirements",
