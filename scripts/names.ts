@@ -761,6 +761,14 @@ function selfTest(): number {
     return (out.length === 1 && !out.some((f) => f.startsWith("[json-schema]"))) || JSON.stringify(out);
   });
   test("names.schema: a reference with a final newline fails", () => mutate((m) => (m.types[2].item = "Mapping\n")).length > 0);
+  test("STO-122: branch, item and member references reject a non-identifier name", () => {
+    const outs = [
+      mutate((m) => (m.types.find((t) => t.kind === "union")!.variants![0].type = "Bad-Name")),
+      mutate((m) => (m.types.find((t) => t.kind === "single-or-many")!.item = "Bad-Name")),
+      mutate((m) => (m.types.find((t) => t.kind === "document-union")!.members![0] = "Bad-Name")),
+    ];
+    return outs.every((out) => out.length > 0) || JSON.stringify(outs);
+  });
   const overridesSketch = { ...emptyOverrides("1.2.3"), "local-names": { [originsItems]: "origin" }, names: { [riskLog]: "RiskLog" } };
   test("overrides.schema: the D4 sketch passes", () => validateOverrides(overridesSketch).length === 0 || JSON.stringify(validateOverrides(overridesSketch)));
   test("overrides.schema: an unknown member fails", () => validateOverrides({ ...overridesSketch, extra: {} }).length > 0);
@@ -779,6 +787,14 @@ function selfTest(): number {
   test("validate: a generated manifest passes", () => validateManifest(real, mergeSchema, "1.2.3").length === 0 || JSON.stringify(validateManifest(real, mergeSchema, "1.2.3")));
   test("STO-122.02 duplicate name is invalid", () => cross((m) => (m.types[1].name = m.types[0].name), "occurs more than once"));
   test("STO-122.04 reference to a missing entry is invalid", () => cross((m) => (m.types.find((t) => t.kind === "union")!.variants![0].type = "Missing"), "names no entry"));
+  test("STO-122: an item type and a document union member name an entry", () => {
+    const item = cross((m) => {
+      const union = m.types.find((t) => t.kind === "union")!;
+      m.types.push({ name: "MissingItems", kind: "single-or-many", item: "Missing", sites: [`${union.sites[0]}/anyOf/0/properties`] });
+    }, "names no entry");
+    const member = cross((m) => (m.types.find((t) => t.kind === "document-union")!.members![0] = "Missing"), "names no entry");
+    return (item === true && member === true) || JSON.stringify([item, member]);
+  });
   test("STO-048.02 unresolvable pointer is invalid", () => cross((m) => (m.types[0].sites = ["#/definitions/missing"]), "does not resolve"));
   test("STO-048.01 a pointer in two entries is invalid", () => cross((m) => (m.types[1].sites = [...m.types[0].sites]), "more than one entry"));
   test("STO-123.03 a manifest of another schema is rejected", () => cross((m) => (m.schema.sha256 = "0".repeat(64)), "sha256 does not match"));
