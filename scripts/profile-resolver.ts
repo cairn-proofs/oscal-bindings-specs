@@ -41,7 +41,7 @@ import { pathToFileURL } from "node:url";
 import { Ajv } from "ajv";
 
 import { canonicalize } from "./canonical-json.js";
-import { addDatatypeFormats, correctDatePatterns } from "./datatype-rules.js";
+import { addDatatypeFormats, correctDatePatterns, xsdRegExp } from "./datatype-rules.js";
 import { compareNames } from "./location-order.js";
 import { majorNumber } from "./oscal-version.js";
 import { isUri, resolveReference, type Category, type Resolution, type ResolverTable } from "./reference-resolver.js";
@@ -1108,7 +1108,7 @@ function schemaProblem(catalog: unknown): string | undefined {
   if (validateCatalog === undefined) {
     const schema = JSON.parse(fs.readFileSync(`schemas/${RELEASE}/oscal_complete_schema.json`, "utf8")) as { $id: string; definitions?: Record<string, unknown> };
     correctDatePatterns(schema);
-    const ajv = new Ajv({ allErrors: true, strict: false });
+    const ajv = new Ajv({ allErrors: true, strict: false, code: { regExp: xsdRegExp } });
     addDatatypeFormats(ajv);
     ajv.addSchema(schema);
     const validate = ajv.getSchema(`${schema.$id}#/definitions/oscal-complete-oscal-catalog:catalog`);
@@ -1291,6 +1291,18 @@ function selfTest(): number {
   check(
     "PRS-028: a resolved catalog with 29 February of 1997 in last-modified is a resolution error",
     notLeapDay.kind === "error" && notLeapDay.category === "resolution-error" && notLeapDay.message.includes("not schema-valid") ? [] : [JSON.stringify(notLeapDay)],
+  );
+
+  // PRS-007: the schema check of the resolved catalog uses the XSD reading of the patterns.
+  const xsdVersion = run(profile({}, { ...metadata, version: " a" }), { base: "https://example.org/p.json" });
+  check(
+    "PRS-007: a resolved catalog with a leading no-break space in its version",
+    xsdVersion.kind === "catalog" && asObj((xsdVersion.catalog as Obj).metadata)?.version === " a" ? [] : [JSON.stringify(xsdVersion)],
+  );
+  const crVersion = run(profile({}, { ...metadata, version: "a\rb" }), { base: "https://example.org/p.json" });
+  check(
+    "PRS-007: a resolved catalog with a carriage return in its version is a resolution error",
+    crVersion.kind === "error" && crVersion.category === "resolution-error" && crVersion.message.includes("not schema-valid") ? [] : [JSON.stringify(crVersion)],
   );
 
   // PRR-003.02: profile chaining.

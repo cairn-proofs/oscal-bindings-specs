@@ -189,6 +189,18 @@ This file describes each document in this directory. [The corpus index](../READM
 
 **Requirements.** `PRS-018.03`
 
+## `email-interior-carriage-return.json`
+
+**Use.** Tests that a parse rejects an email address with a carriage return between two other characters.
+
+**Origin.** Written for the corpus.
+
+**Fault.** The email address of the party is `a\rb@example.org`. The contract and the schema as NIST writes it both reject the value.
+
+**Cases.** `parse/email-interior-carriage-return`
+
+**Requirements.** `PRS-018`
+
 ## `index-control-ids-2-and-10.json`
 
 **Use.** Tests the location of a failure of a key rule when the duplicates are at the indexes 2 and 10 of a list. The checker orders the nodes by the index as a number, and an order of the text of the locations puts the index 10 first.
@@ -429,6 +441,18 @@ This file describes each document in this directory. [The corpus index](../READM
 
 **Requirements.** `PRS-013`, `PRS-015.02`
 
+## `string-interior-carriage-return.json`
+
+**Use.** Tests that a parse rejects a string with a carriage return between two other characters.
+
+**Origin.** Written for the corpus.
+
+**Fault.** The `version` of the metadata is `a\rb`, which the XSD reading of the `StringDatatype` pattern rejects. The rest is the minimal catalog.
+
+**Cases.** `parse/string-interior-carriage-return`
+
+**Requirements.** `PRS-007.06`, `PRS-030.08`
+
 ## `two-failures.json`
 
 **Use.** Tests that a parse error lists two failures, each at the metadata, for a document with two missing members.
@@ -476,6 +500,30 @@ This file describes each document in this directory. [The corpus index](../READM
 **Cases.** `parse/unknown-root`
 
 **Requirements.** `PRS-013.02`
+
+## `uri-interior-carriage-return.json`
+
+**Use.** Tests that a parse rejects a URI with a carriage return between two other characters.
+
+**Origin.** Written for the corpus.
+
+**Fault.** The `ns` of the only property of the metadata is `ab:c\rd`. The contract and the schema as NIST writes it both reject the value.
+
+**Cases.** `parse/uri-interior-carriage-return`
+
+**Requirements.** `PRS-017`
+
+## `uri-interior-line-separator.json`
+
+**Use.** Tests that a parse rejects a URI with a line separator that the XSD reading of the URI pattern accepts.
+
+**Origin.** Written for the corpus.
+
+**Fault.** The `ns` of the only property of the metadata is `ab:c\u2028d`. The URI pattern of the XSD reading accepts it, and the `uri` format rejects it. The fault carries `D-008`.
+
+**Cases.** `parse/uri-interior-line-separator`
+
+**Requirements.** `PRS-007`, `PRS-017`, `PRS-030`
 
 ## `uri-no-path-after-scheme.json`
 

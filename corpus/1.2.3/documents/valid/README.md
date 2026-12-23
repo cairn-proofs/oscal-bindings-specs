@@ -444,3 +444,13 @@ This file describes each document in this directory. [The corpus index](../READM
 **Cases.** `round-trip/uri-forms`
 
 **Requirements.** `PRS-017.07`
+
+## `xsd-white-space.json`
+
+**Use.** Tests that a catalog keeps the five property values and the email address that the XSD reading of the `StringDatatype` pattern accepts.
+
+**Origin.** Written for the corpus.
+
+**Cases.** `round-trip/xsd-white-space`
+
+**Requirements.** `PRS-007.04`, `PRS-007.05`

@@ -202,6 +202,15 @@
       "notes": "Written for this corpus for issue 243. The last-modified of the metadata and the property published of a back-matter resource are 29 February 1996."
     },
     {
+      "id": "round-trip/xsd-white-space",
+      "operation": "round-trip",
+      "input": "documents/valid/xsd-white-space.json",
+      "document-type": "catalog",
+      "expected": "expected/xsd-white-space.json",
+      "requirements": ["PRS-007.04", "PRS-007.05"],
+      "notes": "Written for this corpus for issue 290. The five property values and the email address follow the XSD reading of PRS-007: four leading characters that ECMA-262 \\S rejects, and U+2028 inside a property value and an email address."
+    },
+    {
       "id": "round-trip/leap-day-date",
       "operation": "round-trip",
       "input": "documents/valid/leap-day-date.json",
@@ -688,6 +697,61 @@
         { "location": "$['catalog']['metadata']['parties'][0]['email-addresses'][0]", "departure": "D-013" }
       ],
       "requirements": ["PRS-018.03"]
+    },
+    {
+      "id": "parse/string-interior-carriage-return",
+      "operation": "parse",
+      "input": "documents/invalid/string-interior-carriage-return.json",
+      "expected-category": "parse-error",
+      "expected-min-failures": 1,
+      "expected-max-failures": 1,
+      "expected-locations": [
+        "$['catalog']['metadata']['version']"
+      ],
+      "requirements": ["PRS-007.06", "PRS-030.08"],
+      "notes": "Written for this corpus for issue 290. The version is a, U+000D, b. The XSD reading rejects the value, and the schema as NIST writes it rejects it too, so the fault carries no departure."
+    },
+    {
+      "id": "parse/email-interior-carriage-return",
+      "operation": "parse",
+      "input": "documents/invalid/email-interior-carriage-return.json",
+      "expected-category": "parse-error",
+      "expected-min-failures": 1,
+      "expected-max-failures": 1,
+      "expected-locations": [
+        "$['catalog']['metadata']['parties'][0]['email-addresses'][0]"
+      ],
+      "requirements": ["PRS-018"],
+      "notes": "Written for this corpus for issue 290. The contract and the schema as NIST writes it reject the same value, so the fault carries no departure."
+    },
+    {
+      "id": "parse/uri-interior-carriage-return",
+      "operation": "parse",
+      "input": "documents/invalid/uri-interior-carriage-return.json",
+      "expected-category": "parse-error",
+      "expected-min-failures": 1,
+      "expected-max-failures": 1,
+      "expected-locations": [
+        "$['catalog']['metadata']['props'][0]['ns']"
+      ],
+      "requirements": ["PRS-017"],
+      "notes": "Written for this corpus for issue 290. The contract and the schema as NIST writes it reject the same value, so the fault carries no departure."
+    },
+    {
+      "id": "parse/uri-interior-line-separator",
+      "operation": "parse",
+      "input": "documents/invalid/uri-interior-line-separator.json",
+      "expected-category": "parse-error",
+      "expected-min-failures": 1,
+      "expected-max-failures": 1,
+      "expected-locations": [
+        "$['catalog']['metadata']['props'][0]['ns']"
+      ],
+      "expected-departures": [
+        { "location": "$['catalog']['metadata']['props'][0]['ns']", "departure": "D-008" }
+      ],
+      "requirements": ["PRS-007", "PRS-017", "PRS-030"],
+      "notes": "Written for this corpus for issue 290. The URI pattern of the XSD reading accepts the value, and the uri format rejects it. Only a contract rule rejects it, so the fault carries D-008."
     },
     {
       "id": "parse/datetime-lowercase-zone",

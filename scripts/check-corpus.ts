@@ -162,7 +162,7 @@ import path from "node:path";
 import { Ajv, type ErrorObject, type ValidateFunction } from "ajv";
 
 import { assertNoDuplicateKeys, canonicalize, findLoneSurrogateEscape, normalizeDatetime, parseStrict } from "./canonical-json.js";
-import { addDatatypeFormats, correctDatePatterns } from "./datatype-rules.js";
+import { addDatatypeFormats, correctDatePatterns, xsdRegExp } from "./datatype-rules.js";
 import { CorpusConstraints, type EntryFailure, type RemoteRun } from "./corpus-constraints.js";
 import type { Entry } from "./constraints-lib.js";
 import { checkRegister, indexFailures, isDocumentName, parseRegister, REGISTER_FILE, renderIndex, type IndexCase, type Register, type RegisterEntry } from "./corpus-index.js";
@@ -950,7 +950,8 @@ export function* documentCases(cases: Case[], validateDocument: ValidateFunction
  * The complete schema, and a validator for a document. The validator applies the schema and then PRS-026: a document
  * with a fault of `versionFault` is not valid. Its `errors` then hold the errors of the schema and one more error with
  * the keyword `oscal-version`, at the instance path of the declared version. It keeps the `schema` property of the
- * schema validator. `asWritten` holds the Ajv instance and the vendored schema with no change, and no `format` check.
+ * schema validator. `asWritten` holds the Ajv instance and the vendored schema with no correction, in the XSD
+ * reading of PRS-007, and no `format` check.
  */
 export function loadSchema() {
   const written = JSON.parse(fs.readFileSync(SCHEMA, "utf8")) as { $id: string; oneOf: { required?: string[] }[] };
@@ -962,7 +963,7 @@ export function loadSchema() {
   checkSchemaForReader(schema);
   correctDatePatterns(schema);
   // `verbose` keeps the schema of each error, which `schemaFaults` reads to find the branches of a union.
-  const ajv = new Ajv({ allErrors: true, strict: false, verbose: true });
+  const ajv = new Ajv({ allErrors: true, strict: false, verbose: true, code: { regExp: xsdRegExp } });
   addDatatypeFormats(ajv);
   ajv.addSchema(schema);
   const validateSchema = ajv.getSchema(schema.$id) as ValidateFunction;
@@ -980,9 +981,16 @@ export function loadSchema() {
     },
     { schema: validateSchema.schema },
   ) as unknown as ValidateFunction;
-  // The schema as NIST writes it: the patterns are not corrected and `format` is not checked. PRS-030 compares the faults
-  // of this validator with those of `validateDocument` to find the faults that a rule of the contract adds.
-  const writtenAjv = new Ajv({ allErrors: true, strict: false, verbose: true, validateFormats: false });
+  // The schema as NIST writes it: no correction, each pattern in the XSD reading of PRS-007, and no `format` check.
+  // PRS-030 compares the faults of this validator with those of `validateDocument` to find the faults that a rule of
+  // the contract adds.
+  const writtenAjv = new Ajv({
+    allErrors: true,
+    strict: false,
+    verbose: true,
+    validateFormats: false,
+    code: { regExp: xsdRegExp },
+  });
   writtenAjv.addSchema(written);
   return { schema, ajv, validateDocument, asWritten: { schema: written, ajv: writtenAjv } };
 }

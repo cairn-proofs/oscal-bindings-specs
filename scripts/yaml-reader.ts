@@ -34,7 +34,7 @@ import { pathToFileURL } from "node:url";
 
 import { Ajv, type ErrorObject, type ValidateFunction } from "ajv";
 import { findLoneSurrogateEscape } from "./canonical-json.js";
-import { addDatatypeFormats, correctDatePatterns } from "./datatype-rules.js";
+import { addDatatypeFormats, correctDatePatterns, xsdRegExp } from "./datatype-rules.js";
 import { isAlias, isMap, isScalar, isSeq, parseAllDocuments, type Document, type Node } from "yaml";
 
 /** Why the reader rejects an input. Each corpus case and self-test input names one reason. */
@@ -271,7 +271,7 @@ export function documentValidator(schemaPath: string): ValidateFunction {
   const schema = JSON.parse(fs.readFileSync(schemaPath, "utf8")) as { $id: string; definitions: Record<string, unknown> };
   checkSchemaForReader(schema);
   correctDatePatterns(schema);
-  const ajv = new Ajv({ allErrors: true, strict: false });
+  const ajv = new Ajv({ allErrors: true, strict: false, code: { regExp: xsdRegExp } });
   addDatatypeFormats(ajv);
   ajv.addSchema(schema);
   return ajv.getSchema(schema.$id) as ValidateFunction;
@@ -397,6 +397,17 @@ const cases: Array<[string, string | Uint8Array, Expect[]]> = [
     "PRS-028: 29 February of 1997 in last-modified",
     catalog(METADATA.replace("2024-01-02T03:04:05Z", "1997-02-29T00:00:00Z")),
     [{ fault: "schema", at: "/catalog/metadata/last-modified" }],
+  ],
+  // PRS-007: the schema check of the reader uses the XSD reading of the patterns.
+  [
+    "PRS-007: a metadata version with a leading no-break space",
+    catalog(METADATA.replace('version: "1"', 'version: "\\u00a0a"')),
+    [{ at: "/catalog/metadata/version", is: " a" }],
+  ],
+  [
+    "PRS-007: a carriage return inside the metadata version",
+    catalog(METADATA.replace('version: "1"', 'version: "a\\rb"')),
+    [{ fault: "schema", at: "/catalog/metadata/version" }],
   ],
 ];
 
