@@ -704,7 +704,7 @@ export function readDefinitions(files: Files, schema?: object): { value?: Defini
 /** The `ReportEntry` of an entry: the members of the ledger in the order of the table of the design, and the capabilities. */
 function reportEntry(entry: Entry, info: Map<string, RequirementInfo>): ReportEntry {
   const requirements = [...entry.requirements].sort(compareIds);
-  const capabilities = [...new Set(requirements.map((id) => info.get(id)?.capability).filter((c): c is string => c !== undefined))];
+  const capabilities = [...new Set(requirements.map((id) => info.get(id)?.capability).filter((c) => c !== undefined))];
   return {
     id: entry.id,
     requirements: entry.requirements,
@@ -765,6 +765,8 @@ const isBlockName = (name: string): name is BlockName => (BLOCK_NAMES as readonl
 
 /** A placeholder of the template. The inserted text is never scanned again. */
 const PLACEHOLDER = /\{\{([^{}]+)\}\}/g;
+/** A line that holds only a placeholder, with its indentation. */
+const BLOCK_LINE = /^( *)\{\{([^{}]+)\}\} *$/;
 /** The form of a requirement identifier placeholder, such as `STO-092`. */
 const REQUIREMENT_PLACEHOLDER = /^[A-Z]{2,5}-\d{3}$/;
 
@@ -802,7 +804,7 @@ export function reportMarkdown(report: Report, info: Map<string, RequirementInfo
   const occurrences = new Map<BlockName, number>();
 
   lines.forEach((line, index) => {
-    const alone = /^( *)\{\{([^{}]+)\}\} *$/.exec(line);
+    const alone = BLOCK_LINE.exec(line);
     for (const match of line.matchAll(PLACEHOLDER)) {
       const name = match[1];
       if (isBlockName(name)) {
@@ -810,13 +812,16 @@ export function reportMarkdown(report: Report, info: Map<string, RequirementInfo
         if (alone === null || alone[2] !== name) {
           failures.push(`${TEMPLATE_FILE}:${index + 1}: the block placeholder \`${name}\` has other text on its line.`);
         }
-      } else if (name === "upstream-none") {
-        // An inline count. It can occur more than once.
-      } else if (REQUIREMENT_PLACEHOLDER.test(name)) {
-        if (!inputs.links.has(name)) failures.push(`${TEMPLATE_FILE}:${index + 1}: the requirement \`${name}\` has no main spec.`);
-      } else {
-        failures.push(`${TEMPLATE_FILE}:${index + 1}: unknown placeholder \`${name}\`.`);
+        continue;
       }
+      if (name === "upstream-none") continue;
+      if (REQUIREMENT_PLACEHOLDER.test(name)) {
+        if (!inputs.links.has(name)) {
+          failures.push(`${TEMPLATE_FILE}:${index + 1}: the requirement \`${name}\` has no main spec.`);
+        }
+        continue;
+      }
+      failures.push(`${TEMPLATE_FILE}:${index + 1}: unknown placeholder \`${name}\`.`);
     }
   });
   for (const name of BLOCK_NAMES) {
@@ -852,22 +857,19 @@ export function reportMarkdown(report: Report, info: Map<string, RequirementInfo
   };
   const bodies = (list: ReportEntry[]) => list.flatMap((e, i) => (i === 0 ? body(e) : ["", ...body(e)]));
 
-  const byRequirement = new Map<string, ReportEntry[]>();
-  for (const e of entries) {
-    for (const id of e.requirements) {
-      const list = byRequirement.get(id);
-      if (list === undefined) byRequirement.set(id, [e]);
-      else list.push(e);
+  const groupBy = (keys: (entry: ReportEntry) => string[]): Map<string, ReportEntry[]> => {
+    const groups = new Map<string, ReportEntry[]>();
+    for (const entry of entries) {
+      for (const key of keys(entry)) {
+        const list = groups.get(key) ?? [];
+        list.push(entry);
+        groups.set(key, list);
+      }
     }
-  }
-  const byCapability = new Map<string, ReportEntry[]>();
-  for (const e of entries) {
-    for (const c of e.capabilities) {
-      const list = byCapability.get(c);
-      if (list === undefined) byCapability.set(c, [e]);
-      else list.push(e);
-    }
-  }
+    return groups;
+  };
+  const byRequirement = groupBy((entry) => entry.requirements);
+  const byCapability = groupBy((entry) => entry.capabilities);
 
   // The blocks hold the data of the report. Each has no blank line at its start or at its end.
   const blocks: Record<BlockName, string[]> = {
@@ -902,10 +904,11 @@ export function reportMarkdown(report: Report, info: Map<string, RequirementInfo
     "other-entries": bodies(entries.filter((e) => e.status !== "open")),
   };
 
+  const upstreamNone = entries.filter((e) => e.upstream === "none").length;
   const out: string[] = [];
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
-    const block = /^( *)\{\{([^{}]+)\}\} *$/.exec(line);
+    const block = BLOCK_LINE.exec(line);
     if (block !== null && isBlockName(block[2])) {
       const content = blocks[block[2]];
       if (content.length === 0) {
@@ -918,7 +921,7 @@ export function reportMarkdown(report: Report, info: Map<string, RequirementInfo
     }
     out.push(
       line.replace(PLACEHOLDER, (_match, name: string) =>
-        name === "upstream-none" ? String(entries.filter((e) => e.upstream === "none").length) : `[${name}](${inputs.links.get(name)})`,
+        name === "upstream-none" ? String(upstreamNone) : `[${name}](${inputs.links.get(name)})`,
       ),
     );
   }
