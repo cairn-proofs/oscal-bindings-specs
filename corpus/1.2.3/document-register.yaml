@@ -233,6 +233,11 @@ documents:
       Tests that a catalog whose `last-modified` and whose back-matter property `published` are 29 February 1996 is
       valid.
     origin: written
+  documents/valid/xsd-white-space.json:
+    use: >-
+      Tests that a catalog keeps the five property values and the email address that the XSD reading of the
+      `StringDatatype` pattern accepts.
+    origin: written
   documents/valid/leap-day-date.json:
     use: >-
       Tests that a system security plan whose `date-authorized` is 29 February 1996 is valid.
@@ -457,6 +462,13 @@ documents:
     fault: >-
       The first email address of the party is `a@b\u007f.org`, which holds the character U+007F. The party has another
       valid member, an address, and the rest is the minimal catalog.
+  documents/invalid/email-interior-carriage-return.json:
+    use: >-
+      Tests that a parse rejects an email address with a carriage return between two other characters.
+    origin: written
+    fault: >-
+      The email address of the party is `a\rb@example.org`. The contract and the schema as NIST writes it both reject
+      the value.
   documents/invalid/index-control-ids-2-and-10.json:
     use: >-
       Tests the location of a failure of a key rule when the duplicates are at the indexes 2 and 10 of a list. The
@@ -615,6 +627,13 @@ documents:
     fault: >-
       The metadata has no `title`, so the schema reports one failure. The property `priority` with the value `P1`
       also fails a constraint, and the parse error carries no entry for it.
+  documents/invalid/string-interior-carriage-return.json:
+    use: >-
+      Tests that a parse rejects a string with a carriage return between two other characters.
+    origin: written
+    fault: >-
+      The `version` of the metadata is `a\rb`, which the XSD reading of the `StringDatatype` pattern rejects. The rest
+      is the minimal catalog.
   documents/invalid/two-failures.json:
     use: >-
       Tests that a parse error lists two failures, each at the metadata, for a document with two missing members.
@@ -641,6 +660,20 @@ documents:
     origin: written
     fault: >-
       The only root key is `not-an-oscal-document`.
+  documents/invalid/uri-interior-carriage-return.json:
+    use: >-
+      Tests that a parse rejects a URI with a carriage return between two other characters.
+    origin: written
+    fault: >-
+      The `ns` of the only property of the metadata is `ab:c\rd`. The contract and the schema as NIST writes it both
+      reject the value.
+  documents/invalid/uri-interior-line-separator.json:
+    use: >-
+      Tests that a parse rejects a URI with a line separator that the XSD reading of the URI pattern accepts.
+    origin: written
+    fault: >-
+      The `ns` of the only property of the metadata is `ab:c\u2028d`. The URI pattern of the XSD reading accepts it,
+      and the `uri` format rejects it. The fault carries `D-008`.
   documents/invalid/uri-no-path-after-scheme.json:
     use: >-
       Tests that a parse rejects a URI that has a scheme and nothing after it.

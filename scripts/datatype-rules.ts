@@ -14,7 +14,8 @@
 // limitations under the License.
 
 /**
- * The reference check for the datatype rules of the document-parsing capability (PRS-017, PRS-018, PRS-019, PRS-028).
+ * The reference check for the datatype rules of the document-parsing capability (PRS-007, PRS-017, PRS-018, PRS-019,
+ * PRS-028).
  * The corpus checker, the constraint scripts and the YAML reader register these four formats on their ajv instance, in
  * place of a format library. The contract does not require a binding to implement the rules this way (design.md of
  * the define-datatype-format-rules change, D2).
@@ -35,7 +36,8 @@
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
-import type { Ajv } from "ajv";
+import { Ajv } from "ajv";
+import type { RegExpEngine } from "ajv/dist/types/index.js";
 
 // ---------------------------------------------------------------------------------------------------------------
 // RFC 3986, appendix A. Each constant is the source of a regular expression without anchors or capture groups.
@@ -173,6 +175,86 @@ export function correctDatePatterns(schema: { definitions?: Record<string, unkno
     definition.pattern = correctLeapYears(definition.pattern);
   }
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// PRS-007: the XSD reading of the patterns of the vendored schema
+
+/**
+ * Returns an error for a token that PRS-007 gives no meaning. The message names the token, its zero-based index and
+ * the first 60 characters of the pattern, so the check that fails names the input.
+ */
+function unsupportedPattern(token: string, index: number, pattern: string): Error {
+  return new Error(`the pattern holds ${token} at ${index}, which PRS-007 gives no meaning: ${pattern.slice(0, 60)}`);
+}
+
+/**
+ * Reads an XML Schema regular expression of the vendored schema and returns its ECMA-262 source (PRS-007).
+ *
+ * Outside a character class, `\s` becomes `[\t\n\r ]`, `\S` becomes `[^\t\n\r ]` and `.` becomes `[^\n\r]`. Inside
+ * a class, `\s` becomes `\t\n\r `, and `.` stays a literal. Each other escape, and `\p{...}` and `\P{...}`, stays as
+ * written, so a caller that compiles the result with the `u` flag keeps the Unicode categories. `^` and `$` stay.
+ *
+ * @throws Error when a token has no meaning in PRS-007: `\S` or `-[` inside a class, or `\d`, `\D`, `\w`, `\W`, `\i`,
+ *   `\I`, `\c` or `\C` in either state. The error is fatal: a new OSCAL pattern with such a token needs a meaning in
+ *   PRS-007 before the store can check it.
+ */
+export function toEcmaPattern(pattern: string): string {
+  let source = "";
+  let inClass = false;
+  for (let index = 0; index < pattern.length; index++) {
+    const character = pattern[index];
+    if (character === "\\") {
+      const escaped = pattern[index + 1];
+      // A trailing backslash has no token. Leave it for `new RegExp` to reject.
+      if (escaped === undefined) {
+        source += character;
+        continue;
+      }
+      if (escaped === "s") {
+        source += inClass ? "\\t\\n\\r " : "[\\t\\n\\r ]";
+      } else if (escaped === "S") {
+        if (inClass) throw unsupportedPattern("\\S", index, pattern);
+        source += "[^\\t\\n\\r ]";
+      } else if ("dDwWiIcC".includes(escaped)) {
+        throw unsupportedPattern(`\\${escaped}`, index, pattern);
+      } else {
+        // `\p{...}`, `\P{...}` and each other escape keep their text. The `{...}` that follows `\p` or `\P` is
+        // read as ordinary characters, which gives the same result.
+        source += `\\${escaped}`;
+      }
+      index++;
+      continue;
+    }
+    if (inClass && character === "-" && pattern[index + 1] === "[") {
+      throw unsupportedPattern("-[", index, pattern);
+    }
+    if (character === "[") {
+      inClass = true;
+    } else if (character === "]" && inClass) {
+      inClass = false;
+    } else if (character === "." && !inClass) {
+      source += "[^\\n\\r]";
+      continue;
+    }
+    source += character;
+  }
+  return source;
+}
+
+/**
+ * The Ajv regular-expression engine that reads each pattern of the vendored schema as XML Schema (PRS-007).
+ *
+ * Pass it to each Ajv instance as `code: { regExp: xsdRegExp }`. `code` is not `"new RegExp"`, so Ajv does not
+ * generate a bare `new RegExp` for a pattern whose schema is not a literal. The vendored schema has no `$data`
+ * pattern, and Ajv embeds the RegExp value that this engine returns for each literal pattern.
+ *
+ * @throws Error from `toEcmaPattern` for a token that PRS-007 gives no meaning, and `SyntaxError` from `new RegExp`
+ *   when ECMA-262 cannot read the translated source.
+ */
+export const xsdRegExp: RegExpEngine = Object.assign(
+  (pattern: string, flags: string): RegExp => new RegExp(toEcmaPattern(pattern), flags),
+  { code: "xsdRegExp" },
+);
 
 // ---------------------------------------------------------------------------------------------------------------
 // Self-test
@@ -375,8 +457,117 @@ function selfTestLeapYears(): number {
   return failed;
 }
 
+/**
+ * PRS-007: checks of `toEcmaPattern`, `xsdRegExp` and the vendored patterns. Returns the number of failures.
+ */
+function selfTestXsdPatterns(): number {
+  let failed = 0;
+  const check = (name: string, ok: boolean) => {
+    if (!ok) {
+      failed++;
+      console.log(`FAIL  ${name}`);
+    }
+  };
+  const throws = (fn: () => unknown) => {
+    try {
+      fn();
+      return false;
+    } catch {
+      return true;
+    }
+  };
+  const message = (fn: () => unknown) => {
+    try {
+      fn();
+      return "";
+    } catch (error) {
+      return error instanceof Error ? error.message : String(error);
+    }
+  };
+
+  // 1. Each row of the table of design.md, D2.
+  const outside: Array<[string, string]> = [
+    ["\\s", "[\\t\\n\\r ]"],
+    ["\\S", "[^\\t\\n\\r ]"],
+    [".", "[^\\n\\r]"],
+    ["a-[b", "a-[b"],
+    ["\\p{L}", "\\p{L}"],
+    ["\\P{N}", "\\P{N}"],
+    ["\\.", "\\."],
+    ["[a\\s]", "[a\\t\\n\\r ]"],
+    ["]", "]"],
+    ["abc", "abc"],
+  ];
+  for (const [pattern, want] of outside) {
+    check(`PRS-007: toEcmaPattern(${JSON.stringify(pattern)}) is ${JSON.stringify(want)}`, toEcmaPattern(pattern) === want);
+  }
+  const inside: Array<[string, string]> = [
+    ["[\\s]", "[\\t\\n\\r ]"],
+    ["[.]", "[.]"],
+    ["[\\p{L}]", "[\\p{L}]"],
+    ["[\\P{N}]", "[\\P{N}]"],
+    ["[\\.]", "[\\.]"],
+    ["[[]", "[[]"],
+    ["[a]\\s", "[a][\\t\\n\\r ]"],
+  ];
+  for (const [pattern, want] of inside) {
+    check(
+      `PRS-007: toEcmaPattern(${JSON.stringify(pattern)}) is ${JSON.stringify(want)}`,
+      toEcmaPattern(pattern) === want,
+    );
+  }
+  for (const escape of ["d", "D", "w", "W", "i", "I", "c", "C"]) {
+    check(`PRS-007: \\${escape} outside a class throws`, throws(() => toEcmaPattern(`\\${escape}`)));
+    check(`PRS-007: \\${escape} inside a class throws`, throws(() => toEcmaPattern(`[\\${escape}]`)));
+  }
+  check("PRS-007: \\S inside a class throws", throws(() => toEcmaPattern("[\\S]")));
+  check("PRS-007: a class subtraction throws", throws(() => toEcmaPattern("[a-[b]]")));
+
+  const schema = JSON.parse(readFileSync("schemas/1.2.3/oscal_complete_schema.json", "utf8")) as {
+    definitions: Record<string, { pattern?: string; allOf?: Array<{ pattern?: string }> }>;
+  };
+  const stringPattern = schema.definitions.StringDatatype.pattern as string;
+  const string = xsdRegExp(stringPattern, "u");
+
+  // 2. The six results of the proposal for StringDatatype.
+  const accepted = ["\u00a0a", "\ufeffa", "\u3000a", "\u000ba", "a\u2028b"];
+  for (const value of accepted) {
+    check(`PRS-007: StringDatatype accepts ${JSON.stringify(value)}`, string.test(value));
+  }
+  check("PRS-007: StringDatatype rejects a\\rb", !string.test("a\rb"));
+
+  // 3. The email and URI patterns.
+  const emailPattern = schema.definitions.EmailAddressDatatype.allOf?.[1].pattern as string;
+  const email = xsdRegExp(emailPattern, "u");
+  check("PRS-007: the email pattern accepts a\\u2028b@example.org", email.test("a\u2028b@example.org"));
+  check("PRS-007: the email pattern rejects a\\rb@example.org", !email.test("a\rb@example.org"));
+  const uriPattern = schema.definitions.URIDatatype.pattern as string;
+  const uri = xsdRegExp(uriPattern, "u");
+  check("PRS-007: the URI pattern accepts ab:c\\u2028d", uri.test("ab:c\u2028d"));
+  check("PRS-007: the URI pattern rejects ab:c\\rd", !uri.test("ab:c\rd"));
+
+  // 4. An Ajv instance with the engine compiles the whole vendored schema.
+  try {
+    const ajv = addDatatypeFormats(new Ajv({ strict: false, code: { regExp: xsdRegExp } }));
+    ajv.compile(schema);
+    check("PRS-007: Ajv compiles the vendored schema with xsdRegExp", true);
+  } catch (error) {
+    check("PRS-007: Ajv compiles the vendored schema with xsdRegExp", false);
+    console.log(`  ${error instanceof Error ? error.message : String(error)}`);
+  }
+
+  // 5. The error message names the token, its zero-based index and the first 60 characters.
+  const faulty = `^[0-9]\\d${"x".repeat(70)}`;
+  check(
+    "PRS-007: the error of a \\d pattern names the token and its index",
+    message(() => toEcmaPattern(faulty)) ===
+      `the pattern holds \\d at 6, which PRS-007 gives no meaning: ${faulty.slice(0, 60)}`,
+  );
+  return failed;
+}
+
 function selfTest(): number {
-  let failed = selfTestLeapYears();
+  let failed = selfTestLeapYears() + selfTestXsdPatterns();
   for (const [format, value, want] of cases) {
     const got = datatypeRules[format](value);
     if (got !== want) {

@@ -22,7 +22,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { Ajv, type ValidateFunction } from "ajv";
-import { addDatatypeFormats, correctDatePatterns } from "./datatype-rules.js";
+import { addDatatypeFormats, correctDatePatterns, xsdRegExp } from "./datatype-rules.js";
 import { GenerationError } from "./constraints-regex.js";
 import type { Def, Model } from "./metaschema.js";
 import { allNodes, loadDoc, loadElement, type MNode } from "./metapath.js";
@@ -214,7 +214,7 @@ function universe(model: Model, holdsFlag: (parent: Def, name: string) => boolea
 export function schemaValidator(schemaFile: string): ValidateFunction {
   const schema = JSON.parse(fs.readFileSync(schemaFile, "utf8")) as { $id: string; definitions?: Record<string, unknown> };
   correctDatePatterns(schema);
-  const ajv = new Ajv({ allErrors: false, strict: false });
+  const ajv = new Ajv({ allErrors: false, strict: false, code: { regExp: xsdRegExp } });
   addDatatypeFormats(ajv);
   ajv.addSchema(schema);
   return ajv.getSchema(schema.$id) as ValidateFunction;

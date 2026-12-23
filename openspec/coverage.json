@@ -3261,6 +3261,27 @@
     {
       "capability": "document-parsing",
       "corpus": [
+        "round-trip/xsd-white-space"
+      ],
+      "id": "PRS-007.04"
+    },
+    {
+      "capability": "document-parsing",
+      "corpus": [
+        "round-trip/xsd-white-space"
+      ],
+      "id": "PRS-007.05"
+    },
+    {
+      "capability": "document-parsing",
+      "corpus": [
+        "parse/string-interior-carriage-return"
+      ],
+      "id": "PRS-007.06"
+    },
+    {
+      "capability": "document-parsing",
+      "corpus": [
         "round-trip/seven-fraction-digits"
       ],
       "id": "PRS-008.02"
@@ -4399,6 +4420,13 @@
           "test": "PRS-030.07: one requirement with two departures gives the first id"
         }
       ]
+    },
+    {
+      "capability": "document-parsing",
+      "corpus": [
+        "parse/string-interior-carriage-return"
+      ],
+      "id": "PRS-030.08"
     },
     {
       "capability": "reference-resolution",

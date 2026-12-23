@@ -632,7 +632,10 @@
     {
       "id": "PRS-007",
       "capability": "document-parsing",
-      "title": "A pattern gives the same result in each regex engine"
+      "title": "A pattern gives the same result in each regex engine",
+      "departures": [
+        "D-020"
+      ]
     },
     {
       "id": "PRS-008",

@@ -211,10 +211,17 @@ Source: NIST `oscal_complete_schema.json`.
 
 ### Requirement: PRS-007 A pattern gives the same result in each regex engine
 
-OSCAL writes some string patterns for an XSD-flavored regex engine, for example with the Unicode
-property class `\p{L}`. An implementation that maps such a pattern to its own regex engine SHALL give
-the mapped pattern the same match result as the OSCAL pattern for each string, with the correction of [PRS-028]. This
-holds also when the regex engine of the implementation cannot express the pattern as written.
+A vendored `pattern` is an XML Schema regular expression:
+
+1. `\s`: TAB, LF, CR, SPACE. `\S`: each other character.
+2. `.`: each character except LF, CR.
+3. `\p{L}`, `\p{N}`: Unicode categories L, N.
+4. `^`, `$`: start and end of string only, never before a final LF.
+
+An implementation that maps a pattern to its regex engine SHALL keep its match result for each
+string, also when the engine cannot express it as written, with the correction of [PRS-028].
+
+Source: NIST `metaschema-datatypes.xsd`.
 
 #### Scenario: PRS-007.01 Pattern constraint is preserved across engines
 
@@ -225,6 +232,24 @@ holds also when the regex engine of the implementation cannot express the patter
 
 - **WHEN** the regex engine of a binding matches `\p{L}` only with an explicit Unicode flag
 - **THEN** the mapped pattern matches the same values and fails to match the same values as the OSCAL pattern defines
+
+#### Scenario: PRS-007.04 A leading character that is not XML Schema white space
+
+- **WHEN** the caller parses a catalog in which the `value` of each of four properties is one of
+  U+00A0, U+FEFF, U+3000 and U+000B, followed by `a`
+- **THEN** parsing accepts the document, and serialization writes the same values
+
+#### Scenario: PRS-007.05 A line separator inside a value
+
+- **WHEN** the caller parses a catalog in which the `value` of a property is `a`, U+2028, `b`, and
+  an email address is `a`, U+2028, `b@example.org`
+- **THEN** parsing accepts the document, and serialization writes the same values
+
+#### Scenario: PRS-007.06 A carriage return inside a value
+
+- **WHEN** the caller parses a catalog in which the `version` of the metadata holds U+000D between
+  two other characters, and the catalog has no other fault
+- **THEN** parsing reports a parse error at that value
 
 ### Requirement: PRS-008 Parsing keeps the instant, the offset and the fraction digits of a datetime
 
@@ -498,12 +523,12 @@ carry a departure.
 
 ### Requirement: PRS-030 A schema fault of a rule that departs from OSCAL carries its departure
 
-A structured entry of [PRS-022] for a value SHALL carry the departure of [ERR-017] when the
-vendored schema as NIST writes it, without the `format` keyword, accepts the value, and the index
-entry of a requirement whose rule rejects the value holds `departures` in
-`openspec/requirements.json`. The departure is the first `id`, in `id` order, of the union of the
-`departures` of every requirement whose rule rejects the value. Another entry of [PRS-022] SHALL
-NOT carry a departure.
+A structured entry of [PRS-022] SHALL carry the departure of [ERR-017] when the vendored schema
+as NIST writes it, without `format` and with each pattern read as [PRS-007] states, accepts the
+value, and the index entry of a requirement whose rule rejects it holds `departures` in
+`openspec/requirements.json`. The departure is the first `id` in `id` order of the union of the
+`departures` of the requirements that reject the value. Another entry of [PRS-022] SHALL NOT carry
+a departure.
 
 #### Scenario: PRS-030.01 A date-time with a two-digit year
 
@@ -551,6 +576,12 @@ NOT carry a departure.
   holds `["D-905"]`, and the caller parses a catalog whose `last-modified` is
   `19-02-29T00:00:00Z`
 - **THEN** the structured entry carries the departure `D-903`
+
+#### Scenario: PRS-030.08 A carriage return that the XSD reading rejects
+
+- **WHEN** the index entry of `PRS-007` holds `departures`, and the caller parses a catalog whose
+  `version` of the metadata is `a`, U+000D, `b`, and the catalog has no other fault
+- **THEN** the structured entry carries no departure
 
 ### Requirement: PRS-016 The patterns of the schema decide a value, not its format keyword
 

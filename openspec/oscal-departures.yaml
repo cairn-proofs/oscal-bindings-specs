@@ -428,3 +428,24 @@ entries:
       No issue or discussion of usnistgov/OSCAL or usnistgov/metaschema reports that NIST states no result for a lone
       surrogate escape.
     status: open
+
+  - id: D-020
+    requirements: [PRS-007]
+    kind: chooses-between-sources
+    oscal-release: 1.2.3
+    nist-source:
+      - schema: "#/definitions/StringDatatype/pattern"
+      - url: https://json-schema.org/draft-07/json-schema-validation
+    follows:
+      - url: https://github.com/usnistgov/metaschema/blob/v0.9.1/schema/xml/metaschema-datatypes.xsd
+    difference: >-
+      The NIST sources disagree on the regex dialect of a pattern. The JSON Schema declares draft-07, which says that
+      a pattern SHOULD be valid ECMA-262. The datatypes XSD holds the pattern of `StringDatatype` as an XSD regular expression, which the JSON Schema repeats with anchors. The
+      contract follows the XSD reading, in which `\s` is TAB, LF, CR and SPACE, and `.` is each character except LF
+      and CR. ECMA-262 rejects five values of `StringDatatype` that the XSD reading accepts, such as U+00A0, `a`.
+    reason: >-
+      Each regex engine reads `\s`, `\S` and `.` in its own way, so bindings that follow their engines give different
+      results for the same value. The XSD reading is also the reading of the constraint manifest and of the shipped
+      evaluator.
+    upstream: https://github.com/usnistgov/metaschema/issues/325
+    status: open

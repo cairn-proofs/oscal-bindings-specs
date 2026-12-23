@@ -34,7 +34,7 @@ import { pathToFileURL } from "node:url";
 
 import { Ajv, type ErrorObject, type ValidateFunction } from "ajv";
 import { findLoneSurrogateEscape } from "./canonical-json.js";
-import { addDatatypeFormats, correctDatePatterns } from "./datatype-rules.js";
+import { addDatatypeFormats, correctDatePatterns, xsdRegExp } from "./datatype-rules.js";
 import { isAlias, isMap, isScalar, isSeq, parseAllDocuments, type Document, type Node } from "yaml";
 
 /** Why the reader rejects an input. Each corpus case and self-test input names one reason. */
@@ -271,7 +271,7 @@ export function documentValidator(schemaPath: string): ValidateFunction {
   const schema = JSON.parse(fs.readFileSync(schemaPath, "utf8")) as { $id: string; definitions: Record<string, unknown> };
   checkSchemaForReader(schema);
   correctDatePatterns(schema);
-  const ajv = new Ajv({ allErrors: true, strict: false });
+  const ajv = new Ajv({ allErrors: true, strict: false, code: { regExp: xsdRegExp } });
   addDatatypeFormats(ajv);
   ajv.addSchema(schema);
   return ajv.getSchema(schema.$id) as ValidateFunction;

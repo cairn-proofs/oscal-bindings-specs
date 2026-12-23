@@ -8,13 +8,13 @@
 |---|---|
 | `fills-silence` | 5 |
 | `corrects-defect` | 8 |
-| `chooses-between-sources` | 3 |
+| `chooses-between-sources` | 4 |
 | `restricts` | 3 |
 | `omits` | 0 |
 
 | Status | Entries |
 |---|---|
-| `open` | 19 |
+| `open` | 20 |
 | `resolved-upstream` | 0 |
 | `retired` | 0 |
 
@@ -40,6 +40,7 @@ Entries with the upstream `none`: 9.
 | `chooses-between-sources` | [D-009](#d-009) | `open` | [PRR-012](../openspec/specs/profile-resolution/spec.md#requirement-prr-012-keep-is-the-combination-rule) |
 | `chooses-between-sources` | [D-010](#d-010) | `open` | [PRR-013](../openspec/specs/profile-resolution/spec.md#requirement-prr-013-flat-structuring) |
 | `chooses-between-sources` | [D-017](#d-017) | `open` | [PRS-016](../openspec/specs/document-parsing/spec.md#requirement-prs-016-the-patterns-of-the-schema-decide-a-value-not-its-format-keyword), [PRS-018](../openspec/specs/document-parsing/spec.md#requirement-prs-018-an-email-address-holds-no-control-character) |
+| `chooses-between-sources` | [D-020](#d-020) | `open` | [PRS-007](../openspec/specs/document-parsing/spec.md#requirement-prs-007-a-pattern-gives-the-same-result-in-each-regex-engine) |
 | `restricts` | [D-008](#d-008) | `open` | [PRS-017](../openspec/specs/document-parsing/spec.md#requirement-prs-017-a-uri-value-matches-the-grammar-of-rfc-3986) |
 | `restricts` | [D-011](#d-011) | `open` | [PRR-041](../openspec/specs/profile-resolution/spec.md#requirement-prr-041-a-major-version-that-differs) |
 | `restricts` | [D-013](#d-013) | `open` | [PRS-018](../openspec/specs/document-parsing/spec.md#requirement-prs-018-an-email-address-holds-no-control-character) |
@@ -54,6 +55,7 @@ Entries with the upstream `none`: 9.
 | [PRR-012](../openspec/specs/profile-resolution/spec.md#requirement-prr-012-keep-is-the-combination-rule) | [D-009](#d-009) |
 | [PRR-013](../openspec/specs/profile-resolution/spec.md#requirement-prr-013-flat-structuring) | [D-010](#d-010) |
 | [PRR-041](../openspec/specs/profile-resolution/spec.md#requirement-prr-041-a-major-version-that-differs) | [D-011](#d-011) |
+| [PRS-007](../openspec/specs/document-parsing/spec.md#requirement-prs-007-a-pattern-gives-the-same-result-in-each-regex-engine) | [D-020](#d-020) |
 | [PRS-016](../openspec/specs/document-parsing/spec.md#requirement-prs-016-the-patterns-of-the-schema-decide-a-value-not-its-format-keyword) | [D-017](#d-017) |
 | [PRS-017](../openspec/specs/document-parsing/spec.md#requirement-prs-017-a-uri-value-matches-the-grammar-of-rfc-3986) | [D-008](#d-008) |
 | [PRS-018](../openspec/specs/document-parsing/spec.md#requirement-prs-018-an-email-address-holds-no-control-character) | [D-013](#d-013), [D-017](#d-017) |
@@ -70,7 +72,7 @@ Entries with the upstream `none`: 9.
 |---|---|
 | `constraint-validation` | [D-001](#d-001), [D-002](#d-002), [D-003](#d-003), [D-004](#d-004), [D-005](#d-005), [D-006](#d-006), [D-007](#d-007) |
 | `document-facade` | [D-016](#d-016) |
-| `document-parsing` | [D-008](#d-008), [D-012](#d-012), [D-013](#d-013), [D-014](#d-014), [D-017](#d-017), [D-018](#d-018), [D-019](#d-019) |
+| `document-parsing` | [D-008](#d-008), [D-012](#d-012), [D-013](#d-013), [D-014](#d-014), [D-017](#d-017), [D-018](#d-018), [D-019](#d-019), [D-020](#d-020) |
 | `profile-resolution` | [D-009](#d-009), [D-010](#d-010), [D-011](#d-011) |
 | `reference-resolution` | [D-015](#d-015) |
 
@@ -294,5 +296,16 @@ Entries with the upstream `none`: 9.
 6. Upstream: none. No issue or discussion of usnistgov/OSCAL or usnistgov/metaschema reports that NIST states no result for a lone surrogate escape.
 7. Difference: RFC 8259, section 8.2, says that the behavior of software that receives a string with a lone surrogate escape is unpredictable. NIST states no result. PRS-023 reports a parse error for a JSON string with a lone surrogate escape.
 8. Reason: A JSON parser can reject the escape, replace it with U+FFFD or keep it. Two bindings that follow their parsers give different results for the same input.
+
+### D-020
+
+1. Kind: `chooses-between-sources`.
+2. Status: `open`.
+3. OSCAL release: 1.2.3.
+4. Requirements: [PRS-007](../openspec/specs/document-parsing/spec.md#requirement-prs-007-a-pattern-gives-the-same-result-in-each-regex-engine).
+5. The contract follows <https://github.com/usnistgov/metaschema/blob/v0.9.1/schema/xml/metaschema-datatypes.xsd>. A tool that follows JSON Schema pointer `#/definitions/StringDatatype/pattern`; <https://json-schema.org/draft-07/json-schema-validation> gets another result.
+6. Upstream: <https://github.com/usnistgov/metaschema/issues/325>.
+7. Difference: The NIST sources disagree on the regex dialect of a pattern. The JSON Schema declares draft-07, which says that a pattern SHOULD be valid ECMA-262. The datatypes XSD holds the pattern of `StringDatatype` as an XSD regular expression, which the JSON Schema repeats with anchors. The contract follows the XSD reading, in which `\s` is TAB, LF, CR and SPACE, and `.` is each character except LF and CR. ECMA-262 rejects five values of `StringDatatype` that the XSD reading accepts, such as U+00A0, `a`.
+8. Reason: Each regex engine reads `\s`, `\S` and `.` in its own way, so bindings that follow their engines give different results for the same value. The XSD reading is also the reading of the constraint manifest and of the shipped evaluator.
 
 ## Resolved and retired entries
