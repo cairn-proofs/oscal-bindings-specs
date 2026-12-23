@@ -261,7 +261,7 @@ be near zero and so would its value. The three differences were chosen on purpos
     1. Choice: the value counts as null. In the OSCAL 1.2.3 schema, each key field of each `is-unique`, `index` and
        `index-has-key` entry is a JSON string, so no entry of the manifest reaches this.
 14. **CNS-013: a target node with several keys** (section 11).
-    1. Prose: a key field of an `is-unique` entry selects one value or none, so a node has at most one key.
+    1. Prose: a key field of an `is-unique` entry selects one value or none (STO-060), so a node has at most one key.
     2. Choice: a node fails when one of its keys is a key of an earlier node. For a node with one key this is the rule
        of CNS-013.
 15. **CNS-012, CNS-015: several key fields that select several values** (section 11).

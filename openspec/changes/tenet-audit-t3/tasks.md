@@ -51,7 +51,7 @@ task 2.2, because the new scenarios of task 1.2 get their checks in task 2.1.
 
 ## 4. Archive dry run
 
-- [ ] 4.1 In one shell command, copy the repository without `node_modules` to a scratch
+- [x] 4.1 In one shell command, copy the repository without `node_modules` to a scratch
       directory, run the archive there and delete the directory:
       `S=$(mktemp -d) && rsync -a --exclude node_modules ./ "$S/repo/" && (cd "$S/repo" && openspec archive tenet-audit-t3 --yes); rm -rf "$S"`.
       Verify that the output holds the line "Specs already in sync; no files changed." Verify
