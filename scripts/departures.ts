@@ -25,7 +25,7 @@
  * 3. Checks the classification file `openspec/oscal-classification.yaml`: a value for each requirement of the
  *    requirement index, a `Source:` line for each requirement that OSCAL defines, a list `missing-source` that does
  *    not get longer, and open ledger entries that name only such requirements (STO-100 to STO-103).
- * 4. Generates the report `docs/oscal-departures.json` and `docs/oscal-departures.md` (STO-104, STO-105).
+ * 4. Generates the report `docs/oscal-departures.json` and `docs/oscal-departures.md` (STO-104, STO-105, STO-121).
  * 5. Writes the section "Departures from OSCAL" of the draft release notes (STO-106).
  *
  *   npm run departures:check       run each check, and compare the report files with the generator output
@@ -63,12 +63,17 @@ export const CLASSIFICATION_FILE = "openspec/oscal-classification.yaml";
 export const REPORT_JSON = "docs/oscal-departures.json";
 /** The generated report for a reader. It is not in the spec artifact (STO-104). */
 export const REPORT_MD = "docs/oscal-departures.md";
+/** The fixed prose of the Markdown report. It is in `scripts/` because it is tooling, not report data. */
+export const TEMPLATE_FILE = "scripts/oscal-departures.template.md";
 /** The version of the ledger and of the report JSON file. */
 export const FORMAT = 1;
 /** The kinds of an entry in the order of STO-093. The report orders its table by kind in this order. */
 export const KINDS = ["fills-silence", "corrects-defect", "chooses-between-sources", "restricts", "omits"] as const;
 /** The statuses of an entry. */
 export const STATUSES = ["open", "resolved-upstream", "retired"] as const;
+/** The top-level `description` of the JSON report (STO-104). It is one string without line feeds. */
+export const REPORT_DESCRIPTION =
+  "Departures from OSCAL of the contract for OSCAL data bindings. A departure is a place where the contract gives a result that a tool that follows the NIST sources of OSCAL would not give. Each entry holds the members of one entry of openspec/oscal-departures.yaml and the capabilities of its requirements. docs/oscal-departures.md explains each member.";
 
 /** A constraint of the manifest, by `id`, by `id` and `kind`, or by module, declaring definition and kind. */
 export type ConstraintRef = string | { id: string; kind: string } | { module: string; definition: string; kind: string };
@@ -586,31 +591,114 @@ export type ReportEntry = Entry & { capabilities: string[] };
 /** `docs/oscal-departures.json`. */
 export interface Report {
   format: 1;
+  /** What the file holds, and the Markdown report that explains each member (STO-104). */
+  description: string;
   entries: ReportEntry[];
 }
 
 /**
- * The requirements of the index with their capability and link (STO-105). The anchor is the `github-slugger` anchor of
- * the heading `Requirement: <identifier> <title>` in the main spec of the capability. The requirements are those of
- * the requirement index, so a requirement of a capability that the contract store runs is not in the map.
+ * The link of each requirement heading of each main spec (STO-105, STO-121), relative to `docs/`. The anchor is the
+ * `github-slugger` anchor of the heading `Requirement: <identifier> <title>` in the main spec of the capability. A
+ * requirement of a capability that the contract store runs is in the map, unlike in `requirementInfo`.
+ */
+export function requirementLinks(files: Files): Map<string, string> {
+  const links = new Map<string, string>();
+  for (const file of Object.keys(files).filter((f) => SPEC_PATH.test(f))) {
+    const slugger = new GithubSlugger();
+    for (const heading of parseSpec(file, files[file]).headings) {
+      const slug = slugger.slug(`Requirement: ${heading.text}`.replace(/`/g, ""));
+      if (heading.kind === "requirement" && heading.id !== undefined) links.set(render(heading.id), `../${file}#${slug}`);
+    }
+  }
+  return links;
+}
+
+/**
+ * The requirements of the index with their capability and link (STO-105). The link comes from `requirementLinks`. The
+ * requirements are those of the requirement index, so a requirement of a capability that the contract store runs is
+ * not in the map.
  */
 export function requirementInfo(files: Files): Map<string, RequirementInfo> {
   const built = buildIndex(files);
   const out = new Map<string, RequirementInfo>();
   if (built.output === undefined) return out;
   const index = JSON.parse(built.output) as { requirements: Array<{ id: string; capability: string }> };
-  const anchors = new Map<string, string>();
-  for (const file of Object.keys(files).filter((f) => SPEC_PATH.test(f))) {
-    const slugger = new GithubSlugger();
-    for (const heading of parseSpec(file, files[file]).headings) {
-      const slug = slugger.slug(`Requirement: ${heading.text}`.replace(/`/g, ""));
-      if (heading.kind === "requirement" && heading.id !== undefined) anchors.set(render(heading.id), `../${file}#${slug}`);
-    }
-  }
+  const links = requirementLinks(files);
   for (const { id, capability } of index.requirements) {
-    out.set(id, { capability, link: anchors.get(id) ?? `../openspec/specs/${capability}/spec.md` });
+    out.set(id, { capability, link: links.get(id) ?? `../openspec/specs/${capability}/spec.md` });
   }
   return out;
+}
+
+/** One item of the list of a definition requirement: a name and its text. */
+export interface Definition {
+  name: string;
+  text: string;
+}
+
+/** The definitions of the kinds and the statuses that the lists of STO-093 and STO-096 hold. */
+export interface Definitions {
+  kinds: Definition[];
+  statuses: Definition[];
+}
+
+const CONTRACT_STORE_SPEC = "openspec/specs/contract-store/spec.md";
+
+/**
+ * The list of one requirement of `openspec/specs/contract-store/spec.md`, from its heading to its first scenario.
+ * Each item starts with `N. \`<name>\`: <text>`, and a line indented by three spaces continues the text of the item
+ * above it. Returns `undefined` when the requirement heading is absent.
+ */
+function definitionList(text: string, id: string): Definition[] | undefined {
+  const lines = text.split("\n");
+  const start = lines.findIndex((line) => line.startsWith(`### Requirement: ${id} `));
+  if (start < 0) return undefined;
+  let end = lines.findIndex((line, i) => i > start && line.startsWith("#### Scenario"));
+  if (end < 0) end = lines.length;
+  const items: Definition[] = [];
+  for (const line of lines.slice(start + 1, end)) {
+    const item = /^\d+\. `([^`]+)`: (.*)$/.exec(line);
+    if (item !== null) items.push({ name: item[1], text: item[2] });
+    else if (items.length > 0 && line.startsWith("   ")) items[items.length - 1].text += ` ${line.slice(3)}`;
+  }
+  return items;
+}
+
+/**
+ * The definitions of the kinds and statuses from the lists of STO-093 and STO-096 in the main spec. When `schema` is
+ * given, the names must equal the `kind` and `status` enums of the ledger schema in the same order, because the
+ * introduction, the summary tables and the schema then agree. A missing spec file or requirement block fails. The
+ * value is present only when both lists exist.
+ */
+export function readDefinitions(files: Files, schema?: object): { value?: Definitions; failures: string[] } {
+  const text = files[CONTRACT_STORE_SPEC];
+  if (text === undefined) {
+    return { failures: [`${CONTRACT_STORE_SPEC}: STO-093 is missing.`, `${CONTRACT_STORE_SPEC}: STO-096 is missing.`] };
+  }
+  const kinds = definitionList(text, "STO-093");
+  const statuses = definitionList(text, "STO-096");
+  const failures: string[] = [];
+  if (kinds === undefined) failures.push(`${CONTRACT_STORE_SPEC}: STO-093 is missing.`);
+  if (statuses === undefined) failures.push(`${CONTRACT_STORE_SPEC}: STO-096 is missing.`);
+  if (kinds === undefined || statuses === undefined) return { failures };
+  if (schema !== undefined) {
+    const properties = (schema as { definitions?: { entry?: { properties?: Record<string, { enum?: unknown }> } } }).definitions?.entry?.properties;
+    const enumOf = (key: string): string[] => {
+      const value = properties?.[key]?.enum;
+      return Array.isArray(value) && value.every((item) => typeof item === "string") ? value : [];
+    };
+    const kindEnum = enumOf("kind");
+    const statusEnum = enumOf("status");
+    const kindNames = kinds.map((item) => item.name);
+    const statusNames = statuses.map((item) => item.name);
+    if (JSON.stringify(kindNames) !== JSON.stringify(kindEnum)) {
+      failures.push(`${CONTRACT_STORE_SPEC}: STO-093 lists ${kindNames.join(", ")}, and the ledger schema has the kinds ${kindEnum.join(", ")}.`);
+    }
+    if (JSON.stringify(statusNames) !== JSON.stringify(statusEnum)) {
+      failures.push(`${CONTRACT_STORE_SPEC}: STO-096 lists ${statusNames.join(", ")}, and the ledger schema has the statuses ${statusEnum.join(", ")}.`);
+    }
+  }
+  return { value: { kinds, statuses }, failures };
 }
 
 /** The `ReportEntry` of an entry: the members of the ledger in the order of the table of the design, and the capabilities. */
@@ -637,7 +725,7 @@ function reportEntry(entry: Entry, info: Map<string, RequirementInfo>): ReportEn
 /** The report of the ledger: each entry in `id` order, and no other entry (STO-104). */
 export function buildReport(ledger: Ledger, info: Map<string, RequirementInfo>): Report {
   const entries = [...ledger.entries].sort(compareEntryIds).map((e) => reportEntry(e, info));
-  return { format: FORMAT, entries };
+  return { format: FORMAT, description: REPORT_DESCRIPTION, entries };
 }
 
 /** The text of the JSON report file: two-space indentation and a final line feed, as `requirements.ts` writes the index. */
@@ -670,61 +758,87 @@ function itemText(item: ConstraintItem): string {
 /** The sources of a list, joined for one line. */
 const sourcesText = (sources: Source[]) => sources.map(sourceText).join("; ");
 
+/** The block placeholders of the Markdown template (D2). Each occurs exactly once. */
+const BLOCK_NAMES = ["kinds", "statuses", "kind-counts", "status-counts", "by-kind", "by-requirement", "by-capability", "open-entries", "other-entries"] as const;
+type BlockName = (typeof BLOCK_NAMES)[number];
+const isBlockName = (name: string): name is BlockName => (BLOCK_NAMES as readonly string[]).includes(name);
+
+/** A placeholder of the template. The inserted text is never scanned again. */
+const PLACEHOLDER = /\{\{([^{}]+)\}\}/g;
+/** The form of a requirement identifier placeholder, such as `STO-092`. */
+const REQUIREMENT_PLACEHOLDER = /^[A-Z]{2,5}-\d{3}$/;
+
+/** The data that the template fill needs: the template text, the definitions of STO-093 and STO-096, and the links. */
+export interface MarkdownInputs {
+  /** The template, or `undefined` when `TEMPLATE_FILE` does not exist. */
+  template: string | undefined;
+  definitions: Definitions;
+  /** The link of each requirement heading of the main specs, relative to `docs/`. */
+  links: Map<string, string>;
+}
+
+/** The result of the template fill: the Markdown, or one failure for each template error. */
+export interface MarkdownResult {
+  markdown?: string;
+  failures: string[];
+}
+
 /**
- * The Markdown report from the entries of the JSON report (STO-105). `info` gives the link of each requirement. The
- * order is: a comment line, the title, the summary, the tables by kind, by requirement and by capability, the `open`
- * entries, and the other entries. A requirement that `info` lacks is written without a link.
+ * The Markdown report from the entries of the JSON report (STO-105, STO-121). The fixed prose comes from the template
+ * `inputs.template`, and the generator fills its block and inline placeholders. A block placeholder stands alone on
+ * its line, after zero or more spaces; the generator puts those spaces before each nonempty line of the block. An
+ * empty block removes its line and the blank line after it. An inline placeholder is `upstream-none` or a requirement
+ * identifier, which becomes a link from `inputs.links`. The fill is one pass: text inserted from the ledger is not
+ * scanned for placeholders, and a `$` in it stays literal.
+ *
+ * A missing template, an unknown placeholder, a block that occurs zero or more than once, a block with other text on
+ * its line, and a requirement identifier that no main spec holds each give a failure that starts with `TEMPLATE_FILE`.
+ * A failure leaves `markdown` unset.
  */
-export function reportMarkdown(report: Report, info: Map<string, RequirementInfo>): string {
-  const lines: string[] = [];
+export function reportMarkdown(report: Report, info: Map<string, RequirementInfo>, inputs: MarkdownInputs): MarkdownResult {
+  if (inputs.template === undefined) return { failures: [`${TEMPLATE_FILE} is missing`] };
+  const lines = inputs.template.split(/\r?\n/);
+  const failures: string[] = [];
+  const occurrences = new Map<BlockName, number>();
+
+  lines.forEach((line, index) => {
+    const alone = /^( *)\{\{([^{}]+)\}\} *$/.exec(line);
+    for (const match of line.matchAll(PLACEHOLDER)) {
+      const name = match[1];
+      if (isBlockName(name)) {
+        occurrences.set(name, (occurrences.get(name) ?? 0) + 1);
+        if (alone === null || alone[2] !== name) {
+          failures.push(`${TEMPLATE_FILE}:${index + 1}: the block placeholder \`${name}\` has other text on its line.`);
+        }
+      } else if (name === "upstream-none") {
+        // An inline count. It can occur more than once.
+      } else if (REQUIREMENT_PLACEHOLDER.test(name)) {
+        if (!inputs.links.has(name)) failures.push(`${TEMPLATE_FILE}:${index + 1}: the requirement \`${name}\` has no main spec.`);
+      } else {
+        failures.push(`${TEMPLATE_FILE}:${index + 1}: unknown placeholder \`${name}\`.`);
+      }
+    }
+  });
+  for (const name of BLOCK_NAMES) {
+    const count = occurrences.get(name) ?? 0;
+    if (count !== 1) failures.push(`${TEMPLATE_FILE}: the block \`${name}\` occurs ${count} times.`);
+  }
+  if (failures.length > 0) return { failures };
+
   const entries = report.entries;
   const reqLink = (id: string) => {
     const target = info.get(id);
     return target === undefined ? id : `[${id}](${target.link})`;
   };
   const sectionLinks = (list: ReportEntry[]) => list.map((e) => entryLink(e.id)).join(", ");
-  lines.push(`<!-- Generated from ${LEDGER_FILE} by \`npm run departures:write\`. Do not edit this file. -->`, "", "# Departures from OSCAL", "");
-
-  lines.push("## Summary", "", "| Kind | Entries |", "|---|---|");
-  for (const kind of KINDS) lines.push(`| \`${kind}\` | ${entries.filter((e) => e.kind === kind).length} |`);
-  lines.push("", "| Status | Entries |", "|---|---|");
-  for (const status of STATUSES) lines.push(`| \`${status}\` | ${entries.filter((e) => e.status === status).length} |`);
-  lines.push("", `Entries with the upstream \`none\`: ${entries.filter((e) => e.upstream === "none").length}.`, "");
-
-  lines.push("## By kind", "", "| Kind | Entry | Status | Requirements |", "|---|---|---|---|");
-  for (const kind of KINDS) {
-    for (const e of entries.filter((x) => x.kind === kind)) {
-      lines.push(`| \`${kind}\` | ${entryLink(e.id)} | \`${e.status}\` | ${e.requirements.map(reqLink).join(", ")} |`);
-    }
-  }
-  lines.push("");
-
-  const byRequirement = new Map<string, ReportEntry[]>();
-  for (const e of entries) {
-    for (const id of e.requirements) {
-      const list = byRequirement.get(id);
-      if (list === undefined) byRequirement.set(id, [e]);
-      else list.push(e);
-    }
-  }
-  lines.push("## By requirement", "", "| Requirement | Entries |", "|---|---|");
-  for (const id of [...byRequirement.keys()].sort(compareIds)) lines.push(`| ${reqLink(id)} | ${sectionLinks(byRequirement.get(id)!)} |`);
-  lines.push("");
-
-  const byCapability = new Map<string, ReportEntry[]>();
-  for (const e of entries) {
-    for (const c of e.capabilities) {
-      const list = byCapability.get(c);
-      if (list === undefined) byCapability.set(c, [e]);
-      else list.push(e);
-    }
-  }
-  lines.push("## By capability", "", "| Capability | Entries |", "|---|---|");
-  for (const c of [...byCapability.keys()].sort()) lines.push(`| \`${c}\` | ${sectionLinks(byCapability.get(c)!)} |`);
-  lines.push("");
-
+  const definitionText = (list: Definition[], name: string) => list.find((item) => item.name === name)?.text ?? "";
   const body = (e: ReportEntry): string[] => {
-    const items: string[] = [`Kind: \`${e.kind}\`.`, `Status: \`${e.status}\`.`, `OSCAL release: ${e["oscal-release"]}.`, `Requirements: ${e.requirements.map(reqLink).join(", ")}.`];
+    const items: string[] = [
+      `Kind: \`${e.kind}\`.`,
+      `Status: \`${e.status}\`.`,
+      `OSCAL release: ${e["oscal-release"]}.`,
+      `Requirements: ${e.requirements.map(reqLink).join(", ")}.`,
+    ];
     if (e.kind === "chooses-between-sources") {
       items.push(`The contract follows ${sourcesText(e.follows)}. A tool that follows ${sourcesText(e["nist-source"])} gets another result.`);
     } else {
@@ -734,13 +848,81 @@ export function reportMarkdown(report: Report, info: Map<string, RequirementInfo
     items.push(e.upstream === "none" ? `Upstream: none. ${e["upstream-reason"]}` : `Upstream: <${e.upstream}>.`);
     if (e.constraints !== undefined) items.push(`Constraint items: ${e.constraints.map(itemText).join("; ")}.`);
     items.push(`Difference: ${e.difference}`, `Reason: ${e.reason}`);
-    return [`### ${e.id}`, "", ...items.map((text, i) => `${i + 1}. ${text}`), ""];
+    return [`### ${e.id}`, "", ...items.map((text, i) => `${i + 1}. ${text}`)];
   };
-  lines.push("## Entries", "");
-  for (const e of entries.filter((x) => x.status === "open")) lines.push(...body(e));
-  lines.push("## Resolved and retired entries", "");
-  for (const e of entries.filter((x) => x.status !== "open")) lines.push(...body(e));
-  return `${lines.join("\n").replace(/\n+$/, "")}\n`;
+  const bodies = (list: ReportEntry[]) => list.flatMap((e, i) => (i === 0 ? body(e) : ["", ...body(e)]));
+
+  const byRequirement = new Map<string, ReportEntry[]>();
+  for (const e of entries) {
+    for (const id of e.requirements) {
+      const list = byRequirement.get(id);
+      if (list === undefined) byRequirement.set(id, [e]);
+      else list.push(e);
+    }
+  }
+  const byCapability = new Map<string, ReportEntry[]>();
+  for (const e of entries) {
+    for (const c of e.capabilities) {
+      const list = byCapability.get(c);
+      if (list === undefined) byCapability.set(c, [e]);
+      else list.push(e);
+    }
+  }
+
+  // The blocks hold the data of the report. Each has no blank line at its start or at its end.
+  const blocks: Record<BlockName, string[]> = {
+    kinds: KINDS.map((kind, i) => `${i + 1}. \`${kind}\`: ${definitionText(inputs.definitions.kinds, kind)}`),
+    statuses: STATUSES.map((status, i) => `${i + 1}. \`${status}\`: ${definitionText(inputs.definitions.statuses, status)}`),
+    "kind-counts": [
+      "| Kind | Entries |",
+      "|---|---|",
+      ...KINDS.map((kind) => `| \`${kind}\` | ${entries.filter((e) => e.kind === kind).length} |`),
+    ],
+    "status-counts": [
+      "| Status | Entries |",
+      "|---|---|",
+      ...STATUSES.map((status) => `| \`${status}\` | ${entries.filter((e) => e.status === status).length} |`),
+    ],
+    "by-kind": [
+      "| Kind | Entry | Status | Requirements |",
+      "|---|---|---|---|",
+      ...KINDS.flatMap((kind) => entries.filter((e) => e.kind === kind).map((e) => `| \`${kind}\` | ${entryLink(e.id)} | \`${e.status}\` | ${e.requirements.map(reqLink).join(", ")} |`)),
+    ],
+    "by-requirement": [
+      "| Requirement | Entries |",
+      "|---|---|",
+      ...[...byRequirement.keys()].sort(compareIds).map((id) => `| ${reqLink(id)} | ${sectionLinks(byRequirement.get(id)!)} |`),
+    ],
+    "by-capability": [
+      "| Capability | Entries |",
+      "|---|---|",
+      ...[...byCapability.keys()].sort().map((c) => `| \`${c}\` | ${sectionLinks(byCapability.get(c)!)} |`),
+    ],
+    "open-entries": bodies(entries.filter((e) => e.status === "open")),
+    "other-entries": bodies(entries.filter((e) => e.status !== "open")),
+  };
+
+  const out: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const block = /^( *)\{\{([^{}]+)\}\} *$/.exec(line);
+    if (block !== null && isBlockName(block[2])) {
+      const content = blocks[block[2]];
+      if (content.length === 0) {
+        // Remove the placeholder line and the blank line after it, so the section heading keeps one blank line.
+        if (i + 1 < lines.length && lines[i + 1].trim() === "") i++;
+        continue;
+      }
+      for (const blockLine of content) out.push(blockLine === "" ? "" : `${block[1]}${blockLine}`);
+      continue;
+    }
+    out.push(
+      line.replace(PLACEHOLDER, (_match, name: string) =>
+        name === "upstream-none" ? String(entries.filter((e) => e.upstream === "none").length) : `[${name}](${inputs.links.get(name)})`,
+      ),
+    );
+  }
+  return { markdown: `${out.join("\n").replace(/\n+$/, "")}\n`, failures: [] };
 }
 
 /**
@@ -833,16 +1015,18 @@ export function notesFor(git: ReleaseGit, versionText: string, ledger: Ledger): 
 
 /** The inputs that the checks read from the repository at `root`. */
 interface Repository {
+  /** The ledger schema, which also holds the names of the kinds and the statuses. */
+  schema: object;
   ledger?: Ledger;
   failures: string[];
   files: Files;
 }
 
-/** Reads the ledger and the main specs. A ledger failure leaves `ledger` unset. */
+/** Reads the ledger schema, the ledger and the main specs. A ledger failure leaves `ledger` unset. */
 function readRepositoryInputs(root: string): Repository {
   const schema = JSON.parse(fs.readFileSync(path.join(root, SCHEMA_FILE), "utf8")) as object;
   const { ledger, failures } = parseLedger(readText(root, LEDGER_FILE), schema);
-  return { ledger, failures, files: readRepository(root, [SPEC_IDS, CONDITIONAL, LEDGER_FILE]) };
+  return { schema, ledger, failures, files: readRepository(root, [SPEC_IDS, CONDITIONAL, LEDGER_FILE]) };
 }
 
 /** The output of each check and the report files that the checks give. */
@@ -877,7 +1061,15 @@ function runChecks(root: string, ref: string): Checked {
   if (failures.length) return { failures, ledger: input.ledger };
   const info = requirementInfo(input.files);
   const report = buildReport(input.ledger, info);
-  return { failures, ledger: input.ledger, report: { json: reportJson(report), markdown: reportMarkdown(report, info) } };
+  const definitions = readDefinitions(input.files, input.schema);
+  const rendered = reportMarkdown(report, info, {
+    template: readText(root, TEMPLATE_FILE),
+    definitions: definitions.value ?? { kinds: [], statuses: [] },
+    links: requirementLinks(input.files),
+  });
+  failures.push(...definitions.failures, ...rendered.failures);
+  if (failures.length > 0) return { failures, ledger: input.ledger };
+  return { failures, ledger: input.ledger, report: { json: reportJson(report), markdown: rendered.markdown! } };
 }
 
 /** Prints the failures and a count. Returns the exit code. */
@@ -1231,6 +1423,57 @@ function selfTest(): number {
     "openspec/specs/constraint-validation/spec.md": ["### Requirement: CNS-001 Constraints `hold`", "", "The text.", "", "#### Scenario: CNS-001.01 S", "", "- **WHEN** a", "- **THEN** b", ""].join("\n"),
     "openspec/specs/element-validation/spec.md": ["### Requirement: ELV-001 Elements", "", "The text.", "", "#### Scenario: ELV-001.01 S", "", "- **WHEN** a", "- **THEN** b", ""].join("\n"),
   });
+
+  // The report fixture adds the capability that the contract store runs, with the lists of STO-093 and STO-096.
+  const reportSpecs = (): Files => {
+    const files = specs();
+    files[SPEC_IDS] = files[SPEC_IDS].replace(
+      "retired: []",
+      "  STO: { capability: contract-store, next: 122, implemented-by: contract-store }\nretired: []",
+    );
+    files["openspec/specs/contract-store/spec.md"] = [
+      "### Requirement: STO-092 The departure ledger records each departure from OSCAL",
+      "",
+      "The ledger.",
+      "",
+      "#### Scenario: STO-092.01 A scenario",
+      "",
+      "- **WHEN** a",
+      "- **THEN** b",
+      "",
+      "### Requirement: STO-093 The kind of an entry says how the contract departs",
+      "",
+      "The `kind` of a ledger entry SHALL be one of:",
+      "",
+      "1. `fills-silence`: NIST sets no rule, and the contract chooses one.",
+      "2. `corrects-defect`: a NIST source is defective, and the contract follows its intent.",
+      "3. `chooses-between-sources`: NIST sources disagree, and the contract follows one of them.",
+      "4. `restricts`: the contract is stricter than NIST.",
+      "5. `omits`: the contract does not enforce a rule that NIST states.",
+      "",
+      "#### Scenario: STO-093.01 A scenario",
+      "",
+      "- **WHEN** a",
+      "- **THEN** b",
+      "",
+      "### Requirement: STO-096 The identifier of a ledger entry is permanent",
+      "",
+      "The `status` of a ledger entry SHALL be one of:",
+      "",
+      "1. `open`: the contract departs.",
+      "2. `resolved-upstream`: an upstream fix ended the departure.",
+      "3. `retired`: another cause ended the departure.",
+      "",
+      "An entry stays in the ledger when its departure ends.",
+      "",
+      "#### Scenario: STO-096.01 A scenario",
+      "",
+      "- **WHEN** a",
+      "- **THEN** b",
+      "",
+    ].join("\n");
+    return files;
+  };
   test("STO-101: a Source line above the first scenario counts, and a line below it does not", () => {
     const sourced = sourcedRequirements(specs());
     return (sourced.has("PRS-001") && !sourced.has("PRS-002") && sourced.size === 1) || JSON.stringify([...sourced]);
@@ -1244,13 +1487,26 @@ function selfTest(): number {
   });
 
   // The report.
-  const info = requirementInfo(specs());
+  const reportFiles = reportSpecs();
+  const info = requirementInfo(reportFiles);
+  const links = requirementLinks(reportFiles);
+  const definitions = readDefinitions(reportFiles, schema).value!;
+  const markdownInputs = (over: Partial<MarkdownInputs> = {}): MarkdownInputs => ({
+    template: readText(root, TEMPLATE_FILE),
+    definitions,
+    links,
+    ...over,
+  });
   const e1 = entry({ id: "D-002", requirements: ["CNS-001", "ELV-001"], upstream: oscalIssue, "upstream-reason": undefined, kind: "corrects-defect", follows: [] });
   const e2 = entry({ id: "D-001", requirements: ["PRS-001"], status: "retired" });
   const e3 = entry({ id: "D-003", requirements: ["PRS-002"], kind: "chooses-between-sources" });
   const clean = (e: Record<string, unknown>) => Object.fromEntries(Object.entries(e).filter(([, v]) => v !== undefined));
   const report = (...entries: Array<Record<string, unknown>>) => buildReport(ledgerOf(...entries.map(clean)), info);
-  const markdown = (...entries: Array<Record<string, unknown>>) => reportMarkdown(report(...entries), info);
+  const markdown = (...entries: Array<Record<string, unknown>>): string => {
+    const result = reportMarkdown(report(...entries), info, markdownInputs());
+    if (result.markdown === undefined) throw new Error(JSON.stringify(result.failures));
+    return result.markdown;
+  };
   test("STO-104: the report holds each entry in id order and no other entry", () => {
     const r = report(e1, e2, e3);
     return r.entries.map((e) => e.id).join() === "D-001,D-002,D-003" || JSON.stringify(r.entries.map((e) => e.id));
@@ -1269,6 +1525,11 @@ function selfTest(): number {
     const generated = { [REPORT_JSON]: reportJson(report(e2)), [REPORT_MD]: markdown(e2) };
     const failures = compareReport({ ...generated, [REPORT_MD]: `${generated[REPORT_MD]}Extra line.\n` }, generated);
     return (failures.length === 1 && failures[0].startsWith(REPORT_MD)) || JSON.stringify(failures);
+  });
+  test("STO-104.04: the JSON report holds description after format, and the text names docs/oscal-departures.md", () => {
+    const r = report();
+    const keys = Object.keys(r).join();
+    return (keys === "format,description,entries" && r.description.includes("openspec/oscal-departures.yaml") && r.description.includes("docs/oscal-departures.md")) || JSON.stringify(r);
   });
   test("STO-104: a report file that does not exist fails", () => compareReport({}, { [REPORT_JSON]: "{}" })[0].includes("does not exist"));
   test("STO-104: the generator gives the same bytes for the same ledger", () => markdown(e1, e2, e3) === markdown(e3, e2, e1));
@@ -1292,7 +1553,7 @@ function selfTest(): number {
   });
   test("STO-105: the sections are in the order of the requirement", () => {
     const md = markdown(e1, e2);
-    const at = ["## Summary", "## By kind", "## By requirement", "## By capability", "## Entries", "## Resolved and retired entries"].map((h) => md.indexOf(h));
+    const at = ["## About this report", "## Summary", "## By kind", "## By requirement", "## By capability", "## Entries", "## Resolved and retired entries"].map((h) => md.indexOf(h));
     return at.every((n, i) => n >= 0 && (i === 0 || n > at[i - 1])) || JSON.stringify(at);
   });
   test("STO-105: a requirement links to its heading in its spec", () =>
@@ -1300,6 +1561,100 @@ function selfTest(): number {
   test("STO-105: a constraint item with an id and a kind names the kind", () => {
     const md = markdown({ ...e1, constraints: [{ effect: "corrected", id: "x", kind: "index-has-key" }, { effect: "corrected", id: "y" }] });
     return md.includes("Constraint items: corrected: `x`, kind `index-has-key`; corrected: `y`.") || md;
+  });
+
+  const templateText = () => readText(root, TEMPLATE_FILE)!;
+  const fillWith = (template: string) => reportMarkdown(report(e1), info, markdownInputs({ template }));
+  test("STO-121.01: a kind with another definition is in the introduction, before the summary", () => {
+    const files = reportSpecs();
+    const file = "openspec/specs/contract-store/spec.md";
+    files[file] = files[file].replace("NIST sets no rule, and the contract chooses one.", "Another definition of fills-silence.");
+    const parsed = readDefinitions(files, schema);
+    const out = reportMarkdown(report(e1), info, markdownInputs({ definitions: parsed.value!, links: requirementLinks(files) }));
+    const md = out.markdown ?? "";
+    const at = md.indexOf("Another definition of fills-silence.");
+    return (parsed.failures.length === 0 && at >= 0 && at < md.indexOf("## Summary")) || JSON.stringify(out);
+  });
+  test("STO-121: each status text of STO-096 is in the introduction", () => {
+    const md = markdown(e1);
+    const intro = md.slice(0, md.indexOf("## Summary"));
+    const lines = ["1. `open`: the contract departs.", "2. `resolved-upstream`: an upstream fix ended the departure.", "3. `retired`: another cause ended the departure."];
+    return lines.every((line) => intro.includes(line)) || intro;
+  });
+  test("STO-121: a list of STO-093 without omits fails and names STO-093", () => {
+    const files = reportSpecs();
+    const file = "openspec/specs/contract-store/spec.md";
+    files[file] = files[file]
+      .split("\n")
+      .filter((line) => !line.startsWith("5. `omits`:"))
+      .join("\n");
+    const parsed = readDefinitions(files, schema);
+    return parsed.failures.some((failure) => failure.includes("STO-093")) || JSON.stringify(parsed.failures);
+  });
+  test("STO-121: an unknown placeholder fails with its line", () => {
+    const out = fillWith(templateText().replace("{{upstream-none}}", "{{unknown}}"));
+    return (out.markdown === undefined && out.failures.some((f) => f.startsWith(`${TEMPLATE_FILE}:`) && f.includes("unknown placeholder `unknown`"))) || JSON.stringify(out);
+  });
+  test("STO-121: a block that is missing fails and names the block", () => {
+    const out = fillWith(templateText().replace("   {{kinds}}\n", ""));
+    return (out.markdown === undefined && out.failures.some((f) => f.includes("block `kinds`") && f.includes("0 times"))) || JSON.stringify(out);
+  });
+  test("STO-121: a block that occurs twice fails and names the block", () => {
+    const out = fillWith(`${templateText()}\n{{kinds}}\n`);
+    return (out.markdown === undefined && out.failures.some((f) => f.includes("block `kinds`") && f.includes("2 times"))) || JSON.stringify(out);
+  });
+  test("STO-121: a block with other text on its line fails with the line", () => {
+    const out = fillWith(templateText().replace("   {{kinds}}", "   {{kinds}} extra"));
+    return (out.markdown === undefined && out.failures.some((f) => f.startsWith(`${TEMPLATE_FILE}:`) && f.includes("other text"))) || JSON.stringify(out);
+  });
+  test("STO-121: an unknown requirement identifier fails with its line", () => {
+    const out = fillWith(templateText().split("{{STO-092}}").join("{{STO-999}}"));
+    return (out.markdown === undefined && out.failures.some((f) => f.startsWith(`${TEMPLATE_FILE}:`) && f.includes("STO-999") && f.includes("no main spec"))) || JSON.stringify(out);
+  });
+  test("STO-121: a requirement placeholder links to the heading of the requirement", () => {
+    const md = markdown(e1);
+    const intro = md.slice(0, md.indexOf("## Summary"));
+    return intro.includes("[STO-092](../openspec/specs/contract-store/spec.md#requirement-sto-092-") || intro;
+  });
+  test("STO-121: an empty block leaves no run of two blank lines", () => {
+    const md = markdown(e1);
+    return (!/\n\n\n/.test(md) && md.endsWith("## Resolved and retired entries\n")) || JSON.stringify(md.slice(-120));
+  });
+  test("STO-121: the template and the main spec of the repository give an introduction without failures", () => {
+    const files = readRepository(root, [SPEC_IDS, CONDITIONAL, LEDGER_FILE]);
+    const repoSchema = JSON.parse(fs.readFileSync(SCHEMA_FILE, "utf8")) as object;
+    const parsed = readDefinitions(files, repoSchema);
+    const repoInfo = requirementInfo(files);
+    const out = reportMarkdown(buildReport(readLedger(), repoInfo), repoInfo, {
+      template: readText(root, TEMPLATE_FILE),
+      definitions: parsed.value ?? { kinds: [], statuses: [] },
+      links: requirementLinks(files),
+    });
+    const md = out.markdown ?? "";
+    const intro = md.slice(0, md.indexOf("## Summary"));
+    const expected = [
+      "### Who reads it",
+      "### How to read an entry",
+      "### When it changes",
+      "### Where to go next",
+      "openspec/oscal-departures.yaml",
+      "openspec/oscal-departures.schema.json",
+      "[STO-092](../openspec/specs/contract-store/spec.md#requirement-sto-092-",
+      "CONTRIBUTING.md#find-oscal-facts",
+    ];
+    return (parsed.failures.length === 0 && out.failures.length === 0 && expected.every((text) => intro.includes(text))) ||
+      JSON.stringify({ parsed: parsed.failures, out: out.failures, intro });
+  });
+  test("STO-121: the fill is literal", () => {
+    const md = markdown(entry({ id: "D-009", requirements: ["PRS-001"], difference: "A $` and {{kinds}} stays." }));
+    const body = md.slice(md.indexOf("### D-009"));
+    return body.includes("A $` and {{kinds}} stays.") || body;
+  });
+  test("STO-121: a spec list that differs from the schema enum fails", () => {
+    const changed = JSON.parse(JSON.stringify(schema)) as { definitions: { entry: { properties: { kind: { enum: string[] } } } } };
+    changed.definitions.entry.properties.kind.enum = [...changed.definitions.entry.properties.kind.enum].reverse();
+    const failures = readDefinitions(reportSpecs(), changed).failures;
+    return (failures.length === 1 && failures[0].includes("STO-093") && failures[0].includes("the ledger schema has the kinds")) || JSON.stringify(failures);
   });
 
   // The release notes.
@@ -1452,8 +1807,8 @@ function selfTest(): number {
     return JSON.stringify(actual) === JSON.stringify(expected) || JSON.stringify({ expected, actual });
   });
   test("extra: STO-104: the JSON report has the canonical whitespace and final line feed", () => {
-    const text = reportJson({ format: FORMAT, entries: [] });
-    const expected = '{\n  "format": 1,\n  "entries": []\n}\n';
+    const text = reportJson({ format: FORMAT, description: REPORT_DESCRIPTION, entries: [] });
+    const expected = `{\n  "format": 1,\n  "description": ${JSON.stringify(REPORT_DESCRIPTION)},\n  "entries": []\n}\n`;
     return text === expected || JSON.stringify(text);
   });
   test("extra: STO-105: the summary holds every kind and status in order", () => {

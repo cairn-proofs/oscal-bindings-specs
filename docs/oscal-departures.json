@@ -1,5 +1,6 @@
 {
   "format": 1,
+  "description": "Departures from OSCAL of the contract for OSCAL data bindings. A departure is a place where the contract gives a result that a tool that follows the NIST sources of OSCAL would not give. Each entry holds the members of one entry of openspec/oscal-departures.yaml and the capabilities of its requirements. docs/oscal-departures.md explains each member.",
   "entries": [
     {
       "id": "D-001",
