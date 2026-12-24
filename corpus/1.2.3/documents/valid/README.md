@@ -125,6 +125,16 @@ This file describes each document in this directory. [The corpus index](../READM
 
 **Requirements.** `YML-005.02`, `YML-008.01`
 
+## `base64-padded.json`
+
+**Use.** Tests that a base64 value with its padding and zero pad bits passes parsing and round-trips unchanged.
+
+**Origin.** Written for the corpus.
+
+**Cases.** `round-trip/base64-padded`
+
+**Requirements.** `PRS-033.03`
+
 ## `boolean-scalar.yaml`
 
 **Use.** Tests that the plain scalar `true` at a location where the YAML schema allows a boolean is read as the boolean `true`.
@@ -245,6 +255,16 @@ This file describes each document in this directory. [The corpus index](../READM
 
 **Requirements.** `PRS-028.02`
 
+## `leap-day-offset.json`
+
+**Use.** Tests that 29 February 1996 with the offset `-02:30` passes parsing and round-trips unchanged.
+
+**Origin.** Written for the corpus.
+
+**Cases.** `round-trip/leap-day-offset`
+
+**Requirements.** `PRS-028.13`
+
 ## `mapping-collection.json`
 
 **Use.** The valid mapping collection of the corpus. Round-trip and facade cases use it. The round trip also tests that the source text `0.50` has the canonical form `0.5`.
@@ -284,6 +304,36 @@ This file describes each document in this directory. [The corpus index](../READM
 **Cases.** `yaml-round-trip/number-scalars`
 
 **Requirements.** `YML-004.06`, `YML-005.04`, `YML-008.01`, `YML-008.02`, `YML-009.01`
+
+## `offset-minus-0230.json`
+
+**Use.** Tests that `last-modified` accepts the offset `-02:30` and that parsing keeps it.
+
+**Origin.** Written for the corpus.
+
+**Cases.** `round-trip/offset-minus-0230`
+
+**Requirements.** `PRS-028.09`
+
+## `offset-minus-1400.json`
+
+**Use.** Tests that `last-modified` accepts the offset `-14:00` and that parsing keeps it.
+
+**Origin.** Written for the corpus.
+
+**Cases.** `round-trip/offset-minus-1400`
+
+**Requirements.** `PRS-028.11`
+
+## `offset-plus-1345-date.json`
+
+**Use.** Tests that `date-authorized` accepts the offset `+13:45` and that parsing keeps it.
+
+**Origin.** Written for the corpus.
+
+**Cases.** `round-trip/offset-plus-1345-date`
+
+**Requirements.** `PRS-028.10`
 
 ## `open-enum-off-list.json`
 

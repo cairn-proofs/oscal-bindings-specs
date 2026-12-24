@@ -24,7 +24,7 @@ import { constraintExclusions } from "./departures.js";
 import { datatypeIRegexp, GenerationError, toIRegexp } from "./constraints-regex.js";
 import { findAnchors, qk, synthDoc, Translator, Unsupported, unwrap, wrongNodes, type SynthDoc, type TQuery } from "./constraints-translate.js";
 import { compile } from "./jsonpath.js";
-import { loadModel, type Constraint, type Def, type Model } from "./metaschema.js";
+import { ALLOWED_VALUE_ADDITIONS, allowedValuesAdditions, loadModel, type Constraint, type Def, type Model } from "./metaschema.js";
 import { callsDoc, loadDoc, loadElement, localPart, parseMetapath, selectNodes, syntheticValue, type Expr, type MNode } from "./metapath.js";
 import { resolvePointer, serialize, type Json, type Manifest as Names } from "./names-lib.js";
 
@@ -144,14 +144,18 @@ export class Generator {
    *
    * An `index-has-key` constraint that the list `corrected` names (STO-091) is a copy in `selected` and in
    * `cannotFail`: each of its key fields without a pattern has the pattern `#(.*)`, so the entry gets the prefix `#` and
-   * the reference evaluator applies the same pattern. Another constraint that the list names keeps its object, because
-   * its correction is in `datatypePattern` (STO-107). The model keeps the constraint as written. `failures` holds the
-   * failures of STO-090.
+   * the reference evaluator applies the same pattern. An `allowed-values` constraint that the list names is a copy
+   * whose `enums` hold the added values after the values of NIST (STO-126). Another constraint that the list names
+   * keeps its object, because its correction is in `datatypePattern` (STO-107). The model keeps the constraint as
+   * written. `failures` holds the failures of STO-090.
    *
    * `departures` maps each constraint of `selected` to the `departure` of the item of the list `corrected` or
    * `cannot-fail` that identifies it (STO-111). An item of `excluded` leaves no constraint in `selected`, and an item
    * without a `departure`, as those of the exclusion list, adds no mapping. When two items identify one constraint,
    * `failures` holds the duplicate (STO-098) and the mapping is not used.
+   *
+   * @throws GenerationError when an added value is already in the values of the constraint, or a corrected item names
+   *   an `id` of `ALLOWED_VALUE_ADDITIONS` and no constraint with that `id` and declaring definition exists.
    */
   select(): { selected: Constraint[]; cannotFail: Set<Constraint>; departures: Map<Constraint, string>; failures: string[] } {
     const all = rows(this.model.constraints, this.release);
@@ -165,10 +169,31 @@ export class Generator {
     const cannotFail = new Set(this.exclusions["cannot-fail"].map(lookup).filter((c): c is Constraint => c !== undefined));
     const corrections = new Map<Constraint, Constraint>();
     for (const item of this.exclusions.corrected) {
+      const addition = ALLOWED_VALUE_ADDITIONS.find((entry) => entry.id === item.id);
+      if (addition !== undefined) {
+        const found = all.some(
+          (row) => row.id === addition.id && row.definition === addition.definition && row.kind === "allowed-values",
+        );
+        if (!found) {
+          throw new GenerationError(
+            `the allowed-values constraint ${addition.id} of ${addition.definition} is absent, so the values ${addition.values.join(", ")} have no constraint`,
+          );
+        }
+      }
       for (const found of identifyCorrected(item, all)) {
-        if (found.kind !== "index-has-key") continue;
         const c = constraintOf(found);
-        corrections.set(c, { ...c, keyFields: c.keyFields?.map((k) => (k.pattern === undefined ? { ...k, pattern: "#(.*)" } : k)) });
+        if (found.kind === "index-has-key") {
+          corrections.set(c, { ...c, keyFields: c.keyFields?.map((k) => (k.pattern === undefined ? { ...k, pattern: "#(.*)" } : k)) });
+        } else if (found.kind === "allowed-values") {
+          const additions = allowedValuesAdditions(c);
+          if (additions === undefined) continue;
+          for (const value of additions) {
+            if (c.enums?.includes(value)) {
+              throw new GenerationError(`the allowed-values constraint ${c.id} already holds the added value ${value}`);
+            }
+          }
+          corrections.set(c, { ...c, enums: [...(c.enums ?? []), ...additions] });
+        }
       }
     }
     const corrected = (c: Constraint): Constraint => corrections.get(c) ?? c;

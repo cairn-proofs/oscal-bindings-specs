@@ -21,7 +21,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { DOMParser } from "@xmldom/xmldom";
 
-import { correctLeapYears } from "./datatype-rules.js";
+import { correctDatePattern } from "./datatype-rules.js";
 
 export const metaschemaDir = (release: string) => `metaschema/${release}`;
 
@@ -118,8 +118,8 @@ const DATATYPE_TYPES: Record<string, string> = {
   "uri-reference": "URIReferenceDatatype",
 };
 
-/** The datatypes whose pattern holds the leap-year branch that `correctLeapYears` corrects (PRS-028, STO-107). */
-const LEAP_YEAR_DATATYPES = new Set(["date", "date-time", "date-time-with-timezone"]);
+/** The datatypes whose pattern holds the branches that `correctDatePattern` corrects (PRS-028, STO-107). */
+const CORRECTED_DATE_DATATYPES = new Set(["date", "date-time", "date-time-with-timezone"]);
 
 /**
  * The first `xs:pattern` of the datatype in `metaschema-datatypes.xsd` exactly as NIST writes it, or undefined when the
@@ -137,14 +137,44 @@ export function datatypePatternAsWritten(release: string, datatype: string): str
 /**
  * The pattern of the datatype that the manifest and the reference evaluator use, or undefined when the datatype has
  * none. It is `datatypePatternAsWritten`, except for the datatypes `date`, `date-time` and `date-time-with-timezone`,
- * which get the correction of the leap-year branch (STO-107). The manifest and the reference evaluator both read
+ * which get the correction of both date branches (STO-107). The manifest and the reference evaluator both read
  * patterns here, so they agree.
  *
- * @throws Error from `correctLeapYears` when the pattern of one of those datatypes does not hold the branch exactly once.
+ * @throws Error from `correctDatePattern` when the pattern of one of those datatypes does not hold each branch
+ *   exactly once.
  */
 export function datatypePattern(release: string, datatype: string): string | undefined {
   const pattern = datatypePatternAsWritten(release, datatype);
-  return pattern !== undefined && LEAP_YEAR_DATATYPES.has(datatype) ? correctLeapYears(pattern) : pattern;
+  return pattern !== undefined && CORRECTED_DATE_DATATYPES.has(datatype) ? correctDatePattern(pattern) : pattern;
+}
+
+/**
+ * The `allowed-values` constraints whose closed list the contract extends (STO-126). `definition` is the declaring
+ * definition of the constraint, as `kind:name`. `values` holds the added names in their manifest order.
+ */
+export const ALLOWED_VALUE_ADDITIONS = [
+  {
+    id: "oscal-component-prop-name",
+    definition: "assembly:defined-component",
+    values: ["implementation-point", "inherited-uuid", "physical-location"],
+  },
+  {
+    id: "oscal-component-prop-name-values",
+    definition: "assembly:system-component",
+    values: ["physical-location"],
+  },
+] as const;
+
+/**
+ * The values that the contract adds to the allowed values of `c` (STO-126), or undefined when `c` is not one of the
+ * constraints of `ALLOWED_VALUE_ADDITIONS`. The declaring definition identifies the constraint, because another
+ * constraint can share its `id`.
+ */
+export function allowedValuesAdditions(c: Constraint): string[] | undefined {
+  if (c.kind !== "allowed-values") return undefined;
+  const definition = `${c.def.kind}:${c.def.name}`;
+  const row = ALLOWED_VALUE_ADDITIONS.find((entry) => entry.id === c.id && entry.definition === definition);
+  return row === undefined ? undefined : [...row.values];
 }
 
 export interface Model {

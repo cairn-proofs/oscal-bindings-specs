@@ -21,6 +21,42 @@ This file describes each document in this directory. [The corpus index](../READM
 
 **Requirements.** `CNS-017.01`, `CNS-025.01`, `PRS-015.01`, `PRS-015.03`
 
+## `assessment-subject-without-type.json`
+
+**Use.** Tests that an assessment subject without the required `type` member gives one schema failure at the subject.
+
+**Origin.** Written for the corpus.
+
+**Fault.** The only assessment subject is `{"include-all": {}}`. The metaschema requires `type` for an assessment subject.
+
+**Cases.** `parse/assessment-subject-without-type`
+
+**Requirements.** `PRS-032.06`
+
+## `base64-pad-bits.json`
+
+**Use.** Tests that a base64 value with pad bits that are not zero gives one parse failure at the value.
+
+**Origin.** Written for the corpus.
+
+**Fault.** The `base64` value is `QR==`. RFC 4648, Section 4, requires zero pad bits, so the contract rejects it with the departure D-031.
+
+**Cases.** `parse/base64-pad-bits`
+
+**Requirements.** `PRS-033.02`
+
+## `base64-without-padding.json`
+
+**Use.** Tests that a base64 value without its padding gives one parse failure at the value.
+
+**Origin.** Written for the corpus.
+
+**Fault.** The `base64` value is `QQ`. RFC 4648, Section 4, requires padding, so the contract rejects it with the departure D-031.
+
+**Cases.** `parse/base64-without-padding`
+
+**Requirements.** `PRS-033.01`
+
 ## `catalog-controls-without-statement.json`
 
 **Use.** Tests the report forms of the JSON parse operations. The controls `ac-1` and `ac-2` have no `statement` part and no `status` property, and the property `published` of a back-matter resource has the value `zz-invalid`.
@@ -213,6 +249,18 @@ This file describes each document in this directory. [The corpus index](../READM
 
 **Requirements.** `PRS-018`
 
+## `import-without-href.json`
+
+**Use.** Tests that a profile import without the required `href` member gives one schema failure at the import.
+
+**Origin.** Written for the corpus.
+
+**Fault.** The only import is `{"include-all": {}}`. The metaschema requires `href` for an import.
+
+**Cases.** `parse/import-without-href`
+
+**Requirements.** `PRS-032.04`
+
 ## `index-control-ids-2-and-10.json`
 
 **Use.** Tests the location of a failure of a key rule when the duplicates are at the indexes 2 and 10 of a list. The checker orders the nodes by the index as a number, and an order of the text of the locations puts the index 10 first.
@@ -369,6 +417,18 @@ This file describes each document in this directory. [The corpus index](../READM
 
 **Requirements.** `ERR-002.02`, `ERR-009.02`, `PRS-001.04`, `PRS-027.04`, `PRS-031.08`
 
+## `offset-plus-1430.json`
+
+**Use.** Tests that `last-modified` rejects an offset beyond the range from `-14:00` to `+14:00`.
+
+**Origin.** Written for the corpus.
+
+**Fault.** The `last-modified` value is `2026-07-01T12:00:00+14:30`. The schema as NIST writes it also rejects the value, so the parse error carries no departure.
+
+**Cases.** `parse/offset-plus-1430`
+
+**Requirements.** `PRS-028.12`
+
 ## `oscal-version-earlier-unknown-field.json`
 
 **Use.** Tests that a parse error carries the version property for a document that declares an earlier minor version and has a fault of the schema.
@@ -441,6 +501,42 @@ This file describes each document in this directory. [The corpus index](../READM
 
 **Requirements.** `PRS-027.05`
 
+## `parameter-without-id.json`
+
+**Use.** Tests that a parameter without the required `id` member gives one schema failure at the parameter.
+
+**Origin.** Written for the corpus.
+
+**Fault.** The first parameter of the control `s1.1.1` holds only `label`. The metaschema requires `id` for a parameter.
+
+**Cases.** `parse/parameter-without-id`
+
+**Requirements.** `PRS-032.03`
+
+## `party-without-type.json`
+
+**Use.** Tests that a party without the required `type` member gives one schema failure at the party.
+
+**Origin.** Written for the corpus.
+
+**Fault.** The only party holds `uuid` and no `type`. The metaschema requires both members for a party.
+
+**Cases.** `parse/party-without-type`
+
+**Requirements.** `PRS-032.02`
+
+## `party-without-uuid.json`
+
+**Use.** Tests that a party without the required `uuid` member gives one schema failure at the party.
+
+**Origin.** Written for the corpus.
+
+**Fault.** The only party is `{"type": "person"}`. The metaschema requires both `uuid` and `type` for a party.
+
+**Cases.** `parse/party-without-uuid`
+
+**Requirements.** `PRS-032.01`
+
 ## `schema-and-constraint-failure.json`
 
 **Use.** Tests that a parse error lists the failures of the schema and no failure of the constraint manifest when the document fails the schema, even if it also fails a constraint.
@@ -452,6 +548,18 @@ This file describes each document in this directory. [The corpus index](../READM
 **Cases.** `parse/schema-and-constraint-failure`
 
 **Requirements.** `PRS-013`, `PRS-015.02`
+
+## `set-parameter-without-param-id.json`
+
+**Use.** Tests that a set-parameter without the required `param-id` member gives one schema failure at the item.
+
+**Origin.** Written for the corpus.
+
+**Fault.** The only item of `modify.set-parameters` is `{"values": ["x"]}`. The metaschema requires `param-id` for it.
+
+**Cases.** `parse/set-parameter-without-param-id`
+
+**Requirements.** `PRS-032.05`
 
 ## `string-interior-carriage-return.json`
 

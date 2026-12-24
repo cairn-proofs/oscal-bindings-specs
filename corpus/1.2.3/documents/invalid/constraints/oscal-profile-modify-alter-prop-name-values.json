@@ -9,13 +9,14 @@
     },
     "imports": [
       {
-        "include-all": {}
+        "include-all": {},
+        "href": "https://example.com/x"
       }
     ],
     "modify": {
       "alters": [
         {
-          "control-id": "x5",
+          "control-id": "x6",
           "adds": [
             {
               "props": [

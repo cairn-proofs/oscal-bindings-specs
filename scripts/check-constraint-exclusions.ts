@@ -28,9 +28,11 @@
  *    it has one. An item without an `id` identifies exactly one constraint, as an item of `excluded` does. Each
  *    constraint that it identifies is one that the contract corrects (`Row.corrected`), and no item of `excluded`
  *    identifies it. A constraint that the contract corrects has the level ERROR or CRITICAL, and is an `index-has-key`
- *    constraint of STO-089, or a `matches` constraint whose datatype pattern the manifest generator changes (STO-107).
- * 4. Each `matches` constraint that the contract corrects is identified by an item of `corrected`, unless an item of
- *    `excluded` identifies it (the manifest then has no entry for it) or an item of `cannot-fail` identifies it.
+ *    constraint of STO-089, or a `matches` constraint whose datatype pattern the manifest generator changes (STO-107),
+ *    or an `allowed-values` constraint whose closed list the generator extends (STO-126).
+ * 4. Each `matches` constraint and each `allowed-values` constraint that the contract corrects is identified by an
+ *    item of `corrected`, unless an item of `excluded` identifies it (the manifest then has no entry for it) or an
+ *    item of `cannot-fail` identifies it.
  * 5. No two items of the three lists identify the same constraint (STO-098).
  *
  *   npm run exclusions:check
@@ -40,7 +42,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { Ajv } from "ajv";
 import { LEDGER_FILE, constraintExclusions } from "./departures.js";
-import { datatypePattern, datatypePatternAsWritten, loadModel, type Constraint } from "./metaschema.js";
+import { allowedValuesAdditions, datatypePattern, datatypePatternAsWritten, loadModel, type Constraint } from "./metaschema.js";
 import { storeReleases } from "./names-lib.js";
 
 /** The members that identify a constraint, and the issue or reason that the ledger gives the item. */
@@ -62,8 +64,9 @@ export type Row = Pick<Constraint, "id" | "module" | "kind" | "level"> & {
   hasOpenKeyField: boolean;
   /**
    * True for a constraint that the contract corrects (STO-090), when no item of `excluded` names it: an `index-has-key`
-   * constraint of STO-089, whose entry gets the key field prefix `#` when an item of `corrected` names it (STO-091), or a
-   * `matches` constraint whose datatype pattern the generator changes (STO-107). Each has the level ERROR or CRITICAL.
+   * constraint of STO-089, whose entry gets the key field prefix `#` when an item of `corrected` names it (STO-091), a
+   * `matches` constraint whose datatype pattern the generator changes (STO-107), or an `allowed-values` constraint
+   * whose closed list the generator extends (STO-126). Each has the level ERROR or CRITICAL.
    */
   corrected: boolean;
 };
@@ -86,6 +89,7 @@ const readJson = (file: string): unknown => JSON.parse(fs.readFileSync(file, "ut
  * 1. An `index-has-key` constraint of STO-089: each `index` constraint with the name of its index has the one key field
  *    `@uuid` without a pattern, so the index holds bare UUIDs, and a key field without a pattern has the target `@href`.
  * 2. A `matches` constraint whose datatype has a pattern that `datatypePattern` changes (STO-107).
+ * 3. An `allowed-values` constraint with an `id` and a declaring definition in `ALLOWED_VALUE_ADDITIONS` (STO-126).
  *
  * `release` names the vendored metaschema that holds the datatype patterns. It throws what `datatypePattern` throws.
  */
@@ -112,6 +116,7 @@ export function rows(constraints: Constraint[], release: string): Row[] {
     const openHref = (c.keyFields ?? []).some((k) => k.pattern === undefined && k.target === "@href");
     const keyPrefixed = c.kind === "index-has-key" && inManifest && openHref && bareUuids(c.indexName);
     const patternCorrected = c.kind === "matches" && inManifest && c.datatype !== undefined && patternChanged(c.datatype);
+    const valuesCorrected = c.kind === "allowed-values" && inManifest && allowedValuesAdditions(c) !== undefined;
     return {
       id: c.id,
       module: c.module,
@@ -119,7 +124,7 @@ export function rows(constraints: Constraint[], release: string): Row[] {
       level: c.level,
       definition: `${c.def.kind}:${c.def.name}`,
       hasOpenKeyField,
-      corrected: keyPrefixed || patternCorrected,
+      corrected: keyPrefixed || patternCorrected || valuesCorrected,
     };
   });
 }
@@ -196,7 +201,7 @@ export function checkItems(data: Exclusions, all: Row[]): string[] {
     ...data["cannot-fail"].flatMap((item) => identify(item, all)),
   ]);
   for (const c of all) {
-    if (c.kind !== "matches" || !c.corrected || covered.has(c)) continue;
+    if ((c.kind !== "matches" && c.kind !== "allowed-values") || !c.corrected || covered.has(c)) continue;
     const message = `[corrected] the ${describeRow(c)} with ${c.id === null ? "no id" : `the id ${c.id}`} is corrected by the generator, and no item of corrected names it`;
     if (!failures.includes(message)) failures.push(message);
   }
@@ -381,7 +386,41 @@ function selfTest(): number {
       JSON.stringify({ dated, plain })
     );
   });
-  test("STO-090: rows marks only an index-has-key constraint of STO-089 and a date matches constraint, of an error level", () => {
+  test("STO-090: rows marks the two prop-name lists whose closed lists the generator extends", () => {
+    const all = rows(loadModel("1.2.3").constraints, "1.2.3");
+    const added = all
+      .filter((r) => r.kind === "allowed-values" && r.corrected)
+      .map((r) => `${r.id} ${r.definition}`)
+      .sort();
+    const expected = [
+      "oscal-component-prop-name assembly:defined-component",
+      "oscal-component-prop-name-values assembly:system-component",
+    ];
+    return JSON.stringify(added) === JSON.stringify(expected) || JSON.stringify(added);
+  });
+  test("STO-090: a corrected item for oscal-component-prop-name passes", () => {
+    const real = rows(loadModel("1.2.3").constraints, "1.2.3");
+    const failures = checkCorrectedItem({ id: "oscal-component-prop-name", issue }, [], real);
+    return failures.length === 0 || JSON.stringify(failures);
+  });
+  test("STO-090: a corrected allowed-values constraint that no item names fails and names the constraint", () => {
+    const single: Row[] = [
+      {
+        id: "oscal-component-prop-name-values",
+        module: "oscal-component",
+        kind: "allowed-values",
+        level: "ERROR",
+        definition: "assembly:system-component",
+        hasOpenKeyField: false,
+        corrected: true,
+      },
+    ];
+    const failures = checkItems(doc([]), single);
+    const expected =
+      "[corrected] the allowed-values constraint of oscal-component assembly:system-component with the id oscal-component-prop-name-values is corrected by the generator, and no item of corrected names it";
+    return (failures.length === 1 && failures[0] === expected) || JSON.stringify(failures);
+  });
+  test("STO-090: rows marks only an index-has-key constraint of STO-089, a corrected matches constraint and a corrected allowed-values constraint, of an error level", () => {
     const constraints = loadModel("1.2.3").constraints;
     const template = constraints.find((c) => c.id === "oscal-system-implementation-component-depends-on-link-index" && c.kind === "index-has-key")!;
     // The index of bare UUIDs that the template reads, and an index `x` whose key field is `@href`.

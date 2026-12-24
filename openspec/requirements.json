@@ -87,7 +87,10 @@
     {
       "id": "CNS-010",
       "capability": "constraint-validation",
-      "title": "A matches entry checks the full value against its pattern"
+      "title": "A matches entry checks the full value against its pattern",
+      "departures": [
+        "D-032"
+      ]
     },
     {
       "id": "CNS-011",
@@ -112,7 +115,10 @@
     {
       "id": "CNS-015",
       "capability": "constraint-validation",
-      "title": "An index-has-key entry fails for a key that is not in the index"
+      "title": "An index-has-key entry fails for a key that is not in the index",
+      "departures": [
+        "D-033"
+      ]
     },
     {
       "id": "CNS-016",
@@ -130,7 +136,8 @@
         "D-004",
         "D-005",
         "D-006",
-        "D-007"
+        "D-007",
+        "D-028"
       ]
     },
     {
@@ -144,7 +151,8 @@
         "D-004",
         "D-005",
         "D-006",
-        "D-007"
+        "D-007",
+        "D-028"
       ]
     },
     {
@@ -706,9 +714,10 @@
     {
       "id": "PRS-028",
       "capability": "document-parsing",
-      "title": "A leap day from 1904 to 1996 is a valid date",
+      "title": "A date pattern accepts a leap day from 1904 to 1996 and each offset up to 14 hours",
       "departures": [
-        "D-012"
+        "D-012",
+        "D-029"
       ]
     },
     {
@@ -725,6 +734,22 @@
       "id": "PRS-031",
       "capability": "document-parsing",
       "title": "A report form of a parse operation returns the document and its constraint failures"
+    },
+    {
+      "id": "PRS-032",
+      "capability": "document-parsing",
+      "title": "An object holds each flag that the metaschema requires",
+      "departures": [
+        "D-030"
+      ]
+    },
+    {
+      "id": "PRS-033",
+      "capability": "document-parsing",
+      "title": "A base64 value is a valid encoding of RFC 4648",
+      "departures": [
+        "D-031"
+      ]
     },
     {
       "id": "REF-001",

@@ -1179,7 +1179,7 @@ Source: NIST `req-modify-alter-remove-item-name-array`.
 - **THEN** the result has no `back-matter`
 
 [ERR-001]: ../../specs/error-model/spec.md#requirement-err-001-error-situations-map-to-a-fixed-taxonomy
-[PRS-028]: ../../specs/document-parsing/spec.md#requirement-prs-028-a-leap-day-from-1904-to-1996-is-a-valid-date
+[PRS-028]: ../../specs/document-parsing/spec.md#requirement-prs-028-a-date-pattern-accepts-a-leap-day-from-1904-to-1996-and-each-offset-up-to-14-hours
 [REF-001]: ../../specs/reference-resolution/spec.md#requirement-ref-001-a-resolver-from-the-caller-reads-each-target
 [REF-002]: ../../specs/reference-resolution/spec.md#requirement-ref-002-the-caller-gives-the-base-uri-of-a-document
 [REF-004]: ../../specs/reference-resolution/spec.md#requirement-ref-004-each-import-reference-allows-document-types

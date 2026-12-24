@@ -56,6 +56,7 @@ import type { ValidateFunction } from "ajv";
 
 import { parseStrict } from "./canonical-json.js";
 import type { ConstraintManifest } from "./constraints-lib.js";
+import { decodeBase64 } from "./datatype-rules.js";
 import { run } from "./jsonpath.js";
 import { allNodes, loadDoc, parseMetapath, selectNodes, type Expr } from "./metapath.js";
 import { loadModel, type Def, type Model } from "./metaschema.js";
@@ -213,18 +214,6 @@ export function mediaKind(mediaType: string | undefined): "none" | "json" | "yam
   if (type === "application/json" || type.endsWith("+json")) return "json";
   if (type === "application/yaml" || type.endsWith("+yaml")) return "yaml";
   return "other";
-}
-
-const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
-const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-
-/** REF-007: the bytes that RFC 4648, Section 4, gives for the text, or undefined when it is not a valid encoding. */
-export function decodeBase64(text: string): Buffer | undefined {
-  if (!BASE64.test(text)) return undefined;
-  // The pad bits of the last character must be zero: four bits before "==" and two bits before "=".
-  const pad = text.endsWith("==") ? 2 : text.endsWith("=") ? 1 : 0;
-  if (pad > 0 && (ALPHABET.indexOf(text[text.length - pad - 1]) & (pad === 2 ? 0x0f : 0x03)) !== 0) return undefined;
-  return Buffer.from(text, "base64");
 }
 
 /** REF-009: JSON when the first byte that is not a UTF-8 byte order mark, a space, a tab, a line feed or a carriage return is `{`. */
@@ -658,13 +647,6 @@ function selfTest(): number {
   for (const [type, want] of [["Application/JSON; charset=utf-8", "json"], ["application/oscal.catalog+yaml", "yaml"], ["application/oscal.catalog+JSON", "json"], ["application/yaml", "yaml"], ["application/xml", "other"], [undefined, "none"]] as const)
     check(`REF-014: ${type}`, equal(mediaKind(type), want));
 
-  // REF-007
-  check("REF-007: a base64 value with its padding", equal(decodeBase64("QQ==")?.toString("utf8"), "A"));
-  check("REF-007: a base64 value without padding", equal(decodeBase64("QQ"), undefined));
-  check("REF-007: a base64 value with pad bits that are not zero", equal(decodeBase64("QR=="), undefined));
-  check("REF-007: a base64 value with one pad bit group that is not zero", equal(decodeBase64("QUF="), undefined));
-  check("REF-007: a base64 value with a character outside the alphabet", equal(decodeBase64("QQ=\n="), undefined));
-
   // REF-009
   check("REF-009.05: a byte order mark before `{`", equal(selectFormat(Buffer.from("﻿{}")), "json"));
   check("REF-009: a line feed before `{`", equal(selectFormat(Buffer.from("\n{}")), "json"));
@@ -733,7 +715,7 @@ function selfTest(): number {
     ...equal(summary(badTarget(rlinkHash("0".repeat(64)))), ["integrity-error", ["https://example.org/c/catalog.json"]]),
     ...equal(summary(badTarget({ ...rlinkHash(sha), hashes: [{ algorithm: "SHA-999", value: sha }] })), ["integrity-error", ["https://example.org/c/catalog.json"]]),
   ]);
-  check("REF-007: a base64 object that does not decode", equal(summary(resolveReference(profile("#11111111-1111-4111-8111-111111111111", [{ uuid: "11111111-1111-4111-8111-111111111111", base64: { value: "QQ" } }]), importAt, undefined, {}, false, read)), ["reference-error", []]));
+  check("PRS-033: a base64 object that does not decode", equal(summary(resolveReference(profile("#11111111-1111-4111-8111-111111111111", [{ uuid: "11111111-1111-4111-8111-111111111111", base64: { value: "QQ" } }]), importAt, undefined, {}, false, read)), ["reference-error", []]));
 
   // PRS-026, PRS-027: a target of another major version is a parse error that carries the declared version.
   const catalogOf = (version: string, extra: object = {}) => {

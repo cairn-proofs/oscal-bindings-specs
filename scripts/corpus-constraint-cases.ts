@@ -32,6 +32,7 @@ import path from "node:path";
 import { CorpusConstraints, type EntryFailure } from "./corpus-constraints.js";
 import { generatedDocuments, SAMPLES, schemaValidator } from "./constraints-docs.js";
 import { Generator, type Entry } from "./constraints-lib.js";
+import { correctSchema } from "./datatype-rules.js";
 import { run } from "./jsonpath.js";
 
 type Json = any;
@@ -63,6 +64,9 @@ const SCENARIO: Record<string, string> = {
 // The JSON Schema: navigation and the smallest values
 
 const schema = JSON.parse(fs.readFileSync(SCHEMA_FILE, "utf8")) as Schema;
+// The generated inputs must satisfy the same corrections as the validator that checks them (PRS-028, PRS-032,
+// PRS-033). The function changes the parsed object before `definitions` reads it.
+correctSchema(schema);
 const definitions = schema.definitions as Record<string, Schema>;
 const refName = (node: Schema): string | undefined => (typeof node?.$ref === "string" ? (node.$ref as string).replace(/^#\/definitions\//, "") : undefined);
 /** A datatype that has a sample value. A fragment reference would add a link to resolve, so the sample is an absolute URI. */

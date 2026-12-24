@@ -2251,36 +2251,10 @@
       "notes": "The only content is a base64 object with a YAML type. A binding that offers no YAML has no candidate and reports a reference error (REF-006). The value of the base64 object is the output of `base64 -w0 documents/valid/minimal-catalog.json`, run in corpus/1.2.3."
     },
     {
-      "id": "resolve-import/base64-without-padding",
-      "operation": "resolve-import",
-      "input": "documents/resolution/profile-fragments.json",
-      "reference": "$['profile']['imports'][10]['href']",
-      "resolver": {
-
-      },
-      "expected-category": "reference-error",
-      "expected-requests": [],
-      "requirements": ["REF-007.03"],
-      "notes": "The value QQ has no padding. RFC 4648, Section 4, requires padding, so the resolution reports a reference error (REF-007)."
-    },
-    {
-      "id": "resolve-import/base64-pad-bits",
-      "operation": "resolve-import",
-      "input": "documents/resolution/profile-fragments.json",
-      "reference": "$['profile']['imports'][11]['href']",
-      "resolver": {
-
-      },
-      "expected-category": "reference-error",
-      "expected-requests": [],
-      "requirements": ["REF-007.04"],
-      "notes": "The value QR== has pad bits that are not zero, so it is not a valid encoding (REF-007)."
-    },
-    {
       "id": "resolve-import/rlink-href-fragment",
       "operation": "resolve-import",
       "input": "documents/resolution/profile-fragments.json",
-      "reference": "$['profile']['imports'][12]['href']",
+      "reference": "$['profile']['imports'][10]['href']",
       "base-uri": "https://example.org/p/profile.json",
       "resolver": {
         "https://example.org/p/profile.json": { "input": "documents/valid/profile.json" }
@@ -2295,7 +2269,7 @@
       "id": "resolve-import/hash-matches",
       "operation": "resolve-import",
       "input": "documents/resolution/profile-fragments.json",
-      "reference": "$['profile']['imports'][13]['href']",
+      "reference": "$['profile']['imports'][11]['href']",
       "base-uri": "https://example.org/p/profile.json",
       "resolver": {
         "https://example.org/c/catalog.json": { "input": "documents/valid/catalog.json" }
@@ -2310,7 +2284,7 @@
       "id": "resolve-import/hash-differs",
       "operation": "resolve-import",
       "input": "documents/resolution/profile-fragments.json",
-      "reference": "$['profile']['imports'][13]['href']",
+      "reference": "$['profile']['imports'][11]['href']",
       "base-uri": "https://example.org/p/profile.json",
       "resolver": {
         "https://example.org/c/catalog.json": { "input": "documents/valid/minimal-catalog.json" }
@@ -2324,7 +2298,7 @@
       "id": "resolve-import/hash-uppercase",
       "operation": "resolve-import",
       "input": "documents/resolution/profile-fragments.json",
-      "reference": "$['profile']['imports'][14]['href']",
+      "reference": "$['profile']['imports'][12]['href']",
       "base-uri": "https://example.org/p/profile.json",
       "resolver": {
         "https://example.org/c/catalog.json": { "input": "documents/valid/catalog.json" }
@@ -2339,7 +2313,7 @@
       "id": "resolve-import/hash-algorithm-unsupported",
       "operation": "resolve-import",
       "input": "documents/resolution/profile-fragments.json",
-      "reference": "$['profile']['imports'][17]['href']",
+      "reference": "$['profile']['imports'][15]['href']",
       "base-uri": "https://example.org/p/profile.json",
       "resolver": {
         "https://example.org/c/catalog.json": { "input": "documents/valid/catalog.json" }
@@ -2353,7 +2327,7 @@
       "id": "resolve-import/hash-matches-and-unsupported",
       "operation": "resolve-import",
       "input": "documents/resolution/profile-fragments.json",
-      "reference": "$['profile']['imports'][18]['href']",
+      "reference": "$['profile']['imports'][16]['href']",
       "base-uri": "https://example.org/p/profile.json",
       "resolver": {
         "https://example.org/c/catalog.json": { "input": "documents/valid/catalog.json" }
@@ -2367,7 +2341,7 @@
       "id": "resolve-import/media-type-with-parameter",
       "operation": "resolve-import",
       "input": "documents/resolution/profile-fragments.json",
-      "reference": "$['profile']['imports'][15]['href']",
+      "reference": "$['profile']['imports'][13]['href']",
       "base-uri": "https://example.org/p/profile.json",
       "resolver": {
         "https://example.org/c/catalog.json": { "input": "documents/valid/catalog.json" }
@@ -2382,7 +2356,7 @@
       "id": "resolve-import/oscal-yaml-media-type-with-yaml",
       "operation": "resolve-import",
       "input": "documents/resolution/profile-fragments.json",
-      "reference": "$['profile']['imports'][16]['href']",
+      "reference": "$['profile']['imports'][14]['href']",
       "base-uri": "https://example.org/p/profile.json",
       "resolver": {
         "https://example.org/c/catalog.yaml": { "input": "documents/valid/catalog.yaml" }
@@ -2398,7 +2372,7 @@
       "id": "resolve-import/oscal-yaml-media-type-without-yaml",
       "operation": "resolve-import",
       "input": "documents/resolution/profile-fragments.json",
-      "reference": "$['profile']['imports'][16]['href']",
+      "reference": "$['profile']['imports'][14]['href']",
       "base-uri": "https://example.org/p/profile.json",
       "resolver": {
 
@@ -3880,10 +3854,10 @@
       "input": "documents/invalid/constraints/oscal-component-prop-name.json",
       "expected-category": "parse-error",
       "expected-constraints": [
-        { "id": "oscal-component-prop-name", "location": "$['component-definition']['components'][0]['props'][0]['name']" },
+        { "id": "oscal-component-prop-name", "location": "$['component-definition']['components'][0]['props'][0]['name']", "departure": "D-028" },
         { "id": "oscal-metadata-prop-name-values", "location": "$['component-definition']['components'][0]['props'][0]['name']" }
       ],
-      "requirements": ["PRS-015.01", "PRS-015.04", "CNS-008.02"]
+      "requirements": ["PRS-015.01", "PRS-015.04", "PRS-029.01", "CNS-008.02"]
     },
     {
       "id": "parse/constraint/oscal-component-allows-authenticated-scan-value",
@@ -3921,9 +3895,7 @@
       "input": "documents/invalid/constraints/oscal-component-implementation-point-value.json",
       "expected-category": "parse-error",
       "expected-constraints": [
-        { "id": "oscal-component-implementation-point-value", "location": "$['component-definition']['components'][0]['props'][0]['value']" },
-        { "id": "oscal-component-prop-name", "location": "$['component-definition']['components'][0]['props'][0]['name']" },
-        { "id": "oscal-metadata-prop-name-values", "location": "$['component-definition']['components'][0]['props'][0]['name']" }
+        { "id": "oscal-component-implementation-point-value", "location": "$['component-definition']['components'][0]['props'][0]['value']" }
       ],
       "requirements": ["PRS-015.01", "PRS-015.04", "CNS-008.02"]
     },
@@ -3933,9 +3905,7 @@
       "input": "documents/invalid/constraints/oscal-index-metadata-location-uuid-defined-component.json",
       "expected-category": "parse-error",
       "expected-constraints": [
-        { "id": "oscal-component-prop-name", "location": "$['component-definition']['components'][0]['props'][0]['name']" },
-        { "id": "oscal-index-metadata-location-uuid", "location": "$['component-definition']['components'][0]['props'][0]" },
-        { "id": "oscal-metadata-prop-name-values", "location": "$['component-definition']['components'][0]['props'][0]['name']" }
+        { "id": "oscal-index-metadata-location-uuid", "location": "$['component-definition']['components'][0]['props'][0]" }
       ],
       "requirements": ["PRS-015.01", "PRS-015.04", "CNS-015.01"]
     },
@@ -3945,9 +3915,7 @@
       "input": "documents/invalid/constraints/oscal-component-inherited-uuid-value-datatype-defined-component.json",
       "expected-category": "parse-error",
       "expected-constraints": [
-        { "id": "oscal-component-inherited-uuid-value-datatype", "location": "$['component-definition']['components'][0]['props'][0]['value']" },
-        { "id": "oscal-component-prop-name", "location": "$['component-definition']['components'][0]['props'][0]['name']" },
-        { "id": "oscal-metadata-prop-name-values", "location": "$['component-definition']['components'][0]['props'][0]['name']" }
+        { "id": "oscal-component-inherited-uuid-value-datatype", "location": "$['component-definition']['components'][0]['props'][0]['value']" }
       ],
       "requirements": ["PRS-015.01", "PRS-015.04", "CNS-010.01"]
     },
@@ -3967,11 +3935,11 @@
       "input": "documents/invalid/constraints/oscal-software-component-prop-name.json",
       "expected-category": "parse-error",
       "expected-constraints": [
-        { "id": "oscal-component-prop-name", "location": "$['component-definition']['components'][0]['props'][0]['name']" },
+        { "id": "oscal-component-prop-name", "location": "$['component-definition']['components'][0]['props'][0]['name']", "departure": "D-028" },
         { "id": "oscal-metadata-prop-name-values", "location": "$['component-definition']['components'][0]['props'][0]['name']" },
         { "id": "oscal-software-component-prop-name", "location": "$['component-definition']['components'][0]['props'][0]['name']" }
       ],
-      "requirements": ["PRS-015.01", "PRS-015.04", "CNS-008.02"]
+      "requirements": ["PRS-015.01", "PRS-015.04", "PRS-029.01", "CNS-008.02"]
     },
     {
       "id": "parse/constraint/oscal-unique-defined-component-responsible-role",
@@ -4091,10 +4059,10 @@
       "input": "documents/invalid/constraints/oscal-component-prop-name-values.json",
       "expected-category": "parse-error",
       "expected-constraints": [
-        { "id": "oscal-component-prop-name-values", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['name']" },
+        { "id": "oscal-component-prop-name-values", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['name']", "departure": "D-028" },
         { "id": "oscal-metadata-prop-name-values", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['name']" }
       ],
-      "requirements": ["PRS-015.01", "PRS-015.04", "CNS-008.02"]
+      "requirements": ["PRS-015.01", "PRS-015.04", "PRS-029.01", "CNS-008.02"]
     },
     {
       "id": "parse/constraint/oscal-component-prop-allows-authenticated-scan-values",
@@ -4142,9 +4110,7 @@
       "input": "documents/invalid/constraints/oscal-component-prop-physical-location.json",
       "expected-category": "parse-error",
       "expected-constraints": [
-        { "id": "oscal-component-prop-name-values", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['name']" },
-        { "id": "oscal-component-prop-physical-location", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]" },
-        { "id": "oscal-metadata-prop-name-values", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['name']" }
+        { "id": "oscal-component-prop-physical-location", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]" }
       ],
       "requirements": ["PRS-015.01", "PRS-015.04", "CNS-015.01"]
     },
@@ -4176,11 +4142,11 @@
       "expected-constraints": [
         { "id": "oscal-component-hardware-service-software-prop-name-values", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['name']" },
         { "id": "oscal-component-interconnection-service-software-system-prop-name-values", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['name']" },
-        { "id": "oscal-component-prop-name-values", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['name']" },
+        { "id": "oscal-component-prop-name-values", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['name']", "departure": "D-028" },
         { "id": "oscal-component-software-prop-name-values", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['name']" },
         { "id": "oscal-metadata-prop-name-values", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['name']" }
       ],
-      "requirements": ["PRS-015.01", "PRS-015.04", "CNS-008.02"]
+      "requirements": ["PRS-015.01", "PRS-015.04", "PRS-029.01", "CNS-008.02"]
     },
     {
       "id": "parse/constraint/oscal-component-software-prop-name-values",
@@ -4190,11 +4156,11 @@
       "expected-constraints": [
         { "id": "oscal-component-hardware-service-software-prop-name-values", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['name']" },
         { "id": "oscal-component-interconnection-service-software-system-prop-name-values", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['name']" },
-        { "id": "oscal-component-prop-name-values", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['name']" },
+        { "id": "oscal-component-prop-name-values", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['name']", "departure": "D-028" },
         { "id": "oscal-component-software-prop-name-values", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['name']" },
         { "id": "oscal-metadata-prop-name-values", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['name']" }
       ],
-      "requirements": ["PRS-015.01", "PRS-015.04", "CNS-008.02"]
+      "requirements": ["PRS-015.01", "PRS-015.04", "PRS-029.01", "CNS-008.02"]
     },
     {
       "id": "parse/constraint/oscal-component-interconnection-prop-name-values",
@@ -4204,10 +4170,10 @@
       "expected-constraints": [
         { "id": "oscal-component-interconnection-prop-name-values", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['name']" },
         { "id": "oscal-component-interconnection-service-software-system-prop-name-values", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['name']" },
-        { "id": "oscal-component-prop-name-values", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['name']" },
+        { "id": "oscal-component-prop-name-values", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['name']", "departure": "D-028" },
         { "id": "oscal-metadata-prop-name-values", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['name']" }
       ],
-      "requirements": ["PRS-015.01", "PRS-015.04", "CNS-008.02"]
+      "requirements": ["PRS-015.01", "PRS-015.04", "PRS-029.01", "CNS-008.02"]
     },
     {
       "id": "parse/constraint/oscal-component-interconnection-service-software-system-prop-name-values",
@@ -4217,10 +4183,10 @@
       "expected-constraints": [
         { "id": "oscal-component-interconnection-prop-name-values", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['name']" },
         { "id": "oscal-component-interconnection-service-software-system-prop-name-values", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['name']" },
-        { "id": "oscal-component-prop-name-values", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['name']" },
+        { "id": "oscal-component-prop-name-values", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['name']", "departure": "D-028" },
         { "id": "oscal-metadata-prop-name-values", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['name']" }
       ],
-      "requirements": ["PRS-015.01", "PRS-015.04", "CNS-008.02"]
+      "requirements": ["PRS-015.01", "PRS-015.04", "PRS-029.01", "CNS-008.02"]
     },
     {
       "id": "parse/constraint/oscal-component-prop-ipaddress-class-values",
@@ -4230,10 +4196,10 @@
       "expected-constraints": [
         { "id": "oscal-component-prop-ipaddress-class-values", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['class']" },
         { "id": "oscal-component-prop-ipv4address-value-datatype", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['value']" },
-        { "id": "oscal-component-prop-name-values", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['name']" },
+        { "id": "oscal-component-prop-name-values", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['name']", "departure": "D-028" },
         { "id": "oscal-metadata-prop-name-values", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['name']" }
       ],
-      "requirements": ["PRS-015.01", "PRS-015.04", "CNS-008.02"]
+      "requirements": ["PRS-015.01", "PRS-015.04", "PRS-029.01", "CNS-008.02"]
     },
     {
       "id": "parse/constraint/oscal-component-prop-isa-date-value-datatype",
@@ -4242,7 +4208,7 @@
       "expected-category": "parse-error",
       "expected-constraints": [
         { "id": "oscal-component-prop-isa-date-value-datatype", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['value']", "departure": "D-012" },
-        { "id": "oscal-component-prop-name-values", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['name']" },
+        { "id": "oscal-component-prop-name-values", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['name']", "departure": "D-028" },
         { "id": "oscal-metadata-prop-name-values", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['name']" }
       ],
       "requirements": ["PRS-015.01", "PRS-015.04", "PRS-029.01", "CNS-010.01"]
@@ -4254,10 +4220,10 @@
       "expected-category": "parse-error",
       "expected-constraints": [
         { "id": "oscal-component-prop-ipv4address-value-datatype", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['value']" },
-        { "id": "oscal-component-prop-name-values", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['name']" },
+        { "id": "oscal-component-prop-name-values", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['name']", "departure": "D-028" },
         { "id": "oscal-metadata-prop-name-values", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['name']" }
       ],
-      "requirements": ["PRS-015.01", "PRS-015.04", "CNS-010.01"]
+      "requirements": ["PRS-015.01", "PRS-015.04", "PRS-029.01", "CNS-010.01"]
     },
     {
       "id": "parse/constraint/oscal-component-prop-ipv6address-value-datatype",
@@ -4266,10 +4232,10 @@
       "expected-category": "parse-error",
       "expected-constraints": [
         { "id": "oscal-component-prop-ipv6address-value-datatype", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['value']" },
-        { "id": "oscal-component-prop-name-values", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['name']" },
+        { "id": "oscal-component-prop-name-values", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['name']", "departure": "D-028" },
         { "id": "oscal-metadata-prop-name-values", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['name']" }
       ],
-      "requirements": ["PRS-015.01", "PRS-015.04", "CNS-010.01"]
+      "requirements": ["PRS-015.01", "PRS-015.04", "PRS-029.01", "CNS-010.01"]
     },
     {
       "id": "parse/constraint/oscal-component-prop-uri-value-datatype",
@@ -4277,11 +4243,11 @@
       "input": "documents/invalid/constraints/oscal-component-prop-uri-value-datatype.json",
       "expected-category": "parse-error",
       "expected-constraints": [
-        { "id": "oscal-component-prop-name-values", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['name']" },
+        { "id": "oscal-component-prop-name-values", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['name']", "departure": "D-028" },
         { "id": "oscal-component-prop-uri-value-datatype", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['value']" },
         { "id": "oscal-metadata-prop-name-values", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['name']" }
       ],
-      "requirements": ["PRS-015.01", "PRS-015.04", "CNS-010.01"]
+      "requirements": ["PRS-015.01", "PRS-015.04", "PRS-029.01", "CNS-010.01"]
     },
     {
       "id": "parse/constraint/oscal-component-prop-direction-values",
@@ -4290,10 +4256,10 @@
       "expected-category": "parse-error",
       "expected-constraints": [
         { "id": "oscal-component-prop-direction-values", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['value']" },
-        { "id": "oscal-component-prop-name-values", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['name']" },
+        { "id": "oscal-component-prop-name-values", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['name']", "departure": "D-028" },
         { "id": "oscal-metadata-prop-name-values", "location": "$['assessment-plan']['local-definitions']['components'][0]['props'][0]['name']" }
       ],
-      "requirements": ["PRS-015.01", "PRS-015.04", "CNS-008.02"]
+      "requirements": ["PRS-015.01", "PRS-015.04", "PRS-029.01", "CNS-008.02"]
     },
     {
       "id": "parse/constraint/oscal-unique-system-component-responsible-role",
@@ -7913,6 +7879,178 @@
       "expected-category": "document-type-mismatch",
       "requirements": ["YML-012.07"],
       "notes": "The input is a Profile, so the typed Catalog YAML report form reports document-type-mismatch."
+    },
+    {
+      "id": "round-trip/offset-minus-0230",
+      "operation": "round-trip",
+      "input": "documents/valid/offset-minus-0230.json",
+      "document-type": "catalog",
+      "expected": "expected/offset-minus-0230.json",
+      "requirements": ["PRS-028.09"]
+    },
+    {
+      "id": "round-trip/offset-plus-1345-date",
+      "operation": "round-trip",
+      "input": "documents/valid/offset-plus-1345-date.json",
+      "document-type": "system-security-plan",
+      "expected": "expected/offset-plus-1345-date.json",
+      "requirements": ["PRS-028.10"]
+    },
+    {
+      "id": "round-trip/offset-minus-1400",
+      "operation": "round-trip",
+      "input": "documents/valid/offset-minus-1400.json",
+      "document-type": "catalog",
+      "expected": "expected/offset-minus-1400.json",
+      "requirements": ["PRS-028.11"]
+    },
+    {
+      "id": "parse/offset-plus-1430",
+      "operation": "parse",
+      "input": "documents/invalid/offset-plus-1430.json",
+      "expected-category": "parse-error",
+      "expected-min-failures": 1,
+      "expected-max-failures": 1,
+      "expected-locations": ["$['catalog']['metadata']['last-modified']"],
+      "requirements": ["PRS-028.12"]
+    },
+    {
+      "id": "round-trip/leap-day-offset",
+      "operation": "round-trip",
+      "input": "documents/valid/leap-day-offset.json",
+      "document-type": "catalog",
+      "expected": "expected/leap-day-offset.json",
+      "requirements": ["PRS-028.13"]
+    },
+    {
+      "id": "parse/party-without-uuid",
+      "operation": "parse",
+      "input": "documents/invalid/party-without-uuid.json",
+      "expected-category": "parse-error",
+      "expected-min-failures": 1,
+      "expected-max-failures": 1,
+      "expected-locations": ["$['catalog']['metadata']['parties'][0]"],
+      "expected-departures": [
+        { "location": "$['catalog']['metadata']['parties'][0]", "departure": "D-030" }
+      ],
+      "requirements": ["PRS-032.01"]
+    },
+    {
+      "id": "parse/party-without-type",
+      "operation": "parse",
+      "input": "documents/invalid/party-without-type.json",
+      "expected-category": "parse-error",
+      "expected-min-failures": 1,
+      "expected-max-failures": 1,
+      "expected-locations": ["$['catalog']['metadata']['parties'][0]"],
+      "expected-departures": [
+        { "location": "$['catalog']['metadata']['parties'][0]", "departure": "D-030" }
+      ],
+      "requirements": ["PRS-032.02"]
+    },
+    {
+      "id": "parse/parameter-without-id",
+      "operation": "parse",
+      "input": "documents/invalid/parameter-without-id.json",
+      "expected-category": "parse-error",
+      "expected-min-failures": 1,
+      "expected-max-failures": 1,
+      "expected-locations": ["$['catalog']['groups'][0]['groups'][0]['controls'][0]['params'][0]"],
+      "expected-departures": [
+        {
+          "location": "$['catalog']['groups'][0]['groups'][0]['controls'][0]['params'][0]",
+          "departure": "D-030"
+        }
+      ],
+      "requirements": ["PRS-032.03"]
+    },
+    {
+      "id": "parse/import-without-href",
+      "operation": "parse",
+      "input": "documents/invalid/import-without-href.json",
+      "expected-category": "parse-error",
+      "expected-min-failures": 1,
+      "expected-max-failures": 1,
+      "expected-locations": ["$['profile']['imports'][0]"],
+      "expected-departures": [
+        { "location": "$['profile']['imports'][0]", "departure": "D-030" }
+      ],
+      "requirements": ["PRS-032.04"]
+    },
+    {
+      "id": "parse/set-parameter-without-param-id",
+      "operation": "parse",
+      "input": "documents/invalid/set-parameter-without-param-id.json",
+      "expected-category": "parse-error",
+      "expected-min-failures": 1,
+      "expected-max-failures": 1,
+      "expected-locations": ["$['profile']['modify']['set-parameters'][0]"],
+      "expected-departures": [
+        { "location": "$['profile']['modify']['set-parameters'][0]", "departure": "D-030" }
+      ],
+      "requirements": ["PRS-032.05"]
+    },
+    {
+      "id": "parse/assessment-subject-without-type",
+      "operation": "parse",
+      "input": "documents/invalid/assessment-subject-without-type.json",
+      "expected-category": "parse-error",
+      "expected-min-failures": 1,
+      "expected-max-failures": 1,
+      "expected-locations": ["$['assessment-plan']['assessment-subjects'][0]"],
+      "expected-departures": [
+        { "location": "$['assessment-plan']['assessment-subjects'][0]", "departure": "D-030" }
+      ],
+      "requirements": ["PRS-032.06"]
+    },
+    {
+      "id": "element/parameter-without-id",
+      "operation": "validate-element",
+      "input": "elements/parameter-without-id.json",
+      "element-type": "parameter",
+      "expected-valid": false,
+      "expected-locations": ["$[0]"],
+      "requirements": ["PRS-032.07"]
+    },
+    {
+      "id": "parse/base64-without-padding",
+      "operation": "parse",
+      "input": "documents/invalid/base64-without-padding.json",
+      "expected-category": "parse-error",
+      "expected-min-failures": 1,
+      "expected-max-failures": 1,
+      "expected-locations": ["$['catalog']['back-matter']['resources'][0]['base64']['value']"],
+      "expected-departures": [
+        {
+          "location": "$['catalog']['back-matter']['resources'][0]['base64']['value']",
+          "departure": "D-031"
+        }
+      ],
+      "requirements": ["PRS-033.01"]
+    },
+    {
+      "id": "parse/base64-pad-bits",
+      "operation": "parse",
+      "input": "documents/invalid/base64-pad-bits.json",
+      "expected-category": "parse-error",
+      "expected-min-failures": 1,
+      "expected-max-failures": 1,
+      "expected-locations": ["$['catalog']['back-matter']['resources'][0]['base64']['value']"],
+      "expected-departures": [
+        {
+          "location": "$['catalog']['back-matter']['resources'][0]['base64']['value']",
+          "departure": "D-031"
+        }
+      ],
+      "requirements": ["PRS-033.02"]
+    },
+    {
+      "id": "round-trip/base64-padded",
+      "operation": "round-trip",
+      "input": "documents/valid/base64-padded.json",
+      "document-type": "catalog",
+      "expected": "expected/base64-padded.json",
+      "requirements": ["PRS-033.03"]
     }
   ]
 }

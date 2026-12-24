@@ -1920,3 +1920,86 @@ documents:
       The catalog of the case that tests the pruning of a group that stays. The group `ac` links to the resource
       `e5`.
     origin: written
+  elements/parameter-without-id.json:
+    use: >-
+      Tests that the `parameter` element type rejects a parameter without the required `id` member.
+    origin: written
+    fault: >-
+      The parameter holds only `label`. The metaschema requires `id` for each parameter.
+  documents/invalid/assessment-subject-without-type.json:
+    use: >-
+      Tests that an assessment subject without the required `type` member gives one schema failure at the subject.
+    origin: written
+    fault: >-
+      The only assessment subject is `{"include-all": {}}`. The metaschema requires `type` for an assessment subject.
+  documents/invalid/base64-pad-bits.json:
+    use: >-
+      Tests that a base64 value with pad bits that are not zero gives one parse failure at the value.
+    origin: written
+    fault: >-
+      The `base64` value is `QR==`. RFC 4648, Section 4, requires zero pad bits, so the contract rejects it with the
+      departure D-031.
+  documents/invalid/base64-without-padding.json:
+    use: >-
+      Tests that a base64 value without its padding gives one parse failure at the value.
+    origin: written
+    fault: >-
+      The `base64` value is `QQ`. RFC 4648, Section 4, requires padding, so the contract rejects it with the departure
+      D-031.
+  documents/invalid/import-without-href.json:
+    use: >-
+      Tests that a profile import without the required `href` member gives one schema failure at the import.
+    origin: written
+    fault: >-
+      The only import is `{"include-all": {}}`. The metaschema requires `href` for an import.
+  documents/invalid/offset-plus-1430.json:
+    use: >-
+      Tests that `last-modified` rejects an offset beyond the range from `-14:00` to `+14:00`.
+    origin: written
+    fault: >-
+      The `last-modified` value is `2026-07-01T12:00:00+14:30`. The schema as NIST writes it also rejects the value,
+      so the parse error carries no departure.
+  documents/invalid/parameter-without-id.json:
+    use: >-
+      Tests that a parameter without the required `id` member gives one schema failure at the parameter.
+    origin: written
+    fault: >-
+      The first parameter of the control `s1.1.1` holds only `label`. The metaschema requires `id` for a parameter.
+  documents/invalid/party-without-type.json:
+    use: >-
+      Tests that a party without the required `type` member gives one schema failure at the party.
+    origin: written
+    fault: >-
+      The only party holds `uuid` and no `type`. The metaschema requires both members for a party.
+  documents/invalid/party-without-uuid.json:
+    use: >-
+      Tests that a party without the required `uuid` member gives one schema failure at the party.
+    origin: written
+    fault: >-
+      The only party is `{"type": "person"}`. The metaschema requires both `uuid` and `type` for a party.
+  documents/invalid/set-parameter-without-param-id.json:
+    use: >-
+      Tests that a set-parameter without the required `param-id` member gives one schema failure at the item.
+    origin: written
+    fault: >-
+      The only item of `modify.set-parameters` is `{"values": ["x"]}`. The metaschema requires `param-id` for it.
+  documents/valid/base64-padded.json:
+    use: >-
+      Tests that a base64 value with its padding and zero pad bits passes parsing and round-trips unchanged.
+    origin: written
+  documents/valid/leap-day-offset.json:
+    use: >-
+      Tests that 29 February 1996 with the offset `-02:30` passes parsing and round-trips unchanged.
+    origin: written
+  documents/valid/offset-minus-0230.json:
+    use: >-
+      Tests that `last-modified` accepts the offset `-02:30` and that parsing keeps it.
+    origin: written
+  documents/valid/offset-minus-1400.json:
+    use: >-
+      Tests that `last-modified` accepts the offset `-14:00` and that parsing keeps it.
+    origin: written
+  documents/valid/offset-plus-1345-date.json:
+    use: >-
+      Tests that `date-authorized` accepts the offset `+13:45` and that parsing keeps it.
+    origin: written

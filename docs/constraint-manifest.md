@@ -75,7 +75,7 @@ pattern, and a binding checks them with its own code.
 ## Corrected constraints
 
 A corrected constraint is one for which the generator writes another rule than the constraint as written. The
-generator has two such rules:
+generator has three such rules:
 
 1. An `index-has-key` constraint can be defective because its index holds bare UUIDs, and its key field `@href` has no
    pattern. The key of a link `#<uuid>` keeps the `#`, so the key never matches a key of the index. The generator gives
@@ -83,7 +83,13 @@ generator has two such rules:
    other prefixed `index-has-key` entries have. The reference evaluator applies the same pattern, so the checks of the
    manifest cover the corrected entries. A link whose `href` has no `#` has no key and gives no failure.
 2. A `matches` constraint with the datatype `date`, `date-time` or `date-time-with-timezone` gets the pattern of the
-   datatype with the leap-year branch corrected. The pattern of NIST rejects 29 February of 1904 to 1996.
+   datatype with the leap-year branch and the offset branch corrected. The pattern of NIST rejects 29 February of 1904
+   to 1996, and it accepts only a subset of the offsets from `-14:00` to `+14:00`.
+3. An `allowed-values` constraint of a closed prop-name list can leave out a name that the other constraints of the
+   same component test. For `oscal-component-prop-name` of `assembly:defined-component`, the generator appends
+   `implementation-point`, `inherited-uuid` and `physical-location`. For `oscal-component-prop-name-values` of
+   `assembly:system-component`, it appends `physical-location`. The reference evaluator reads the same copy, so the
+   checks of the manifest cover the corrected lists.
 
 An entry of the ledger names each corrected constraint with the effect `corrected`, and with the issue that reports the
 defect to NIST. A corrected constraint that an item with the effect `cannot-fail` names gets no item with the effect
@@ -98,14 +104,15 @@ constraint. `exclusions:check` and the generator fail for an item that does not 
 1. The item identifies at least one constraint.
 2. Each constraint that the item identifies is a corrected constraint of the level `ERROR` or `CRITICAL`. An
    `index-has-key` constraint has a key field without a pattern that targets `@href`, and each `index` constraint of
-   its index name has the one key field `@uuid`, so that the index holds bare UUIDs.
+   its index name has the one key field `@uuid`, so that the index holds bare UUIDs. A `matches` constraint has a
+   corrected pattern. An `allowed-values` constraint has an `id` and a declaring definition in the table of rule 3.
 3. No item with the effect `excluded` names the same constraint.
 4. No other item names the same constraint.
 
-`exclusions:check` also fails for a `matches` constraint of the level `ERROR` or `CRITICAL` with a corrected pattern
-that no item names. A constraint that an item with the effect `excluded` names needs no such item, because the manifest
-has no entry for it. A constraint that an item with the effect `cannot-fail` names needs no such item, because its entry
-is not reportable.
+`exclusions:check` also fails for a `matches` or `allowed-values` constraint of the level `ERROR` or `CRITICAL` with a
+corrected pattern or an extended list that no item names. A constraint that an item with the effect `excluded` names
+needs no such item, because the manifest has no entry for it. A constraint that an item with the effect `cannot-fail`
+names needs no such item, because its entry is not reportable.
 
 When NIST fixes the constraint, set the `status` of the entry to `resolved-upstream`. The entry stays in the ledger.
 

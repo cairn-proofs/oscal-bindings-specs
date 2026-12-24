@@ -138,15 +138,15 @@ wrapper, so the caller reaches the body through the wrapper.
 - **THEN** the operation reports the document-type mismatch category, and the error states that the
   document is not a Catalog
 
-### Requirement: PRS-028 A leap day from 1904 to 1996 is a valid date
+### Requirement: PRS-028 A date pattern accepts a leap day from 1904 to 1996 and each offset up to 14 hours
 
-The pattern of `DateDatatype` and of `DateTimeWithTimezoneDatatype` SHALL also accept a value when
-both conditions are true:
+The patterns of `DateDatatype` and `DateTimeWithTimezoneDatatype` SHALL also accept a value that
+they accept after these replacements:
 
-1. Its date is 29 February of a year from 1904 to 1996 that 4 divides.
-2. The pattern accepts the value with the day `28` in place of `29`.
+1. 29 February of a year from 1904 to 1996 that 4 divides becomes 28 February.
+2. An offset `+` or `-`, then `hh:mm` from `00:00` to `13:59` or `14:00`, becomes `Z`.
 
-The pattern SHALL reject `19-02-29`. It SHALL treat each other value as the schema writes it.
+They SHALL reject `19-02-29` and `19-02-29T00:00:00Z`, and keep the result of each other value.
 
 Source: NIST `DateDatatype` and `DateTimeWithTimezoneDatatype` in `metaschema-datatypes.xsd`.
 
@@ -190,6 +190,31 @@ Source: NIST `DateDatatype` and `DateTimeWithTimezoneDatatype` in `metaschema-da
 - **WHEN** the caller parses a catalog whose `last-modified` is `2100-02-29T00:00:00Z`
 - **THEN** parsing reports a parse error
 
+#### Scenario: PRS-028.09 A date-time with the offset -02:30
+
+- **WHEN** the caller parses a catalog whose `last-modified` is `2026-07-01T12:00:00-02:30`
+- **THEN** parsing accepts the document, and serialization writes the same value
+
+#### Scenario: PRS-028.10 A date with the offset +13:45
+
+- **WHEN** the caller parses a system security plan whose `date-authorized` is `2026-07-01+13:45`
+- **THEN** parsing accepts the document, and serialization writes the same value
+
+#### Scenario: PRS-028.11 A date-time with the offset -14:00
+
+- **WHEN** the caller parses a catalog whose `last-modified` is `2026-07-01T12:00:00-14:00`
+- **THEN** parsing accepts the document, and serialization writes the same value
+
+#### Scenario: PRS-028.12 A date-time with the offset +14:30
+
+- **WHEN** the caller parses a catalog whose `last-modified` is `2026-07-01T12:00:00+14:30`
+- **THEN** parsing reports a parse error
+
+#### Scenario: PRS-028.13 A leap day of 1996 with the offset -02:30
+
+- **WHEN** the caller parses a catalog whose `last-modified` is `1996-02-29T00:00:00-02:30`
+- **THEN** parsing accepts the document, and serialization writes the same value
+
 ### Requirement: PRS-004 Input that does not conform to the schema is a parse error
 
 A parse operation of [PRS-001], or an operation that the contract defines through it, SHALL report a
@@ -208,6 +233,64 @@ Source: NIST `oscal_complete_schema.json`.
 
 - **WHEN** an undefined field appears inside a nested object
 - **THEN** parsing reports a parse error
+
+### Requirement: PRS-032 An object holds each flag that the metaschema requires
+
+An object SHALL hold each of these members:
+
+1. `type` of an assessment subject.
+2. `id` of a parameter.
+3. `uuid` and `type` of a party.
+4. `href` of an import of a profile.
+5. `param-id` of an item of the `set-parameters` of the `modify` of a profile.
+
+An object without one of them does not conform to the schema. The fault has the location of the
+object.
+
+Source: NIST metaschema, `required` of these flags.
+
+#### Scenario: PRS-032.01 A party without a uuid
+
+- **WHEN** the caller parses a catalog whose metadata holds the party `{"type": "person"}`, and the
+  catalog has no other fault
+- **THEN** parsing reports a parse error with one structured entry, a schema failure at the party
+
+#### Scenario: PRS-032.02 A party without a type
+
+- **WHEN** the caller parses a catalog whose metadata holds a party with a `uuid` and no `type`,
+  and the catalog has no other fault
+- **THEN** parsing reports a parse error with one structured entry, a schema failure at the party
+
+#### Scenario: PRS-032.03 A parameter without an id
+
+- **WHEN** the caller parses a catalog in which a control holds a parameter with a `label` and no
+  `id`, and the catalog has no other fault
+- **THEN** parsing reports a parse error with one structured entry, a schema failure at the
+  parameter
+
+#### Scenario: PRS-032.04 An import without an href
+
+- **WHEN** the caller parses a profile whose only import is `{"include-all": {}}`, and the profile
+  has no other fault
+- **THEN** parsing reports a parse error with one structured entry, a schema failure at the import
+
+#### Scenario: PRS-032.05 A set-parameter without a param-id
+
+- **WHEN** the caller parses a profile whose `modify` holds the item `{"values": ["x"]}` in
+  `set-parameters`, and the profile has no other fault
+- **THEN** parsing reports a parse error with one structured entry, a schema failure at the item
+
+#### Scenario: PRS-032.06 An assessment subject without a type
+
+- **WHEN** the caller parses an assessment plan whose only assessment subject is
+  `{"include-all": {}}`, and the plan has no other fault
+- **THEN** parsing reports a parse error with one structured entry, a schema failure at the subject
+
+#### Scenario: PRS-032.07 Element validation of a parameter without an id
+
+- **WHEN** the caller validates a parameter element with a `label` and no `id` against the element
+  type `parameter`
+- **THEN** the result reports invalid, with one failure at the parameter
 
 ### Requirement: PRS-007 A pattern gives the same result in each regex engine
 
@@ -587,9 +670,9 @@ a departure.
 
 The implementation SHALL decide the validity of a value with the patterns of the schema and the
 correction of [PRS-028]. It MUST NOT accept or reject a value because of the `format` keyword of
-the schema alone. Other requirements of this capability add rules for the four datatypes with a
-`format`. A value that fails such a rule does not conform to the schema. Element validation and the
-builders apply the same rules.
+the schema alone. Other requirements add rules for the four datatypes with a `format`, and for
+`Base64Datatype`. A value that fails such a rule does not conform to the schema.
+Element validation and the builders apply the same rules.
 
 Source: NIST `format` in `oscal_complete_schema.json`.
 
@@ -727,6 +810,33 @@ Source: NIST `EmailAddressDatatype` in `oscal_complete_schema.json`.
 - **WHEN** the caller parses a catalog in which a party has the email address `a@b`, the character
   U+007F and `.org`, in this order
 - **THEN** parsing reports a parse error
+
+### Requirement: PRS-033 A base64 value is a valid encoding of RFC 4648
+
+A value of `Base64Datatype` SHALL be a valid encoding of RFC 4648, Section 4, with its padding and
+with pad bits of zero. The pattern of the schema also applies. Parsing MUST reject a value that is
+not valid, with a parse error of [ERR-001]. The implementation MUST NOT change a value so that the
+value is valid.
+
+Source: NIST `Base64Datatype` in `metaschema-datatypes.xsd`.
+
+#### Scenario: PRS-033.01 A base64 value without its padding
+
+- **WHEN** the caller parses a catalog whose back matter holds a resource with a `base64` object
+  whose value is `QQ`, and the catalog has no other fault
+- **THEN** parsing reports a parse error at the value
+
+#### Scenario: PRS-033.02 A base64 value with pad bits that are not zero
+
+- **WHEN** the caller parses a catalog whose back matter holds a resource with a `base64` object
+  whose value is `QR==`, and the catalog has no other fault
+- **THEN** parsing reports a parse error at the value
+
+#### Scenario: PRS-033.03 A valid base64 value
+
+- **WHEN** the caller parses a catalog whose back matter holds a resource with a `base64` object
+  whose value is `QQ==`
+- **THEN** parsing accepts the document, and serialization writes the same value
 
 ### Requirement: PRS-025 The declared version and its major number
 

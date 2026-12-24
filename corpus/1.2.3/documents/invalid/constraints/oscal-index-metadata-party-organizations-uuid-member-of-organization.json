@@ -8,6 +8,8 @@
       "oscal-version": "1.2.3",
       "parties": [
         {
+          "uuid": "00000000-0000-4000-8000-000000000006",
+          "type": "person",
           "member-of-organizations": [
             "00000000-0000-4000-8000-0000000000ff"
           ]

@@ -4208,11 +4208,58 @@
     {
       "capability": "document-parsing",
       "corpus": [
+        "round-trip/offset-minus-0230"
+      ],
+      "id": "PRS-028.09"
+    },
+    {
+      "capability": "document-parsing",
+      "corpus": [
+        "round-trip/offset-plus-1345-date"
+      ],
+      "id": "PRS-028.10"
+    },
+    {
+      "capability": "document-parsing",
+      "corpus": [
+        "round-trip/offset-minus-1400"
+      ],
+      "id": "PRS-028.11"
+    },
+    {
+      "capability": "document-parsing",
+      "corpus": [
+        "parse/offset-plus-1430"
+      ],
+      "id": "PRS-028.12"
+    },
+    {
+      "capability": "document-parsing",
+      "corpus": [
+        "round-trip/leap-day-offset"
+      ],
+      "id": "PRS-028.13"
+    },
+    {
+      "capability": "document-parsing",
+      "corpus": [
         "parse/constraint/oscal-back-matter-resource-prop-published-datatype",
+        "parse/constraint/oscal-component-hardware-service-software-prop-name-values",
+        "parse/constraint/oscal-component-interconnection-prop-name-values",
+        "parse/constraint/oscal-component-interconnection-service-software-system-prop-name-values",
+        "parse/constraint/oscal-component-prop-direction-values",
+        "parse/constraint/oscal-component-prop-ipaddress-class-values",
+        "parse/constraint/oscal-component-prop-ipv4address-value-datatype",
+        "parse/constraint/oscal-component-prop-ipv6address-value-datatype",
         "parse/constraint/oscal-component-prop-isa-date-value-datatype",
+        "parse/constraint/oscal-component-prop-name",
+        "parse/constraint/oscal-component-prop-name-values",
+        "parse/constraint/oscal-component-prop-uri-value-datatype",
         "parse/constraint/oscal-component-release-date-value-datatype-defined-component",
         "parse/constraint/oscal-component-release-date-value-datatype-system-component",
+        "parse/constraint/oscal-component-software-prop-name-values",
         "parse/constraint/oscal-index-system-implementation-component-uuid-service-system-implementation-index-has-key",
+        "parse/constraint/oscal-software-component-prop-name",
         "parse/constraint/oscal-system-implementation-component-depends-on-link-index",
         "parse/constraint/oscal-system-implementation-validation-index"
       ],
@@ -4391,6 +4438,76 @@
         "parse-report/constraint-failures"
       ],
       "id": "PRS-031.13"
+    },
+    {
+      "capability": "document-parsing",
+      "corpus": [
+        "parse/party-without-uuid"
+      ],
+      "id": "PRS-032.01"
+    },
+    {
+      "capability": "document-parsing",
+      "corpus": [
+        "parse/party-without-type"
+      ],
+      "id": "PRS-032.02"
+    },
+    {
+      "capability": "document-parsing",
+      "corpus": [
+        "parse/parameter-without-id"
+      ],
+      "id": "PRS-032.03"
+    },
+    {
+      "capability": "document-parsing",
+      "corpus": [
+        "parse/import-without-href"
+      ],
+      "id": "PRS-032.04"
+    },
+    {
+      "capability": "document-parsing",
+      "corpus": [
+        "parse/set-parameter-without-param-id"
+      ],
+      "id": "PRS-032.05"
+    },
+    {
+      "capability": "document-parsing",
+      "corpus": [
+        "parse/assessment-subject-without-type"
+      ],
+      "id": "PRS-032.06"
+    },
+    {
+      "capability": "document-parsing",
+      "corpus": [
+        "element/parameter-without-id"
+      ],
+      "id": "PRS-032.07"
+    },
+    {
+      "capability": "document-parsing",
+      "corpus": [
+        "parse/base64-without-padding"
+      ],
+      "id": "PRS-033.01"
+    },
+    {
+      "capability": "document-parsing",
+      "corpus": [
+        "parse/base64-pad-bits"
+      ],
+      "id": "PRS-033.02"
+    },
+    {
+      "capability": "document-parsing",
+      "corpus": [
+        "round-trip/base64-padded"
+      ],
+      "id": "PRS-033.03"
     },
     {
       "capability": "reference-resolution",
@@ -4646,20 +4763,6 @@
         "resolve-import/xml-rlink-then-base64-no-base-uri"
       ],
       "id": "REF-007.02"
-    },
-    {
-      "capability": "reference-resolution",
-      "corpus": [
-        "resolve-import/base64-without-padding"
-      ],
-      "id": "REF-007.03"
-    },
-    {
-      "capability": "reference-resolution",
-      "corpus": [
-        "resolve-import/base64-pad-bits"
-      ],
-      "id": "REF-007.04"
     },
     {
       "capability": "reference-resolution",
@@ -8763,6 +8866,26 @@
     },
     {
       "capability": "contract-store",
+      "id": "STO-107.03",
+      "self-test": [
+        {
+          "script": "scripts/constraints.ts",
+          "test": "STO-107.03: a release date with the offset -02:30"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-107.04",
+      "self-test": [
+        {
+          "script": "scripts/constraints.ts",
+          "test": "STO-107.04: a published date with the offset +14:30"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
       "id": "STO-108.01",
       "self-test": [
         {
@@ -9554,6 +9677,56 @@
       "by-design": "The release job of `.github/workflows/build.yml` checks the tag, and no store script runs that job.",
       "capability": "contract-store",
       "id": "STO-125.02"
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-126.01",
+      "self-test": [
+        {
+          "script": "scripts/constraints.ts",
+          "test": "STO-126.01: an implementation point with an allowed value"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-126.02",
+      "self-test": [
+        {
+          "script": "scripts/constraints.ts",
+          "test": "STO-126.02: an implementation point with another value"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-126.03",
+      "self-test": [
+        {
+          "script": "scripts/constraints.ts",
+          "test": "STO-126.03: a physical location of a defined component that does not exist"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-126.04",
+      "self-test": [
+        {
+          "script": "scripts/constraints.ts",
+          "test": "STO-126.04: an inherited UUID of a defined component that is not a UUID"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-126.05",
+      "self-test": [
+        {
+          "script": "scripts/constraints.ts",
+          "test": "STO-126.05: a physical location of a system component that exists"
+        }
+      ]
     },
     {
       "by-design": "The rule applies to the process of a binding repository, which no store script can observe.",

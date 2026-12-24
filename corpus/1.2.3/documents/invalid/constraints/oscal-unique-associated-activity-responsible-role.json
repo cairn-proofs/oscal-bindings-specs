@@ -27,15 +27,16 @@
             "activity-uuid": "00000000-0000-4000-8000-000000000009",
             "subjects": [
               {
-                "include-all": {}
+                "include-all": {},
+                "type": "x10"
               }
             ],
             "responsible-roles": [
               {
-                "role-id": "x10"
+                "role-id": "x11"
               },
               {
-                "role-id": "x10"
+                "role-id": "x11"
               }
             ]
           }
