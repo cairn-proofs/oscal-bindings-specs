@@ -198,15 +198,6 @@ const DOCUMENT_TYPES = [
   "plan-of-action-and-milestones",
   "mapping-collection",
 ];
-/** The report form of each JSON and YAML parse operation (PRS-031, YML-012). */
-const REPORT_OPERATIONS = [
-  "parse-report",
-  "parse-report-file",
-  "parse-report-typed",
-  "yaml-parse-report",
-  "yaml-parse-report-file",
-  "yaml-parse-report-typed",
-];
 /** The `expected-category` value that each report operation accepts (README, operation list). */
 const REPORT_CATEGORIES: Record<string, string[]> = {
   "parse-report": ["parse-error"],
@@ -216,6 +207,8 @@ const REPORT_CATEGORIES: Record<string, string[]> = {
   "yaml-parse-report-file": ["not-found"],
   "yaml-parse-report-typed": ["document-type-mismatch"],
 };
+/** The report form of each JSON and YAML parse operation (PRS-031, YML-012). */
+const REPORT_OPERATIONS = Object.keys(REPORT_CATEGORIES);
 const OPERATIONS = [
   "round-trip",
   "parse",
@@ -273,17 +266,19 @@ export function inputFormAllowed(operation: string, form: string | undefined): b
 export function reportCaseProblem(c: Case, twins: Set<string>): string | undefined {
   if (!REPORT_OPERATIONS.includes(c.operation)) return undefined;
   const hasConstraints = c["expected-constraints"] !== undefined;
-  const hasCategory = c["expected-category"] !== undefined;
+  const category = c["expected-category"];
+  const hasCategory = category !== undefined;
   if (hasConstraints === hasCategory)
     return `a ${c.operation} case needs exactly one of expected-constraints and expected-category`;
   if (hasConstraints && c.expected === undefined)
     return `a ${c.operation} case with expected-constraints needs expected`;
   if (hasCategory && c.expected !== undefined)
     return `a ${c.operation} case with expected-category has no expected`;
-  const typed = c.operation === "parse-report-typed" || c.operation === "yaml-parse-report-typed";
-  if (typed !== (c["document-type"] !== undefined))
-    return typed ? `a ${c.operation} case needs document-type` : `a ${c.operation} case has no document-type`;
-  if (hasCategory && !REPORT_CATEGORIES[c.operation].includes(c["expected-category"] as string))
+  const isTyped = c.operation === "parse-report-typed" || c.operation === "yaml-parse-report-typed";
+  const hasDocumentType = c["document-type"] !== undefined;
+  if (isTyped !== hasDocumentType)
+    return isTyped ? `a ${c.operation} case needs document-type` : `a ${c.operation} case has no document-type`;
+  if (hasCategory && !REPORT_CATEGORIES[c.operation].includes(category))
     return `a ${c.operation} case has the category ${REPORT_CATEGORIES[c.operation].join(" or ")}`;
   if (c.operation.startsWith("yaml-") && c.expected !== undefined && !twins.has(c.expected))
     return `${c.expected} is not the expected file of a round-trip case or a JSON report case`;
@@ -1509,9 +1504,7 @@ function main(write: boolean): number {
     if (mismatch) fail(c.id, mismatch);
   };
   const ids = specIdentifiers();
-  const jsonExpected =new Set(index.cases.filter((c) => c.operation === "round-trip").map((c) => c.expected));
-  // A YAML report case names the expected file of a round-trip case or of a JSON report case, so that both forms give
-  // the same document. The set holds those files.
+  const jsonExpected = new Set(index.cases.filter((c) => c.operation === "round-trip").map((c) => c.expected));
   const twins = new Set(
     index.cases
       .filter((c) => c.operation === "round-trip" || (REPORT_OPERATIONS.includes(c.operation) && !c.operation.startsWith("yaml-")))
