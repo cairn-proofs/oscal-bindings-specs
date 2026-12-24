@@ -1367,6 +1367,17 @@
       "requirements": ["PRS-017.09"]
     },
     {
+      "id": "build-rlink/hash-wrong-length",
+      "operation": "build-rlink",
+      "arguments": {"href": "https://example.org/policies/access-control.pdf", "hashes": [{"algorithm": "SHA-256", "value": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a0"}]},
+      "expected-category": "builder-error",
+      "expected-constraints": [
+        { "id": "oscal-check-hash-length-SHA2-3-256", "location": "$[0]['hashes'][0]['value']" }
+      ],
+      "requirements": ["BMB-002"],
+      "notes": "The rlink conforms to the schema, but the SHA-256 hash value has 63 hexadecimal digits and the constraint manifest needs 64."
+    },
+    {
       "id": "build-resource/generated-identifier",
       "operation": "build-resource",
       "arguments": {"title": "Access Control Policy"},

@@ -64,7 +64,7 @@ after the tasks of group 1 that they name.
       `build-resource/duplicate-rlink-href` ([D8] item 3). In the notes of
       `resolve-import/hash-algorithm-unsupported` and `resolve-import/hash-matches-and-unsupported`,
       remove the text ` (VER-007)` and change nothing else ([D4] item 2). Run
-      `npm run corpus:write`. Verify that `npm run corpus:check` prints `598 cases`, that
+      `npm run corpus:write`. Verify that `npm run corpus:check` prints `599 cases`, that
       `git grep -n -E 'BMB-005|VER-007' -- corpus/1.2.3/cases.json` finds nothing, and that
       `git status --short corpus` lists only `corpus/1.2.3/cases.json`.
 - [x] 1.8 Change the scripts of [D6] item 2, [D7] item 3 and [D8] item 3. In
