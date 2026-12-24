@@ -146,15 +146,15 @@ retired:
   - id: MDL-007.04
     reason: >-
       The rule that this scenario tests moved to MDL-021.
-    replaced_by: STO-052.01
+    replaced_by: STO-041.04
   - id: MDL-007.05
     reason: >-
       The rule that this scenario tests moved to MDL-021.
-    replaced_by: STO-052.02
+    replaced_by: STO-041.05
   - id: MDL-007.06
     reason: >-
       The rule that this scenario tests moved to MDL-021.
-    replaced_by: STO-052.03
+    replaced_by: STO-041.06
   - id: MDL-011.01
     reason: >-
       The rule that this scenario tests moved to MDL-018.
@@ -182,11 +182,11 @@ retired:
   - id: NAM-002.01
     reason: >-
       The rule that this scenario tests moved to NAM-010.
-    replaced_by: STO-017.01
+    replaced_by: STO-037.01
   - id: NAM-002.02
     reason: >-
       The rule that this scenario tests moved to NAM-010.
-    replaced_by: STO-017.02
+    replaced_by: STO-039.02
   - id: NAM-003.05
     reason: >-
       The rule that this scenario tests moved to NAM-012.
@@ -194,7 +194,7 @@ retired:
   - id: NAM-004.02
     reason: >-
       The rule that this scenario tests moved to NAM-013.
-    replaced_by: STO-022.01
+    replaced_by: STO-021.04
   - id: NAM-005.01
     reason: >-
       The rule that this scenario tests moved to NAM-015.
@@ -274,15 +274,15 @@ retired:
   - id: NAM-002
     reason: >-
       The requirement moved to the contract-store capability.
-    replaced_by: STO-016
+    replaced_by: STO-021
   - id: NAM-010
     reason: >-
       The requirement moved to the contract-store capability.
-    replaced_by: STO-017
+    replaced_by: STO-021
   - id: NAM-011
     reason: >-
       The requirement moved to the contract-store capability.
-    replaced_by: STO-018
+    replaced_by: STO-021
   - id: NAM-003
     reason: >-
       The requirement moved to the contract-store capability.
@@ -290,7 +290,7 @@ retired:
   - id: NAM-021
     reason: >-
       The requirement moved to the contract-store capability.
-    replaced_by: STO-020
+    replaced_by: STO-122
   - id: NAM-004
     reason: >-
       The requirement moved to the contract-store capability.
@@ -298,7 +298,7 @@ retired:
   - id: NAM-013
     reason: >-
       The requirement moved to the contract-store capability.
-    replaced_by: STO-022
+    replaced_by: STO-021
   - id: NAM-005
     reason: >-
       The requirement moved to the contract-store capability.
@@ -330,7 +330,7 @@ retired:
   - id: NAM-018
     reason: >-
       The requirement moved to the contract-store capability.
-    replaced_by: STO-030
+    replaced_by: STO-029
   - id: NAM-019
     reason: >-
       The requirement moved to the contract-store capability.
@@ -354,7 +354,7 @@ retired:
   - id: MDL-017
     reason: >-
       The requirement moved to the contract-store capability.
-    replaced_by: STO-036
+    replaced_by: STO-023
   - id: MDL-002
     reason: >-
       The requirement moved to the contract-store capability.
@@ -370,7 +370,7 @@ retired:
   - id: NAM-020
     reason: >-
       The requirement moved to the contract-store capability.
-    replaced_by: STO-040
+    replaced_by: STO-039
   - id: MDL-007
     reason: >-
       The requirement moved to the contract-store capability.
@@ -410,15 +410,15 @@ retired:
   - id: MDL-019
     reason: >-
       The requirement moved to the contract-store capability.
-    replaced_by: STO-050
+    replaced_by: STO-049
   - id: MDL-020
     reason: >-
       The requirement moved to the contract-store capability.
-    replaced_by: STO-051
+    replaced_by: STO-049
   - id: MDL-021
     reason: >-
       The requirement moved to the contract-store capability.
-    replaced_by: STO-052
+    replaced_by: STO-041
   - id: SRF-006
     reason: >-
       The requirement moved to the contract-store capability.
@@ -765,3 +765,130 @@ retired:
     reason: >-
       The scenario moved to PRR-030.
     replaced_by: PRR-030.03
+  - id: STO-016
+    reason: >-
+      `manifest/names.schema.json` states the members of `names.json`, and STO-021 names the schema
+      hash check of STO-123.
+    replaced_by: STO-021
+  - id: STO-016.03
+    reason: >-
+      STO-123.03 states the same scenario.
+    replaced_by: STO-123.03
+  - id: STO-017
+    reason: >-
+      `manifest/names.schema.json` states each kind of entry and the data that it adds. The sentence
+      that a union branch is also an entry of kind `object` leaves without a replacement: the
+      generator emits it and no check reads it.
+    replaced_by: STO-021
+  - id: STO-017.01
+    reason: >-
+      STO-037.01 tests the same document wrapper.
+    replaced_by: STO-037.01
+  - id: STO-017.02
+    reason: >-
+      STO-039.02 tests the branches of the same union.
+    replaced_by: STO-039.02
+  - id: STO-017.03
+    reason: >-
+      STO-044.03 tests the same open enum.
+    replaced_by: STO-044.03
+  - id: STO-017.04
+    reason: >-
+      STO-046.01 tests the same single-or-many type.
+    replaced_by: STO-046.01
+  - id: STO-018
+    reason: >-
+      `manifest/names.schema.json` defines no such member, and STO-021 fails for a member that the
+      JSON Schema does not define.
+    replaced_by: STO-021
+  - id: STO-018.01
+    reason: >-
+      STO-021.05 fails for a member that the JSON Schema does not define.
+    replaced_by: STO-021.05
+  - id: STO-018.02
+    reason: >-
+      STO-021.05 fails for a member that the JSON Schema does not define.
+    replaced_by: STO-021.05
+  - id: STO-020
+    reason: >-
+      STO-122 and STO-124 fail for a `names.json` that is not a JSON object or has no `format`
+      member, and STO-021.06 fails for a `constraint-exclusions.json` without `format`.
+    replaced_by: STO-122
+  - id: STO-020.01
+    reason: >-
+      STO-122.05 states the same scenario.
+    replaced_by: STO-122.05
+  - id: STO-022
+    reason: >-
+      `manifest/names.schema.json` holds the patterns, and STO-021 fails for a file that does not
+      conform.
+    replaced_by: STO-021
+  - id: STO-022.01
+    reason: >-
+      The scenario moved to STO-021.
+    replaced_by: STO-021.04
+  - id: STO-022.02
+    reason: >-
+      The scenario moved to STO-021.
+    replaced_by: STO-021.05
+  - id: STO-030
+    reason: >-
+      STO-029 defines the latest release.
+    replaced_by: STO-029
+  - id: STO-030.01
+    reason: >-
+      The scenario moved to STO-029.
+    replaced_by: STO-029.05
+  - id: STO-036
+    reason: >-
+      STO-023 lists the canonical names that replace a rule-derived name.
+    replaced_by: STO-023
+  - id: STO-036.01
+    reason: >-
+      STO-023.03 tests that an override edit gives the new name.
+    replaced_by: STO-023.03
+  - id: STO-040
+    reason: >-
+      STO-039 states which property the naming manifest records for each branch.
+    replaced_by: STO-039
+  - id: STO-040.01
+    reason: >-
+      The scenario moved to STO-039.
+    replaced_by: STO-039.04
+  - id: STO-050
+    reason: >-
+      STO-049 states that two places that merge are structurally identical.
+    replaced_by: STO-049
+  - id: STO-050.01
+    reason: >-
+      The scenario moved to STO-049.
+    replaced_by: STO-049.05
+  - id: STO-051
+    reason: >-
+      STO-049 states when two places merge, and STO-038 keeps two definitions with one local name
+      distinct.
+    replaced_by: STO-049
+  - id: STO-051.01
+    reason: >-
+      STO-038.01 tests the same two definitions.
+    replaced_by: STO-038.01
+  - id: STO-052
+    reason: >-
+      STO-041 holds each derivation guard.
+    replaced_by: STO-041
+  - id: STO-052.01
+    reason: >-
+      The scenario moved to STO-041.
+    replaced_by: STO-041.04
+  - id: STO-052.02
+    reason: >-
+      The scenario moved to STO-041.
+    replaced_by: STO-041.05
+  - id: STO-052.03
+    reason: >-
+      The scenario moved to STO-041.
+    replaced_by: STO-041.06
+  - id: STO-052.04
+    reason: >-
+      The scenario moved to STO-041.
+    replaced_by: STO-041.07

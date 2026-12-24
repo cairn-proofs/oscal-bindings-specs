@@ -259,7 +259,7 @@ function selfTest(): number {
     const r = run(schemaOf({ [cdci]: obj({ a: str }), [sspci]: obj({ b: str }) }));
     return nameAt(r, D(cdci)) === "ComponentDefinitionControlImplementation" && nameAt(r, D(sspci)) === "SspControlImplementation";
   });
-  test("STO-051.01 clashing definitions are not merged", () => {
+  test("STO-038.01 clashing definitions are not merged", () => {
     // The two definitions have the same structure, because equal structure alone MUST NOT merge two places (STO-049).
     const r = run(schemaOf({ [cdci]: obj({ a: str }), [sspci]: obj({ a: str }) }));
     const a = entryNamed(r, "ComponentDefinitionControlImplementation");
@@ -311,7 +311,7 @@ function selfTest(): number {
     );
     return nameAt(r, `${D(group)}/anyOf/0`) === "GroupWithGroups" && nameAt(r, `${D(group)}/anyOf/1`) === "GroupWithControls";
   });
-  test("STO-040.01 each variant records its distinguishing property when the branch defines it as optional", () => {
+  test("STO-039.04 each variant records its distinguishing property when the branch defines it as optional", () => {
     const r = run(
       schemaOf({
         [group]: {
@@ -324,6 +324,26 @@ function selfTest(): number {
     return (
       u?.kind === "union" &&
       JSON.stringify(u.variants) === '[{"type":"GroupWithControls","property":"controls"},{"type":"GroupWithGroups","property":"groups"}]'
+    );
+  });
+  test("STO-039: a property that only one branch requires is its distinguishing property", () => {
+    const r = run(
+      schemaOf({
+        [group]: {
+          type: "object",
+          anyOf: [
+            { properties: { title: str, groups: list(ref(group)), controls: list(str) }, required: ["groups"] },
+            { properties: { title: str, groups: list(ref(group)), controls: list(str) }, required: ["controls"] },
+          ],
+        },
+      }),
+    );
+    const u = entryNamed(r, "Group");
+    return (
+      (r.manifest !== undefined &&
+        u?.kind === "union" &&
+        JSON.stringify(u.variants) === '[{"type":"GroupWithControls","property":"controls"},{"type":"GroupWithGroups","property":"groups"}]') ||
+      JSON.stringify(r.failures)
     );
   });
   test("STO-043.01 inline object named from its parent", () =>
@@ -399,6 +419,44 @@ function selfTest(): number {
     const e = entryNamed(r, "MappingCollectionMappings");
     return e?.kind === "single-or-many" && e.item === "Mapping";
   });
+  test("STO-046: an inline type that holds a one-or-list property names it", () => {
+    const r = run(
+      schemaOf({
+        [mapping]: obj({ uuid: str }),
+        [mc]: obj({ wrapper: obj({ mappings: { anyOf: [ref(mapping), { type: "array", minItems: 1, items: ref(mapping) }] } }) }),
+      }),
+    );
+    const e = entryNamed(r, "MappingCollectionWrapperMappings");
+    return (e?.kind === "single-or-many" && e.item === "Mapping") || JSON.stringify(r.failures);
+  });
+  test("STO-046: a union that holds a one-or-list property names it from the union", () => {
+    const r = run(
+      schemaOf({
+        [mapping]: obj({ uuid: str }),
+        [group]: {
+          type: "object",
+          anyOf: [
+            {
+              properties: {
+                title: str,
+                groups: list(str),
+                mappings: { anyOf: [ref(mapping), { type: "array", minItems: 1, items: ref(mapping) }] },
+              },
+            },
+            {
+              properties: {
+                title: str,
+                controls: list(str),
+                mappings: { anyOf: [ref(mapping), { type: "array", minItems: 1, items: ref(mapping) }] },
+              },
+            },
+          ],
+        },
+      }),
+    );
+    const e = entryNamed(r, "GroupMappings");
+    return (e?.kind === "single-or-many" && e.item === "Mapping" && e.sites.length === 2) || JSON.stringify(r.failures);
+  });
   test("override name replaces a rule-derived name", () =>
     nameAt(run(schemaOf({ [hash]: obj({ algorithm: openEnum("SHA-256") }) }), { names: { [`${D(hash)}/properties/algorithm/anyOf/1`]: "DigestAlgorithm" } }), `${D(hash)}/properties/algorithm/anyOf/1`) ===
     "DigestAlgorithm");
@@ -429,12 +487,12 @@ function selfTest(): number {
     return (r.manifest !== undefined && holds(D(hash)) === true && holds(D(constrained)) === false && holds(D(wrapped)) === false) || JSON.stringify(r.failures);
   });
   const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-  test("STO-017.01 document entry records its body field", () => {
+  test("STO-037.01 document entry records its body field", () => {
     const e = entryNamed(run(schemaOf({ "oscal-complete-oscal-catalog:system-security-plan": obj({}) }, ["system-security-plan"])), "SystemSecurityPlanDocument");
     const real = committedEntry("SystemSecurityPlanDocument");
     return (e?.kind === "document" && e["body-field"] === "system-security-plan" && real?.kind === "document" && real["body-field"] === "system-security-plan") || JSON.stringify([e, real]);
   });
-  test("STO-017.02 union entry records each branch", () => {
+  test("STO-039.02 union entry records each branch", () => {
     const groupSchema = schemaOf({
       [group]: { type: "object", anyOf: [{ properties: { title: str, groups: list(ref(group)) } }, { properties: { title: str, controls: list(str) } }] },
     });
@@ -450,30 +508,30 @@ function selfTest(): number {
     const real = committedEntry("CatalogGroup");
     return (e?.kind === "union" && real?.kind === "union" && branches(e, "Group") && branches(real, "CatalogGroup")) || JSON.stringify([e, real]);
   });
-  test("STO-017.03 enum entry records whether it is open", () => {
+  test("STO-044.03 enum entry records whether it is open", () => {
     const e = entryNamed(run(schemaOf({ [hash]: obj({ algorithm: openEnum("SHA-256") }) })), "HashAlgorithm");
     const real = committedEntry("HashAlgorithm");
     return (e?.kind === "enum" && e.closed === false && real?.kind === "enum" && real.closed === false) || JSON.stringify([e, real]);
   });
-  test("STO-017.04 single-or-many entry records its item type", () => {
+  test("STO-046.01 single-or-many entry records its item type", () => {
     const e = entryNamed(run(schemaOf({ [mapping]: obj({ uuid: str }), [mc]: obj({ mappings: { anyOf: [ref(mapping), { type: "array", minItems: 1, items: ref(mapping) }] } }) })), "MappingCollectionMappings");
     const real = committedEntry("MappingCollectionMappings");
     return (e?.kind === "single-or-many" && e.item === "Mapping" && real?.kind === "single-or-many" && real.item === "Mapping") || JSON.stringify([e, real]);
   });
   const members = (e: Manifest["types"][number] | undefined) => Object.keys(e ?? {}).sort();
-  test("STO-018.01 enum entry holds no enum value", () => {
+  test("names.schema: enum entry holds no enum value", () => {
     const e = entryNamed(run(schemaOf({ [hash]: obj({ algorithm: openEnum("SHA-256") }) })), "HashAlgorithm");
     const real = committedEntry("HashAlgorithm");
     const keys = ["closed", "kind", "name", "sites"];
     return (sameJson(members(e), keys) && sameJson(members(real), keys) && !JSON.stringify([e, real]).includes("SHA-256")) || JSON.stringify([e, real]);
   });
-  test("STO-018.02 object entry holds no field name", () => {
+  test("names.schema: object entry holds no field name", () => {
     const e = entryNamed(run(schemaOf({ [hash]: obj({ algorithm: openEnum("SHA-256"), value: str }) })), "Hash");
     const real = committedEntry("Hash");
     const keys = ["kind", "name", "sites"];
     return (sameJson(members(e), keys) && sameJson(members(real), keys) && !JSON.stringify([e, real]).includes("algorithm")) || JSON.stringify([e, real]);
   });
-  test("STO-036.01 override name replaces a rule-derived name", () => {
+  test("STO-023.03 override name replaces a rule-derived name", () => {
     const s = schemaOf({ [risk]: obj({ "risk-log": obj({ start: str }) }) });
     return nameAt(run(s), riskLog) === "RiskRiskLog" && nameAt(run(s, { names: { [riskLog]: "RiskLog" } }), riskLog) === "RiskLog";
   });
@@ -546,7 +604,7 @@ function selfTest(): number {
     const metadataTypes = r.manifest?.types.filter((t) => t.name.includes("Metadata")) ?? [];
     return (metadataTypes.length === 1 && metadataTypes[0].name === "Metadata" && metadataTypes[0].sites.length === 1) || JSON.stringify(r.failures);
   });
-  test("STO-050.01 identical places merge into one type that records both places", () => {
+  test("STO-049.05 identical places merge into one type that records both places", () => {
     const sites = [`${D(mapping)}/properties/method/allOf/1`, `${D(mp)}/properties/method/allOf/1`];
     const e = entryNamed(run(twoMethods, { merges: [sites] }), "MappingMethod");
     return e?.sites.length === 2 && entryNamed(run(twoMethods, { merges: [sites] }), "MappingProvenanceMethod") === undefined;
@@ -556,6 +614,11 @@ function selfTest(): number {
   test("STO-041.01 ambiguous wrapper aborts and names it", () => {
     const s = JSON.parse(schemaOf({})) as Schema;
     ((s.oneOf as Schema[])[0].properties as Schema).profile = str;
+    return failsWith(run(JSON.stringify(s)), "#/oneOf/0");
+  });
+  test("guard 1: a wrapper with no body field aborts and names it", () => {
+    const s = JSON.parse(schemaOf({})) as Schema;
+    delete ((s.oneOf as Schema[])[0].properties as Schema).catalog;
     return failsWith(run(JSON.stringify(s)), "#/oneOf/0");
   });
   test("STO-041.02 wrapper count mismatch aborts", () => {
@@ -583,9 +646,9 @@ function selfTest(): number {
     });
     return r.failures.filter((f) => f.startsWith("[collision]")).length === 2 || JSON.stringify(r.failures);
   });
-  test("STO-052.01 missing singular name aborts and names the list", () =>
+  test("STO-041.04 missing singular name aborts and names the list", () =>
     failsWith(run(schemaOf({ [poam]: obj({ origins: list(obj({ actor: str })) }) })), `the list ${D(poam)}/properties/origins needs`));
-  test("STO-052.04 each missing singular name is reported", () => {
+  test("STO-041.07 each missing singular name is reported", () => {
     const other = "oscal-complete-oscal-assessment-common:finding";
     const r = run(schemaOf({ [poam]: obj({ origins: list(obj({ actor: str })) }), [other]: obj({ targets: list(obj({ id: str })) }) }));
     const missing = r.failures.filter((f) => f.startsWith("[missing-singular]"));
@@ -594,16 +657,79 @@ function selfTest(): number {
       JSON.stringify(r.failures)
     );
   });
-  test("STO-052.02 branch without a distinguishing property aborts", () =>
+  test("STO-041.05 branch without a distinguishing property aborts", () =>
     failsWith(run(schemaOf({ [group]: { type: "object", anyOf: [{ properties: { title: str } }, { properties: { title: str } }] } })), `${D(group)}/anyOf/0`));
-  test("STO-052.03 merge of different structures aborts and names both", () => {
+  test("guard 5: a branch with two properties that only it has aborts and names it", () => {
+    const r = run(
+      schemaOf({
+        [group]: {
+          type: "object",
+          anyOf: [
+            { properties: { title: str, groups: list(str), controls: list(str) } },
+            { properties: { title: str, other: str } },
+          ],
+        },
+      }),
+    );
+    const failures = r.failures.filter((f) => f.startsWith("[branch]"));
+    return (
+      (r.manifest === undefined && failures.length === 1 && failures[0].includes(`${D(group)}/anyOf/0`)) ||
+      JSON.stringify(r.failures)
+    );
+  });
+  test("guard 5: every branch without a single distinguishing property is reported", () => {
+    const r = run(
+      schemaOf({
+        [group]: {
+          type: "object",
+          anyOf: [
+            { properties: { title: str, groups: list(str) } },
+            { properties: { title: str, groups: list(str) } },
+            { properties: { title: str, other: str } },
+          ],
+        },
+      }),
+    );
+    const failures = r.failures.filter((f) => f.startsWith("[branch]"));
+    return (
+      (r.manifest === undefined &&
+        failures.length === 2 &&
+        failures.some((f) => f.includes(`${D(group)}/anyOf/0`)) &&
+        failures.some((f) => f.includes(`${D(group)}/anyOf/1`))) ||
+      JSON.stringify(r.failures)
+    );
+  });
+  test("STO-041.06 merge of different structures aborts and names both", () => {
     const s = schemaOf({ [mapping]: obj({ method: closedEnum("human") }), [mp]: obj({ method: closedEnum("automation") }) });
     const a = `${D(mapping)}/properties/method/allOf/1`;
     const b = `${D(mp)}/properties/method/allOf/1`;
     const r = run(s, { merges: [[a, b]] });
     return (r.failures.some((f) => f.includes(a) && f.includes(b) && f.startsWith("[merge-structure]")) && r.manifest === undefined) || JSON.stringify(r.failures);
   });
-  test("STO-052.03 branch copies that differ abort", () => failsWith(run(partySchema(obj({ id: str })), { "local-names": partyLocals }), "[merge-structure]"));
+  test("STO-041.06 branch copies that differ abort", () => failsWith(run(partySchema(obj({ id: str })), { "local-names": partyLocals }), "[merge-structure]"));
+  test("guard 6: every merge of different structures is reported", () => {
+    const alpha = "oscal-complete-oscal-x:alpha";
+    const beta = "oscal-complete-oscal-y:beta";
+    const s = schemaOf({
+      [mapping]: obj({ method: closedEnum("human") }),
+      [mp]: obj({ method: closedEnum("automation") }),
+      [alpha]: obj({ code: closedEnum("a") }),
+      [beta]: obj({ code: closedEnum("b") }),
+    });
+    const a = `${D(mapping)}/properties/method/allOf/1`;
+    const b = `${D(mp)}/properties/method/allOf/1`;
+    const c = `${D(alpha)}/properties/code/allOf/1`;
+    const d = `${D(beta)}/properties/code/allOf/1`;
+    const r = run(s, { merges: [[a, b], [c, d]] });
+    const failures = r.failures.filter((f) => f.startsWith("[merge-structure]"));
+    return (
+      (r.manifest === undefined &&
+        failures.length === 2 &&
+        failures.some((f) => f.includes(a) && f.includes(b)) &&
+        failures.some((f) => f.includes(c) && f.includes(d))) ||
+      JSON.stringify(r.failures)
+    );
+  });
   test("STO-024.01 override with an unknown pointer fails", () => failsWith(run(schemaOf({}), { names: { "#/definitions/nope": "Nope" } }), "#/definitions/nope does not resolve"));
   test("STO-024.02 unused override fails", () =>
     failsWith(run(schemaOf({ [hash]: obj({ algorithm: openEnum("SHA-256") }) }), { names: { [`${D(hash)}/properties/algorithm/anyOf/1`]: "HashAlgorithm" } }), "[unused-override]"));
@@ -740,10 +866,10 @@ function selfTest(): number {
   test("STO-122.01 a name with a quote fails", () => mutate((m) => (m.types[1].name = 'Bad"Name')).length > 0);
   test("STO-122.01 a name with a space fails", () => mutate((m) => (m.types[1].name = "Bad Name")).length > 0);
   test("STO-021.01 an entry without a kind fails", () => mutate((m) => delete (m.types[1] as Partial<Manifest["types"][number]>).kind).length > 0);
-  test("STO-022.01 schema file name with a path fails", () => mutate((m) => (m.schema.file = "../x.json")).length > 0);
+  test("STO-021.04 schema file name with a path fails", () => mutate((m) => (m.schema.file = "../x.json")).length > 0);
   test("names.schema: a pointer with % fails", () => mutate((m) => (m.types[1].sites = ["#/definitions/a%20b"])).length > 0);
-  test("STO-022.02 an unknown member of an entry fails", () => mutate((m) => ((m.types[1] as unknown as Schema).extra = 1)).length > 0);
-  test("STO-022.02 an unknown member fails in an entry of each kind", () => {
+  test("STO-021.05 an unknown member of an entry fails", () => mutate((m) => ((m.types[1] as unknown as Schema).extra = 1)).length > 0);
+  test("STO-021.05 an unknown member fails in an entry of each kind", () => {
     const passed = sketch.types.map((_, i) => mutate((m) => ((m.types[i] as unknown as Schema).extra = 1)).length > 0);
     return passed.every(Boolean) || JSON.stringify(passed);
   });
@@ -799,7 +925,7 @@ function selfTest(): number {
   test("STO-123.03 a manifest of another schema is rejected", () => cross((m) => (m.schema.sha256 = "0".repeat(64)), "sha256 does not match"));
   test("STO-123.02 manifest of another OSCAL release is rejected", () => cross((m) => (m["oscal-release"] = "1.2.4"), "is not 1.2.3"));
   test("STO-123.01 a manifest with format 2 is rejected", () => cross((m) => (m.format = 2), "is not supported"));
-  // The contract store checks of the committed names.json (STO-016, STO-020): a temporary store holds a copy of the
+  // The contract store checks of the committed names.json (STO-122, STO-123): a temporary store holds a copy of the
   // schema and a tampered manifest, and committedProblems() reports what the contract store check reports.
   const storeProblems = (tamper: (text: string) => string) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "names-store-"));
@@ -814,16 +940,18 @@ function selfTest(): number {
       fs.rmSync(dir, { recursive: true, force: true });
     }
   };
-  test("STO-016.03 a names.json with the hash of another schema fails the contract store check", () => {
+  test("STO-123.03 a names.json with the hash of another schema fails the contract store check", () => {
     const out = storeProblems((text) => text.replace(/"sha256": "[0-9a-f]{64}"/, `"sha256": "${"0".repeat(64)}"`));
     return out.some((f) => f.includes("sha256 does not match")) || JSON.stringify(out);
   });
-  test("STO-020.01 a names.json that is not an object, or has no format member, fails the contract store check", () => {
+  test("STO-122.05 a names.json that is not an object, or has no format member, fails the contract store check", () => {
     const outs = [storeProblems(() => "[]"), storeProblems((text) => text.replace('"format": 1,', ""))];
     return outs.every((o) => o.some((f) => f.startsWith("[manifest]"))) || JSON.stringify(outs);
   });
   test("STO-021.03 distinguishing property that is not a key fails", () =>
     cross((m) => (m.types.find((t) => t.kind === "union")!.variants![0].property = "groups"), "is not a property of the branch"));
+  test("validate: a body field that is not a property of the wrapper fails", () =>
+    cross((m) => (m.types.find((t) => t.kind === "document")!["body-field"] = "missing"), "is not a property of the wrapper"));
 
   let failed = 0;
   for (const [name, fn] of cases) {

@@ -6022,86 +6022,6 @@
     },
     {
       "capability": "contract-store",
-      "id": "STO-016.03",
-      "self-test": [
-        {
-          "script": "scripts/names.ts",
-          "test": "STO-016.03 a names.json with the hash of another schema fails the contract store check"
-        }
-      ]
-    },
-    {
-      "capability": "contract-store",
-      "id": "STO-017.01",
-      "self-test": [
-        {
-          "script": "scripts/names.ts",
-          "test": "STO-017.01 document entry records its body field"
-        }
-      ]
-    },
-    {
-      "capability": "contract-store",
-      "id": "STO-017.02",
-      "self-test": [
-        {
-          "script": "scripts/names.ts",
-          "test": "STO-017.02 union entry records each branch"
-        }
-      ]
-    },
-    {
-      "capability": "contract-store",
-      "id": "STO-017.03",
-      "self-test": [
-        {
-          "script": "scripts/names.ts",
-          "test": "STO-017.03 enum entry records whether it is open"
-        }
-      ]
-    },
-    {
-      "capability": "contract-store",
-      "id": "STO-017.04",
-      "self-test": [
-        {
-          "script": "scripts/names.ts",
-          "test": "STO-017.04 single-or-many entry records its item type"
-        }
-      ]
-    },
-    {
-      "capability": "contract-store",
-      "id": "STO-018.01",
-      "self-test": [
-        {
-          "script": "scripts/names.ts",
-          "test": "STO-018.01 enum entry holds no enum value"
-        }
-      ]
-    },
-    {
-      "capability": "contract-store",
-      "id": "STO-018.02",
-      "self-test": [
-        {
-          "script": "scripts/names.ts",
-          "test": "STO-018.02 object entry holds no field name"
-        }
-      ]
-    },
-    {
-      "capability": "contract-store",
-      "id": "STO-020.01",
-      "self-test": [
-        {
-          "script": "scripts/names.ts",
-          "test": "STO-020.01 a names.json that is not an object, or has no format member, fails the contract store check"
-        }
-      ]
-    },
-    {
-      "capability": "contract-store",
       "id": "STO-021.01",
       "self-test": [
         {
@@ -6122,25 +6042,35 @@
     },
     {
       "capability": "contract-store",
-      "id": "STO-022.01",
+      "id": "STO-021.04",
       "self-test": [
         {
           "script": "scripts/names.ts",
-          "test": "STO-022.01 schema file name with a path fails"
+          "test": "STO-021.04 schema file name with a path fails"
         }
       ]
     },
     {
       "capability": "contract-store",
-      "id": "STO-022.02",
+      "id": "STO-021.05",
       "self-test": [
         {
           "script": "scripts/names.ts",
-          "test": "STO-022.02 an unknown member fails in an entry of each kind"
+          "test": "STO-021.05 an unknown member fails in an entry of each kind"
         },
         {
           "script": "scripts/names.ts",
-          "test": "STO-022.02 an unknown member of an entry fails"
+          "test": "STO-021.05 an unknown member of an entry fails"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-021.06",
+      "self-test": [
+        {
+          "script": "scripts/check-constraint-exclusions.ts",
+          "test": "STO-021.06: a constraint exclusions file without format fails the schema"
         }
       ]
     },
@@ -6151,6 +6081,10 @@
         {
           "script": "scripts/names.ts",
           "test": "STO-023.03 a name change is an override edit"
+        },
+        {
+          "script": "scripts/names.ts",
+          "test": "STO-023.03 override name replaces a rule-derived name"
         }
       ]
     },
@@ -6304,11 +6238,11 @@
     },
     {
       "capability": "contract-store",
-      "id": "STO-030.01",
+      "id": "STO-029.05",
       "self-test": [
         {
           "script": "scripts/check-releases.ts",
-          "test": "STO-030.01 highest precedence tag is the latest release"
+          "test": "STO-029.05 highest precedence tag is the latest release"
         }
       ]
     },
@@ -6392,18 +6326,12 @@
     },
     {
       "capability": "contract-store",
-      "id": "STO-036.01",
+      "id": "STO-037.01",
       "self-test": [
         {
           "script": "scripts/names.ts",
-          "test": "STO-036.01 override name replaces a rule-derived name"
-        }
-      ]
-    },
-    {
-      "capability": "contract-store",
-      "id": "STO-037.01",
-      "self-test": [
+          "test": "STO-037.01 document entry records its body field"
+        },
         {
           "script": "scripts/names.ts",
           "test": "STO-037.01 wrapper named from its body field"
@@ -6434,6 +6362,10 @@
       "capability": "contract-store",
       "id": "STO-038.01",
       "self-test": [
+        {
+          "script": "scripts/names.ts",
+          "test": "STO-038.01 clashing definitions are not merged"
+        },
         {
           "script": "scripts/names.ts",
           "test": "STO-038.01 colliding short names get module-prefixed names"
@@ -6467,6 +6399,10 @@
         {
           "script": "scripts/names.ts",
           "test": "STO-039.02 branch named from its distinguishing property"
+        },
+        {
+          "script": "scripts/names.ts",
+          "test": "STO-039.02 union entry records each branch"
         }
       ]
     },
@@ -6482,11 +6418,11 @@
     },
     {
       "capability": "contract-store",
-      "id": "STO-040.01",
+      "id": "STO-039.04",
       "self-test": [
         {
           "script": "scripts/names.ts",
-          "test": "STO-040.01 each variant records its distinguishing property when the branch defines it as optional"
+          "test": "STO-039.04 each variant records its distinguishing property when the branch defines it as optional"
         }
       ]
     },
@@ -6521,6 +6457,50 @@
         {
           "script": "scripts/names.ts",
           "test": "STO-041.03 uncovered collisions are all reported"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-041.04",
+      "self-test": [
+        {
+          "script": "scripts/names.ts",
+          "test": "STO-041.04 missing singular name aborts and names the list"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-041.05",
+      "self-test": [
+        {
+          "script": "scripts/names.ts",
+          "test": "STO-041.05 branch without a distinguishing property aborts"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-041.06",
+      "self-test": [
+        {
+          "script": "scripts/names.ts",
+          "test": "STO-041.06 branch copies that differ abort"
+        },
+        {
+          "script": "scripts/names.ts",
+          "test": "STO-041.06 merge of different structures aborts and names both"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-041.07",
+      "self-test": [
+        {
+          "script": "scripts/names.ts",
+          "test": "STO-041.07 each missing singular name is reported"
         }
       ]
     },
@@ -6600,6 +6580,10 @@
       "self-test": [
         {
           "script": "scripts/names.ts",
+          "test": "STO-044.03 enum entry records whether it is open"
+        },
+        {
+          "script": "scripts/names.ts",
           "test": "STO-044.03 open enum is marked open"
         }
       ]
@@ -6661,6 +6645,10 @@
         {
           "script": "scripts/names.ts",
           "test": "STO-046.01 one-or-list property is a single-or-many type"
+        },
+        {
+          "script": "scripts/names.ts",
+          "test": "STO-046.01 single-or-many entry records its item type"
         }
       ]
     },
@@ -6750,65 +6738,11 @@
     },
     {
       "capability": "contract-store",
-      "id": "STO-050.01",
+      "id": "STO-049.05",
       "self-test": [
         {
           "script": "scripts/names.ts",
-          "test": "STO-050.01 identical places merge into one type that records both places"
-        }
-      ]
-    },
-    {
-      "capability": "contract-store",
-      "id": "STO-051.01",
-      "self-test": [
-        {
-          "script": "scripts/names.ts",
-          "test": "STO-051.01 clashing definitions are not merged"
-        }
-      ]
-    },
-    {
-      "capability": "contract-store",
-      "id": "STO-052.01",
-      "self-test": [
-        {
-          "script": "scripts/names.ts",
-          "test": "STO-052.01 missing singular name aborts and names the list"
-        }
-      ]
-    },
-    {
-      "capability": "contract-store",
-      "id": "STO-052.02",
-      "self-test": [
-        {
-          "script": "scripts/names.ts",
-          "test": "STO-052.02 branch without a distinguishing property aborts"
-        }
-      ]
-    },
-    {
-      "capability": "contract-store",
-      "id": "STO-052.03",
-      "self-test": [
-        {
-          "script": "scripts/names.ts",
-          "test": "STO-052.03 branch copies that differ abort"
-        },
-        {
-          "script": "scripts/names.ts",
-          "test": "STO-052.03 merge of different structures aborts and names both"
-        }
-      ]
-    },
-    {
-      "capability": "contract-store",
-      "id": "STO-052.04",
-      "self-test": [
-        {
-          "script": "scripts/names.ts",
-          "test": "STO-052.04 each missing singular name is reported"
+          "test": "STO-049.05 identical places merge into one type that records both places"
         }
       ]
     },
@@ -9535,6 +9469,10 @@
         {
           "script": "scripts/names.ts",
           "test": "STO-122.05 a manifest that is not an object, or has no format member, gives one manifest failure"
+        },
+        {
+          "script": "scripts/names.ts",
+          "test": "STO-122.05 a names.json that is not an object, or has no format member, fails the contract store check"
         }
       ]
     },
@@ -9565,6 +9503,10 @@
         {
           "script": "scripts/names.ts",
           "test": "STO-123.03 a manifest of another schema is rejected"
+        },
+        {
+          "script": "scripts/names.ts",
+          "test": "STO-123.03 a names.json with the hash of another schema fails the contract store check"
         }
       ]
     },
