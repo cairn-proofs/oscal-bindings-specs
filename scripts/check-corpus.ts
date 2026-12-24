@@ -147,6 +147,18 @@
  *     index that the generator renders from the register and `cases.json`. `--write` writes the index, when the register
  *     has no failure.
  *
+ * 26. A report case has exactly one of `expected-constraints` and `expected-category`. The first has `expected`, and the
+ *     second has none. A typed report case has `document-type`, and each other report case has none. The category is one
+ *     that the operation accepts. A YAML report case names the expected file of a round-trip case or a JSON report case.
+ *     With `expected-constraints`, the input conforms to the schema, and the reference evaluator gives the listed
+ *     failures and their departures. The `expected` file is the canonical form of the input JSON text, or of the JSON
+ *     text of the reference YAML reader. `--write` writes `expected` only for a JSON report case whose expected file
+ *     does not belong to a round-trip case. The document of a typed case has the root key `document-type`. A
+ *     `parse-report` case with `parse-error` has an input that is not UTF-8, is not JSON, or does not conform to the
+ *     schema. An input that is not UTF-8 has the form `bytes`. A `yaml-parse-report` case with `parse-error` is rejected
+ *     by the reference YAML reader. A file case with a category tests the condition of its path. A typed case with
+ *     `document-type-mismatch` is valid against the schema, fails no constraint entry, and has another root type.
+ *
  * The validator of a document (`loadSchema`) also applies PRS-026. A parse input with a declared version of another major
  * version is not valid, and its fault is at the value of `oscal-version`. That value is one fault of PRS-021 item 1, also
  * when it fails the schema too. A parse case lists that location in `expected-locations`.
@@ -186,6 +198,17 @@ const DOCUMENT_TYPES = [
   "plan-of-action-and-milestones",
   "mapping-collection",
 ];
+/** The `expected-category` value that each report operation accepts (README, operation list). */
+const REPORT_CATEGORIES: Record<string, string[]> = {
+  "parse-report": ["parse-error"],
+  "parse-report-file": ["not-found", "read-error"],
+  "parse-report-typed": ["document-type-mismatch"],
+  "yaml-parse-report": ["parse-error"],
+  "yaml-parse-report-file": ["not-found"],
+  "yaml-parse-report-typed": ["document-type-mismatch"],
+};
+/** The report form of each JSON and YAML parse operation (PRS-031, YML-012). */
+const REPORT_OPERATIONS = Object.keys(REPORT_CATEGORIES);
 const OPERATIONS = [
   "round-trip",
   "parse",
@@ -207,6 +230,7 @@ const OPERATIONS = [
   "resolve-document-link",
   "resolve-profile",
   "check-remote-constraints",
+  ...REPORT_OPERATIONS,
 ];
 const RESOLUTION_OPERATIONS = ["resolve-import", "resolve-link", "resolve-document-link", "resolve-profile", "check-remote-constraints"];
 const BUILDERS = ["build-hash", "build-rlink", "build-resource"];
@@ -222,13 +246,43 @@ const ARGUMENT_FIELDS: Record<string, string[]> = {
 const INPUT_FORMS: Record<string, string[]> = {
   "round-trip": ["bytes", "path"],
   parse: ["bytes"],
+  "parse-report": ["bytes"],
   "yaml-round-trip": ["bytes", "path"],
   "yaml-parse": ["bytes"],
+  "yaml-parse-report": ["bytes"],
   facade: ["bytes", "path"],
 };
 /** True when a case of `operation` can have the `input-form` value `form`. Each operation can have no form. */
 export function inputFormAllowed(operation: string, form: string | undefined): boolean {
   return form === undefined || (Object.hasOwn(INPUT_FORMS, operation) && INPUT_FORMS[operation].includes(form));
+}
+/**
+ * Why a report case does not meet the field rules of PRS-031 or YML-012, or undefined when it does. Exactly one of
+ * `expected-constraints` and `expected-category` is present. A result of constraints has `expected`, and a category
+ * has none. A typed operation has `document-type`, and each other report operation has none. The category is one
+ * of those that the operation accepts. A YAML report case names the expected file of a round-trip case or of a JSON
+ * report case, so that its document equals the document of the JSON form. `twins` holds those expected files.
+ */
+export function reportCaseProblem(c: Case, twins: Set<string>): string | undefined {
+  if (!REPORT_OPERATIONS.includes(c.operation)) return undefined;
+  const hasConstraints = c["expected-constraints"] !== undefined;
+  const category = c["expected-category"];
+  const hasCategory = category !== undefined;
+  if (hasConstraints === hasCategory)
+    return `a ${c.operation} case needs exactly one of expected-constraints and expected-category`;
+  if (hasConstraints && c.expected === undefined)
+    return `a ${c.operation} case with expected-constraints needs expected`;
+  if (hasCategory && c.expected !== undefined)
+    return `a ${c.operation} case with expected-category has no expected`;
+  const isTyped = c.operation === "parse-report-typed" || c.operation === "yaml-parse-report-typed";
+  const hasDocumentType = c["document-type"] !== undefined;
+  if (isTyped !== hasDocumentType)
+    return isTyped ? `a ${c.operation} case needs document-type` : `a ${c.operation} case has no document-type`;
+  if (hasCategory && !REPORT_CATEGORIES[c.operation].includes(category))
+    return `a ${c.operation} case has the category ${REPORT_CATEGORIES[c.operation].join(" or ")}`;
+  if (c.operation.startsWith("yaml-") && c.expected !== undefined && !twins.has(c.expected))
+    return `${c.expected} is not the expected file of a round-trip case or a JSON report case`;
+  return undefined;
 }
 interface Expectations {
   /** STO-014: the failures equal the `expected-constraints` of the case, and each failed entry counts as covered. */
@@ -237,13 +291,15 @@ interface Expectations {
   expectNone: (c: Case, failures: EntryFailure[]) => void;
 }
 /**
- * `entries` are the entries of the constraint manifest. In a parse case, the departure of a failure is the `departure`
- * of its entry, and `expected-constraints` states it (STO-112). Another case compares the pairs of `id` and location only.
+ * `entries` are the entries of the constraint manifest. In a parse case or a report case, the departure of a failure
+ * is the `departure` of its entry, and `expected-constraints` states it (STO-112). Another case compares the pairs of
+ * `id` and location only.
  */
 function expectations(fail: (id: string, message: string) => void, covered: Set<number>, entries: Entry[] = []): Expectations {
   return {
     expectFailures: (c, failures) => {
-      const message = constraintMismatch(c["expected-constraints"], failures, c.operation === "parse" ? (entry) => entries[entry]?.departure : undefined);
+      const hasDeparture = c.operation === "parse" || REPORT_OPERATIONS.includes(c.operation);
+      const message = constraintMismatch(c["expected-constraints"], failures, hasDeparture ? (entry) => entries[entry]?.departure : undefined);
       if (message) fail(c.id, message);
       for (const f of failures) covered.add(f.entry);
     },
@@ -896,8 +952,11 @@ export function loneSurrogateCaseProblem(text: string, isValid: (document: unkno
  * The document of a case that the corpus checks against the constraint manifest, with the expected failures. The cases
  * are the round-trip, parse, parse-typed, facade, assessment-period, yaml-round-trip, yaml-parse-typed, resolve-import,
  * resolve-profile, resolve-link, resolve-document-link, and check-remote-constraints cases whose input conforms to the
- * schema. Undefined for any other case, and for an input that cannot be read. `main()` and scripts/coverage-faults.ts
- * both select the cases here, so they select the same cases.
+ * schema. The report cases are parse-report, parse-report-file, parse-report-typed, yaml-parse-report,
+ * yaml-parse-report-file, and yaml-parse-report-typed. A report case carries `expected-constraints` (or `[]` for a
+ * case that expects no failure). A JSON report case reads its input as a parse case does, and a YAML report case reads
+ * its input as a yaml-parse-typed case does. Undefined for any other case, and for an input that cannot be read. `main()`
+ * and scripts/coverage-faults.ts both select the cases here, so they select the same cases.
  */
 export function documentInput(c: Case, validateDocument: ValidateFunction): DocumentInput | undefined {
   if (c.input === undefined) return undefined;
@@ -921,14 +980,21 @@ export function documentInput(c: Case, validateDocument: ValidateFunction): Docu
         const document: unknown = JSON.parse(fs.readFileSync(file, "utf8"));
         return validateDocument(document) ? { document, expected: [] } : undefined;
       }
-      case "parse": {
+      case "parse":
+      case "parse-report":
+      case "parse-report-file":
+      case "parse-report-typed": {
         const document: unknown = readJsonInput(new TextDecoder("utf-8", { fatal: true }).decode(fs.readFileSync(file)));
         return validateDocument(document) ? { document, expected: c["expected-constraints"] ?? [] } : undefined;
       }
       case "yaml-round-trip":
-      case "yaml-parse-typed": {
+      case "yaml-parse-typed":
+      case "yaml-parse-report":
+      case "yaml-parse-report-file":
+      case "yaml-parse-report-typed": {
         const result = readYaml(fs.readFileSync(file), validateDocument);
-        return result.ok ? { document: result.value, expected: [] } : undefined;
+        const expected = REPORT_OPERATIONS.includes(c.operation) ? c["expected-constraints"] ?? [] : [];
+        return result.ok ? { document: result.value, expected } : undefined;
       }
       default:
         return undefined;
@@ -1438,7 +1504,13 @@ function main(write: boolean): number {
     if (mismatch) fail(c.id, mismatch);
   };
   const ids = specIdentifiers();
-  const jsonExpected =new Set(index.cases.filter((c) => c.operation === "round-trip").map((c) => c.expected));
+  const jsonExpected = new Set(index.cases.filter((c) => c.operation === "round-trip").map((c) => c.expected));
+  const twins = new Set(
+    index.cases
+      .filter((c) => c.operation === "round-trip" || (REPORT_OPERATIONS.includes(c.operation) && !c.operation.startsWith("yaml-")))
+      .map((c) => c.expected)
+      .filter((expected): expected is string => expected !== undefined),
+  );
   const seen = new Set<string>();
   const used = new Set<string>();
   const covered = new Set<string>();
@@ -1467,6 +1539,11 @@ function main(write: boolean): number {
       covered.add(category);
     }
     const isBuilder = BUILDERS.includes(c.operation);
+    const isReport = REPORT_OPERATIONS.includes(c.operation);
+    if (isReport) {
+      const problem = reportCaseProblem(c, twins);
+      if (problem) fail(c.id, problem);
+    }
     const resolutionProblem = resolutionCaseProblem(c);
     if (resolutionProblem) fail(c.id, resolutionProblem);
     if (!isBuilder) {
@@ -1477,9 +1554,9 @@ function main(write: boolean): number {
       fail(c.id, "only a build-resource case has expected-uuid");
     const listed = c["expected-constraints"];
     if (listed !== undefined) {
-      if (c.operation !== "parse" && c.operation !== "validate-element" && c.operation !== "check-remote-constraints" && !isBuilder)
-        fail(c.id, "expected-constraints applies only to a parse, validate-element, check-remote-constraints, or builder case");
-      const problem = expectedConstraintsProblem(listed, c.operation === "check-remote-constraints", c.operation === "parse");
+      if (c.operation !== "parse" && c.operation !== "validate-element" && c.operation !== "check-remote-constraints" && !isBuilder && !isReport)
+        fail(c.id, "expected-constraints applies only to a parse, validate-element, check-remote-constraints, report, or builder case");
+      const problem = expectedConstraintsProblem(listed, isReport || c.operation === "check-remote-constraints", isReport || c.operation === "parse");
       if (problem) fail(c.id, problem);
     }
     if (c["expected-locations"] !== undefined && c.operation !== "parse" && c.operation !== "validate-element")
@@ -1525,7 +1602,15 @@ function main(write: boolean): number {
       continue;
     }
     const inputPath = path.join(ROOT, c.input);
-    if (c.operation !== "parse-file" && c.operation !== "yaml-parse-file" && !(c.operation === "facade" && category !== undefined)) {
+    // A file-category case supplies no existing input to the operation: parseFileProblem checks the path condition.
+    const reportFileCategory =
+      (c.operation === "parse-report-file" || c.operation === "yaml-parse-report-file") && category !== undefined;
+    if (
+      c.operation !== "parse-file" &&
+      c.operation !== "yaml-parse-file" &&
+      !reportFileCategory &&
+      !(c.operation === "facade" && category !== undefined)
+    ) {
       used.add(c.input);
       if (!fs.existsSync(inputPath)) {
         fail(c.id, `input ${c.input} does not exist`);
@@ -1607,6 +1692,83 @@ function main(write: boolean): number {
           const mismatch = departuresMismatch(c["expected-departures"], inputFaults.departures);
           if (mismatch) fail(c.id, c["expected-locations"] === undefined ? `${mismatch}. A case states them with expected-max-failures, expected-locations and expected-departures` : mismatch);
         }
+        break;
+      }
+      case "parse-report":
+      case "parse-report-file":
+      case "parse-report-typed": {
+        if (category === undefined) {
+          if (c["expected-constraints"] === undefined || c.expected === undefined) break;
+          let text: string;
+          try {
+            text = new TextDecoder("utf-8", { fatal: true }).decode(fs.readFileSync(inputPath));
+          } catch {
+            fail(c.id, "input is not UTF-8");
+            break;
+          }
+          let document: unknown;
+          try {
+            document = readJsonInput(text);
+          } catch {
+            fail(c.id, "input is not valid JSON");
+            break;
+          }
+          if (!validateDocument(document)) {
+            fail(c.id, `input is not valid: ${ajv.errorsText(validateDocument.errors)}`);
+            break;
+          }
+          if (c.operation === "parse-report-typed" && (!c["document-type"] || !Object.hasOwn(document as object, c["document-type"])))
+            fail(c.id, `input root is not document-type "${c["document-type"]}"`);
+          expectFailures(c, constraints.ofDocument(document));
+          used.add(c.expected);
+          const canonical = canonicalize(text);
+          const expectedPath = path.join(ROOT, c.expected);
+          if (write && !jsonExpected.has(c.expected)) {
+            fs.mkdirSync(path.dirname(expectedPath), { recursive: true });
+            fs.writeFileSync(expectedPath, canonical);
+          }
+          if (!fs.existsSync(expectedPath) || fs.readFileSync(expectedPath, "utf8") !== canonical)
+            fail(c.id, `${c.expected} is not the canonical form of the input. Run \`npm run corpus:write\`.`);
+          break;
+        }
+        if (c.operation === "parse-report") {
+          if (category !== "parse-error") break;
+          let text: string;
+          try {
+            text = new TextDecoder("utf-8", { fatal: true }).decode(fs.readFileSync(inputPath));
+          } catch {
+            if (c["input-form"] !== "bytes") fail(c.id, 'input is not UTF-8, so input-form must be "bytes"');
+            break;
+          }
+          let document: unknown;
+          try {
+            document = readJsonInput(text);
+          } catch {
+            break;
+          }
+          if (validateDocument(document)) fail(c.id, "input is valid against the schema, so parsing it is not an error");
+          break;
+        }
+        if (c.operation === "parse-report-file") {
+          const exists = fs.existsSync(inputPath);
+          const problem = parseFileProblem("parse-file", category, exists, exists && fs.statSync(inputPath).isDirectory(), c.input);
+          if (problem) fail(c.id, problem);
+          break;
+        }
+        let document: unknown;
+        try {
+          document = readJsonInput(fs.readFileSync(inputPath, "utf8"));
+        } catch {
+          fail(c.id, "input is not valid JSON");
+          break;
+        }
+        if (!validateDocument(document)) {
+          fail(c.id, `input is not valid: ${ajv.errorsText(validateDocument.errors)}`);
+          break;
+        }
+        expectNone(c, constraints.ofDocument(document));
+        const mismatch = typeMismatch(c["document-type"], document as object);
+        if (mismatch) fail(c.id, mismatch);
         break;
       }
       case "parse-typed": {
@@ -1742,6 +1904,47 @@ function main(write: boolean): number {
         break;
       }
       case "yaml-parse-typed": {
+        const result = readYaml(fs.readFileSync(inputPath), validateDocument);
+        if (!result.ok) {
+          fail(c.id, `the YAML reader rejects the input (${result.fault}), so the case would not isolate the type check: ${result.detail}`);
+          break;
+        }
+        expectNone(c, constraints.ofDocument(result.value));
+        const mismatch = typeMismatch(c["document-type"], result.value as object);
+        if (mismatch) fail(c.id, mismatch);
+        break;
+      }
+      case "yaml-parse-report":
+      case "yaml-parse-report-file":
+      case "yaml-parse-report-typed": {
+        if (category === undefined) {
+          if (c["expected-constraints"] === undefined || c.expected === undefined) break;
+          const result = readYaml(fs.readFileSync(inputPath), validateDocument);
+          if (!result.ok) {
+            fail(c.id, `the YAML reader rejects the input (${result.fault}): ${result.detail}`);
+            break;
+          }
+          if (c.operation === "yaml-parse-report-typed" && (!c["document-type"] || !Object.hasOwn(result.value as object, c["document-type"])))
+            fail(c.id, `input root is not document-type "${c["document-type"]}"`);
+          expectFailures(c, constraints.ofDocument(result.value));
+          used.add(c.expected);
+          const expectedPath = path.join(ROOT, c.expected);
+          if (!fs.existsSync(expectedPath) || fs.readFileSync(expectedPath, "utf8") !== canonicalize(result.json))
+            fail(c.id, `${c.expected} is not the canonical form of the YAML input`);
+          break;
+        }
+        if (c.operation === "yaml-parse-report") {
+          if (category !== "parse-error") break;
+          const result = readYaml(fs.readFileSync(inputPath), validateDocument);
+          if (result.ok) fail(c.id, "the YAML reader accepts the input, so parsing it is not an error");
+          break;
+        }
+        if (c.operation === "yaml-parse-report-file") {
+          const exists = fs.existsSync(inputPath);
+          const problem = parseFileProblem("yaml-parse-file", category, exists, exists && fs.statSync(inputPath).isDirectory(), c.input);
+          if (problem) fail(c.id, problem);
+          break;
+        }
         const result = readYaml(fs.readFileSync(inputPath), validateDocument);
         if (!result.ok) {
           fail(c.id, `the YAML reader rejects the input (${result.fault}), so the case would not isolate the type check: ${result.detail}`);
@@ -2463,6 +2666,54 @@ function selfTest(): number {
   const leapDay1997 = catalogOf({}, { ...metadata, "last-modified": "1997-02-29T00:00:00Z" });
   const spaceHref = catalogOf({ "back-matter": { resources: [{ uuid, rlinks: [{ href: "a b" }] }] } });
   const emailDocument = catalogOf({}, { ...metadata, parties: [{ uuid, type: "person", "email-addresses": ["a@b\u0001.org"] }] });
+  // The report cases share one expected document, as the JSON and YAML corpus cases do.
+  const reportExpected = "expected/catalog-controls-without-statement.json";
+  const report = (operation: string, more: Partial<Case> = {}): Case => ({
+    id: "t",
+    operation,
+    input: "documents/invalid/catalog-controls-without-statement.json",
+    requirements: [],
+    expected: reportExpected,
+    "expected-constraints": [{ id: "oscal-catalog-control-require-statement-when-appropriate", location: "$['catalog']['controls'][0]" }],
+    ...more,
+  });
+  const reportTwins = new Set([reportExpected]);
+  const reportProblem = (c: Case) => reportCaseProblem(c, reportTwins);
+  const validReportCases = [
+    report("parse-report"),
+    report("parse-report-file"),
+    report("parse-report-typed", { "document-type": "catalog" }),
+    report("yaml-parse-report"),
+    report("yaml-parse-report-file"),
+    report("yaml-parse-report-typed", { "document-type": "catalog" }),
+  ];
+  const categoryReport = (operation: string, category: string, more: Partial<Case> = {}): Case =>
+    report(operation, { "expected-constraints": undefined, expected: undefined, "expected-category": category, ...more });
+  const validReportCategoryCases = [
+    categoryReport("parse-report", "parse-error"),
+    categoryReport("parse-report-file", "not-found"),
+    categoryReport("parse-report-file", "read-error"),
+    categoryReport("parse-report-typed", "document-type-mismatch", { "document-type": "catalog" }),
+    categoryReport("yaml-parse-report", "parse-error"),
+    categoryReport("yaml-parse-report-file", "not-found"),
+    categoryReport("yaml-parse-report-typed", "document-type-mismatch", { "document-type": "catalog" }),
+  ];
+  const reportDocument = "documents/invalid/catalog-controls-without-statement.json";
+  const yamlReportDocument = "documents/invalid/yaml-catalog-controls-without-statement.yaml";
+  const listedReportFailures: ExpectedConstraint[] = [
+    { id: "oscal-catalog-control-require-statement-when-appropriate", location: "$['catalog']['controls'][0]" },
+  ];
+  const reportInput = (operation: string, input: string, more: Partial<Case> = {}): Case => ({
+    id: "t",
+    operation,
+    input,
+    requirements: [],
+    ...more,
+  });
+  const selectedReport = (operation: string, input: string) => {
+    const selected = documentInput(reportInput(operation, input, { "expected-constraints": listedReportFailures }), validateDocument);
+    return selected !== undefined && Object.hasOwn(selected.document as object, "catalog") && selected.expected === listedReportFailures;
+  };
   const cases: Array<[string, () => boolean | string]> = [
     ["PRS-025.01: the major number of a value", () => ["1.0.0-rc2", "1.2", "2", "2.0.0-rc1", "10.0.0", "0.9.0"].map(majorNumber).join() === "1,1,2,2,10,0" || ["1.0.0-rc2", "1.2", "2", "2.0.0-rc1", "10.0.0", "0.9.0"].map(majorNumber).join()],
     ["PRS-025.01: the major number has no leading zero, and has no limit of digits", () => majorNumber("007.1") === "7" && majorNumber("0") === "0" && majorNumber("99999999999999999999.0.0") === "99999999999999999999"],
@@ -2609,6 +2860,53 @@ function selfTest(): number {
     ["input-form: a parse or yaml-parse case can have bytes, and cannot have path", () => ["parse", "yaml-parse"].every((o) => inputFormAllowed(o, undefined) && inputFormAllowed(o, "bytes") && !inputFormAllowed(o, "path"))],
     ["input-form: a case of any other operation has no form", () => ["parse-typed", "parse-file", "yaml-parse-typed", "yaml-parse-file", "assessment-period", "validate-element", "element-types", "build-hash", "toString"].every((o) => inputFormAllowed(o, undefined) && !inputFormAllowed(o, "bytes") && !inputFormAllowed(o, "path"))],
     ["input-form: a value that is not bytes or path is not valid", () => !inputFormAllowed("round-trip", "text") && !inputFormAllowed("facade", "")],
+    ["input-form: parse-report and yaml-parse-report accept bytes, and the other report operations accept no form", () =>
+      ["parse-report", "yaml-parse-report"].every((o) => inputFormAllowed(o, undefined) && inputFormAllowed(o, "bytes") && !inputFormAllowed(o, "path")) &&
+      ["parse-report-file", "parse-report-typed", "yaml-parse-report-file", "yaml-parse-report-typed"].every((o) => inputFormAllowed(o, undefined) && !inputFormAllowed(o, "bytes") && !inputFormAllowed(o, "path")) &&
+      REPORT_OPERATIONS.every((o) => OPERATIONS.includes(o))],
+    ["report: a case needs exactly one of expected-constraints and expected-category", () =>
+      reportProblem(report("parse-report", { "expected-category": "parse-error" })) !== undefined &&
+      reportProblem(report("parse-report", { "expected-constraints": undefined })) !== undefined],
+    ["report: expected-constraints needs expected, and expected-category has none", () =>
+      reportProblem(report("parse-report", { expected: undefined })) !== undefined &&
+      reportProblem(report("parse-report", { "expected-constraints": undefined, "expected-category": "parse-error" })) !== undefined],
+    ["report: a typed case needs document-type, and another report case has none", () =>
+      ["parse-report-typed", "yaml-parse-report-typed"].every((o) => reportProblem(report(o)) !== undefined) &&
+      ["parse-report", "parse-report-file", "yaml-parse-report", "yaml-parse-report-file"].every((o) => reportProblem(report(o, { "document-type": "catalog" })) !== undefined)],
+    ["report: a category is one that the operation accepts", () =>
+      validReportCategoryCases.every((c) => reportProblem({ ...c, "expected-category": "bogus" }) !== undefined)],
+    ["report: a category of another operation is not accepted", () =>
+      reportProblem(categoryReport("parse-report", "not-found")) !== undefined &&
+      reportProblem(categoryReport("parse-report-file", "parse-error")) !== undefined &&
+      reportProblem(categoryReport("parse-report-typed", "not-found")) !== undefined &&
+      reportProblem(categoryReport("yaml-parse-report", "not-found")) !== undefined &&
+      reportProblem(categoryReport("yaml-parse-report-file", "read-error")) !== undefined &&
+      reportProblem(categoryReport("yaml-parse-report-typed", "parse-error")) !== undefined],
+    ["report: a YAML case names the expected file of a round-trip or JSON report case", () =>
+      ["yaml-parse-report", "yaml-parse-report-file"].every((o) => reportProblem(report(o, { expected: "expected/other.json" })) !== undefined) &&
+      reportProblem(report("yaml-parse-report-typed", { expected: "expected/other.json", "document-type": "catalog" })) !== undefined],
+    ["report: a valid case of each operation and each category it accepts meets the field rules", () =>
+      validReportCases.every((c) => reportProblem(c) === undefined) && validReportCategoryCases.every((c) => reportProblem(c) === undefined)],
+    ["report: expected-constraints accepts an empty list and a departure", () =>
+      expectedConstraintsProblem([], true, true) === undefined &&
+      expectedConstraintsProblem([{ id: "a", location: "$", departure: "D-012" }], true, true) === undefined &&
+      expectedConstraintsProblem([], false, true) !== undefined &&
+      expectedConstraintsProblem([{ id: "a", location: "$", departure: "D-012" }], true, false) !== undefined],
+    ["report: documentInput selects a JSON report case of each operation and keeps its expected failures", () =>
+      ["parse-report", "parse-report-file", "parse-report-typed"].every((o) => selectedReport(o, reportDocument))],
+    ["report: documentInput selects a YAML report case of each operation and keeps its expected failures", () =>
+      ["yaml-parse-report", "yaml-parse-report-file", "yaml-parse-report-typed"].every((o) => selectedReport(o, yamlReportDocument))],
+    ["report: documentInput gives an empty expected list when a report case lists none", () => {
+      const selected = documentInput(reportInput("parse-report", "documents/valid/catalog.json", { "expected-constraints": [] }), validateDocument);
+      return selected !== undefined && Array.isArray(selected.expected) && selected.expected.length === 0;
+    }],
+    ["report: documentInput skips a report case whose input the parse operation rejects", () =>
+      documentInput(reportInput("parse-report", "documents/invalid/not-json.json"), validateDocument) === undefined &&
+      documentInput(reportInput("parse-report", "documents/invalid/unknown-field-top.json"), validateDocument) === undefined &&
+      documentInput(reportInput("parse-report", "documents/invalid/invalid-utf8.json", { "input-form": "bytes" }), validateDocument) === undefined &&
+      documentInput(reportInput("parse-report-file", "documents/does-not-exist.json"), validateDocument) === undefined &&
+      documentInput(reportInput("yaml-parse-report", "documents/invalid/yaml-unknown-field.yaml"), validateDocument) === undefined &&
+      documentInput(reportInput("yaml-parse-report-file", "documents/does-not-exist.yaml"), validateDocument) === undefined],
     ["a document with an unknown property name fails two closed entries, each with its id", () => JSON.stringify(bad.map((f) => f.id).sort()) === '["oscal-control-prop-name","oscal-metadata-prop-name-values"]' || JSON.stringify(bad)],
     ["STO-003.01: a case with a known-defects field fails the check", () => caseBindingData({ id: "t", "known-defects": ["x"] }) !== undefined && caseBindingData({ id: "t" }) === undefined],
     ["STO-003.01: an index with a defect-twins field fails the check", () => indexBindingData({ "defect-twins": [] }) !== undefined && indexBindingData({ cases: [] }) === undefined],
@@ -2629,6 +2927,35 @@ function selfTest(): number {
     ["STO-014: a case with failures that lists none fails the check", () => constraintMismatch(undefined, bad) !== undefined],
     ["STO-014.02: a valid input that fails an entry fails the check", () => run(expectNone, {}, bad) === 1 && run(expectNone, {}, []) === 0],
     ["STO-014: a listed failure that does not occur fails the check", () => run(expectFailures, { "expected-constraints": [pair("oscal-control-prop-name")] }, []) === 1],
+    ["STO-112: a report case compares the departure of each failure", () => {
+      const entry = constraints.entries.findIndex((e) => e.departure === "D-012");
+      if (entry < 0) return false;
+      const id = constraints.entries[entry].id;
+      if (id === null) return false;
+      const failure = { entry, id, location: "$" };
+      const departureMessages: string[] = [];
+      const { expectFailures: expectWithDepartures } = expectations(
+        (caseId, message) => departureMessages.push(`${caseId}: ${message}`),
+        new Set(),
+        constraints.entries,
+      );
+      const runReport = (operation: string, departure: string) => {
+        departureMessages.length = 0;
+        expectWithDepartures(
+          { id: "t", operation, requirements: [], "expected-constraints": [{ id, location: "$", departure }] },
+          [failure],
+        );
+        return departureMessages.length;
+      };
+      return (
+        runReport("parse", "D-012") === 0 &&
+        runReport("parse", "D-008") === 1 &&
+        ["parse-report", "parse-report-file", "parse-report-typed", "yaml-parse-report", "yaml-parse-report-file", "yaml-parse-report-typed"].every(
+          (o) => runReport(o, "D-012") === 0 && runReport(o, "D-008") === 1,
+        ) &&
+        runReport("parse-typed", "D-008") === 0
+      );
+    }],
     ["CNS-018.02: a hash element with a short value fails the entry of its algorithm", () => hashFailures.map((f) => f.id).join() === "oscal-check-hash-length-SHA2-3-256" || JSON.stringify(hashFailures)],
     ["FAC-005: an Assessment Plan with only at-frequency timing has empty bounds", () => {
       const plan = { "assessment-plan": { tasks: [{ timing: { "at-frequency": { period: 1, unit: "days" } }, tasks: [{ timing: { "at-frequency": { period: 2, unit: "days" } } }] }] } };

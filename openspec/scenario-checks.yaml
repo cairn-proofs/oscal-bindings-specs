@@ -52,6 +52,7 @@ by-design:
   PRS-012.05: Each binding sets and documents its own limit, so no store script can observe the rule.
   PRS-012.06: Each binding sets and documents its own limit, so no store script can observe the rule.
   PRS-027.06: Each binding sets and documents its own limit, so no store script can observe the rule.
+  PRS-031.12: Each binding sets and documents its own limit, so no store script can observe the rule.
   REF-012.01: Each binding offers its own resolvers, so no store script can observe the rule.
   SER-001.02: The rule applies to the serialization paths of a binding, which no store script can observe.
   SER-001.04: The corpus runs one serialization path, which SER-001.03 checks. A binding chooses its other paths, which no store script can observe.
@@ -100,5 +101,6 @@ by-design:
   YML-001.02: The rule applies to the process of a binding repository, which no store script can observe.
   YML-005.05: Each binding sets and documents its own limit, so no store script can observe the rule.
   YML-007.02: The rule applies to the process of a binding repository, which no store script can observe.
+  YML-012.08: The rule applies to the process of a binding repository, which no store script can observe.
 
 gap:

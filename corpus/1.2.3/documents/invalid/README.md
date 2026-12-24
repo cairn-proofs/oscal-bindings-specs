@@ -21,6 +21,18 @@ This file describes each document in this directory. [The corpus index](../READM
 
 **Requirements.** `CNS-017.01`, `CNS-025.01`, `PRS-015.01`, `PRS-015.03`
 
+## `catalog-controls-without-statement.json`
+
+**Use.** Tests the report forms of the JSON parse operations. The controls `ac-1` and `ac-2` have no `statement` part and no `status` property, and the property `published` of a back-matter resource has the value `zz-invalid`.
+
+**Origin.** Written for the corpus.
+
+**Fault.** Two controls fail `oscal-catalog-control-require-statement-when-appropriate`, and the `published` property fails `oscal-back-matter-resource-prop-published-datatype` with the departure `D-012`. The document conforms to the schema and has no other fault.
+
+**Cases.** `parse-report-file/constraint-failures`, `parse-report-typed/constraint-failures`, `parse-report/constraint-failures`, `parse-report/constraint-failures-bytes`
+
+**Requirements.** `PRS-031.01`, `PRS-031.02`, `PRS-031.04`, `PRS-031.05`, `PRS-031.10`, `PRS-031.13`
+
 ## `closed-enum-out-of-set.json`
 
 **Use.** Tests that a parse reports a value that is outside a closed enumeration of the schema.
@@ -353,9 +365,9 @@ This file describes each document in this directory. [The corpus index](../READM
 
 **Fault.** The text stops after the `uuid` member of the catalog and its comma, so no object is closed. The part that exists is the start of the minimal catalog.
 
-**Cases.** `parse/not-json`
+**Cases.** `parse-report/not-json`, `parse/not-json`
 
-**Requirements.** `ERR-002.02`, `ERR-009.02`, `PRS-001.04`, `PRS-027.04`
+**Requirements.** `ERR-002.02`, `ERR-009.02`, `PRS-001.04`, `PRS-027.04`, `PRS-031.08`
 
 ## `oscal-version-earlier-unknown-field.json`
 
@@ -413,9 +425,9 @@ This file describes each document in this directory. [The corpus index](../READM
 
 **Fault.** The `oscal-version` is `2.0.0`, and the major number of the release is 1. The rest is the minimal catalog.
 
-**Cases.** `parse/oscal-version-major-2`
+**Cases.** `parse-report/oscal-version-major-2`, `parse/oscal-version-major-2`
 
-**Requirements.** `PRS-026.01`, `PRS-026.05`, `PRS-027.01`
+**Requirements.** `PRS-026.01`, `PRS-026.05`, `PRS-027.01`, `PRS-031.09`
 
 ## `oscal-version-missing.json`
 
@@ -485,9 +497,9 @@ This file describes each document in this directory. [The corpus index](../READM
 
 **Fault.** The catalog has the member `unknown-field`. The rest is the minimal catalog.
 
-**Cases.** `parse/unknown-field-top`
+**Cases.** `parse-report/unknown-field-top`, `parse/unknown-field-top`
 
-**Requirements.** `ERR-017.01`, `PRS-004.01`, `PRS-013`, `PRS-021.02`, `PRS-027.03`
+**Requirements.** `ERR-017.01`, `PRS-004.01`, `PRS-013`, `PRS-021.02`, `PRS-027.03`, `PRS-031.07`
 
 ## `unknown-root.json`
 
@@ -681,6 +693,18 @@ This file describes each document in this directory. [The corpus index](../READM
 
 **Requirements.** `YML-004.08`, `YML-010`
 
+## `yaml-catalog-controls-without-statement.yaml`
+
+**Use.** Tests the report forms of the YAML parse operations. The input reads as the same JSON value as `catalog-controls-without-statement.json`.
+
+**Origin.** Written for the corpus.
+
+**Fault.** Two controls fail `oscal-catalog-control-require-statement-when-appropriate`, and the `published` property fails `oscal-back-matter-resource-prop-published-datatype` with the departure `D-012`. The document conforms to the schema and has no other fault.
+
+**Cases.** `yaml-parse-report-file/constraint-failures`, `yaml-parse-report-typed/constraint-failures`, `yaml-parse-report/constraint-failures`, `yaml-parse-report/constraint-failures-bytes`
+
+**Requirements.** `YML-012.01`, `YML-012.02`, `YML-012.04`, `YML-012.06`
+
 ## `yaml-duplicate-key.yaml`
 
 **Use.** Tests that the YAML reader rejects a mapping with a duplicate key. The expected reader fault is `duplicate-key`.
@@ -809,9 +833,9 @@ This file describes each document in this directory. [The corpus index](../READM
 
 **Fault.** The metadata holds the member `colour`. The rest is the minimal catalog.
 
-**Cases.** `yaml-parse/unknown-field`
+**Cases.** `yaml-parse-report/unknown-field`, `yaml-parse/unknown-field`
 
-**Requirements.** `YML-005.03`
+**Requirements.** `YML-005.03`, `YML-012.03`
 
 ## `yaml-utf-16.yaml`
 
