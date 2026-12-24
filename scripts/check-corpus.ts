@@ -2692,11 +2692,28 @@ function selfTest(): number {
   const validReportCategoryCases = [
     categoryReport("parse-report", "parse-error"),
     categoryReport("parse-report-file", "not-found"),
+    categoryReport("parse-report-file", "read-error"),
     categoryReport("parse-report-typed", "document-type-mismatch", { "document-type": "catalog" }),
     categoryReport("yaml-parse-report", "parse-error"),
     categoryReport("yaml-parse-report-file", "not-found"),
     categoryReport("yaml-parse-report-typed", "document-type-mismatch", { "document-type": "catalog" }),
   ];
+  const reportDocument = "documents/invalid/catalog-controls-without-statement.json";
+  const yamlReportDocument = "documents/invalid/yaml-catalog-controls-without-statement.yaml";
+  const listedReportFailures: ExpectedConstraint[] = [
+    { id: "oscal-catalog-control-require-statement-when-appropriate", location: "$['catalog']['controls'][0]" },
+  ];
+  const reportInput = (operation: string, input: string, more: Partial<Case> = {}): Case => ({
+    id: "t",
+    operation,
+    input,
+    requirements: [],
+    ...more,
+  });
+  const selectedReport = (operation: string, input: string) => {
+    const selected = documentInput(reportInput(operation, input, { "expected-constraints": listedReportFailures }), validateDocument);
+    return selected !== undefined && Object.hasOwn(selected.document as object, "catalog") && selected.expected === listedReportFailures;
+  };
   const cases: Array<[string, () => boolean | string]> = [
     ["PRS-025.01: the major number of a value", () => ["1.0.0-rc2", "1.2", "2", "2.0.0-rc1", "10.0.0", "0.9.0"].map(majorNumber).join() === "1,1,2,2,10,0" || ["1.0.0-rc2", "1.2", "2", "2.0.0-rc1", "10.0.0", "0.9.0"].map(majorNumber).join()],
     ["PRS-025.01: the major number has no leading zero, and has no limit of digits", () => majorNumber("007.1") === "7" && majorNumber("0") === "0" && majorNumber("99999999999999999999.0.0") === "99999999999999999999"],
@@ -2858,16 +2875,38 @@ function selfTest(): number {
       ["parse-report", "parse-report-file", "yaml-parse-report", "yaml-parse-report-file"].every((o) => reportProblem(report(o, { "document-type": "catalog" })) !== undefined)],
     ["report: a category is one that the operation accepts", () =>
       validReportCategoryCases.every((c) => reportProblem({ ...c, "expected-category": "bogus" }) !== undefined)],
+    ["report: a category of another operation is not accepted", () =>
+      reportProblem(categoryReport("parse-report", "not-found")) !== undefined &&
+      reportProblem(categoryReport("parse-report-file", "parse-error")) !== undefined &&
+      reportProblem(categoryReport("parse-report-typed", "not-found")) !== undefined &&
+      reportProblem(categoryReport("yaml-parse-report", "not-found")) !== undefined &&
+      reportProblem(categoryReport("yaml-parse-report-file", "read-error")) !== undefined &&
+      reportProblem(categoryReport("yaml-parse-report-typed", "parse-error")) !== undefined],
     ["report: a YAML case names the expected file of a round-trip or JSON report case", () =>
       ["yaml-parse-report", "yaml-parse-report-file"].every((o) => reportProblem(report(o, { expected: "expected/other.json" })) !== undefined) &&
       reportProblem(report("yaml-parse-report-typed", { expected: "expected/other.json", "document-type": "catalog" })) !== undefined],
-    ["report: a valid case of each operation meets the field rules", () =>
+    ["report: a valid case of each operation and each category it accepts meets the field rules", () =>
       validReportCases.every((c) => reportProblem(c) === undefined) && validReportCategoryCases.every((c) => reportProblem(c) === undefined)],
     ["report: expected-constraints accepts an empty list and a departure", () =>
       expectedConstraintsProblem([], true, true) === undefined &&
       expectedConstraintsProblem([{ id: "a", location: "$", departure: "D-012" }], true, true) === undefined &&
       expectedConstraintsProblem([], false, true) !== undefined &&
       expectedConstraintsProblem([{ id: "a", location: "$", departure: "D-012" }], true, false) !== undefined],
+    ["report: documentInput selects a JSON report case of each operation and keeps its expected failures", () =>
+      ["parse-report", "parse-report-file", "parse-report-typed"].every((o) => selectedReport(o, reportDocument))],
+    ["report: documentInput selects a YAML report case of each operation and keeps its expected failures", () =>
+      ["yaml-parse-report", "yaml-parse-report-file", "yaml-parse-report-typed"].every((o) => selectedReport(o, yamlReportDocument))],
+    ["report: documentInput gives an empty expected list when a report case lists none", () => {
+      const selected = documentInput(reportInput("parse-report", "documents/valid/catalog.json", { "expected-constraints": [] }), validateDocument);
+      return selected !== undefined && Array.isArray(selected.expected) && selected.expected.length === 0;
+    }],
+    ["report: documentInput skips a report case whose input the parse operation rejects", () =>
+      documentInput(reportInput("parse-report", "documents/invalid/not-json.json"), validateDocument) === undefined &&
+      documentInput(reportInput("parse-report", "documents/invalid/unknown-field-top.json"), validateDocument) === undefined &&
+      documentInput(reportInput("parse-report", "documents/invalid/invalid-utf8.json", { "input-form": "bytes" }), validateDocument) === undefined &&
+      documentInput(reportInput("parse-report-file", "documents/does-not-exist.json"), validateDocument) === undefined &&
+      documentInput(reportInput("yaml-parse-report", "documents/invalid/yaml-unknown-field.yaml"), validateDocument) === undefined &&
+      documentInput(reportInput("yaml-parse-report-file", "documents/does-not-exist.yaml"), validateDocument) === undefined],
     ["a document with an unknown property name fails two closed entries, each with its id", () => JSON.stringify(bad.map((f) => f.id).sort()) === '["oscal-control-prop-name","oscal-metadata-prop-name-values"]' || JSON.stringify(bad)],
     ["STO-003.01: a case with a known-defects field fails the check", () => caseBindingData({ id: "t", "known-defects": ["x"] }) !== undefined && caseBindingData({ id: "t" }) === undefined],
     ["STO-003.01: an index with a defect-twins field fails the check", () => indexBindingData({ "defect-twins": [] }) !== undefined && indexBindingData({ cases: [] }) === undefined],
@@ -2888,6 +2927,35 @@ function selfTest(): number {
     ["STO-014: a case with failures that lists none fails the check", () => constraintMismatch(undefined, bad) !== undefined],
     ["STO-014.02: a valid input that fails an entry fails the check", () => run(expectNone, {}, bad) === 1 && run(expectNone, {}, []) === 0],
     ["STO-014: a listed failure that does not occur fails the check", () => run(expectFailures, { "expected-constraints": [pair("oscal-control-prop-name")] }, []) === 1],
+    ["STO-112: a report case compares the departure of each failure", () => {
+      const entry = constraints.entries.findIndex((e) => e.departure === "D-012");
+      if (entry < 0) return false;
+      const id = constraints.entries[entry].id;
+      if (id === null) return false;
+      const failure = { entry, id, location: "$" };
+      const departureMessages: string[] = [];
+      const { expectFailures: expectWithDepartures } = expectations(
+        (caseId, message) => departureMessages.push(`${caseId}: ${message}`),
+        new Set(),
+        constraints.entries,
+      );
+      const runReport = (operation: string, departure: string) => {
+        departureMessages.length = 0;
+        expectWithDepartures(
+          { id: "t", operation, requirements: [], "expected-constraints": [{ id, location: "$", departure }] },
+          [failure],
+        );
+        return departureMessages.length;
+      };
+      return (
+        runReport("parse", "D-012") === 0 &&
+        runReport("parse", "D-008") === 1 &&
+        ["parse-report", "parse-report-file", "parse-report-typed", "yaml-parse-report", "yaml-parse-report-file", "yaml-parse-report-typed"].every(
+          (o) => runReport(o, "D-012") === 0 && runReport(o, "D-008") === 1,
+        ) &&
+        runReport("parse-typed", "D-008") === 0
+      );
+    }],
     ["CNS-018.02: a hash element with a short value fails the entry of its algorithm", () => hashFailures.map((f) => f.id).join() === "oscal-check-hash-length-SHA2-3-256" || JSON.stringify(hashFailures)],
     ["FAC-005: an Assessment Plan with only at-frequency timing has empty bounds", () => {
       const plan = { "assessment-plan": { tasks: [{ timing: { "at-frequency": { period: 1, unit: "days" } }, tasks: [{ timing: { "at-frequency": { period: 2, unit: "days" } } }] }] } };
