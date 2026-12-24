@@ -15,17 +15,17 @@ records and the corpus cases in one commit ([D10]). Each commit message holds `#
 
 ## 2. Corpus checker
 
-- [ ] 2.1 In `scripts/check-corpus.ts`, add `REPORT_OPERATIONS` with the six operations of [D5],
+- [x] 2.1 In `scripts/check-corpus.ts`, add `REPORT_OPERATIONS` with the six operations of [D5],
       append them to `OPERATIONS`, and add `parse-report: ["bytes"]` and
       `yaml-parse-report: ["bytes"]` to `INPUT_FORMS` ([D6] item 1). Add the exported function
       `reportCaseProblem` of [D6] item 2. Make the changes of [D6] items 3 to 5. Verify that
       `npm run typecheck` and `npm run lint` pass.
-- [ ] 2.2 In `main` of `scripts/check-corpus.ts`, add the `case` blocks of [D6] item 6. Skip the
+- [x] 2.2 In `main` of `scripts/check-corpus.ts`, add the `case` blocks of [D6] item 6. Skip the
       existence check of the input for a `parse-report-file` or `yaml-parse-report-file` case
       with `expected-category`. Update the header comment and the comment of `documentInput`
       ([D6] item 7). Verify that `npm run typecheck` and `npm run lint` pass, and that
       `npm run corpus:check` prints `corpus: ok (600 cases, 10 error categories)`.
-- [ ] 2.3 Add self-tests to `selfTest` in `scripts/check-corpus.ts`:
+- [x] 2.3 Add self-tests to `selfTest` in `scripts/check-corpus.ts`:
       1. `inputFormAllowed` allows `bytes` for `parse-report` and `yaml-parse-report`, and no
          form for the four other report operations.
       2. `reportCaseProblem` gives a message for each fault of [D6] item 2, and `undefined` for a
@@ -36,7 +36,7 @@ records and the corpus cases in one commit ([D10]). Each commit message holds `#
       Verify that `npm run corpus:self-test` passes and that its output holds a `PASS` line for
       each new test. Verify that a test of item 2 fails when the rule of [D6] item 2.4 is
       removed, then restore the rule.
-- [ ] 2.4 In `corpus/1.2.3/README.md`, make these edits:
+- [x] 2.4 In `corpus/1.2.3/README.md`, make these edits:
       1. Append the six operations of [D5] to "Operation list" as items 21 to 26, with the
          expected results and the runner steps of [D5]. Link PRS-031 as
          `../../openspec/specs/document-parsing/spec.md#requirement-prs-031-a-report-form-of-a-parse-operation-returns-the-document-and-its-constraint-failures`
@@ -59,7 +59,7 @@ records and the corpus cases in one commit ([D10]). Each commit message holds `#
       Verify that each operation of `OPERATIONS` occurs in backticks in the README with
       `for o in parse-report parse-report-file parse-report-typed yaml-parse-report yaml-parse-report-file yaml-parse-report-typed; do grep -c "^[0-9]*\. \`$o\`:" corpus/1.2.3/README.md; done`,
       which prints `1` six times.
-- [ ] 2.5 Commit group 2. Verify before the commit that `npm run typecheck`, `npm run lint`,
+- [x] 2.5 Commit group 2. Verify before the commit that `npm run typecheck`, `npm run lint`,
       `npm run corpus:self-test`, `npm run corpus:check`, `npm run coverage:faults:self-test`,
       `npm run coverage:faults` and `npm run headers:check` pass.
 

@@ -46,7 +46,8 @@ Each case has these fields:
 5. One expected result:
    1. `expected`: the path of the expected canonical form, for a round trip. For `element-types`, it is the path of the
       expected list. For `resolve-import` and `resolve-document-link`, it is the path of the canonical form of the target.
-      For `resolve-profile`, it is the path of the canonical form of the resolved catalog.
+      For `resolve-profile`, it is the path of the canonical form of the resolved catalog. For a report case with
+      `expected-constraints`, it is the path of the canonical form of the returned document.
    2. `expected-category`: the error category, from the `categories` list. The list holds each category of the
       error-model capability that a portable case can reach. It does not hold the limit-exceeded category, because
       only a documented limit of a binding reaches it.
@@ -70,7 +71,7 @@ Each case has these fields:
    of the binding with the same JSON. The runner does not validate the item. The builder must
    report the error of an invalid item.
 7. Optional fields:
-   1. `document-type`: the root key of the document type, for a round trip or a typed parse.
+   1. `document-type`: the root key of the document type, for a round trip, a typed parse, or a typed report case.
    2. `element-type`: the element-type name, for element validation.
    3. `input-form`: how the input reaches the binding. The value is `bytes` or `path`. See
       [Input forms](#input-forms).
@@ -87,15 +88,15 @@ Each case has these fields:
       failure as the Normalized Path of [CNS-024](../../openspec/specs/constraint-validation/spec.md#requirement-cns-024-the-location-of-a-node-says-when-two-selections-are-the-same-node). The list is in any order. Two failures with the same `id` and
       the same location are two objects, because one location can have more than one failure. The runner compares the
       list of pairs with the failures of the binding as multisets. A failure at another location than the list gives
-      is a different failure. The field applies to a `parse`, `validate-element`, `check-remote-constraints`, or builder case.
-      An object of a `parse` case has the string `departure` when the manifest entry of the failure has the member
-      `departure`: the `id` of an entry of the departure ledger
+      is a different failure. The field applies to a `parse`, `validate-element`, `check-remote-constraints`, report, or
+      builder case. An object of a `parse` case or a report case has the string `departure` when the manifest entry of the
+      failure has the member `departure`: the `id` of an entry of the departure ledger
       ([ERR-017](../../openspec/specs/error-model/spec.md#requirement-err-017-a-structured-entry-of-a-parse-error-can-carry-a-departure),
       [PRS-029](../../openspec/specs/document-parsing/spec.md#requirement-prs-029-a-constraint-failure-carries-the-departure-of-its-manifest-entry)).
       An object for an entry without that member has no `departure`. The runner compares the triples of `id`, location and
       departure, as multisets. An object of another operation has no `departure`.
       The location of a failure follows these rules:
-      1. For a `parse` case, the location is the Normalized Path in the document, for example
+      1. For a `parse` case or a report case, the location is the Normalized Path in the document, for example
          `$['catalog']['controls'][0]['props'][0]['name']`.
       2. For a `validate-element` case with an element that is one item, the location is the Normalized Path in an
          array that holds only the element, so it starts with `$[0]`, for example `$[0]['value']`.
@@ -109,8 +110,11 @@ Each case has these fields:
       1. A `parse` case whose input conforms to the schema.
       2. A `validate-element` case with `expected-valid` `false` whose input conforms to the schema.
       3. A builder case whose element conforms to the schema and fails the constraint manifest.
-      4. A `check-remote-constraints` case with no `expected-category`. Its list can be empty, and the list of each other
-         case has one or more objects.
+      4. A `check-remote-constraints` case with no `expected-category`.
+      5. A report case with no `expected-category`.
+
+      The list of a `check-remote-constraints` case or a report case can be empty. The list of each other case has one
+      or more objects.
 
       A case whose input does not conform to the schema has no `expected-constraints`.
       An input conforms to the schema only when each of its values also meets the datatype rules of
@@ -208,8 +212,10 @@ These operations can have an `input-form`. A case of any other operation has non
 |---|---|---|
 | `round-trip` | Yes | Yes |
 | `parse` | Yes | No |
+| `parse-report` | Yes | No |
 | `yaml-round-trip` | Yes | Yes |
 | `yaml-parse` | Yes | No |
+| `yaml-parse-report` | Yes | No |
 | `facade` | Yes | Yes |
 
 An operation whose name ends with `-file` always gives the input path to the binding, and its cases have no
@@ -344,6 +350,35 @@ what each form means for them.
     and location of the failures must equal `expected-constraints`, as multisets. When the case has `expected-requests`,
     the URIs that the operation gives to the resolver must be equal to it, in the same order. The case has no
     `input-form`. The parse operation returns no error for the input, because it reads no other document.
+21. `parse-report`: call the report form of the generic parse operation of
+    [PRS-031](../../openspec/specs/document-parsing/spec.md#requirement-prs-031-a-report-form-of-a-parse-operation-returns-the-document-and-its-constraint-failures).
+    A case with no `input-form` gives the input as text. A case with `bytes` gives the raw bytes.
+22. `parse-report-file`: call the report form of the parse-from-file operation of
+    [PRS-031](../../openspec/specs/document-parsing/spec.md#requirement-prs-031-a-report-form-of-a-parse-operation-returns-the-document-and-its-constraint-failures).
+    For the not-found category, the path does not exist. For the read-error category, the path is a directory. The report
+    form must report `expected-category` and name the path. The case has no `input-form`.
+23. `parse-report-typed`: call the report form of the typed parser of `document-type` of
+    [PRS-031](../../openspec/specs/document-parsing/spec.md#requirement-prs-031-a-report-form-of-a-parse-operation-returns-the-document-and-its-constraint-failures).
+    The case has no `input-form`.
+24. `yaml-parse-report`: the YAML form of `parse-report`. Call the report form of the YAML parse operation of
+    [YML-012](../../openspec/specs/yaml-documents/spec.md#requirement-yml-012-each-yaml-parse-operation-has-a-report-form).
+    A case with no `input-form` gives the input as text. A case with `bytes` gives the raw bytes.
+25. `yaml-parse-report-file`: the YAML form of `parse-report-file`. Call the report form of the YAML parse-from-file
+    operation of
+    [YML-012](../../openspec/specs/yaml-documents/spec.md#requirement-yml-012-each-yaml-parse-operation-has-a-report-form).
+    The only category is not-found, and the path does not exist, because
+    [YML-006](../../openspec/specs/yaml-documents/spec.md#requirement-yml-006-parse-an-oscal-document-from-a-yaml-file-path)
+    names no other category. The report form must report the category and name the path. The case has no `input-form`.
+26. `yaml-parse-report-typed`: the YAML form of `parse-report-typed`. Call the report form of the typed YAML parser of
+    `document-type` of
+    [YML-012](../../openspec/specs/yaml-documents/spec.md#requirement-yml-012-each-yaml-parse-operation-has-a-report-form).
+    The case has no `input-form`.
+
+For a report case with `expected-constraints`, the runner gives the input to the report form. The report form must
+return the document and the structured entries. The triples of `id`, location and `departure` of the entries must
+equal the list, as multisets. An absent `departure` states none. The canonical form of the serialized document must be
+the same bytes as `expected`. A typed report form must return the wrapper of `document-type`. With
+`expected-category`, the report form must report the category and return no document.
 
 For a builder case with `expected-constraints`, the runner checks only that the builder reports
 the validation error. It does not compare the `id` values or the locations of the failures.
@@ -362,7 +397,7 @@ For each `round-trip` input, the non-raising validity check must return true. Th
 An operation whose name starts with `yaml-` is the YAML form of the operation with the rest of the name. It uses the
 YAML operations of the binding in place of the JSON operations, and its entry in the operation list states each
 step. A binding that offers no YAML skips each operation whose name starts with `yaml-`. The yaml-documents capability makes YAML optional. A binding that offers YAML and no
-typed YAML parser also skips `yaml-parse-typed`, because
+typed YAML parser also skips `yaml-parse-typed` and `yaml-parse-report-typed`, because
 [YML-007](../../openspec/specs/yaml-documents/spec.md#requirement-yml-007-a-typed-yaml-parser-behaves-as-a-typed-json-parser) makes the typed YAML parsers
 optional.
 
@@ -378,11 +413,12 @@ file is the canonical form of its input. It also runs the reference evaluator of
 2. Each reportable entry of `manifest/1.2.3/constraints.json` has a case whose input fails it.
 3. No input that a case expects to be valid, and no element that a builder case expects, fails an
    entry.
-4. For each `parse` case, the departure of each failure equals the departure that the manifest, the requirement index and
-   the vendored schema give. A constraint failure has the `departure` of its manifest entry, and `expected-constraints`
-   states it. A fault of the schema has the first `id` of the `departures` that `openspec/requirements.json` holds for
-   the requirements whose rules reject the value, when the vendored schema as NIST writes it accepts the value, and
-   `expected-departures` states it. The check fails when a case states another departure, or none where one applies.
+4. For each `parse` case and each report case, the departure of each failure equals the departure that the manifest,
+   the requirement index and the vendored schema give. A constraint failure has the `departure` of its manifest entry, and
+   `expected-constraints` states it. A fault of the schema has the first `id` of the `departures` that
+   `openspec/requirements.json` holds for the requirements whose rules reject the value, when the vendored schema as
+   NIST writes it accepts the value, and `expected-departures` states it. The check fails when a case states another
+   departure, or none where one applies.
 
 For a `resolve-import`, `resolve-link` or `resolve-document-link` case, it runs the reference resolver, `scripts/reference-resolver.ts`. The
 resolver reads the `resolver` table of the case. The checker fails when the result differs from the expected result or
