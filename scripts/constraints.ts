@@ -162,11 +162,12 @@ function selfTest(): number {
     return found[0];
   };
   const { selected, cannotFail } = gen.select();
+  const partial = new Set(["by-component-uuid"]);
   const inputs = {
-    partial: new Set(["by-component-uuid"]),
+    partial,
     cannotFail,
     elementTypesOf: gen.elementTypesOfAllowedValues(selected),
-    elementTypesOfIndex: gen.elementTypesOfIndexes(selected, new Set(["by-component-uuid"])),
+    elementTypesOfIndex: gen.elementTypesOfIndexes(selected, partial),
   };
   const model = gen.model;
   const base = (id: string) => model.constraints.find((c) => c.id === id)!;
@@ -401,19 +402,11 @@ function selfTest(): number {
   const secondIndex = { ...base("oscal-ssp-by-component-uuid-index"), uid: "second-index", id: "second-index", indexName: "second", target: SECOND_TARGET };
   const secondHasKey = { ...base("oscal-by-component-uuid-index"), uid: "second-has-key", id: "second-has-key", indexName: "second" };
   const sameNameIndex = { ...secondIndex, uid: "same-name-index", id: "same-name-index", indexName: "by-component-uuid" };
-  const withExtra = (extra: Constraint[]) => ({
-    entries: [
-      ...entries,
-      ...extra.map((c) =>
-        gen.buildEntry(c, {
-          ...inputs,
-          partial: new Set(["by-component-uuid", "second"]),
-          elementTypesOfIndex: gen.elementTypesOfIndexes(selected, new Set(["by-component-uuid", "second"])),
-        }),
-      ),
-    ],
-    constraints: [...selected, ...extra],
-  });
+  const withExtra = (extra: Constraint[]) => {
+    const extraPartial = new Set(["by-component-uuid", "second"]);
+    const extraInputs = { ...inputs, partial: extraPartial, elementTypesOfIndex: gen.elementTypesOfIndexes(selected, extraPartial) };
+    return { entries: [...entries, ...extra.map((c) => gen.buildEntry(c, extraInputs))], constraints: [...selected, ...extra] };
+  };
   test("CNS-028.04: a document link that two entries with different index names select gives a failure for the first index only", () => {
     const both = withExtra([secondIndex, secondHasKey]);
     return expectOutcome(operate(plan([LEVERAGED_URI], KEY_COMPONENT), undefined, { [LEVERAGED_URI]: found("l-component.json") }, false, both.entries, both.constraints), FAILS);

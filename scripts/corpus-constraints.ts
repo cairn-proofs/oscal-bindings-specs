@@ -79,10 +79,7 @@ export class CorpusConstraints {
   ofElement(type: string, json: unknown): EntryFailure[] {
     const target = this.targets.get(type);
     if (!target) return [];
-    const applies = this.constraints.filter((c) => {
-      const e = this.entries[this.constraints.indexOf(c)];
-      return e.context.elements[type] !== undefined;
-    });
+    const applies = this.constraints.filter((_, i) => this.entries[i].context.elements[type] !== undefined);
     const failuresOf = (item: unknown) => {
       const tree = target.def ? loadElement(item as JsonValue, target.def) : loadDoc(item as JsonValue, this.gen.model.roots, "$[0]");
       return this.collect(evaluate(applies, tree, this.gen.release).failures);
