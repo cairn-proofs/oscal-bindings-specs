@@ -622,6 +622,13 @@ function selfTestDatePatterns(): number {
     message(() => correctDatePattern(LEAP_YEAR_BRANCH.defective)) ===
       "the pattern holds the offset branch 0 times, not once: " + LEAP_YEAR_BRANCH.corrected.slice(0, 60),
   );
+  const offsetTwice = `${LEAP_YEAR_BRANCH.defective}${OFFSET_BRANCH.defective.repeat(2)}`;
+  const offsetTwiceCorrected = offsetTwice.replace(LEAP_YEAR_BRANCH.defective, () => LEAP_YEAR_BRANCH.corrected);
+  check(
+    "the error of a pattern with the offset branch twice names the count",
+    message(() => correctDatePattern(offsetTwice)) ===
+      `the pattern holds the offset branch 2 times, not once: ${offsetTwiceCorrected.slice(0, 60)}`,
+  );
 
   // 4b. The same correction applies to the four date datatypes of metaschema-datatypes.xsd.
   const xsd = readFileSync("metaschema/1.2.3/metaschema-datatypes.xsd", "utf8");
@@ -721,6 +728,47 @@ function selfTestRequiredFlags(): number {
   check("PRS-032: a branch with $comment throws", throws(() => correctRequiredFlags(commented)));
 
   check("PRS-032: a pointer that does not resolve throws", throws(() => correctRequiredFlags({ definitions: {} })));
+
+  const first = REQUIRED_FLAGS[0];
+  const firstNamed = `${first.pointer} (${first.members.join(", ")})`;
+  const absentAnyOf = structuredClone(schema);
+  delete (atPointer(absentAnyOf, first.pointer) as Record<string, unknown>).anyOf;
+  check(
+    "PRS-032: a node without anyOf throws and names the pointer and the members",
+    message(() => correctRequiredFlags(absentAnyOf)) === `the schema pointer has no anyOf: ${firstNamed}`,
+  );
+
+  const notObject = structuredClone(schema);
+  (atPointer(notObject, first.pointer) as { anyOf: unknown[] }).anyOf[0] = null;
+  check(
+    "PRS-032: an anyOf branch that is not an object throws and names the pointer and the members",
+    message(() => correctRequiredFlags(notObject)) === `anyOf[0] is not an object at ${firstNamed}`,
+  );
+
+  const noProperties = structuredClone(schema);
+  delete (atPointer(noProperties, first.pointer) as { anyOf: Array<Record<string, unknown>> }).anyOf[0].properties;
+  check(
+    "PRS-032: a branch without properties throws and names the pointer and the members",
+    message(() => correctRequiredFlags(noProperties)) === `anyOf[0] has no properties at ${firstNamed}`,
+  );
+
+  const requiredText = structuredClone(schema);
+  (atPointer(requiredText, first.pointer) as { anyOf: Array<Record<string, unknown>> }).anyOf[0].required = "type";
+  check(
+    "PRS-032: a required member that is not an array throws and names the pointer and the members",
+    message(() => correctRequiredFlags(requiredText)) ===
+      `the required member of anyOf[0] is not an array at ${firstNamed}`,
+  );
+
+  const noProperty = structuredClone(schema);
+  const noPropertyBranch = (
+    atPointer(noProperty, first.pointer) as { anyOf: Array<{ properties: Record<string, unknown> }> }
+  ).anyOf[0];
+  delete noPropertyBranch.properties.type;
+  check(
+    "PRS-032: a branch without the member property throws and names the pointer and the member",
+    message(() => correctRequiredFlags(noProperty)) === `anyOf[0] has no property type at ${first.pointer}`,
+  );
   return failed;
 }
 

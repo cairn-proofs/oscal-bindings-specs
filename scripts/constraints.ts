@@ -577,6 +577,59 @@ function selfTest(): number {
       JSON.stringify({ defined: defined.values, system: system.values })
     );
   });
+  test("STO-126: the correction changes only the enums of the copies and leaves the model unchanged", () => {
+    const defined = model.constraints.find((c) => c.id === "oscal-component-prop-name" && c.kind === "allowed-values")!;
+    const system = model.constraints.find((c) => c.id === "oscal-component-prop-name-values" && c.kind === "allowed-values")!;
+    const definedWritten = [...(defined.enums ?? [])];
+    const systemWritten = [...(system.enums ?? [])];
+    const out = gen.select();
+    const definedCopy = out.selected.find((c) => c.id === defined.id && c.def === defined.def && c.kind === "allowed-values")!;
+    const systemCopy = out.selected.find((c) => c.id === system.id && c.def === system.def && c.kind === "allowed-values")!;
+    return (
+      (definedCopy !== defined &&
+        systemCopy !== system &&
+        same(definedCopy.enums, [...definedWritten, "implementation-point", "inherited-uuid", "physical-location"]) === true &&
+        same(systemCopy.enums, [...systemWritten, "physical-location"]) === true &&
+        same(defined.enums, definedWritten) === true &&
+        same(system.enums, systemWritten) === true) ||
+      JSON.stringify({ defined: definedCopy?.enums, system: systemCopy?.enums, model: [defined.enums, system.enums] })
+    );
+  });
+  test("STO-126: generation fails when the NIST list already holds an added value", () => {
+    const c = model.constraints.find((c) => c.id === "oscal-component-prop-name" && c.kind === "allowed-values")!;
+    const written = c.enums;
+    c.enums = [...(written ?? []), "physical-location"];
+    try {
+      gen.select();
+      return "the generation did not fail";
+    } catch (error) {
+      return (
+        (error instanceof GenerationError &&
+          error.message ===
+            "the allowed-values constraint oscal-component-prop-name already holds the added value physical-location") ||
+        `${error}`
+      );
+    } finally {
+      c.enums = written;
+    }
+  });
+  test("STO-126: generation fails when a corrected item names an added-value constraint that is absent", () => {
+    const index = model.constraints.findIndex((c) => c.id === "oscal-component-prop-name" && c.kind === "allowed-values");
+    const [removed] = model.constraints.splice(index, 1);
+    try {
+      gen.select();
+      return "the generation did not fail";
+    } catch (error) {
+      return (
+        (error instanceof GenerationError &&
+          error.message ===
+            "the allowed-values constraint oscal-component-prop-name of assembly:defined-component is absent, so the values implementation-point, inherited-uuid, physical-location have no constraint") ||
+        `${error}`
+      );
+    } finally {
+      model.constraints.splice(index, 0, removed);
+    }
+  });
 
   type TestIdentity = { id?: string; module?: string; definition?: string; kind?: string; issue?: string };
   const withExclusions = <T,>(excluded: TestIdentity[], corrected: TestIdentity[], fn: () => T): T => {
