@@ -959,6 +959,62 @@ function selfTest(): number {
     );
     return (failures.length === 1 && failures[0].location === "$[0]['components'][1]") || JSON.stringify(failures);
   });
+  test("CNS-018: a system-implementation element with unique component keys and a resolving depends-on link gives no index failure", () => {
+    const element = {
+      users: [{ uuid: "11111111-1111-4111-8111-111111111111" }],
+      components: [
+        {
+          uuid: "22222222-2222-4222-8222-222222222222",
+          type: "this-system",
+          title: "System",
+          description: "The system.",
+          status: { state: "operational" },
+          links: [{ href: "#33333333-3333-4333-8333-333333333333", rel: "depends-on" }],
+        },
+        { uuid: "33333333-3333-4333-8333-333333333333", type: "this-system", title: "Other", description: "Another component.", status: { state: "operational" } },
+      ],
+    };
+    const failures = evaluateManifest(entries, [element], { element: "system-implementation" }).filter(
+      (f) => entries[f.entry].kind === "index" || entries[f.entry].kind === "index-has-key",
+    );
+    return failures.length === 0 || JSON.stringify(failures);
+  });
+  test("CNS-018: an element of system-implementation gives the index-has-key failure for a dangling depends-on link", () => {
+    const element = {
+      users: [{ uuid: "11111111-1111-4111-8111-111111111111" }],
+      components: [
+        {
+          uuid: "22222222-2222-4222-8222-222222222222",
+          type: "this-system",
+          title: "System",
+          description: "The system.",
+          status: { state: "operational" },
+          links: [{ href: "#33333333-3333-4333-8333-333333333333", rel: "depends-on" }],
+        },
+      ],
+    };
+    const failures = evaluateManifest(entries, [element], { element: "system-implementation" }).filter(
+      (f) => f.id === "oscal-system-implementation-component-depends-on-link-index",
+    );
+    return (failures.length === 1 && failures[0].location === "$[0]['components'][0]['links'][0]") || JSON.stringify(failures);
+  });
+  test("STO-127: the element types of one index name hold a context node of every index entry with that name", () => {
+    const shared = "test-shared-index";
+    const sameName = [
+      { ...base("oscal-system-implementation-component-uuid-index"), indexName: shared },
+      { ...base("oscal-index-metadata-role-id"), indexName: shared },
+    ];
+    const types = gen.elementTypesOfIndexes(sameName, new Set()).get(shared);
+    const partial = gen.elementTypesOfIndexes(sameName, new Set([shared])).get(shared);
+    return (
+      types !== undefined &&
+      partial !== undefined &&
+      types.has("system-security-plan") &&
+      !types.has("system-implementation") &&
+      !types.has("metadata") &&
+      partial.size === 0
+    ) || JSON.stringify({ types: [...(types ?? [])], partial: [...(partial ?? [])] });
+  });
   test("STO-068: an entry on a control has element context queries for the type control", () => one("oscal-control-prop-name").context.elements["control"] !== undefined);
   test("STO-068: a document context query of a root assembly selects the root", () => one("oscal-catalog-parts").context.document.join() === "$['catalog']");
   test("D8: the elements of the index entries are kept, and an element context query runs on an array", () =>
