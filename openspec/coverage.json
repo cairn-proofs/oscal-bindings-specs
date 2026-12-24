@@ -7050,60 +7050,6 @@
     },
     {
       "capability": "contract-store",
-      "id": "STO-060.01",
-      "self-test": [
-        {
-          "script": "scripts/constraints.ts",
-          "test": "STO-060.01: an entry without target queries fails the check"
-        }
-      ]
-    },
-    {
-      "capability": "contract-store",
-      "id": "STO-060.02",
-      "self-test": [
-        {
-          "script": "scripts/constraint-reference.ts",
-          "test": "STO-060.02: the target of a constraint with a doc() branch selects the nodes of the same document only"
-        },
-        {
-          "script": "scripts/constraints.ts",
-          "test": "STO-060.02: the target queries of that entry select the nodes of the same document"
-        }
-      ]
-    },
-    {
-      "capability": "contract-store",
-      "id": "STO-060.03",
-      "self-test": [
-        {
-          "script": "scripts/constraints.ts",
-          "test": "STO-060.03: the element context queries of mapping-collection-mappings are those of mapping"
-        }
-      ]
-    },
-    {
-      "capability": "contract-store",
-      "id": "STO-060.04",
-      "self-test": [
-        {
-          "script": "scripts/constraints.ts",
-          "test": "STO-060.04: a target query that selects the array that holds the context node fails the check"
-        }
-      ]
-    },
-    {
-      "capability": "contract-store",
-      "id": "STO-060.05",
-      "self-test": [
-        {
-          "script": "scripts/constraints.ts",
-          "test": "STO-060.05: the generation fails for a key field of an is-unique entry that can select several values"
-        }
-      ]
-    },
-    {
-      "capability": "contract-store",
       "id": "STO-061.01",
       "self-test": [
         {
@@ -7368,6 +7314,60 @@
     },
     {
       "capability": "contract-store",
+      "id": "STO-068.02",
+      "self-test": [
+        {
+          "script": "scripts/constraints.ts",
+          "test": "STO-068.02: an entry without target queries fails the check"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-068.03",
+      "self-test": [
+        {
+          "script": "scripts/constraint-reference.ts",
+          "test": "STO-068.03: the target of a constraint with a doc() branch selects the nodes of the same document only"
+        },
+        {
+          "script": "scripts/constraints.ts",
+          "test": "STO-068.03: the target queries of that entry select the nodes of the same document"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-068.04",
+      "self-test": [
+        {
+          "script": "scripts/constraints.ts",
+          "test": "STO-068.04: the element context queries of mapping-collection-mappings are those of mapping"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-068.05",
+      "self-test": [
+        {
+          "script": "scripts/constraints.ts",
+          "test": "STO-068.05: a target query that selects the array that holds the context node fails the check"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-068.06",
+      "self-test": [
+        {
+          "script": "scripts/constraints.ts",
+          "test": "STO-068.06: the generation fails for a key field of an is-unique entry that can select several values"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
       "id": "STO-069.01",
       "self-test": [
         {
@@ -7449,80 +7449,6 @@
         {
           "script": "scripts/formal-check.ts",
           "test": "STO-070.02: build.sh verifies each file of formal/dafny/ that Api.dfy includes"
-        }
-      ]
-    },
-    {
-      "capability": "contract-store",
-      "id": "STO-070.03",
-      "self-test": [
-        {
-          "script": "scripts/formal-check.ts",
-          "test": "STO-070.03: a failing harness fails the check"
-        },
-        {
-          "script": "scripts/formal-check.ts",
-          "test": "STO-070.03: a failure at another location fails the harness and names the case"
-        }
-      ]
-    },
-    {
-      "capability": "contract-store",
-      "id": "STO-070.04",
-      "self-test": [
-        {
-          "script": "scripts/formal-check.ts",
-          "test": "STO-070.04: a has-cardinality failure at a target node fails the harness and names the case"
-        }
-      ]
-    },
-    {
-      "capability": "contract-store",
-      "id": "STO-070.05",
-      "self-test": [
-        {
-          "script": "scripts/formal-check.ts",
-          "test": "STO-070.05: an is-unique failure at the first node with a key fails the harness and names the case"
-        }
-      ]
-    },
-    {
-      "capability": "contract-store",
-      "id": "STO-070.06",
-      "self-test": [
-        {
-          "script": "scripts/formal-check.ts",
-          "test": "STO-070.06: an index failure at the first node with a key fails the harness and names the case"
-        }
-      ]
-    },
-    {
-      "capability": "contract-store",
-      "id": "STO-070.07",
-      "self-test": [
-        {
-          "script": "scripts/formal-check.ts",
-          "test": "STO-070.07: an index-has-key failure that the checker does not give fails the harness and names the case"
-        }
-      ]
-    },
-    {
-      "capability": "contract-store",
-      "id": "STO-070.08",
-      "self-test": [
-        {
-          "script": "scripts/formal-check.ts",
-          "test": "STO-070.08: an expect failure that the checker does not give fails the harness and names the case"
-        }
-      ]
-    },
-    {
-      "capability": "contract-store",
-      "id": "STO-070.09",
-      "self-test": [
-        {
-          "script": "scripts/formal-check.ts",
-          "test": "STO-070.09: a matches failure that the checker does not give fails the harness and names the case"
         }
       ]
     },

@@ -12,9 +12,8 @@ applies to the contract store. It does not apply to a binding.
 
 The shared spec artifact SHALL carry a version that follows
 [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). The version MUST NOT have a pre-release label. The
-artifact is the prose contract, the naming manifest, and the conformance corpus together. The artifact is the public
-API of the version. Each change to the artifact is a break, an addition or a fix, and Semantic Versioning 2.0.0 gives
-the version increment for each kind.
+artifact is the files of the release archive. The artifact is the public API of the version. Each change to the
+artifact is a break, an addition or a fix, and Semantic Versioning 2.0.0 gives the version increment for each kind.
 
 #### Scenario: STO-001.01 Renamed canonical type is a break
 
@@ -49,11 +48,10 @@ the version increment for each kind.
 
 ### Requirement: STO-002 The OSCAL release is recorded as Semantic Versioning build metadata
 
-The spec artifact version SHALL carry the OSCAL release it describes as Semantic Versioning build metadata. Version
-precedence ignores build metadata. The OSCAL release therefore records provenance without acting as a compatibility
-signal. A new OSCAL release SHALL always update this build metadata. The kind of the change, as [STO-001] defines it,
-depends on how the new OSCAL release changes the contract. A backward-compatible OSCAL release is an addition. A new
-OSCAL major version is a break.
+The spec artifact version SHALL carry the OSCAL release it describes as Semantic Versioning build metadata. A new
+OSCAL release SHALL always update this build metadata. The kind of the change, as [STO-001] defines it, depends on how
+the new OSCAL release changes the contract. A backward-compatible OSCAL release is an addition. A new OSCAL major
+version is a break.
 
 #### Scenario: STO-002.01 OSCAL release appears as build metadata
 
@@ -1187,7 +1185,7 @@ pass without a comparison only when they read the tags, and no release tag for t
 
 The canonical name of each type SHALL derive from the place in the complete OSCAL schema that defines the type, and
 from the name scope that OSCAL gives that place. It MUST NOT derive from the order in which a code generator walks the
-schema. An implementation MUST NOT key names on generator-assigned ordinals such as `Model1`, `Type3`, or `Status1`.
+schema.
 
 #### Scenario: STO-032.02 Schema reorder does not change names
 
@@ -1844,11 +1842,7 @@ the tags.
 ### Requirement: STO-054 The contract store publishes a JSON Schema for the traceability record
 
 The contract store SHALL publish `openspec/traceability.schema.json`, the JSON Schema of the traceability record of
-[SRF-003]. The record SHALL conform to it. The spec artifact SHALL hold it. The JSON Schema SHALL constrain the record:
-
-1. Each requirement identifier is two to five uppercase letters, a hyphen, and three digits.
-2. Each entry holds contract requirement identifiers or one binding-local identifier, not both.
-3. No object holds a member that the JSON Schema does not define.
+[SRF-003]. The spec artifact SHALL hold it.
 
 #### Scenario: STO-054.01 Entry with both kinds of identifier is invalid
 
@@ -1873,7 +1867,7 @@ record and its specs before each commit. They include:
 1. The binding checker.
 2. A POSIX shell pre-commit hook that runs the binding checker. When the staged files hold
    `openspec/spec-ids.yaml`, it also runs `openspec validate --all --strict`.
-3. An install script. Its option `--openspec` writes a scaffold `openspec/config.yaml`.
+3. An install script.
 4. An agent guide, `AGENTS.md`.
 
 #### Scenario: STO-055.01 Spec artifact holds the templates
@@ -2015,11 +2009,14 @@ gives no pattern that it can write as an I-Regexp.
 - **WHEN** the contract store checks the committed manifest
 - **THEN** each query compiles under RFC 9535, and each pattern is an I-Regexp
 
-### Requirement: STO-068 An allowed-values entry has element context queries only where an element decides it
+### Requirement: STO-068 Each entry of the constraint manifest holds three groups of queries
 
-An `allowed-values` entry SHALL have the element context queries of [CNS-007] for an element type when, and only when,
-the element holds the context node of each entry that can be in the applicable set of [CNS-008] of each target node of
-the entry in an element of that type.
+Each entry SHALL hold the [CNS-007] queries, with element context queries for each element type
+that can hold a context node. An `allowed-values` entry has them instead for a type when, and only
+when, its element holds the context node of each entry in the applicable set of [CNS-008] of each
+target node in it. A single-or-many type SHALL have those of its item type. A target query SHALL
+select only the context node or its descendants. An `is-unique` key field SHALL select at most one
+value.
 
 #### Scenario: STO-068.01 The property entry has no element context queries for the type property
 
@@ -2027,37 +2024,29 @@ the entry in an element of that type.
   for the properties of the control
 - **THEN** the entry on `property` has no element context queries for the type `property`
 
-### Requirement: STO-060 Each entry of the constraint manifest holds three groups of queries
-
-Each entry SHALL hold these queries of [CNS-007], in the syntax of [STO-059]: the document context queries, the
-element context queries for each element type whose element can hold a context node, except as [STO-068] states, and
-the target queries. The element context queries of a type of kind `single-or-many` SHALL be those of its item type. A
-target query SHALL select only the context node or nodes in it. A key field of an `is-unique` entry SHALL select one
-value or none.
-
-#### Scenario: STO-060.01 An entry without target queries fails the manifest JSON Schema
+#### Scenario: STO-068.02 An entry without target queries fails the manifest JSON Schema
 
 - **WHEN** an entry of the manifest has no `target` member
 - **THEN** the manifest does not conform to its JSON Schema, and the contract store checks fail
 
-#### Scenario: STO-060.02 A target in another document
+#### Scenario: STO-068.03 A target in another document
 
 - **WHEN** the Metapath target of a constraint is a union of a path in the same document and a `doc()` path into
   another document
 - **THEN** the target queries select only the nodes of that union in the same document
 
-#### Scenario: STO-060.03 The element context queries of a single-or-many type
+#### Scenario: STO-068.04 The element context queries of a single-or-many type
 
 - **WHEN** an entry has element context queries for the type `mapping` or for the type
   `mapping-collection-mappings`
 - **THEN** its element context queries for the two types are the same
 
-#### Scenario: STO-060.04 A target query that selects the array fails the contract store checks
+#### Scenario: STO-068.05 A target query that selects the array fails the contract store checks
 
 - **WHEN** a target query of an entry is `$`, which selects the array that holds the context node
 - **THEN** the contract store checks fail
 
-#### Scenario: STO-060.05 A key field of an is-unique constraint that can select several values
+#### Scenario: STO-068.06 A key field of an is-unique constraint that can select several values
 
 - **WHEN** a key field of an `is-unique` constraint can select several values
 - **THEN** the generation fails
@@ -2560,16 +2549,13 @@ MUST fail for such a citation or link, and name the file.
 - **WHEN** a JSON Schema of `manifest/` holds the text `See openspec/specs/contract-store`
 - **THEN** the contract store checks fail and name that file
 
-### Requirement: STO-070 The contract store checks the Dafny files and the checker on the corpus
+### Requirement: STO-070 The contract store checks the Dafny files
 
 The contract store checks SHALL run `dafny verify` on every Dafny file of `formal/dafny/`. They
-SHALL run the compiled checker on each corpus `parse` case that lists constraint failures, and on
-each JSON `round-trip` case. They SHALL fail when:
+SHALL fail when:
 
 1. Dafny rejects a proof.
 2. a Dafny file holds `assume`, `{:axiom}`, `{:verify false}` or an `{:extern` attribute.
-3. the failures of a case for the entries that `docs/evaluator.md` lists differ from the expected
-   ones in identifier or location.
 
 #### Scenario: STO-070.01 A Dafny file with an assume statement
 
@@ -2580,48 +2566,6 @@ each JSON `round-trip` case. They SHALL fail when:
 
 - **WHEN** Dafny reports a verification error in a file that `Api.dfy` includes
 - **THEN** the contract store checks fail
-
-#### Scenario: STO-070.03 A failure at another location
-
-- **WHEN** the checker gives the expected failure identifier of a case at a location other than
-  the expected location
-- **THEN** the contract store checks fail and name the case
-
-#### Scenario: STO-070.04 A has-cardinality failure at a target node
-
-- **WHEN** a case expects a `has-cardinality` failure at a context node, and the checker gives it
-  at a target node of that context node
-- **THEN** the contract store checks fail and name the case
-
-#### Scenario: STO-070.05 An is-unique failure at the first node with a key
-
-- **WHEN** two target nodes have the same key, a case expects an `is-unique` failure at the
-  second, and the checker gives it at the first
-- **THEN** the contract store checks fail and name the case
-
-#### Scenario: STO-070.06 An index failure at the first node with a key
-
-- **WHEN** two target nodes have the same key, a case expects an `index` failure at the second,
-  and the checker gives it at the first
-- **THEN** the contract store checks fail and name the case
-
-#### Scenario: STO-070.07 An index-has-key failure that the checker does not give
-
-- **WHEN** a case expects an `index-has-key` failure for a key that is not in the index, and the
-  checker gives no failure for that entry
-- **THEN** the contract store checks fail and name the case
-
-#### Scenario: STO-070.08 An expect failure that the checker does not give
-
-- **WHEN** a case expects an `expect` failure for a target node whose test selects no node, and
-  the checker gives no failure for that entry
-- **THEN** the contract store checks fail and name the case
-
-#### Scenario: STO-070.09 A matches failure that the checker does not give
-
-- **WHEN** a case expects a `matches` failure of a listed entry for a value that the pattern does
-  not match in full, and the checker gives no failure for that entry
-- **THEN** the contract store checks fail and name the case
 
 ### Requirement: STO-072 The spec artifact holds the verified constraint evaluator for each language
 

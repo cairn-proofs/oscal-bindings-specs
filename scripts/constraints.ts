@@ -82,7 +82,7 @@ export function checkManifest(schema: object, data: unknown): string[] {
         failures.push(`${at}: the query ${q} is not accepted: ${(error as Error).message}`);
       }
     }
-    // STO-060: a target query runs on an array that holds only the context node, and selects only the context node or
+    // STO-068: a target query runs on an array that holds only the context node, and selects only the context node or
     // nodes in it. On an array, only a query with no segment (`$`) selects the array itself.
     for (const q of [...e.target, ...(e.remote?.target ?? [])]) {
       try {
@@ -205,7 +205,7 @@ function selfTest(): number {
   test("STO-009.01: a manifest file that does not exist fails the check", () => checkCommitted(schema, fileOf("1.2.3"), undefined, generated1).some((p) => p.includes("does not exist")));
   test("STO-059.01: a pattern that is not an I-Regexp fails the check", () => checkManifest(schema, edited((m) => (m.entries.find((e) => e.id === "oscal-check-hash-length-SHA2-3-256")!.pattern = "\\d+"))).length > 0);
   test("STO-059.02: every query compiles and every pattern is an I-Regexp", () => checkManifest(schema, manifest).length === 0);
-  test("STO-060.01: an entry without target queries fails the check", () =>
+  test("STO-068.02: an entry without target queries fails the check", () =>
     checkManifest(schema, edited((m) => delete (m.entries[0] as Partial<Entry>).target)).length > 0);
   test("STO-010.01: the manifest holds no entry of the level WARNING", () => entries.every((e) => e.level === "ERROR" || e.level === "CRITICAL"));
   test("STO-010.02: the manifest holds no excluded constraint", () =>
@@ -241,7 +241,7 @@ function selfTest(): number {
 
   // D9, CNS-014, CNS-015
   test("STO-069.03: the index entry with a doc() branch states that its index is partial", () => one("oscal-ssp-by-component-uuid-index").partial === true && one("oscal-index-metadata-party-uuid", "index").partial === false);
-  test("STO-060.02: the target queries of that entry select the nodes of the same document", () => !one("oscal-ssp-by-component-uuid-index").target.some((q) => q.includes("doc")));
+  test("STO-068.03: the target queries of that entry select the nodes of the same document", () => !one("oscal-ssp-by-component-uuid-index").target.some((q) => q.includes("doc")));
 
   // STO-069, CNS-027
   const remoteEntry = () => one("oscal-ssp-by-component-uuid-index");
@@ -286,7 +286,7 @@ function selfTest(): number {
   test("STO-059: a remote query that is not RFC 9535 fails the check", () =>
     checkManifest(schema, edited((m) => (m.entries.find((e) => e.id === "oscal-ssp-by-component-uuid-index")!.remote!.link = ["$[0][?"]))).some((f) => f.includes("is not accepted")) &&
     checkManifest(schema, edited((m) => (m.entries.find((e) => e.id === "oscal-ssp-by-component-uuid-index")!.remote!.target = ["$[0]['a'"]))).some((f) => f.includes("is not accepted")));
-  test("STO-060: a remote target query that selects the array fails the check", () =>
+  test("STO-068: a remote target query that selects the array fails the check", () =>
     checkManifest(schema, edited((m) => (m.entries.find((e) => e.id === "oscal-ssp-by-component-uuid-index")!.remote!.target = ["$"]))).some((f) => f.includes("selects the array")));
 
   // CNS-028 to CNS-030, CNS-015.03: the two evaluators on a plan and its leveraged system security plan
@@ -646,9 +646,9 @@ function selfTest(): number {
   test("CNS-012.02: a key field with the pattern #(.*) has the prefix #", () => JSON.stringify(one("oscal-by-component-uuid-index")["key-fields"]![0].prefix) === '"#"');
   test("D7.3: a key field can select several values in an index-has-key entry", () =>
     one("oscal-index-inventory-item-responsible-party-party-uuid")["key-fields"]![0].target.some((q) => q.includes("[*]")));
-  test("STO-060.05: the generation fails for a key field of an is-unique entry that can select several values", () =>
+  test("STO-068.06: the generation fails for a key field of an is-unique entry that can select several values", () =>
     failsBuild(custom("oscal-metadata-responsible-party-index-metadata-role-id", { kind: "is-unique", target: ".", keyFields: [{ target: "party-uuid" }] }), "several values"));
-  test("STO-060: the generation accepts a key field of an is-unique entry that selects at most one value", () => {
+  test("STO-068: the generation accepts a key field of an is-unique entry that selects at most one value", () => {
     const entry = gen.buildEntry(base("oscal-unique-metadata-responsible-party"), inputs);
     return (entry["key-fields"]?.length === 1 && entry["key-fields"][0].target.join() === "$[0]['role-id']") || JSON.stringify(entry);
   });
@@ -743,7 +743,7 @@ function selfTest(): number {
     const q = e.context.elements["hash"];
     return (q !== undefined && q.some((x) => run(x, [{ algorithm: "SHA-256", value: "x" }]).length === 1)) || JSON.stringify(q);
   });
-  test("STO-060: the document context queries select the instances of the declaring definition", () => {
+  test("STO-068: the document context queries select the instances of the declaring definition", () => {
     const e = one("oscal-check-hash-length-SHA2-3-256");
     const doc = { catalog: { "back-matter": { resources: [{ rlinks: [{ hashes: [{ algorithm: "SHA-256", value: "x" }] }] }] } } };
     return e.context.document.flatMap((q) => run(q, doc)).length === 1;
@@ -753,14 +753,14 @@ function selfTest(): number {
     return e.context.elements["property"] === undefined && e.context.elements["control"] !== undefined;
   });
   test("STO-068: an entry on a control has element context queries for the type control", () => one("oscal-control-prop-name").context.elements["control"] !== undefined);
-  test("STO-060: a document context query of a root assembly selects the root", () => one("oscal-catalog-parts").context.document.join() === "$['catalog']");
+  test("STO-068: a document context query of a root assembly selects the root", () => one("oscal-catalog-parts").context.document.join() === "$['catalog']");
   test("D8: the elements of the index entries are kept, and an element context query runs on an array", () =>
     Object.values(one("oscal-catalog-parts").context.elements).every((qs) => qs.every((q) => q.startsWith("$"))) );
-  test("STO-060: the entries on a flag select the flag of each definition that has it", () => {
+  test("STO-068: the entries on a flag select the flag of each definition that has it", () => {
     const e = byId("oscal-assessment-part-values")[0];
     return e.definition === "flag:name" && e.context.document.length > 0 && e.context.document.every((q) => q.endsWith("['name']"));
   });
-  test("STO-060.04: a target query that selects the array that holds the context node fails the check", () => {
+  test("STO-068.05: a target query that selects the array that holds the context node fails the check", () => {
     const withTarget = (q: string) => edited((m) => (m.entries[0].target = [q]));
     const bad = checkManifest(schema, withTarget("$"));
     return (bad.length === 1 && bad[0].includes("selects the array that holds the context node") && checkManifest(schema, withTarget("$[0]")).length === 0) || JSON.stringify(bad);
@@ -806,7 +806,7 @@ function selfTest(): number {
   });
 
   // CNS-023.01: the element queries of mapping-collection-mappings are those of mapping, and a list is checked item by item.
-  test("STO-060.03: the element context queries of mapping-collection-mappings are those of mapping", () => {
+  test("STO-068.04: the element context queries of mapping-collection-mappings are those of mapping", () => {
     const withQueries = entries.filter((e) => e.context.elements["mapping"] !== undefined || e.context.elements["mapping-collection-mappings"] !== undefined);
     return (
       (withQueries.length > 0 && withQueries.every((e) => JSON.stringify(e.context.elements["mapping"]) === JSON.stringify(e.context.elements["mapping-collection-mappings"]))) ||
@@ -876,7 +876,7 @@ function selfTest(): number {
       .map((f) => f.location);
     return JSON.stringify(got) === JSON.stringify(["$[0][1]['props'][0]['name']"]) || JSON.stringify(got);
   });
-  test("STO-060: the element types of kind document hold context nodes",() => one("oscal-catalog-parts").context.elements["catalog-document"] !== undefined);
+  test("STO-068: the element types of kind document hold context nodes",() => one("oscal-catalog-parts").context.elements["catalog-document"] !== undefined);
 
   // STO-012, STO-013: the checks against the reference evaluator
   const schemaFile = "schemas/1.2.3/oscal_complete_schema.json";

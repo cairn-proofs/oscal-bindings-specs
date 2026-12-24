@@ -261,7 +261,7 @@ be near zero and so would its value. The three differences were chosen on purpos
     1. Choice: the value counts as null. In the OSCAL 1.2.3 schema, each key field of each `is-unique`, `index` and
        `index-has-key` entry is a JSON string, so no entry of the manifest reaches this.
 14. **CNS-013: a target node with several keys** (section 11).
-    1. Prose: a key field of an `is-unique` entry selects one value or none (STO-060), so a node has at most one key.
+    1. Prose: a key field of an `is-unique` entry selects one value or none (STO-068), so a node has at most one key.
     2. Choice: a node fails when one of its keys is a key of an earlier node. For a node with one key this is the rule
        of CNS-013.
 15. **CNS-012, CNS-015: several key fields that select several values** (section 11).
@@ -642,9 +642,10 @@ section 2.
    other members (`card-zero-below-minimum`). An entry with 4 target queries counts the nodes of all
    of them (`card-target-queries-union`). The expected failures of each document follow from its
    counts and the bounds of its entry.
-4. **Location:** `formal:self-test` has a check of [STO-070.04]. A stub moves the failure of a
-   `has-cardinality` entry from the context node to a target node of it. The harness then exits with
-   1 and names the case.
+4. **Location:** `formal:self-test` has the self-test
+   `a has-cardinality failure at a target node fails the harness and names the case`. A stub moves
+   the failure of a `has-cardinality` entry from the context node to a target node of it. The
+   harness then exits with 1 and names the case.
 5. **The cross-check of section 5.3** (`harness/xcheck-ts.ts`) still runs the `allowed-values`
    entries only.
 
@@ -825,9 +826,10 @@ before the change.
    with the same `identifier`, one with a `scheme` and one without, give no failure. Each document
    conforms to the schema, and the expected failures follow from [CNS-013] and the key fields of its
    entry.
-4. **Location:** `formal:self-test` has a check of [STO-070.05]. A stub moves the failure of an
-   `is-unique` entry from the second node of a list to the first. The harness then exits with 1 and
-   names the case.
+4. **Location:** `formal:self-test` has the self-test
+   `an is-unique failure at the first node with a key fails the harness and names the case`. A stub
+   moves the failure of an `is-unique` entry from the second node of a list to the first. The
+   harness then exits with 1 and names the case.
 5. **The shipped evaluator:** the test programs of `scripts/evaluator-corpus/` build the same entries
    and call the three functions in JavaScript, Python and Go. `npm run evaluator:corpus:check` gives
    the expected failures for 263 inputs in the three languages. `evaluator:corpus:self-test` has a
@@ -1052,9 +1054,11 @@ before the change.
    4. `index-partial-by-component`: a `provided-by` link that names no by-component. The index
       `by-component-uuid` is partial, so the entry gives no failure ([CNS-015.02]). A harness that
       passes the flag of the `index-has-key` entry gives a failure here.
-4. **Self-tests:** `scripts/formal-check.ts` has the self-tests `STO-070.06` and `STO-070.07`. The
-   first moves the `index` failure of `parse/index-parts-in-two-members` to the part in `controls`.
-   The second drops the `index-has-key` failure of
+4. **Self-tests:** `scripts/formal-check.ts` has the self-tests
+   `an index failure at the first node with a key fails the harness and names the case` and
+   `an index-has-key failure that the checker does not give fails the harness and names the case`.
+   The first moves the `index` failure of `parse/index-parts-in-two-members` to the part in
+   `controls`. The second drops the `index-has-key` failure of
    `parse/constraint/oscal-metadata-link-reference-index-back-matter-resource`. In each, the harness
    exits with 1 and names the case.
 
@@ -1222,10 +1226,12 @@ number is the count of the file now minus the count at the commit before the cha
    `foreign-namespace`, `oscal-namespace`, `ns-null`, `ns-empty-string`, `parts-as-object`,
    `non-string-name` and `unicode-name`. The case `parts-as-object` also gives the `HasChild` test an
    object value.
-5. **Self-tests:** `scripts/formal-check.ts` has the self-test `STO-070.08`, which drops the
-   `expect` failure of `parse/constraint/oscal-catalog-control-require-statement-when-appropriate`.
-   The harness exits with 1 and names the case. A second self-test gives the complex test a tree
-   with no `&&` group, and the harness exits with 1 and names the entry.
+5. **Self-tests:** `scripts/formal-check.ts` has the self-test
+   `an expect failure that the checker does not give fails the harness and names the case`, which
+   drops the `expect` failure of
+   `parse/constraint/oscal-catalog-control-require-statement-when-appropriate`. The harness exits
+   with 1 and names the case. A second self-test gives the complex test a tree with no `&&` group,
+   and the harness exits with 1 and names the entry.
 ### 13.7 Time of the shipped evaluators on the large document
 1. **Document:** the catalog of `scripts/evaluator-large-document.ts` (STO-075). It also plants
    `expect` failures. The first reference link of each group has a `media-type` member of
@@ -1428,7 +1434,8 @@ number is the count of the file now minus the count at the commit before the cha
 5. **Directed cases:** the 31 existing cases give no `matches` failure in the TypeScript manifest
    evaluator, so the file did not change, and the checker gives none.
 6. **Self-tests:** `scripts/formal-check.ts` has these self-tests.
-   1. `STO-070.09`: the stub drops the `matches` failure of
+   1. `a matches failure that the checker does not give fails the harness and names the case`: the
+      stub drops the `matches` failure of
       `parse/constraint/oscal-check-hash-length-SHA2-3-224`. The harness exits with 1 and names
       the case.
    2. `STO-077.01`: the stub builder rejects the pattern of `oscal-check-hash-length-SHA2-3-224`.
@@ -1476,7 +1483,6 @@ number is the count of the file now minus the count at the commit before the cha
 [CNS-008]: ../openspec/specs/constraint-validation/spec.md#requirement-cns-008-an-allowed-values-entry-checks-the-value-against-its-applicable-set
 [CNS-011]: ../openspec/specs/constraint-validation/spec.md#requirement-cns-011-a-has-cardinality-entry-counts-the-target-nodes-of-each-context-node
 [CNS-017]: ../openspec/specs/constraint-validation/spec.md#requirement-cns-017-a-document-meets-the-manifest-when-no-entry-fails-for-it
-[STO-070.04]: ../openspec/specs/contract-store/spec.md#requirement-sto-070-the-contract-store-checks-the-dafny-files-and-the-checker-on-the-corpus
 [CNS-012]: ../openspec/specs/constraint-validation/spec.md#requirement-cns-012-a-key-is-the-list-of-the-values-of-the-key-fields
 [CNS-012.01]: ../openspec/specs/constraint-validation/spec.md#scenario-cns-01201-a-key-field-that-selects-nothing
 [CNS-012.02]: ../openspec/specs/constraint-validation/spec.md#scenario-cns-01202-a-key-field-with-a-prefix
@@ -1485,5 +1491,4 @@ number is the count of the file now minus the count at the commit before the cha
 [CNS-026]: ../openspec/specs/constraint-validation/spec.md#requirement-cns-026-locations-are-in-a-fixed-order
 [CNS-026.01]: ../openspec/specs/constraint-validation/spec.md#scenario-cns-02601-two-index-segments
 [CNS-026.04]: ../openspec/specs/constraint-validation/spec.md#scenario-cns-02604-a-location-that-is-a-prefix
-[STO-070.05]: ../openspec/specs/contract-store/spec.md#requirement-sto-070-the-contract-store-checks-the-dafny-files-and-the-checker-on-the-corpus
 [STO-074.05]: ../openspec/specs/contract-store/spec.md#requirement-sto-074-each-shipped-evaluator-gives-the-expected-failures-of-the-corpus
