@@ -722,6 +722,11 @@
       "title": "A schema fault of a rule that departs from OSCAL carries its departure"
     },
     {
+      "id": "PRS-031",
+      "capability": "document-parsing",
+      "title": "A report form of a parse operation returns the document and its constraint failures"
+    },
+    {
       "id": "REF-001",
       "capability": "reference-resolution",
       "title": "A resolver from the caller reads each target"
@@ -975,6 +980,12 @@
       "id": "YML-010",
       "capability": "yaml-documents",
       "title": "A grammar error of a scalar carries the location of the scalar",
+      "conditional": true
+    },
+    {
+      "id": "YML-012",
+      "capability": "yaml-documents",
+      "title": "Each YAML parse operation has a report form",
       "conditional": true
     }
   ]

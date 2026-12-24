@@ -1,0 +1,25 @@
+{
+  "catalog": {
+    "uuid": "6f1d3c52-8a47-4e0b-9c2d-5b7e1a3f9d20",
+    "metadata": {
+      "title": "Catalog with controls without a statement",
+      "last-modified": "2024-01-02T03:04:05Z",
+      "version": "1.0",
+      "oscal-version": "1.2.3"
+    },
+    "controls": [
+      { "id": "ac-1", "title": "Control one" },
+      { "id": "ac-2", "title": "Control two" }
+    ],
+    "back-matter": {
+      "resources": [
+        {
+          "uuid": "6f1d3c52-8a47-4e0b-9c2d-5b7e1a3f9d21",
+          "props": [
+            { "name": "published", "value": "zz-invalid", "ns": "http://csrc.nist.gov/ns/oscal" }
+          ]
+        }
+      ]
+    }
+  }
+}

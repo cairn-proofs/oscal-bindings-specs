@@ -17,7 +17,7 @@ prefixes:
     implemented-by: binding
   PRS:
     capability: document-parsing
-    next: 31
+    next: 32
     implemented-by: binding
   ELV:
     capability: element-validation
@@ -57,7 +57,7 @@ prefixes:
     implemented-by: contract-store
   YML:
     capability: yaml-documents
-    next: 12
+    next: 13
     implemented-by: binding
   CNS:
     capability: constraint-validation

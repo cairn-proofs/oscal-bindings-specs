@@ -151,9 +151,9 @@ This file describes each document in this directory. [The corpus index](../READM
 
 **Origin.** A copy of `examples/catalog/json/basic_catalog.json` in https://github.com/usnistgov/oscal-content at commit `78650f02ad9321bb7b817846f8fbd4f2bcd620de`. The SHA-256 of the file is `2b74b56389e1cbb0ecd402805f4988af46b51761b64c6da05b9894264815d37d`.
 
-**Cases.** `assessment-period/catalog`, `check-remote-constraints/document-type-mismatch-strict` (resolver), `facade/catalog`, `resolve-document-link/catalog-target` (resolver), `resolve-import/absolute-href` (resolver), `resolve-import/absolute-href-dot-segments` (resolver), `resolve-import/absolute-href-host-case` (resolver), `resolve-import/base-uri-relative-absolute-href` (resolver), `resolve-import/base-uri-with-fragment` (resolver), `resolve-import/first-candidate-fails` (resolver), `resolve-import/hash-algorithm-unsupported` (resolver), `resolve-import/hash-matches` (resolver), `resolve-import/hash-matches-and-unsupported` (resolver), `resolve-import/hash-uppercase` (resolver), `resolve-import/href-with-fragment` (resolver), `resolve-import/media-type-with-parameter` (resolver), `resolve-import/more-dot-segments-than-base-path` (resolver), `resolve-import/nist-rev5-low-baseline` (resolver), `resolve-import/retrieval-uri-after-redirect` (resolver), `resolve-import/retrieval-uri-relative` (resolver), `resolve-import/ssp-imports-catalog` (resolver), `resolve-import/strict-parser` (resolver), `resolve-import/yaml-rlink-before-json-rlink` (resolver), `round-trip/catalog`, `round-trip/catalog-bytes`, `round-trip/catalog-path`
+**Cases.** `assessment-period/catalog`, `check-remote-constraints/document-type-mismatch-strict` (resolver), `facade/catalog`, `parse-report/conformant`, `resolve-document-link/catalog-target` (resolver), `resolve-import/absolute-href` (resolver), `resolve-import/absolute-href-dot-segments` (resolver), `resolve-import/absolute-href-host-case` (resolver), `resolve-import/base-uri-relative-absolute-href` (resolver), `resolve-import/base-uri-with-fragment` (resolver), `resolve-import/first-candidate-fails` (resolver), `resolve-import/hash-algorithm-unsupported` (resolver), `resolve-import/hash-matches` (resolver), `resolve-import/hash-matches-and-unsupported` (resolver), `resolve-import/hash-uppercase` (resolver), `resolve-import/href-with-fragment` (resolver), `resolve-import/media-type-with-parameter` (resolver), `resolve-import/more-dot-segments-than-base-path` (resolver), `resolve-import/nist-rev5-low-baseline` (resolver), `resolve-import/retrieval-uri-after-redirect` (resolver), `resolve-import/retrieval-uri-relative` (resolver), `resolve-import/ssp-imports-catalog` (resolver), `resolve-import/strict-parser` (resolver), `resolve-import/yaml-rlink-before-json-rlink` (resolver), `round-trip/catalog`, `round-trip/catalog-bytes`, `round-trip/catalog-path`
 
-**Requirements.** `CNS-017.02`, `CNS-030.03`, `ERR-002.01`, `ERR-009.04`, `FAC-001.01`, `FAC-001.03`, `FAC-001.04`, `FAC-004.04`, `PRS-001.01`, `PRS-001.02`, `PRS-002.01`, `PRS-003.01`, `REF-001.01`, `REF-002.02`, `REF-002.03`, `REF-003.02`, `REF-003.04`, `REF-003.05`, `REF-003.06`, `REF-003.07`, `REF-003.08`, `REF-004.01`, `REF-005.01`, `REF-006.01`, `REF-006.03`, `REF-006.05`, `REF-007.01`, `REF-008.01`, `REF-008.03`, `REF-008.04`, `REF-008.05`, `REF-010.01`, `REF-010.03`, `REF-014.01`, `REF-015.02`, `SER-004.01`
+**Requirements.** `CNS-017.02`, `CNS-030.03`, `ERR-002.01`, `ERR-009.04`, `FAC-001.01`, `FAC-001.03`, `FAC-001.04`, `FAC-004.04`, `PRS-001.01`, `PRS-001.02`, `PRS-002.01`, `PRS-003.01`, `PRS-031.03`, `REF-001.01`, `REF-002.02`, `REF-002.03`, `REF-003.02`, `REF-003.04`, `REF-003.05`, `REF-003.06`, `REF-003.07`, `REF-003.08`, `REF-004.01`, `REF-005.01`, `REF-006.01`, `REF-006.03`, `REF-006.05`, `REF-007.01`, `REF-008.01`, `REF-008.03`, `REF-008.04`, `REF-008.05`, `REF-010.01`, `REF-010.03`, `REF-014.01`, `REF-015.02`, `SER-004.01`
 
 ## `catalog.yaml`
 
@@ -361,9 +361,9 @@ This file describes each document in this directory. [The corpus index](../READM
 
 **Origin.** A copy of `examples/profile/json/basic_profile.json` in https://github.com/usnistgov/oscal-content at commit `78650f02ad9321bb7b817846f8fbd4f2bcd620de`. The SHA-256 of the file is `3cae5cd5d4b3e64364773b78ca0b2ece8c55f2a52b4c65522134097c681b5a92`.
 
-**Cases.** `facade/profile`, `parse-typed/wrong-document-type`, `resolve-import/ap-imports-profile` (resolver), `resolve-import/component-definition-earlier-import-fails` (resolver), `resolve-import/relative-href` (resolver), `resolve-import/rlink-href-fragment` (resolver), `round-trip/profile`
+**Cases.** `facade/profile`, `parse-report-typed/wrong-document-type`, `parse-typed/wrong-document-type`, `resolve-import/ap-imports-profile` (resolver), `resolve-import/component-definition-earlier-import-fails` (resolver), `resolve-import/relative-href` (resolver), `resolve-import/rlink-href-fragment` (resolver), `round-trip/profile`
 
-**Requirements.** `ERR-009.01`, `FAC-001.03`, `FAC-001.04`, `FAC-003.01`, `PRS-001.01`, `PRS-003.02`, `REF-003.01`, `REF-004.02`, `REF-004.03`, `REF-007.05`, `REF-013.02`, `SER-004.01`
+**Requirements.** `ERR-009.01`, `FAC-001.03`, `FAC-001.04`, `FAC-003.01`, `PRS-001.01`, `PRS-003.02`, `PRS-031.11`, `REF-003.01`, `REF-004.02`, `REF-004.03`, `REF-007.05`, `REF-013.02`, `SER-004.01`
 
 ## `profile.yaml`
 
@@ -371,9 +371,9 @@ This file describes each document in this directory. [The corpus index](../READM
 
 **Origin.** A copy of `examples/profile/yaml/basic_profile.yaml` in https://github.com/usnistgov/oscal-content at commit `78650f02ad9321bb7b817846f8fbd4f2bcd620de`. The SHA-256 of the file is `f6611d2cbcd210f7fd8ab5df95682ca4fe7be1d418c5cb70352693eca8e1af84`.
 
-**Cases.** `yaml-parse-typed/wrong-document-type`, `yaml-round-trip/profile`, `yaml-round-trip/profile-path`
+**Cases.** `yaml-parse-report-typed/wrong-document-type`, `yaml-parse-typed/wrong-document-type`, `yaml-round-trip/profile`, `yaml-round-trip/profile-path`
 
-**Requirements.** `PRS-003.02`, `YML-005.02`, `YML-006.01`, `YML-007.01`, `YML-008.01`
+**Requirements.** `PRS-003.02`, `YML-005.02`, `YML-006.01`, `YML-007.01`, `YML-008.01`, `YML-012.07`
 
 ## `seven-fraction-digits.json`
 

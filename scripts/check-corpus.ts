@@ -1924,10 +1924,9 @@ function main(write: boolean): number {
       case "yaml-parse-report":
       case "yaml-parse-report-file":
       case "yaml-parse-report-typed": {
-        const bytes = fs.readFileSync(inputPath);
-        const result = readYaml(bytes, validateDocument);
         if (category === undefined) {
           if (c["expected-constraints"] === undefined || c.expected === undefined) break;
+          const result = readYaml(fs.readFileSync(inputPath), validateDocument);
           if (!result.ok) {
             fail(c.id, `the YAML reader rejects the input (${result.fault}): ${result.detail}`);
             break;
@@ -1943,6 +1942,7 @@ function main(write: boolean): number {
         }
         if (c.operation === "yaml-parse-report") {
           if (category !== "parse-error") break;
+          const result = readYaml(fs.readFileSync(inputPath), validateDocument);
           if (result.ok) fail(c.id, "the YAML reader accepts the input, so parsing it is not an error");
           break;
         }
@@ -1952,6 +1952,7 @@ function main(write: boolean): number {
           if (problem) fail(c.id, problem);
           break;
         }
+        const result = readYaml(fs.readFileSync(inputPath), validateDocument);
         if (!result.ok) {
           fail(c.id, `the YAML reader rejects the input (${result.fault}), so the case would not isolate the type check: ${result.detail}`);
           break;

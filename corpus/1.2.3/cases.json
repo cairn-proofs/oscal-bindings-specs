@@ -7730,6 +7730,189 @@
       "requirements": [
         "PRR-033.06"
       ]
+    },
+    {
+      "id": "parse-report/constraint-failures",
+      "operation": "parse-report",
+      "input": "documents/invalid/catalog-controls-without-statement.json",
+      "expected-constraints": [
+        { "id": "oscal-catalog-control-require-statement-when-appropriate", "location": "$['catalog']['controls'][0]" },
+        { "id": "oscal-catalog-control-require-statement-when-appropriate", "location": "$['catalog']['controls'][1]" },
+        { "id": "oscal-back-matter-resource-prop-published-datatype", "location": "$['catalog']['back-matter']['resources'][0]['props'][0]['value']", "departure": "D-012" }
+      ],
+      "expected": "expected/catalog-controls-without-statement.json",
+      "requirements": ["PRS-031.01", "PRS-031.02", "PRS-031.13"],
+      "notes": "The input conforms to the schema and fails two constraint entries at three locations. The report form returns the document and the failures of PRS-031.01, with the departure of PRS-031.02."
+    },
+    {
+      "id": "parse-report/constraint-failures-bytes",
+      "operation": "parse-report",
+      "input": "documents/invalid/catalog-controls-without-statement.json",
+      "input-form": "bytes",
+      "expected-constraints": [
+        { "id": "oscal-catalog-control-require-statement-when-appropriate", "location": "$['catalog']['controls'][0]" },
+        { "id": "oscal-catalog-control-require-statement-when-appropriate", "location": "$['catalog']['controls'][1]" },
+        { "id": "oscal-back-matter-resource-prop-published-datatype", "location": "$['catalog']['back-matter']['resources'][0]['props'][0]['value']", "departure": "D-012" }
+      ],
+      "expected": "expected/catalog-controls-without-statement.json",
+      "requirements": ["PRS-031.04"],
+      "notes": "The report form reads raw bytes, so it returns the same document and failures as the text form."
+    },
+    {
+      "id": "parse-report/conformant",
+      "operation": "parse-report",
+      "input": "documents/valid/catalog.json",
+      "expected-constraints": [],
+      "expected": "expected/catalog.json",
+      "requirements": ["PRS-031.03"],
+      "notes": "A conformant catalog gives the document and no structured entry."
+    },
+    {
+      "id": "parse-report/unknown-field-top",
+      "operation": "parse-report",
+      "input": "documents/invalid/unknown-field-top.json",
+      "expected-category": "parse-error",
+      "requirements": ["PRS-031.07"],
+      "notes": "The schema rejects the unknown member, so the report form reports parse-error and returns no document."
+    },
+    {
+      "id": "parse-report/not-json",
+      "operation": "parse-report",
+      "input": "documents/invalid/not-json.json",
+      "expected-category": "parse-error",
+      "requirements": ["PRS-031.08"],
+      "notes": "The input is not JSON, so the report form reports parse-error and returns no document."
+    },
+    {
+      "id": "parse-report/oscal-version-major-2",
+      "operation": "parse-report",
+      "input": "documents/invalid/oscal-version-major-2.json",
+      "expected-category": "parse-error",
+      "requirements": ["PRS-031.09"],
+      "notes": "The declared major version is 2, so the report form reports the parse error of PRS-026."
+    },
+    {
+      "id": "parse-report-file/constraint-failures",
+      "operation": "parse-report-file",
+      "input": "documents/invalid/catalog-controls-without-statement.json",
+      "expected-constraints": [
+        { "id": "oscal-catalog-control-require-statement-when-appropriate", "location": "$['catalog']['controls'][0]" },
+        { "id": "oscal-catalog-control-require-statement-when-appropriate", "location": "$['catalog']['controls'][1]" },
+        { "id": "oscal-back-matter-resource-prop-published-datatype", "location": "$['catalog']['back-matter']['resources'][0]['props'][0]['value']", "departure": "D-012" }
+      ],
+      "expected": "expected/catalog-controls-without-statement.json",
+      "requirements": ["PRS-031.05"],
+      "notes": "The file holds the input of PRS-031.01, so the report form returns its document and failures."
+    },
+    {
+      "id": "parse-report-file/missing-file",
+      "operation": "parse-report-file",
+      "input": "documents/does-not-exist.json",
+      "expected-category": "not-found",
+      "requirements": ["PRS-031.06"],
+      "notes": "The input path does not exist, so the report form reports the not-found condition of PRS-002."
+    },
+    {
+      "id": "parse-report-typed/constraint-failures",
+      "operation": "parse-report-typed",
+      "input": "documents/invalid/catalog-controls-without-statement.json",
+      "document-type": "catalog",
+      "expected-constraints": [
+        { "id": "oscal-catalog-control-require-statement-when-appropriate", "location": "$['catalog']['controls'][0]" },
+        { "id": "oscal-catalog-control-require-statement-when-appropriate", "location": "$['catalog']['controls'][1]" },
+        { "id": "oscal-back-matter-resource-prop-published-datatype", "location": "$['catalog']['back-matter']['resources'][0]['props'][0]['value']", "departure": "D-012" }
+      ],
+      "expected": "expected/catalog-controls-without-statement.json",
+      "requirements": ["PRS-031.10"],
+      "notes": "The typed report form returns the Catalog document wrapper and the failures of PRS-031.01."
+    },
+    {
+      "id": "parse-report-typed/wrong-document-type",
+      "operation": "parse-report-typed",
+      "input": "documents/valid/profile.json",
+      "document-type": "catalog",
+      "expected-category": "document-type-mismatch",
+      "requirements": ["PRS-031.11"],
+      "notes": "The input is a Profile, so the Catalog report form reports document-type-mismatch."
+    },
+    {
+      "id": "yaml-parse-report/constraint-failures",
+      "operation": "yaml-parse-report",
+      "input": "documents/invalid/yaml-catalog-controls-without-statement.yaml",
+      "expected-constraints": [
+        { "id": "oscal-catalog-control-require-statement-when-appropriate", "location": "$['catalog']['controls'][0]" },
+        { "id": "oscal-catalog-control-require-statement-when-appropriate", "location": "$['catalog']['controls'][1]" },
+        { "id": "oscal-back-matter-resource-prop-published-datatype", "location": "$['catalog']['back-matter']['resources'][0]['props'][0]['value']", "departure": "D-012" }
+      ],
+      "expected": "expected/catalog-controls-without-statement.json",
+      "requirements": ["YML-012.01"],
+      "notes": "The YAML input reads as the JSON input of PRS-031.01, so the report form returns the same document and failures, including D-012."
+    },
+    {
+      "id": "yaml-parse-report/constraint-failures-bytes",
+      "operation": "yaml-parse-report",
+      "input": "documents/invalid/yaml-catalog-controls-without-statement.yaml",
+      "input-form": "bytes",
+      "expected-constraints": [
+        { "id": "oscal-catalog-control-require-statement-when-appropriate", "location": "$['catalog']['controls'][0]" },
+        { "id": "oscal-catalog-control-require-statement-when-appropriate", "location": "$['catalog']['controls'][1]" },
+        { "id": "oscal-back-matter-resource-prop-published-datatype", "location": "$['catalog']['back-matter']['resources'][0]['props'][0]['value']", "departure": "D-012" }
+      ],
+      "expected": "expected/catalog-controls-without-statement.json",
+      "requirements": ["YML-012.02"],
+      "notes": "The report form reads raw YAML bytes, so it returns the same document and failures as the text form."
+    },
+    {
+      "id": "yaml-parse-report/unknown-field",
+      "operation": "yaml-parse-report",
+      "input": "documents/invalid/yaml-unknown-field.yaml",
+      "expected-category": "parse-error",
+      "requirements": ["YML-012.03"],
+      "notes": "The schema does not define colour. The reference YAML reader rejects the input with fault `schema`."
+    },
+    {
+      "id": "yaml-parse-report-file/constraint-failures",
+      "operation": "yaml-parse-report-file",
+      "input": "documents/invalid/yaml-catalog-controls-without-statement.yaml",
+      "expected-constraints": [
+        { "id": "oscal-catalog-control-require-statement-when-appropriate", "location": "$['catalog']['controls'][0]" },
+        { "id": "oscal-catalog-control-require-statement-when-appropriate", "location": "$['catalog']['controls'][1]" },
+        { "id": "oscal-back-matter-resource-prop-published-datatype", "location": "$['catalog']['back-matter']['resources'][0]['props'][0]['value']", "departure": "D-012" }
+      ],
+      "expected": "expected/catalog-controls-without-statement.json",
+      "requirements": ["YML-012.04"],
+      "notes": "The file holds the YAML input of YML-012.01, so the report form returns its document and failures."
+    },
+    {
+      "id": "yaml-parse-report-file/missing-file",
+      "operation": "yaml-parse-report-file",
+      "input": "documents/does-not-exist.yaml",
+      "expected-category": "not-found",
+      "requirements": ["YML-012.05"],
+      "notes": "The input path does not exist, so the report form reports the not-found condition of PRS-002."
+    },
+    {
+      "id": "yaml-parse-report-typed/constraint-failures",
+      "operation": "yaml-parse-report-typed",
+      "input": "documents/invalid/yaml-catalog-controls-without-statement.yaml",
+      "document-type": "catalog",
+      "expected-constraints": [
+        { "id": "oscal-catalog-control-require-statement-when-appropriate", "location": "$['catalog']['controls'][0]" },
+        { "id": "oscal-catalog-control-require-statement-when-appropriate", "location": "$['catalog']['controls'][1]" },
+        { "id": "oscal-back-matter-resource-prop-published-datatype", "location": "$['catalog']['back-matter']['resources'][0]['props'][0]['value']", "departure": "D-012" }
+      ],
+      "expected": "expected/catalog-controls-without-statement.json",
+      "requirements": ["YML-012.06"],
+      "notes": "The typed YAML report form returns the Catalog document wrapper and the failures of YML-012.01."
+    },
+    {
+      "id": "yaml-parse-report-typed/wrong-document-type",
+      "operation": "yaml-parse-report-typed",
+      "input": "documents/valid/profile.yaml",
+      "document-type": "catalog",
+      "expected-category": "document-type-mismatch",
+      "requirements": ["YML-012.07"],
+      "notes": "The input is a Profile, so the typed Catalog YAML report form reports document-type-mismatch."
     }
   ]
 }

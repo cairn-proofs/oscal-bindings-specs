@@ -65,7 +65,7 @@ records and the corpus cases in one commit ([D10]). Each commit message holds `#
 
 ## 3. Sync, records and corpus cases
 
-- [ ] 3.1 Sync the deltas by hand ([D10]). Append the block of PRS-031 from
+- [x] 3.1 Sync the deltas by hand ([D10]). Append the block of PRS-031 from
       [specs/document-parsing/spec.md](specs/document-parsing/spec.md) at the end of
       `openspec/specs/document-parsing/spec.md`, after PRS-027. Append the block of YML-012 from
       [specs/yaml-documents/spec.md](specs/yaml-documents/spec.md) at the end of
@@ -74,7 +74,7 @@ records and the corpus cases in one commit ([D10]). Each commit message holds `#
       `grep -c '^#### Scenario: ' openspec/specs/document-parsing/spec.md` prints `117`, that
       `grep -c '^### Requirement: ' openspec/specs/yaml-documents/spec.md` prints `11`, and that
       `grep -c '^#### Scenario: ' openspec/specs/yaml-documents/spec.md` prints `45`.
-- [ ] 3.2 Make the record edits of [D9] items 1 to 4: the `next` numbers in
+- [x] 3.2 Make the record edits of [D9] items 1 to 4: the `next` numbers in
       `openspec/spec-ids.yaml`, `YML-012` in `openspec/conditional-requirements.yaml`, the two
       values in `openspec/oscal-classification.yaml`, and the two `by-design` reasons in
       `openspec/scenario-checks.yaml`, in identifier order. Run `npm run requirements:write` and
@@ -82,7 +82,7 @@ records and the corpus cases in one commit ([D10]). Each commit message holds `#
       `npm run requirements:check` prints `177 requirements`, that
       `grep -c '"conditional": true' openspec/requirements.json` prints `22`, and that
       `npm run departures:check` passes.
-- [ ] 3.3 Add the two documents of [D7] to `corpus/1.2.3/documents/invalid/`, with the content
+- [x] 3.3 Add the two documents of [D7] to `corpus/1.2.3/documents/invalid/`, with the content
       that [D7] gives, and their entries in `corpus/1.2.3/document-register.yaml`. Add the 17
       cases of [D8] at the end of `corpus/1.2.3/cases.json`. Run `npm run corpus:write`. Verify
       that `corpus/1.2.3/expected/catalog-controls-without-statement.json` exists, that
@@ -90,10 +90,10 @@ records and the corpus cases in one commit ([D10]). Each commit message holds `#
       `git status --short corpus` shows changes only to `cases.json`, `document-register.yaml`,
       the two documents, the expected file and generated `README.md` files under
       `corpus/1.2.3/documents/`.
-- [ ] 3.4 Run `npm run coverage:write`. Verify that `npm run coverage:check` prints
+- [x] 3.4 Run `npm run coverage:write`. Verify that `npm run coverage:check` prints
       `coverage: ok (965 scenarios: 868 checked, 97 by-design, 0 gap)` ([D9] item 5), and that
       `npm run coverage:faults` passes.
-- [ ] 3.5 Commit group 3. Verify before the commit that `npm run spec-ids`, `npm run validate`,
+- [x] 3.5 Commit group 3. Verify before the commit that `npm run spec-ids`, `npm run validate`,
       `npm run requirements:check`, `npm run departures:check`, `npm run corpus:check`,
       `npm run coverage:check`, `npm run shipped:check`, `npm run headers:check`,
       `npm run evaluator:corpus:check` and `npm run version:check` pass. Verify that

@@ -361,6 +361,15 @@ documents:
       The `method` property of the activity has the value `test`. The entry `oscal-activity-type-values` is closed
       and lists `INTERVIEW`, `EXAMINE` and `TEST`. The document conforms to the schema, and the entry gives the one
       failure.
+  documents/invalid/catalog-controls-without-statement.json:
+    use: >-
+      Tests the report forms of the JSON parse operations. The controls `ac-1` and `ac-2` have no `statement` part and
+      no `status` property, and the property `published` of a back-matter resource has the value `zz-invalid`.
+    origin: written
+    fault: >-
+      Two controls fail `oscal-catalog-control-require-statement-when-appropriate`, and the `published` property fails
+      `oscal-back-matter-resource-prop-published-datatype` with the departure `D-012`. The document conforms to the
+      schema and has no other fault.
   documents/invalid/closed-enum-out-of-set.json:
     use: >-
       Tests that a parse reports a value that is outside a closed enumeration of the schema.
@@ -767,6 +776,15 @@ documents:
     fault: >-
       The `as-is` of the `merge` of a profile is `yes`, and the location takes a boolean. The rest is a minimal
       profile.
+  documents/invalid/yaml-catalog-controls-without-statement.yaml:
+    use: >-
+      Tests the report forms of the YAML parse operations. The input reads as the same JSON value as
+      `catalog-controls-without-statement.json`.
+    origin: written
+    fault: >-
+      Two controls fail `oscal-catalog-control-require-statement-when-appropriate`, and the `published` property fails
+      `oscal-back-matter-resource-prop-published-datatype` with the departure `D-012`. The document conforms to the
+      schema and has no other fault.
   documents/invalid/yaml-duplicate-key.yaml:
     use: >-
       Tests that the YAML reader rejects a mapping with a duplicate key. The expected reader fault is `duplicate-key`.
