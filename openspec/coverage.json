@@ -2101,6 +2101,10 @@
       "self-test": [
         {
           "script": "scripts/profile-resolver.ts",
+          "test": "PRR-023.02: no object inside a nested control"
+        },
+        {
+          "script": "scripts/profile-resolver.ts",
           "test": "PRR-023.02: no object with the id"
         }
       ]
@@ -2128,6 +2132,10 @@
         {
           "script": "scripts/profile-resolver.ts",
           "test": "PRR-023.04: an add by id on a nested control"
+        },
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-023.04: an add by id to an object inside a nested control"
         }
       ]
     },

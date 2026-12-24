@@ -1534,6 +1534,47 @@ function selfTest(): number {
   const titleNested = run(profile({ imports: [{ href: "https://example.org/modify.json", "include-all": {} }], modify: { alters: [{ "control-id": "ac-2", adds: [{ "by-id": "ac-2.1", position: "starting", title: "New" }] }] } }), { base: "https://example.org/p.json" });
   const titleNestedControl = titleNested.kind === "catalog" ? list<Obj>((titleNested.catalog as Obj).controls)[0] : {};
   check("PRR-023.04: an add by id on a nested control", titleNested.kind === "catalog" && titleNestedControl.title === "AC-2" && list<Obj>(titleNestedControl.controls)[0].title === "New" ? [] : [JSON.stringify(titleNested)]);
+  // PRR-023: the by-id of an add also names an object inside a nested control.
+  const nestedPart = catalog({
+    controls: [
+      {
+        id: "ac-2",
+        title: "AC-2",
+        controls: [
+          {
+            id: "ac-2.1",
+            title: "AC-2.1",
+            parts: [{ id: "ac-2.1_smt", name: "statement", prose: "old" }],
+          },
+        ],
+      },
+    ],
+  });
+  serve("https://example.org/nested-part.json", "nested-part", nestedPart);
+  const nestedPartAdd = run(profile({ imports: [{ href: "https://example.org/nested-part.json", "include-all": {} }], modify: { alters: [{ "control-id": "ac-2", adds: [{ "by-id": "ac-2.1_smt", props: [{ name: "new", value: "1" }] }] }] } }), { base: "https://example.org/p.json" });
+  const nestedPartControl = nestedPartAdd.kind === "catalog" ? list<Obj>((nestedPartAdd.catalog as Obj).controls)[0] : undefined;
+  const nestedPartChild = list<Obj>(nestedPartControl?.controls)[0];
+  const nestedPartTarget = list<Obj>(list<Obj>(nestedPartChild?.parts)[0]?.props);
+  check(
+    "PRR-023.04: an add by id to an object inside a nested control",
+    nestedPartAdd.kind === "catalog" &&
+      nestedPartControl?.title === "AC-2" &&
+      list<Obj>(nestedPartChild?.props).length === 0 &&
+      nestedPartTarget.map((p) => p.name).join() === "new"
+      ? []
+      : [JSON.stringify(nestedPartAdd)],
+  );
+  const nestedPartMissing = run(profile({ imports: [{ href: "https://example.org/nested-part.json", "include-all": {} }], modify: { alters: [{ "control-id": "ac-2", adds: [{ "by-id": "ac-2.1_smt_missing", props: [{ name: "new", value: "1" }] }] }] } }), { base: "https://example.org/p.json" });
+  const nestedPartMissingChild =
+    nestedPartMissing.kind === "catalog" ? list<Obj>(list<Obj>((nestedPartMissing.catalog as Obj).controls)[0]?.controls)[0] : undefined;
+  check(
+    "PRR-023.02: no object inside a nested control",
+    nestedPartMissing.kind === "catalog" &&
+      list<Obj>(nestedPartMissingChild?.props).length === 0 &&
+      list<Obj>(list<Obj>(nestedPartMissingChild?.parts)[0]?.props).length === 0
+      ? []
+      : [JSON.stringify(nestedPartMissing)],
+  );
   const nestedAlter = run(profile({ imports: [{ href: "https://example.org/modify.json", "include-all": {} }], modify: { alters: [{ "control-id": "ac-2.1", adds: [{ props: [{ name: "new", value: "1" }] }] }] } }), { base: "https://example.org/p.json" });
   check("PRR-020.04: an alter of a nested control", nestedAlter.kind === "catalog" && JSON.stringify(list<Obj>(list<Obj>((nestedAlter.catalog as Obj).controls)[0].controls)[0].props).includes("new") ? [] : [JSON.stringify(nestedAlter)]);
   const nsRemove = run(profile({ imports: [{ href: "https://example.org/modify.json", "include-all": {} }], modify: { alters: [{ "control-id": "ac-2", removes: [{ "by-ns": OSCAL_NS, "by-item-name": "prop" }] }] } }), { base: "https://example.org/p.json" });
