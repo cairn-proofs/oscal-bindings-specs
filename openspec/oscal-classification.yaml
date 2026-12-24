@@ -133,6 +133,8 @@ classification:
   PRS-029: false
   PRS-030: false
   PRS-031: false
+  PRS-032: true
+  PRS-033: true
   REF-001: false
   REF-002: true
   REF-003: true
@@ -186,7 +188,6 @@ missing-source:
   - CNS-006
   - CNS-007
   - CNS-008
-  - CNS-010
   - CNS-011
   - CNS-012
   - CNS-013

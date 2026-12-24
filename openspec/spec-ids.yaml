@@ -17,7 +17,7 @@ prefixes:
     implemented-by: binding
   PRS:
     capability: document-parsing
-    next: 32
+    next: 34
     implemented-by: binding
   ELV:
     capability: element-validation
@@ -53,7 +53,7 @@ prefixes:
     implemented-by: binding
   STO:
     capability: contract-store
-    next: 126
+    next: 127
     implemented-by: contract-store
   YML:
     capability: yaml-documents
@@ -944,3 +944,13 @@ retired:
     reason: >-
       The scenario tests the failures of the Dafny translation before the edits of the generation,
       and no requirement states that check. STO-074 checks the failures of each shipped evaluator.
+  - id: REF-007.03
+    reason: >-
+      A parsed document holds only valid base64 values (PRS-033), so this scenario cannot occur.
+      The rule moved to PRS-033.01.
+    replaced_by: PRS-033.01
+  - id: REF-007.04
+    reason: >-
+      A parsed document holds only valid base64 values (PRS-033), so this scenario cannot occur.
+      The rule moved to PRS-033.02.
+    replaced_by: PRS-033.02

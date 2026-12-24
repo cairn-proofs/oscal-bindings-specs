@@ -297,9 +297,7 @@ SHALL read only the first candidate. No candidate SHALL report the reference-err
 
 The bytes of an `rlink` SHALL be the bytes that the resolver gives for its `href`, which resolves as
 [REF-003] states. The bytes of a `base64` object SHALL be its value, decoded by RFC 4648, Section 4,
-as the NIST OSCAL Profile Resolution specification states. A value that is not a valid encoding of
-that section, with its padding and with pad bits of zero, SHALL report the reference-error category
-of [ERR-001].
+as the NIST OSCAL Profile Resolution specification states.
 
 #### Scenario: REF-007.01 A relative rlink
 
@@ -311,16 +309,6 @@ of [ERR-001].
 
 - **WHEN** the candidate is a `base64` object whose value encodes a catalog
 - **THEN** the resolution returns that catalog
-
-#### Scenario: REF-007.03 A base64 value without its padding
-
-- **WHEN** the candidate is a `base64` object whose value is `QQ`
-- **THEN** the resolution reports the reference-error category
-
-#### Scenario: REF-007.04 A base64 value with pad bits that are not zero
-
-- **WHEN** the candidate is a `base64` object whose value is `QR==`
-- **THEN** the resolution reports the reference-error category
 
 #### Scenario: REF-007.05 An rlink href that starts with `#`
 

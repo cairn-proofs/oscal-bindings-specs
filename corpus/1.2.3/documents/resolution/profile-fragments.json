@@ -49,14 +49,6 @@
         "include-all": {}
       },
       {
-        "href": "#00000000-0000-4000-8000-000000000020",
-        "include-all": {}
-      },
-      {
-        "href": "#00000000-0000-4000-8000-000000000021",
-        "include-all": {}
-      },
-      {
         "href": "#00000000-0000-4000-8000-000000000022",
         "include-all": {}
       },
@@ -157,18 +149,6 @@
           "base64": {
             "value": "ewogICJjYXRhbG9nIjogewogICAgInV1aWQiOiAiMmY2ZTVjMmEtNmIwZS00YjhlLTlhM2UtMWM3ZDBiNWY0YTEwIiwKICAgICJtZXRhZGF0YSI6IHsKICAgICAgInRpdGxlIjogIk1pbmltYWwgY2F0YWxvZyIsCiAgICAgICJsYXN0LW1vZGlmaWVkIjogIjIwMjQtMDEtMDJUMDM6MDQ6MDVaIiwKICAgICAgInZlcnNpb24iOiAiMS4wIiwKICAgICAgIm9zY2FsLXZlcnNpb24iOiAiMS4yLjMiCiAgICB9CiAgfQp9Cg==",
             "media-type": "application/yaml"
-          }
-        },
-        {
-          "uuid": "00000000-0000-4000-8000-000000000020",
-          "base64": {
-            "value": "QQ"
-          }
-        },
-        {
-          "uuid": "00000000-0000-4000-8000-000000000021",
-          "base64": {
-            "value": "QR=="
           }
         },
         {

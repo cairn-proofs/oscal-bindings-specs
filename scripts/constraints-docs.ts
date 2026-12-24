@@ -22,7 +22,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { Ajv, type ValidateFunction } from "ajv";
-import { addDatatypeFormats, correctDatePatterns, xsdRegExp } from "./datatype-rules.js";
+import { addDatatypeFormats, correctSchema, xsdRegExp } from "./datatype-rules.js";
 import { GenerationError } from "./constraints-regex.js";
 import type { Def, Model } from "./metaschema.js";
 import { allNodes, loadDoc, loadElement, type MNode } from "./metapath.js";
@@ -213,7 +213,7 @@ function universe(model: Model, holdsFlag: (parent: Def, name: string) => boolea
 
 export function schemaValidator(schemaFile: string): ValidateFunction {
   const schema = JSON.parse(fs.readFileSync(schemaFile, "utf8")) as { $id: string; definitions?: Record<string, unknown> };
-  correctDatePatterns(schema);
+  correctSchema(schema);
   const ajv = new Ajv({ allErrors: false, strict: false, code: { regExp: xsdRegExp } });
   addDatatypeFormats(ajv);
   ajv.addSchema(schema);
@@ -229,6 +229,7 @@ const MAX_ROUNDS = 12;
  */
 export function generatedDocuments(model: Model, schemaFile: string, holdsFlag: (parent: Def, name: string) => boolean): CheckDocument[] {
   const schema = JSON.parse(fs.readFileSync(schemaFile, "utf8")) as Obj;
+  correctSchema(schema);
   const validate = schemaValidator(schemaFile);
   const gen = new Generator(schema);
   const held = new Set<string>();

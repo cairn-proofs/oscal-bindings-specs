@@ -174,7 +174,7 @@ import path from "node:path";
 import { Ajv, type ErrorObject, type ValidateFunction } from "ajv";
 
 import { assertNoDuplicateKeys, canonicalize, findLoneSurrogateEscape, normalizeDatetime, parseStrict } from "./canonical-json.js";
-import { addDatatypeFormats, correctDatePatterns, xsdRegExp } from "./datatype-rules.js";
+import { addDatatypeFormats, correctDatePatterns, correctSchema, xsdRegExp } from "./datatype-rules.js";
 import { CorpusConstraints, type EntryFailure, type RemoteRun } from "./corpus-constraints.js";
 import type { Entry } from "./constraints-lib.js";
 import { checkRegister, indexFailures, isDocumentName, parseRegister, REGISTER_FILE, renderIndex, type IndexCase, type Register, type RegisterEntry } from "./corpus-index.js";
@@ -567,9 +567,10 @@ const CORRECTED_DATE_PATTERNS = (() => {
 })();
 /**
  * The rules of the contract that add a fault to the faults of the vendored schema: RFC 3986 for `uri` and `uri-reference`
- * (PRS-017), the control characters of an email address (PRS-018), RFC 3339 for `date-time` (PRS-019), the leap-year
- * branch of the date patterns (PRS-028), and the major version of `oscal-version` (PRS-026). A fault of the contract
- * that no row explains makes `schemaDepartures` report it, so a new rule of the contract cannot lack a row.
+ * (PRS-017), the control characters of an email address (PRS-018), RFC 3339 for `date-time` (PRS-019), the two
+ * corrected branches of the date patterns (PRS-028), the flags that the metaschema requires (PRS-032), the base64 rule
+ * (PRS-033), and the major version of `oscal-version` (PRS-026). A fault of the contract that no row explains makes
+ * `schemaDepartures` report it, so a new rule of the contract cannot lack a row.
  */
 export const CONTRACT_RULES: ContractRule[] = [
   { requirement: "PRS-017", applies: (e) => formatOf(e) === "uri" || formatOf(e) === "uri-reference" },
@@ -579,6 +580,11 @@ export const CONTRACT_RULES: ContractRule[] = [
     requirement: "PRS-028",
     applies: (e) => e.keyword === "pattern" && [CORRECTED_DATE_PATTERNS.date, CORRECTED_DATE_PATTERNS.dateTimeWithTimezone].includes((e.params as { pattern?: string }).pattern ?? ""),
   },
+  {
+    requirement: "PRS-032",
+    applies: (e) => e.keyword === "required" && (e.parentSchema as { $comment?: string } | undefined)?.$comment === "PRS-032",
+  },
+  { requirement: "PRS-033", applies: (e) => formatOf(e) === "base64" },
   { requirement: "PRS-026", applies: (e) => e.keyword === "oscal-version" },
 ];
 
@@ -1027,7 +1033,7 @@ export function loadSchema() {
     oneOf: { required?: string[] }[];
   };
   checkSchemaForReader(schema);
-  correctDatePatterns(schema);
+  correctSchema(schema);
   // `verbose` keeps the schema of each error, which `schemaFaults` reads to find the branches of a union.
   const ajv = new Ajv({ allErrors: true, strict: false, verbose: true, code: { regExp: xsdRegExp } });
   addDatatypeFormats(ajv);

@@ -15,21 +15,22 @@
 
 /**
  * The reference check for the datatype rules of the document-parsing capability (PRS-007, PRS-017, PRS-018, PRS-019,
- * PRS-028).
- * The corpus checker, the constraint scripts and the YAML reader register these four formats on their ajv instance, in
- * place of a format library. The contract does not require a binding to implement the rules this way (design.md of
- * the define-datatype-format-rules change, D2).
+ * PRS-028, PRS-033). The corpus checker, the constraint scripts and the YAML reader register these five formats on
+ * their ajv instance, in place of a format library. The contract does not require a binding to implement the rules
+ * this way (design.md of the define-datatype-format-rules change, D2).
  *
  * 1. `uri`: a string that matches the production `URI` of RFC 3986.
  * 2. `uri-reference`: a string that matches the production `URI-reference` of RFC 3986.
  * 3. `email`: a string that holds no ASCII control character (U+0000 to U+001F, and U+007F).
  * 4. `date-time`: a string that matches the production `date-time` of RFC 3339.
+ * 5. `base64`: a string that is a valid encoding of RFC 4648, Section 4, with padding and pad bits of zero (PRS-033).
  *
  * Each regular expression composes the productions of the ABNF in appendix A of RFC 3986. The script adds no
  * dependency. A library for this check would be another approximation.
  *
- * The script also holds the one correction of the vendored date patterns (PRS-028): `correctLeapYears` for a pattern
- * text, and `correctDatePatterns` for a parsed schema. The vendored files stay as NIST wrote them.
+ * The script also holds the corrections of the vendored JSON Schema (PRS-028, PRS-032, PRS-033):
+ * `correctDatePattern` for a date pattern, and `correctSchema` for a parsed schema. The vendored files stay as NIST
+ * wrote them.
  *
  *   npm run datatype-rules:self-test     run the self-test
  */
@@ -114,12 +115,34 @@ const DATE_TIME_RE = anchored(DATE_TIME);
 // eslint-disable-next-line no-control-regex
 const CONTROL_CHARACTER_RE = /[\u0000-\u001f\u007f]/;
 
+/** The alphabet of RFC 4648, Section 4, in the order of its six-bit values. */
+const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
+const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+/**
+ * PRS-033: the bytes that RFC 4648, Section 4, gives for the text, or undefined when it is not a valid encoding.
+ *
+ * The encoding must hold its padding, and the pad bits before `=` must be zero. The function does not change the
+ * text.
+ */
+export function decodeBase64(text: string): Buffer | undefined {
+  if (!BASE64.test(text)) return undefined;
+  // The pad bits of the last character must be zero: four bits before "==" and two bits before "=".
+  const pad = text.endsWith("==") ? 2 : text.endsWith("=") ? 1 : 0;
+  if (pad > 0 && (ALPHABET.indexOf(text[text.length - pad - 1]) & (pad === 2 ? 0x0f : 0x03)) !== 0) return undefined;
+  return Buffer.from(text, "base64");
+}
+
 /** The rule of each format. */
-export const datatypeRules: Record<"uri" | "uri-reference" | "email" | "date-time", (value: string) => boolean> = {
+export const datatypeRules: Record<
+  "uri" | "uri-reference" | "email" | "date-time" | "base64",
+  (value: string) => boolean
+> = {
   uri: (value) => URI_RE.test(value),
   "uri-reference": (value) => URI_REFERENCE_RE.test(value),
   email: (value) => !CONTROL_CHARACTER_RE.test(value),
   "date-time": (value) => DATE_TIME_RE.test(value),
+  base64: (value) => decodeBase64(value) !== undefined,
 };
 
 /** Register the four formats on an ajv instance. */
@@ -129,7 +152,7 @@ export function addDatatypeFormats(ajv: Ajv): Ajv {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// PRS-028: the leap-year branch of the date patterns
+// PRS-028: the leap-year branch and the offset branch of the date patterns
 
 /**
  * The leap-year branch of the NIST date patterns, and its correction. In `defective`, `19|2[0-9](...)` groups as `19`
@@ -143,37 +166,168 @@ export const LEAP_YEAR_BRANCH = {
 } as const;
 
 /**
- * Returns `pattern` with `LEAP_YEAR_BRANCH.corrected` in place of `LEAP_YEAR_BRANCH.defective`.
- *
- * @throws Error when the pattern holds the defective branch zero times or more than once. A pattern that does not
- *   hold it means that the vendored release fixed the defect, so the correction must go. A silent no-op would keep a
- *   correction that no longer applies. The message names the count and the first 60 characters of the pattern.
+ * The timezone branch of the NIST date patterns, and its correction (PRS-028). `defective` lists a subset of the
+ * offsets that RFC 3339 and the XSD base types accept. `corrected` accepts each offset from `-14:00` to `+14:00`, and
+ * keeps the whole text without `\+`, so the two regex engines of PRS-007 read it alike.
  */
-export function correctLeapYears(pattern: string): string {
-  const count = pattern.split(LEAP_YEAR_BRANCH.defective).length - 1;
+export const OFFSET_BRANCH = {
+  defective: "(Z|(-((0[0-9]|1[0-2]):00|0[39]:30)|\\+((0[0-9]|1[0-4]):00|(0[34569]|10):30|(0[58]|12):45)))",
+  corrected: "(Z|[+-]((0[0-9]|1[0-3]):[0-5][0-9]|14:00))",
+} as const;
+
+/**
+ * Replaces one defective branch of a date pattern with its correction.
+ *
+ * @throws Error when the pattern holds the branch zero times or more than once. A pattern that does not hold it
+ *   means that the vendored release fixed the defect, so the correction must go. A silent no-op would keep a
+ *   correction that no longer applies. The message names the branch, the count and the first 60 characters.
+ */
+function correctBranch(pattern: string, branch: { defective: string; corrected: string }, name: string): string {
+  const count = pattern.split(branch.defective).length - 1;
   if (count !== 1) {
-    throw new Error(`the pattern holds the leap-year branch ${count} times, not once: ${pattern.slice(0, 60)}`);
+    throw new Error(`the pattern holds the ${name} branch ${count} times, not once: ${pattern.slice(0, 60)}`);
   }
-  return pattern.replace(LEAP_YEAR_BRANCH.defective, () => LEAP_YEAR_BRANCH.corrected);
+  return pattern.replace(branch.defective, () => branch.corrected);
 }
 
-/** The definitions of the JSON Schema that hold the leap-year branch (PRS-028). */
+/**
+ * Returns `pattern` with the corrections of `LEAP_YEAR_BRANCH` and then `OFFSET_BRANCH` (PRS-028).
+ *
+ * @throws Error from `correctBranch` for either branch.
+ */
+export function correctDatePattern(pattern: string): string {
+  const leapYears = correctBranch(pattern, LEAP_YEAR_BRANCH, "leap-year");
+  return correctBranch(leapYears, OFFSET_BRANCH, "offset");
+}
+
+/** The definitions of the JSON Schema that hold the two corrected branches (PRS-028). */
 const DATE_DEFINITIONS = ["DateDatatype", "DateTimeWithTimezoneDatatype"] as const;
 
 /**
  * Replaces the `pattern` of `definitions.DateDatatype` and `definitions.DateTimeWithTimezoneDatatype` of a parsed
- * schema with `correctLeapYears` of that pattern (PRS-028). It changes the parsed object, not the file. Call it before
- * `ajv.addSchema`.
+ * schema with `correctDatePattern` of that pattern (PRS-028). It changes the parsed object, not the file. Call it
+ * before `ajv.addSchema`.
  *
  * @throws Error that names the definition when the definition or its `pattern` string is absent, and any error of
- *   `correctLeapYears`.
+ *   `correctDatePattern`.
  */
 export function correctDatePatterns(schema: { definitions?: Record<string, unknown> }): void {
   for (const name of DATE_DEFINITIONS) {
     const definition = schema.definitions?.[name] as { pattern?: unknown } | undefined;
     if (typeof definition?.pattern !== "string") throw new Error(`the schema has no pattern for definitions.${name}`);
-    definition.pattern = correctLeapYears(definition.pattern);
+    definition.pattern = correctDatePattern(definition.pattern);
   }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// PRS-032: the flags that the metaschema requires
+
+/**
+ * The JSON pointers of the object variants that lack a required flag, and the flags of each pointer. The vendored
+ * metaschema requires each flag, and no `anyOf` branch of the JSON Schema lists it.
+ */
+export const REQUIRED_FLAGS = [
+  { pointer: "#/definitions/oscal-complete-oscal-assessment-common:assessment-subject", members: ["type"] },
+  { pointer: "#/definitions/oscal-complete-oscal-control-common:parameter", members: ["id"] },
+  {
+    pointer: "#/definitions/oscal-complete-oscal-metadata:metadata/properties/parties/items",
+    members: ["uuid", "type"],
+  },
+  { pointer: "#/definitions/oscal-complete-oscal-profile:import", members: ["href"] },
+  {
+    pointer: "#/definitions/oscal-complete-oscal-profile:modify/properties/set-parameters/items",
+    members: ["param-id"],
+  },
+] as const;
+
+/** Returns the value at the JSON pointer `pointer` of `root`, or undefined when the pointer does not resolve. */
+function atPointer(root: unknown, pointer: string): unknown {
+  if (!pointer.startsWith("#/")) return undefined;
+  let node = root;
+  for (const part of pointer.slice(2).split("/")) {
+    const key = part.replace(/~1/g, "/").replace(/~0/g, "~");
+    if (typeof node !== "object" || node === null || Array.isArray(node) || !(key in node)) return undefined;
+    node = (node as Record<string, unknown>)[key];
+  }
+  return node;
+}
+
+/**
+ * Adds the members of `REQUIRED_FLAGS` to the `required` list of every `anyOf` branch at their pointer (PRS-032), and
+ * sets the `$comment` of the branch to `PRS-032`. It creates a missing `required` list. It changes the parsed object,
+ * not the file. Call it before `ajv.addSchema`.
+ *
+ * @throws Error that names the pointer and the member when the pointer does not resolve, the node has no `anyOf`, a
+ *   branch has no property with the member name, a branch already requires the member, or a branch already has a
+ *   `$comment`. The last two conditions mean that the vendored release changed, so the correction must go.
+ */
+export function correctRequiredFlags(schema: { definitions?: Record<string, unknown> }): void {
+  for (const { pointer, members } of REQUIRED_FLAGS) {
+    const named = `${pointer} (${members.join(", ")})`;
+    const node = atPointer(schema, pointer);
+    if (node === undefined) throw new Error(`the schema pointer does not resolve: ${named}`);
+    const anyOf = (node as { anyOf?: unknown }).anyOf;
+    if (!Array.isArray(anyOf)) throw new Error(`the schema pointer has no anyOf: ${named}`);
+    for (const [index, branch] of anyOf.entries()) {
+      if (typeof branch !== "object" || branch === null || Array.isArray(branch)) {
+        throw new Error(`anyOf[${index}] is not an object at ${named}`);
+      }
+      const object = branch as { properties?: unknown; required?: unknown; $comment?: unknown };
+      if (typeof object.properties !== "object" || object.properties === null) {
+        throw new Error(`anyOf[${index}] has no properties at ${named}`);
+      }
+      if ("$comment" in object) throw new Error(`anyOf[${index}] already has $comment at ${named}`);
+      const required = object.required;
+      if (required !== undefined && !Array.isArray(required)) {
+        throw new Error(`the required member of anyOf[${index}] is not an array at ${named}`);
+      }
+      for (const member of members) {
+        if (!(member in object.properties)) {
+          throw new Error(`anyOf[${index}] has no property ${member} at ${pointer}`);
+        }
+        if (required?.includes(member)) {
+          throw new Error(`anyOf[${index}] already requires ${member} at ${pointer}`);
+        }
+      }
+      object.required = [...(required ?? []), ...members];
+      object.$comment = "PRS-032";
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// PRS-033: the base64 format
+
+/**
+ * Sets `format: "base64"` on `definitions.Base64Datatype` of a parsed schema (PRS-033). The correction leaves the
+ * `pattern` in place. It changes the parsed object, not the file. Call it before `ajv.addSchema`.
+ *
+ * @throws Error that names the definition when it is absent or already has a `format`. An existing `format` means
+ *   that the vendored release changed, so the correction must go.
+ */
+export function correctBase64(schema: { definitions?: Record<string, unknown> }): void {
+  const definition = schema.definitions?.Base64Datatype;
+  if (typeof definition !== "object" || definition === null) {
+    throw new Error("the schema has no definitions.Base64Datatype");
+  }
+  if ("format" in definition) throw new Error("definitions.Base64Datatype already has a format");
+  (definition as Record<string, unknown>).format = "base64";
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// All schema corrections
+
+/**
+ * Applies each correction of the vendored JSON Schema, in the order `correctDatePatterns` (PRS-028),
+ * `correctRequiredFlags` (PRS-032) and `correctBase64` (PRS-033). It changes the parsed object, not the file. Call it
+ * before `ajv.addSchema`.
+ *
+ * @throws Error from any correction.
+ */
+export function correctSchema(schema: { definitions?: Record<string, unknown> }): void {
+  correctDatePatterns(schema);
+  correctRequiredFlags(schema);
+  correctBase64(schema);
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -393,7 +547,7 @@ const message = (fn: () => unknown): string => {
   }
 };
 
-/** PRS-028: checks of `correctLeapYears` and `correctDatePatterns`. Returns the number of failures. */
+/** PRS-028: checks of `correctDatePattern` and `correctDatePatterns`. Returns the number of failures. */
 function selfTestLeapYears(): number {
   let failed = 0;
   const check = (name: string, ok: boolean) => {
@@ -406,7 +560,7 @@ function selfTestLeapYears(): number {
     definitions: Record<string, { pattern: string }>;
   };
   const vendored = new RegExp(schema.definitions.DateDatatype.pattern);
-  const corrected = new RegExp(correctLeapYears(schema.definitions.DateDatatype.pattern));
+  const corrected = new RegExp(correctDatePattern(schema.definitions.DateDatatype.pattern));
 
   // 1. The corrected pattern accepts 1904 and 1996, and rejects the years that 4 does not divide, and 1900 and 2100.
   for (const date of ["1904-02-29", "1996-02-29"]) check(`${date} is accepted`, corrected.test(date));
@@ -430,26 +584,71 @@ function selfTestLeapYears(): number {
   check("19-02-29 is rejected after the correction", vendored.test("19-02-29") && !corrected.test("19-02-29"));
 
   // 4. A pattern without the branch, and a pattern with the branch twice, throw.
-  check("a pattern without the branch throws", throws(() => correctLeapYears("^[0-9]+$")));
-  check("a pattern with the branch twice throws", throws(() => correctLeapYears(LEAP_YEAR_BRANCH.defective.repeat(2))));
+  check("a pattern without the branch throws", throws(() => correctDatePattern("^[0-9]+$")));
+  check("a pattern with the branch twice throws", throws(() => correctDatePattern(LEAP_YEAR_BRANCH.defective.repeat(2))));
   check(
     "the error of a pattern without the branch names the count",
-    message(() => correctLeapYears("^[0-9]+$")) === "the pattern holds the leap-year branch 0 times, not once: ^[0-9]+$",
+    message(() => correctDatePattern("^[0-9]+$")) === "the pattern holds the leap-year branch 0 times, not once: ^[0-9]+$",
   );
   const twice = `${"x".repeat(80)}${LEAP_YEAR_BRANCH.defective.repeat(2)}`;
   check(
     "the error of a pattern with the branch twice names the count and the first 60 characters",
-    message(() => correctLeapYears(twice)) === `the pattern holds the leap-year branch 2 times, not once: ${"x".repeat(60)}`,
+    message(() => correctDatePattern(twice)) === `the pattern holds the leap-year branch 2 times, not once: ${"x".repeat(60)}`,
   );
+
+  // 4a. The offset branch accepts each real offset to 14 hours, and rejects an offset beyond it.
+  const offsetCases: Array<[string, string, boolean]> = [
+    ["DateDatatype", "2026-07-01-02:30", true],
+    ["DateDatatype", "2026-07-01+13:45", true],
+    ["DateDatatype", "2026-07-01-14:00", true],
+    ["DateDatatype", "2026-07-01+05:45", true],
+    ["DateDatatype", "2026-07-01-00:00", true],
+    ["DateDatatype", "2026-07-01+14:30", false],
+    ["DateDatatype", "2026-07-01+15:00", false],
+    ["DateTimeWithTimezoneDatatype", "2026-07-01T12:00:00-02:30", true],
+    ["DateTimeWithTimezoneDatatype", "2026-07-01T12:00:00+13:45", true],
+    ["DateTimeWithTimezoneDatatype", "2026-07-01T12:00:00-14:00", true],
+    ["DateTimeWithTimezoneDatatype", "2026-07-01T12:00:00+05:45", true],
+    ["DateTimeWithTimezoneDatatype", "2026-07-01T12:00:00-00:00", true],
+    ["DateTimeWithTimezoneDatatype", "2026-07-01T12:00:00+14:30", false],
+    ["DateTimeWithTimezoneDatatype", "2026-07-01T12:00:00+15:00", false],
+  ];
+  for (const [definition, value, accepted] of offsetCases) {
+    const pattern = new RegExp(correctDatePattern(schema.definitions[definition].pattern));
+    check(`${definition} ${accepted ? "accepts" : "rejects"} ${value}`, pattern.test(value) === accepted);
+  }
+  check(
+    "a pattern with the leap-year branch but no offset branch throws",
+    message(() => correctDatePattern(LEAP_YEAR_BRANCH.defective)) ===
+      "the pattern holds the offset branch 0 times, not once: " + LEAP_YEAR_BRANCH.corrected.slice(0, 60),
+  );
+
+  // 4b. The same correction applies to the four date datatypes of metaschema-datatypes.xsd.
+  const xsd = readFileSync("metaschema/1.2.3/metaschema-datatypes.xsd", "utf8");
+  const xsdPatterns = [
+    ...xsd.matchAll(
+      /<xs:simpleType name="(Date|DateWithTimezone|DateTime|DateTimeWithTimezone)Datatype">[\s\S]*?<xs:pattern value="([^"]+)"/g,
+    ),
+  ];
+  check("the XSD holds four date patterns", xsdPatterns.length === 4);
+  for (const [, name, pattern] of xsdPatterns) {
+    const correctedPattern = correctDatePattern(pattern);
+    check(`PRS-028: the XSD ${name} pattern holds the corrected offset branch`, correctedPattern.includes(OFFSET_BRANCH.corrected));
+    check(`PRS-028: the XSD ${name} pattern holds no defective offset branch`, !correctedPattern.includes(OFFSET_BRANCH.defective));
+  }
 
   // 5. correctDatePatterns changes both definitions, and throws for a schema without one.
   const parsed = structuredClone(schema);
   correctDatePatterns(parsed);
   for (const name of DATE_DEFINITIONS) {
-    check(`correctDatePatterns corrects ${name}`, parsed.definitions[name].pattern.includes(LEAP_YEAR_BRANCH.corrected));
+    check(
+      `correctDatePatterns corrects ${name}`,
+      parsed.definitions[name].pattern.includes(LEAP_YEAR_BRANCH.corrected) &&
+        parsed.definitions[name].pattern.includes(OFFSET_BRANCH.corrected),
+    );
   }
   check("correctDatePatterns throws for a schema without DateDatatype", throws(() => correctDatePatterns({ definitions: {} })));
-  const valid = LEAP_YEAR_BRANCH.defective;
+  const valid = `${LEAP_YEAR_BRANCH.defective}${OFFSET_BRANCH.defective}`;
   check(
     "the error of correctDatePatterns names the definition without a pattern",
     message(() => correctDatePatterns({ definitions: {} })) === "the schema has no pattern for definitions.DateDatatype" &&
@@ -457,6 +656,132 @@ function selfTestLeapYears(): number {
         "the schema has no pattern for definitions.DateTimeWithTimezoneDatatype" &&
       message(() => correctDatePatterns({ definitions: { DateDatatype: { pattern: valid }, DateTimeWithTimezoneDatatype: {} } })) ===
         "the schema has no pattern for definitions.DateTimeWithTimezoneDatatype",
+  );
+  return failed;
+}
+
+/** PRS-032: checks of `correctRequiredFlags`. Returns the number of failures. */
+function selfTestRequiredFlags(): number {
+  let failed = 0;
+  const check = (name: string, ok: boolean) => {
+    if (!ok) {
+      failed++;
+      console.log(`FAIL  ${name}`);
+    }
+  };
+  const schema = JSON.parse(readFileSync("schemas/1.2.3/oscal_complete_schema.json", "utf8")) as {
+    definitions: Record<string, unknown>;
+  };
+  type Branch = { required?: string[]; $comment?: string; properties: Record<string, unknown> };
+  const branches = (root: unknown, pointer: string): Branch[] =>
+    (atPointer(root, pointer) as { anyOf: Branch[] }).anyOf;
+
+  const corrected = structuredClone(schema);
+  correctRequiredFlags(corrected);
+  for (const { pointer, members } of REQUIRED_FLAGS) {
+    const anyOf = branches(corrected, pointer);
+    check(`PRS-032: ${pointer} has two branches`, anyOf.length === 2);
+    for (const [index, branch] of anyOf.entries()) {
+      for (const member of members) {
+        check(`PRS-032: branch ${index} of ${pointer} requires ${member}`, branch.required?.includes(member) === true);
+      }
+      check(`PRS-032: branch ${index} of ${pointer} carries $comment`, branch.$comment === "PRS-032");
+    }
+  }
+
+  // A branch without a required list gets one with the member.
+  const parameter = branches(corrected, REQUIRED_FLAGS[1].pointer);
+  check(
+    "PRS-032: a branch without required gets the member",
+    parameter.every((branch) => branch.required?.length === 1 && branch.required[0] === "id"),
+  );
+
+  // A branch with a required list keeps its members and gets the new one at the end.
+  const subject = branches(corrected, REQUIRED_FLAGS[0].pointer);
+  check(
+    "PRS-032: a branch with required appends the member",
+    subject[0].required?.join() === "include-all,type" && subject[1].required?.join() === "include-subjects,type",
+  );
+
+  // Both members of a party go into each branch.
+  const party = branches(corrected, REQUIRED_FLAGS[2].pointer);
+  check(
+    "PRS-032: both members of a party are required",
+    party.every((branch) => branch.required?.join() === "uuid,type"),
+  );
+
+  const already = structuredClone(schema);
+  const alreadyBranch = branches(already, REQUIRED_FLAGS[1].pointer)[0];
+  alreadyBranch.required = ["id"];
+  check("PRS-032: a branch that already requires the member throws", throws(() => correctRequiredFlags(already)));
+
+  const commented = structuredClone(schema);
+  const commentedBranch = branches(commented, REQUIRED_FLAGS[1].pointer)[0];
+  commentedBranch.$comment = "other";
+  check("PRS-032: a branch with $comment throws", throws(() => correctRequiredFlags(commented)));
+
+  check("PRS-032: a pointer that does not resolve throws", throws(() => correctRequiredFlags({ definitions: {} })));
+  return failed;
+}
+
+/** PRS-033: checks of `decodeBase64` and `correctBase64`. Returns the number of failures. */
+function selfTestBase64(): number {
+  let failed = 0;
+  const check = (name: string, ok: boolean) => {
+    if (!ok) {
+      failed++;
+      console.log(`FAIL  ${name}`);
+    }
+  };
+  check("PRS-033: a base64 value with its padding", decodeBase64("QQ==")?.toString("utf8") === "A");
+  check("PRS-033: a base64 value without padding", decodeBase64("QQ") === undefined);
+  check("PRS-033: a base64 value with pad bits that are not zero", decodeBase64("QR==") === undefined);
+  check("PRS-033: a base64 value with one pad bit group that is not zero", decodeBase64("QUF=") === undefined);
+  check("PRS-033: a base64 value with a character outside the alphabet", decodeBase64("QQ=\n=") === undefined);
+
+  const schema = JSON.parse(readFileSync("schemas/1.2.3/oscal_complete_schema.json", "utf8")) as {
+    definitions: Record<string, { format?: string; pattern?: string }>;
+  };
+  const corrected = structuredClone(schema);
+  correctBase64(corrected);
+  check("PRS-033: correctBase64 adds the format", corrected.definitions.Base64Datatype.format === "base64");
+  check(
+    "PRS-033: correctBase64 keeps the pattern",
+    corrected.definitions.Base64Datatype.pattern === schema.definitions.Base64Datatype.pattern,
+  );
+  check(
+    "PRS-033: a definition that already has a format throws",
+    throws(() => correctBase64({ definitions: { Base64Datatype: { format: "base64" } } })),
+  );
+  check("PRS-033: a missing definition throws", throws(() => correctBase64({ definitions: {} })));
+  return failed;
+}
+
+/** PRS-028, PRS-032 and PRS-033: `correctSchema` applies each correction. Returns the number of failures. */
+function selfTestSchema(): number {
+  let failed = 0;
+  const check = (name: string, ok: boolean) => {
+    if (!ok) {
+      failed++;
+      console.log(`FAIL  ${name}`);
+    }
+  };
+  const schema = JSON.parse(readFileSync("schemas/1.2.3/oscal_complete_schema.json", "utf8")) as {
+    definitions: Record<string, { pattern?: string; format?: string }>;
+  };
+  const corrected = structuredClone(schema);
+  correctSchema(corrected);
+  check(
+    "correctSchema applies the date correction",
+    corrected.definitions.DateDatatype.pattern?.includes(OFFSET_BRANCH.corrected) === true,
+  );
+  check("correctSchema applies the base64 correction", corrected.definitions.Base64Datatype.format === "base64");
+  const party = atPointer(corrected, REQUIRED_FLAGS[2].pointer) as {
+    anyOf: Array<{ required?: string[] }>;
+  };
+  check(
+    "correctSchema applies the required-flag correction",
+    party.anyOf.every((branch) => branch.required?.includes("uuid") && branch.required.includes("type")),
   );
   return failed;
 }
@@ -595,7 +920,8 @@ function selfTestXsdPatterns(): number {
 }
 
 function selfTest(): number {
-  let failed = selfTestLeapYears() + selfTestXsdPatterns();
+  let failed =
+    selfTestLeapYears() + selfTestRequiredFlags() + selfTestBase64() + selfTestSchema() + selfTestXsdPatterns();
   for (const [format, value, want] of cases) {
     const got = datatypeRules[format](value);
     if (got !== want) {

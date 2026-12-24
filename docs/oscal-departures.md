@@ -77,9 +77,9 @@ The number of entries of each kind. Each entry has one kind.
 
 | Kind | Entries |
 |---|---|
-| `fills-silence` | 7 |
-| `corrects-defect` | 8 |
-| `chooses-between-sources` | 8 |
+| `fills-silence` | 9 |
+| `corrects-defect` | 10 |
+| `chooses-between-sources` | 10 |
 | `restricts` | 4 |
 | `omits` | 0 |
 
@@ -87,11 +87,11 @@ The number of entries of each status. Each entry has one status.
 
 | Status | Entries |
 |---|---|
-| `open` | 27 |
+| `open` | 33 |
 | `resolved-upstream` | 0 |
 | `retired` | 0 |
 
-Entries with the upstream `none`: 14.
+Entries with the upstream `none`: 18.
 
 ## By kind
 
@@ -106,6 +106,8 @@ Each entry, grouped by kind, with its status and the requirements that it affect
 | `fills-silence` | [D-019](#d-019) | `open` | [PRS-023](../openspec/specs/document-parsing/spec.md#requirement-prs-023-a-json-string-has-no-lone-surrogate-escape) |
 | `fills-silence` | [D-023](#d-023) | `open` | [PRR-021](../openspec/specs/profile-resolution/spec.md#requirement-prr-021-an-add-without-by-id-applies-to-the-control) |
 | `fills-silence` | [D-025](#d-025) | `open` | [PRR-033](../openspec/specs/profile-resolution/spec.md#requirement-prr-033-the-order-of-insert-controls) |
+| `fills-silence` | [D-032](#d-032) | `open` | [CNS-010](../openspec/specs/constraint-validation/spec.md#requirement-cns-010-a-matches-entry-checks-the-full-value-against-its-pattern) |
+| `fills-silence` | [D-033](#d-033) | `open` | [CNS-015](../openspec/specs/constraint-validation/spec.md#requirement-cns-015-an-index-has-key-entry-fails-for-a-key-that-is-not-in-the-index) |
 | `corrects-defect` | [D-001](#d-001) | `open` | [CNS-017](../openspec/specs/constraint-validation/spec.md#requirement-cns-017-a-document-meets-the-manifest-when-no-entry-fails-for-it), [CNS-018](../openspec/specs/constraint-validation/spec.md#requirement-cns-018-an-element-meets-the-manifest-when-no-entry-that-it-can-decide-fails) |
 | `corrects-defect` | [D-002](#d-002) | `open` | [CNS-017](../openspec/specs/constraint-validation/spec.md#requirement-cns-017-a-document-meets-the-manifest-when-no-entry-fails-for-it), [CNS-018](../openspec/specs/constraint-validation/spec.md#requirement-cns-018-an-element-meets-the-manifest-when-no-entry-that-it-can-decide-fails) |
 | `corrects-defect` | [D-003](#d-003) | `open` | [CNS-017](../openspec/specs/constraint-validation/spec.md#requirement-cns-017-a-document-meets-the-manifest-when-no-entry-fails-for-it), [CNS-018](../openspec/specs/constraint-validation/spec.md#requirement-cns-018-an-element-meets-the-manifest-when-no-entry-that-it-can-decide-fails) |
@@ -113,7 +115,9 @@ Each entry, grouped by kind, with its status and the requirements that it affect
 | `corrects-defect` | [D-005](#d-005) | `open` | [CNS-017](../openspec/specs/constraint-validation/spec.md#requirement-cns-017-a-document-meets-the-manifest-when-no-entry-fails-for-it), [CNS-018](../openspec/specs/constraint-validation/spec.md#requirement-cns-018-an-element-meets-the-manifest-when-no-entry-that-it-can-decide-fails) |
 | `corrects-defect` | [D-006](#d-006) | `open` | [CNS-017](../openspec/specs/constraint-validation/spec.md#requirement-cns-017-a-document-meets-the-manifest-when-no-entry-fails-for-it), [CNS-018](../openspec/specs/constraint-validation/spec.md#requirement-cns-018-an-element-meets-the-manifest-when-no-entry-that-it-can-decide-fails) |
 | `corrects-defect` | [D-007](#d-007) | `open` | [CNS-017](../openspec/specs/constraint-validation/spec.md#requirement-cns-017-a-document-meets-the-manifest-when-no-entry-fails-for-it), [CNS-018](../openspec/specs/constraint-validation/spec.md#requirement-cns-018-an-element-meets-the-manifest-when-no-entry-that-it-can-decide-fails) |
-| `corrects-defect` | [D-012](#d-012) | `open` | [PRS-019](../openspec/specs/document-parsing/spec.md#requirement-prs-019-a-date-time-value-matches-the-grammar-of-rfc-3339), [PRS-028](../openspec/specs/document-parsing/spec.md#requirement-prs-028-a-leap-day-from-1904-to-1996-is-a-valid-date) |
+| `corrects-defect` | [D-012](#d-012) | `open` | [PRS-019](../openspec/specs/document-parsing/spec.md#requirement-prs-019-a-date-time-value-matches-the-grammar-of-rfc-3339), [PRS-028](../openspec/specs/document-parsing/spec.md#requirement-prs-028-a-date-pattern-accepts-a-leap-day-from-1904-to-1996-and-each-offset-up-to-14-hours) |
+| `corrects-defect` | [D-028](#d-028) | `open` | [CNS-017](../openspec/specs/constraint-validation/spec.md#requirement-cns-017-a-document-meets-the-manifest-when-no-entry-fails-for-it), [CNS-018](../openspec/specs/constraint-validation/spec.md#requirement-cns-018-an-element-meets-the-manifest-when-no-entry-that-it-can-decide-fails) |
+| `corrects-defect` | [D-029](#d-029) | `open` | [PRS-028](../openspec/specs/document-parsing/spec.md#requirement-prs-028-a-date-pattern-accepts-a-leap-day-from-1904-to-1996-and-each-offset-up-to-14-hours) |
 | `chooses-between-sources` | [D-009](#d-009) | `open` | [PRR-012](../openspec/specs/profile-resolution/spec.md#requirement-prr-012-keep-is-the-combination-rule) |
 | `chooses-between-sources` | [D-010](#d-010) | `open` | [PRR-013](../openspec/specs/profile-resolution/spec.md#requirement-prr-013-flat-structuring) |
 | `chooses-between-sources` | [D-017](#d-017) | `open` | [PRS-016](../openspec/specs/document-parsing/spec.md#requirement-prs-016-the-patterns-of-the-schema-decide-a-value-not-its-format-keyword), [PRS-018](../openspec/specs/document-parsing/spec.md#requirement-prs-018-an-email-address-holds-no-control-character) |
@@ -122,6 +126,8 @@ Each entry, grouped by kind, with its status and the requirements that it affect
 | `chooses-between-sources` | [D-022](#d-022) | `open` | [PRR-021](../openspec/specs/profile-resolution/spec.md#requirement-prr-021-an-add-without-by-id-applies-to-the-control) |
 | `chooses-between-sources` | [D-026](#d-026) | `open` | [PRR-049](../openspec/specs/profile-resolution/spec.md#requirement-prr-049-the-criteria-of-a-remove) |
 | `chooses-between-sources` | [D-027](#d-027) | `open` | [PRR-035](../openspec/specs/profile-resolution/spec.md#requirement-prr-035-the-source-profile-link-and-prop) |
+| `chooses-between-sources` | [D-030](#d-030) | `open` | [PRS-032](../openspec/specs/document-parsing/spec.md#requirement-prs-032-an-object-holds-each-flag-that-the-metaschema-requires) |
+| `chooses-between-sources` | [D-031](#d-031) | `open` | [PRS-033](../openspec/specs/document-parsing/spec.md#requirement-prs-033-a-base64-value-is-a-valid-encoding-of-rfc-4648) |
 | `restricts` | [D-008](#d-008) | `open` | [PRS-017](../openspec/specs/document-parsing/spec.md#requirement-prs-017-a-uri-value-matches-the-grammar-of-rfc-3986) |
 | `restricts` | [D-011](#d-011) | `open` | [PRR-041](../openspec/specs/profile-resolution/spec.md#requirement-prr-041-a-major-version-that-differs) |
 | `restricts` | [D-013](#d-013) | `open` | [PRS-018](../openspec/specs/document-parsing/spec.md#requirement-prs-018-an-email-address-holds-no-control-character) |
@@ -134,8 +140,10 @@ several requirements is in several rows.
 
 | Requirement | Entries |
 |---|---|
-| [CNS-017](../openspec/specs/constraint-validation/spec.md#requirement-cns-017-a-document-meets-the-manifest-when-no-entry-fails-for-it) | [D-001](#d-001), [D-002](#d-002), [D-003](#d-003), [D-004](#d-004), [D-005](#d-005), [D-006](#d-006), [D-007](#d-007) |
-| [CNS-018](../openspec/specs/constraint-validation/spec.md#requirement-cns-018-an-element-meets-the-manifest-when-no-entry-that-it-can-decide-fails) | [D-001](#d-001), [D-002](#d-002), [D-003](#d-003), [D-004](#d-004), [D-005](#d-005), [D-006](#d-006), [D-007](#d-007) |
+| [CNS-010](../openspec/specs/constraint-validation/spec.md#requirement-cns-010-a-matches-entry-checks-the-full-value-against-its-pattern) | [D-032](#d-032) |
+| [CNS-015](../openspec/specs/constraint-validation/spec.md#requirement-cns-015-an-index-has-key-entry-fails-for-a-key-that-is-not-in-the-index) | [D-033](#d-033) |
+| [CNS-017](../openspec/specs/constraint-validation/spec.md#requirement-cns-017-a-document-meets-the-manifest-when-no-entry-fails-for-it) | [D-001](#d-001), [D-002](#d-002), [D-003](#d-003), [D-004](#d-004), [D-005](#d-005), [D-006](#d-006), [D-007](#d-007), [D-028](#d-028) |
+| [CNS-018](../openspec/specs/constraint-validation/spec.md#requirement-cns-018-an-element-meets-the-manifest-when-no-entry-that-it-can-decide-fails) | [D-001](#d-001), [D-002](#d-002), [D-003](#d-003), [D-004](#d-004), [D-005](#d-005), [D-006](#d-006), [D-007](#d-007), [D-028](#d-028) |
 | [FAC-006](../openspec/specs/document-facade/spec.md#requirement-fac-006-the-assessment-period-of-assessment-results-aggregates-result-dates) | [D-016](#d-016) |
 | [PRR-005](../openspec/specs/profile-resolution/spec.md#requirement-prr-005-include-all-includes-each-control-and-group) | [D-021](#d-021) |
 | [PRR-012](../openspec/specs/profile-resolution/spec.md#requirement-prr-012-keep-is-the-combination-rule) | [D-009](#d-009) |
@@ -154,7 +162,9 @@ several requirements is in several rows.
 | [PRS-020](../openspec/specs/document-parsing/spec.md#requirement-prs-020-a-json-object-has-no-two-members-with-the-same-key) | [D-018](#d-018) |
 | [PRS-023](../openspec/specs/document-parsing/spec.md#requirement-prs-023-a-json-string-has-no-lone-surrogate-escape) | [D-019](#d-019) |
 | [PRS-026](../openspec/specs/document-parsing/spec.md#requirement-prs-026-a-document-of-another-oscal-major-version-is-a-parse-error) | [D-014](#d-014) |
-| [PRS-028](../openspec/specs/document-parsing/spec.md#requirement-prs-028-a-leap-day-from-1904-to-1996-is-a-valid-date) | [D-012](#d-012) |
+| [PRS-028](../openspec/specs/document-parsing/spec.md#requirement-prs-028-a-date-pattern-accepts-a-leap-day-from-1904-to-1996-and-each-offset-up-to-14-hours) | [D-012](#d-012), [D-029](#d-029) |
+| [PRS-032](../openspec/specs/document-parsing/spec.md#requirement-prs-032-an-object-holds-each-flag-that-the-metaschema-requires) | [D-030](#d-030) |
+| [PRS-033](../openspec/specs/document-parsing/spec.md#requirement-prs-033-a-base64-value-is-a-valid-encoding-of-rfc-4648) | [D-031](#d-031) |
 | [REF-008](../openspec/specs/reference-resolution/spec.md#requirement-ref-008-the-binding-checks-each-hash-of-an-rlink) | [D-015](#d-015) |
 
 ## By capability
@@ -164,9 +174,9 @@ the capability.
 
 | Capability | Entries |
 |---|---|
-| `constraint-validation` | [D-001](#d-001), [D-002](#d-002), [D-003](#d-003), [D-004](#d-004), [D-005](#d-005), [D-006](#d-006), [D-007](#d-007) |
+| `constraint-validation` | [D-001](#d-001), [D-002](#d-002), [D-003](#d-003), [D-004](#d-004), [D-005](#d-005), [D-006](#d-006), [D-007](#d-007), [D-028](#d-028), [D-032](#d-032), [D-033](#d-033) |
 | `document-facade` | [D-016](#d-016) |
-| `document-parsing` | [D-008](#d-008), [D-012](#d-012), [D-013](#d-013), [D-014](#d-014), [D-017](#d-017), [D-018](#d-018), [D-019](#d-019), [D-020](#d-020) |
+| `document-parsing` | [D-008](#d-008), [D-012](#d-012), [D-013](#d-013), [D-014](#d-014), [D-017](#d-017), [D-018](#d-018), [D-019](#d-019), [D-020](#d-020), [D-029](#d-029), [D-030](#d-030), [D-031](#d-031) |
 | `profile-resolution` | [D-009](#d-009), [D-010](#d-010), [D-011](#d-011), [D-021](#d-021), [D-022](#d-022), [D-023](#d-023), [D-024](#d-024), [D-025](#d-025), [D-026](#d-026), [D-027](#d-027) |
 | `reference-resolution` | [D-015](#d-015) |
 
@@ -262,11 +272,11 @@ the capability.
 2. Status: `open`.
 3. OSCAL release: 1.2.3.
 4. Requirements: [PRS-017](../openspec/specs/document-parsing/spec.md#requirement-prs-017-a-uri-value-matches-the-grammar-of-rfc-3986).
-5. NIST sources: JSON Schema pointer `#/definitions/URIReferenceDatatype`; JSON Schema pointer `#/definitions/URIDatatype`.
+5. NIST sources: JSON Schema pointer `#/definitions/URIReferenceDatatype`; JSON Schema pointer `#/definitions/URIDatatype`; <https://github.com/usnistgov/metaschema/blob/v0.9.1/schema/xml/metaschema-datatypes.xsd>.
 6. The contract follows: <https://www.rfc-editor.org/rfc/rfc3986#section-4.1>.
 7. Upstream: none. No issue or discussion of usnistgov/OSCAL or usnistgov/metaschema reports the gap between the patterns of the two datatypes and RFC 3986.
 8. Constraint items: cannot-fail: `oscal-metadata-link-reference-href-datatype-uri-reference`; cannot-fail: `oscal-system-information-pia-datatype-uri-reference`; cannot-fail: `oscal-diagram-datatype-uri-reference`; cannot-fail: `oscal-leveraged-authorization-link-rel-ssp-datatype-uri-reference`.
-9. Difference: The pattern of the datatype `uri-reference` in `metaschema-datatypes.xsd` rejects only a value with white space at an end or a line break, and the pattern of `uri` accepts a value with a space, such as `http://a b`. PRS-017 requires the productions `URI-reference` and `URI` of RFC 3986, which allow no white space. A value that the `uri-reference` pattern rejects does not conform to the schema, so the four constraints on that datatype cannot fail.
+9. Difference: The pattern of `uri-reference` in `metaschema-datatypes.xsd` rejects only the empty string, a value with white space at an end and a line break. The pattern of `uri` accepts `http://a b`. PRS-017 requires the productions `URI-reference` and `URI` of RFC 3986, which allow no white space and allow an empty `URI-reference`. The contract accepts the empty string. The four constraints on `uri-reference` select no empty value, so they cannot fail.
 10. Reason: The descriptions of both datatypes name RFC 3986. Bindings that apply only the patterns give different results for the same value.
 
 ### D-009
@@ -307,12 +317,12 @@ the capability.
 1. Kind: `corrects-defect`.
 2. Status: `open`.
 3. OSCAL release: 1.2.3.
-4. Requirements: [PRS-019](../openspec/specs/document-parsing/spec.md#requirement-prs-019-a-date-time-value-matches-the-grammar-of-rfc-3339), [PRS-028](../openspec/specs/document-parsing/spec.md#requirement-prs-028-a-leap-day-from-1904-to-1996-is-a-valid-date).
+4. Requirements: [PRS-019](../openspec/specs/document-parsing/spec.md#requirement-prs-019-a-date-time-value-matches-the-grammar-of-rfc-3339), [PRS-028](../openspec/specs/document-parsing/spec.md#requirement-prs-028-a-date-pattern-accepts-a-leap-day-from-1904-to-1996-and-each-offset-up-to-14-hours).
 5. NIST sources: JSON Schema pointer `#/definitions/DateDatatype`; JSON Schema pointer `#/definitions/DateTimeWithTimezoneDatatype`; <https://github.com/usnistgov/metaschema/blob/v0.9.1/schema/xml/metaschema-datatypes.xsd>.
 6. Upstream: <https://github.com/usnistgov/metaschema/issues/849>.
 7. Constraint items: corrected: `oscal-component-release-date-value-datatype`; corrected: `oscal-component-prop-isa-date-value-datatype`; corrected: `oscal-back-matter-resource-prop-published-datatype`.
-8. Difference: The leap-year branch of the two definitions and of the date datatypes of `metaschema-datatypes.xsd` groups `19|2[0-9](...)` as `19` or `2[0-9](...)`, so the patterns reject 29 February of 1904 to 1996. The contract accepts those dates, for the two datatypes and for the three `matches` constraints that use the XSD patterns. The same grouping makes the bare `19` a valid year, so the patterns accept `19-02-29` for `DateDatatype`. The contract rejects it.
-9. Reason: NIST confirmed the defect on metaschema#849, and metaschema-xslt#125 reports it too. The correction changes no other value than the 24 leap days and `19-02-29`.
+8. Difference: The leap-year branch of the two definitions and of the date datatypes of `metaschema-datatypes.xsd` groups `19|2[0-9](...)` as `19` or `2[0-9](...)`, so the patterns reject 29 February of 1904 to 1996. The contract accepts those dates, for the two datatypes and for the three `matches` constraints that use the XSD patterns. The same grouping makes the bare `19` a valid year, so the patterns accept `19-02-29` and `19-02-29T00:00:00Z`. The contract rejects both.
+9. Reason: NIST confirmed the defect on metaschema#849, and metaschema-xslt#125 reports it too. The correction changes no other value than the 24 leap days and the two values with the year `19`.
 
 ### D-013
 
@@ -478,5 +488,72 @@ the capability.
 6. Upstream: none. No issue or discussion of usnistgov/OSCAL or usnistgov/metaschema reports that `req-meta-source-profile` names a `prop` that the catalog metaschema does not allow.
 7. Difference: The requirement `req-meta-source-profile` asks for a `prop` with the name `source-profile`. The allowed values of the catalog metaschema give no `prop` name `source-profile` in the OSCAL namespace. They give the `link` `rel` `source-profile` and the `prop` name `source-profile-uuid`. The contract follows the metaschema.
 8. Reason: A catalog with a `prop` of the name `source-profile` in the OSCAL namespace fails the constraint `oscal-catalog-metadata-prop-name`.
+
+### D-028
+
+1. Kind: `corrects-defect`.
+2. Status: `open`.
+3. OSCAL release: 1.2.3.
+4. Requirements: [CNS-017](../openspec/specs/constraint-validation/spec.md#requirement-cns-017-a-document-meets-the-manifest-when-no-entry-fails-for-it), [CNS-018](../openspec/specs/constraint-validation/spec.md#requirement-cns-018-an-element-meets-the-manifest-when-no-entry-that-it-can-decide-fails).
+5. NIST sources: constraint `oscal-component-prop-name`; constraint `oscal-component-prop-name-values`.
+6. Upstream: <https://github.com/usnistgov/OSCAL/issues/2328>.
+7. Constraint items: corrected: `oscal-component-prop-name`; corrected: `oscal-component-prop-name-values`.
+8. Difference: The closed list `oscal-component-prop-name` of `defined-component` does not list `implementation-point`, `inherited-uuid` and `physical-location`, and `oscal-component-prop-name-values` of `system-component` does not list `physical-location`. Other constraints of the same components test props with these names. The manifest entries of the two lists also list these names.
+9. Reason: A closed list that rejects a name keeps each constraint on a prop with that name from deciding validity. The list of `system-component` already allows `implementation-point` and `inherited-uuid`, which shows the intent.
+
+### D-029
+
+1. Kind: `corrects-defect`.
+2. Status: `open`.
+3. OSCAL release: 1.2.3.
+4. Requirements: [PRS-028](../openspec/specs/document-parsing/spec.md#requirement-prs-028-a-date-pattern-accepts-a-leap-day-from-1904-to-1996-and-each-offset-up-to-14-hours).
+5. NIST sources: JSON Schema pointer `#/definitions/DateDatatype`; JSON Schema pointer `#/definitions/DateTimeWithTimezoneDatatype`; <https://github.com/usnistgov/metaschema/blob/v0.9.1/schema/xml/metaschema-datatypes.xsd>.
+6. Upstream: none. No issue or discussion of usnistgov/OSCAL or usnistgov/metaschema reports that the timezone branch of the date patterns rejects offsets in use.
+7. Difference: The timezone branch of the two definitions and of the date datatypes of `metaschema-datatypes.xsd` accepts `Z`, the whole hours from `-12:00` to `+14:00` and eleven other offsets. It rejects offsets in use, such as `-02:30` and `+13:45`. The contract accepts each offset from `-14:00` to `+14:00`, for the two datatypes and for the three `matches` constraints that use the XSD patterns. D-012 names those constraints.
+8. Reason: The `format` `date-time` of RFC 3339 and the XSD base types `xs:date` and `xs:dateTime` accept each offset in that range. The branch lists half-hour and 45-minute offsets one by one, so its intent is each real offset.
+
+### D-030
+
+1. Kind: `chooses-between-sources`.
+2. Status: `open`.
+3. OSCAL release: 1.2.3.
+4. Requirements: [PRS-032](../openspec/specs/document-parsing/spec.md#requirement-prs-032-an-object-holds-each-flag-that-the-metaschema-requires).
+5. The contract follows Metaschema definition `assembly:assessment-subject` of `oscal-assessment-common`; Metaschema definition `assembly:parameter` of `oscal-control-common`; Metaschema definition `assembly:metadata` of `oscal-metadata`; Metaschema definition `assembly:import` of `oscal-profile`; Metaschema definition `assembly:modify` of `oscal-profile`; <https://github.com/usnistgov/OSCAL/releases/download/v1.2.3/oscal_complete_schema.xsd>. A tool that follows JSON Schema pointer `#/definitions/oscal-complete-oscal-assessment-common:assessment-subject`; JSON Schema pointer `#/definitions/oscal-complete-oscal-control-common:parameter`; JSON Schema pointer `#/definitions/oscal-complete-oscal-metadata:metadata/properties/parties/items`; JSON Schema pointer `#/definitions/oscal-complete-oscal-profile:import`; JSON Schema pointer `#/definitions/oscal-complete-oscal-profile:modify/properties/set-parameters/items` gets another result.
+6. Upstream: <https://github.com/usnistgov/OSCAL/issues/2312>.
+7. Difference: The metaschema and the XSD require the flags `type` of an assessment subject, `id` of a parameter, `uuid` and `type` of a party, `href` of an import and `param-id` of a set-parameter of `modify`. No object variant of the JSON Schema lists them in `required`. The contract follows the metaschema: an object without one of them does not conform to the schema.
+8. Reason: NIST generates the JSON Schema from the metaschema, so the metaschema states the intent. A binding that applies only the JSON Schema accepts a party without a `uuid`, which no index of parties can hold.
+
+### D-031
+
+1. Kind: `chooses-between-sources`.
+2. Status: `open`.
+3. OSCAL release: 1.2.3.
+4. Requirements: [PRS-033](../openspec/specs/document-parsing/spec.md#requirement-prs-033-a-base64-value-is-a-valid-encoding-of-rfc-4648).
+5. The contract follows <https://github.com/usnistgov/metaschema/blob/v0.9.1/schema/xml/metaschema-datatypes.xsd>; <https://www.rfc-editor.org/rfc/rfc4648#section-4>. A tool that follows JSON Schema pointer `#/definitions/Base64Datatype/pattern` gets another result.
+6. Upstream: none. No issue or discussion of usnistgov/OSCAL or usnistgov/metaschema reports that the JSON Schema pattern of `Base64Datatype` accepts a value that is not valid by RFC 4648.
+7. Difference: The JSON Schema pattern of `Base64Datatype` accepts a value that is not a valid encoding, such as `QQ` and `abc`. The XSD datatype restricts `xs:base64Binary`, and both descriptions name RFC 4648. The contract follows the XSD and RFC 4648: a value is a valid encoding of RFC 4648, Section 4, with its padding and with pad bits of zero.
+8. Reason: Bindings that apply only the pattern accept a value that bindings that apply RFC 4648 reject. The XSD reading is also the reading of D-020 for `StringDatatype`.
+
+### D-032
+
+1. Kind: `fills-silence`.
+2. Status: `open`.
+3. OSCAL release: 1.2.3.
+4. Requirements: [CNS-010](../openspec/specs/constraint-validation/spec.md#requirement-cns-010-a-matches-entry-checks-the-full-value-against-its-pattern).
+5. NIST sources: constraint `oscal-metadata-location-address-country-regex`; constraint `oscal-metadata-link-resource-fragment-datatype`.
+6. Upstream: none. No issue or discussion of usnistgov/OSCAL or usnistgov/metaschema reports that NIST does not state whether a `matches` regex applies to the full value.
+7. Difference: The regex of these two `matches` constraints has no `^` and no `$`, and NIST does not say whether a value must match the regex in full or only in part. CNS-010 requires a match of the full value, so `USA` fails the country constraint.
+8. Reason: A binding that searches for the regex in the value accepts `USA`, and a binding that matches the full value rejects it. The country field holds an ISO 3166-1 alpha-2 code, which has two letters.
+
+### D-033
+
+1. Kind: `fills-silence`.
+2. Status: `open`.
+3. OSCAL release: 1.2.3.
+4. Requirements: [CNS-015](../openspec/specs/constraint-validation/spec.md#requirement-cns-015-an-index-has-key-entry-fails-for-a-key-that-is-not-in-the-index).
+5. NIST sources: constraint `oscal-index-inventory-item-responsible-party-party-uuid`; constraint `oscal-metadata-action-name-index-metadata-party-uuid`; constraint `oscal-implemented-requirement-index-metadata-party-uuid`.
+6. Upstream: none. No issue or discussion of usnistgov/OSCAL or usnistgov/metaschema reports that NIST does not state the key of a key field that selects several values.
+7. Difference: The key field `party-uuid` of these three `index-has-key` constraints can select more than one child, and NIST does not say which value is the key. CNS-015 gives each value one key, and one failure for each key that is not in the index.
+8. Reason: A binding that checks only the first value and a binding that checks each value give different results for a responsible party with an unknown second party.
 
 ## Resolved and retired entries

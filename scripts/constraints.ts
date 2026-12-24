@@ -481,6 +481,103 @@ function selfTest(): number {
       [fragmentFailures(fragmentDocument(), "oscal-system-implementation-validation-index"), fragmentFailures(fragmentDocument(withoutComponent(4)), "oscal-system-implementation-validation-index")],
       [[], [`${LINKS}[2]`]],
     ));
+
+  // STO-107.03, STO-107.04 and STO-126.01 to STO-126.05: each test evaluates the generated entries and `selected`, as
+  // the STO-091 tests do. A failure of the property is a failure at its object or at one of its members.
+  type PropertyFailure = { id: string; kind: string; location: string };
+  const failureRows = (doc: unknown) => {
+    const manifestRows = evaluateManifest(entries, doc, { document: true }).map((f) => ({
+      id: f.id ?? "(no id)",
+      kind: entries[f.entry].kind,
+      location: f.location,
+    }));
+    const referenceRows = evaluate(selected, loadDoc(doc, gen.model.roots)).failures.map((f) => ({
+      id: f.constraint.id ?? "(no id)",
+      kind: f.constraint.kind,
+      location: f.location,
+    }));
+    return { manifestRows, referenceRows };
+  };
+  const byLocation = (rows: PropertyFailure[]) =>
+    [...rows].sort((a, b) => `${a.id} ${a.kind} ${a.location}`.localeCompare(`${b.id} ${b.kind} ${b.location}`));
+  /** The failures at `path` of the generated entries and of `selected`, which must be the same rows. */
+  const failuresAt = (doc: unknown, path: string): PropertyFailure[] | string => {
+    const { manifestRows, referenceRows } = failureRows(doc);
+    const at = (rows: PropertyFailure[]) =>
+      byLocation(rows.filter((f) => f.location === path || f.location.startsWith(`${path}[`)));
+    const manifestAt = at(manifestRows);
+    const referenceAt = at(referenceRows);
+    return same(manifestAt, referenceAt) === true ? manifestAt : JSON.stringify({ manifestAt, referenceAt });
+  };
+  const componentWithProp = (prop: { name: string; value: string }) => {
+    const doc = structuredClone(readJson("corpus/1.2.3/documents/valid/component-definition.json")) as {
+      "component-definition": { components: Array<{ props?: unknown[] }> };
+    };
+    doc["component-definition"].components[0].props = [prop];
+    return doc;
+  };
+  const componentProp = "$['component-definition']['components'][0]['props'][0]";
+  const componentValue = `${componentProp}['value']`;
+
+  test("STO-107.03: a release date with the offset -02:30", () =>
+    same(failuresAt(componentWithProp({ name: "release-date", value: "2026-07-01-02:30" }), componentValue), []));
+  test("STO-107.04: a published date with the offset +14:30", () => {
+    const doc = structuredClone(readJson("corpus/1.2.3/documents/valid/minimal-catalog.json")) as {
+      catalog: { "back-matter"?: unknown };
+    };
+    doc.catalog["back-matter"] = {
+      resources: [
+        {
+          uuid: "00000000-0000-4000-8000-000000000001",
+          props: [{ name: "published", value: "2026-07-01T00:00:00+14:30" }],
+        },
+      ],
+    };
+    const path = "$['catalog']['back-matter']['resources'][0]['props'][0]['value']";
+    return same(failuresAt(doc, path), [
+      { id: "oscal-back-matter-resource-prop-published-datatype", kind: "matches", location: path },
+    ]);
+  });
+
+  test("STO-126.01: an implementation point with an allowed value", () =>
+    same(failuresAt(componentWithProp({ name: "implementation-point", value: "internal" }), componentProp), []));
+  test("STO-126.02: an implementation point with another value", () =>
+    same(failuresAt(componentWithProp({ name: "implementation-point", value: "inside" }), componentProp), [
+      { id: "oscal-component-implementation-point-value", kind: "allowed-values", location: componentValue },
+    ]));
+  test("STO-126.03: a physical location of a defined component that does not exist", () =>
+    same(failuresAt(componentWithProp({ name: "physical-location", value: "22222222-0000-4000-a000-000000000002" }), componentProp), [
+      { id: "oscal-index-metadata-location-uuid", kind: "index-has-key", location: componentProp },
+    ]));
+  test("STO-126.04: an inherited UUID of a defined component that is not a UUID", () =>
+    same(failuresAt(componentWithProp({ name: "inherited-uuid", value: "x" }), componentProp), [
+      { id: "oscal-component-inherited-uuid-value-datatype", kind: "matches", location: componentValue },
+    ]));
+  test("STO-126.05: a physical location of a system component that exists", () => {
+    const location = "22222222-0000-4000-a000-000000000002";
+    const doc = fragmentDocument((d) => {
+      const ssp = d["system-security-plan"] as unknown as {
+        metadata: { locations?: unknown[] };
+        "system-implementation": { components: Array<{ props?: unknown[] }> };
+      };
+      ssp.metadata.locations = [{ uuid: location }];
+      ssp["system-implementation"].components[0].props = [{ name: "physical-location", value: location }];
+    });
+    const path = "$['system-security-plan']['system-implementation']['components'][0]['props'][0]";
+    return same(failuresAt(doc, path), []);
+  });
+  test("STO-126: the two closed prop-name entries hold the added values after the values of NIST", () => {
+    const defined = one("oscal-component-prop-name", "allowed-values");
+    const system = one("oscal-component-prop-name-values", "allowed-values");
+    return (
+      (defined.values?.length === 28 &&
+        same(defined.values.slice(-3), ["implementation-point", "inherited-uuid", "physical-location"]) === true &&
+        system.values?.length === 29 &&
+        system.values[system.values.length - 1] === "physical-location") ||
+      JSON.stringify({ defined: defined.values, system: system.values })
+    );
+  });
+
   type TestIdentity = { id?: string; module?: string; definition?: string; kind?: string; issue?: string };
   const withExclusions = <T,>(excluded: TestIdentity[], corrected: TestIdentity[], fn: () => T): T => {
     const oldExcluded = gen.exclusions.excluded;

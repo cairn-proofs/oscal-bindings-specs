@@ -458,7 +458,7 @@ This file describes each document in this directory. [The corpus index](../../RE
 
 **Cases.** `parse/constraint/oscal-component-hardware-service-software-prop-name-values`
 
-**Requirements.** `CNS-008.02`, `PRS-015.01`, `PRS-015.04`
+**Requirements.** `CNS-008.02`, `PRS-015.01`, `PRS-015.04`, `PRS-029.01`
 
 ## `oscal-component-implementation-point-value.json`
 
@@ -469,8 +469,6 @@ This file describes each document in this directory. [The corpus index](../../RE
 **Fault.**
 
 1. `oscal-component-implementation-point-value` at `$['component-definition']['components'][0]['props'][0]['value']`
-2. `oscal-component-prop-name` at `$['component-definition']['components'][0]['props'][0]['name']`
-3. `oscal-metadata-prop-name-values` at `$['component-definition']['components'][0]['props'][0]['name']`
 
 **Cases.** `parse/constraint/oscal-component-implementation-point-value`
 
@@ -485,8 +483,6 @@ This file describes each document in this directory. [The corpus index](../../RE
 **Fault.**
 
 1. `oscal-component-inherited-uuid-value-datatype` at `$['component-definition']['components'][0]['props'][0]['value']`
-2. `oscal-component-prop-name` at `$['component-definition']['components'][0]['props'][0]['name']`
-3. `oscal-metadata-prop-name-values` at `$['component-definition']['components'][0]['props'][0]['name']`
 
 **Cases.** `parse/constraint/oscal-component-inherited-uuid-value-datatype-defined-component`
 
@@ -521,7 +517,7 @@ This file describes each document in this directory. [The corpus index](../../RE
 
 **Cases.** `parse/constraint/oscal-component-interconnection-prop-name-values`
 
-**Requirements.** `CNS-008.02`, `PRS-015.01`, `PRS-015.04`
+**Requirements.** `CNS-008.02`, `PRS-015.01`, `PRS-015.04`, `PRS-029.01`
 
 ## `oscal-component-interconnection-service-software-system-prop-name-values.json`
 
@@ -538,7 +534,7 @@ This file describes each document in this directory. [The corpus index](../../RE
 
 **Cases.** `parse/constraint/oscal-component-interconnection-service-software-system-prop-name-values`
 
-**Requirements.** `CNS-008.02`, `PRS-015.01`, `PRS-015.04`
+**Requirements.** `CNS-008.02`, `PRS-015.01`, `PRS-015.04`, `PRS-029.01`
 
 ## `oscal-component-inventory-item-allows-authenticated-scan-values.json`
 
@@ -583,7 +579,7 @@ This file describes each document in this directory. [The corpus index](../../RE
 
 **Cases.** `parse/constraint/oscal-component-prop-direction-values`
 
-**Requirements.** `CNS-008.02`, `PRS-015.01`, `PRS-015.04`
+**Requirements.** `CNS-008.02`, `PRS-015.01`, `PRS-015.04`, `PRS-029.01`
 
 ## `oscal-component-prop-implementation-point-values.json`
 
@@ -614,7 +610,7 @@ This file describes each document in this directory. [The corpus index](../../RE
 
 **Cases.** `parse/constraint/oscal-component-prop-ipaddress-class-values`
 
-**Requirements.** `CNS-008.02`, `PRS-015.01`, `PRS-015.04`
+**Requirements.** `CNS-008.02`, `PRS-015.01`, `PRS-015.04`, `PRS-029.01`
 
 ## `oscal-component-prop-ipv4address-value-datatype.json`
 
@@ -630,7 +626,7 @@ This file describes each document in this directory. [The corpus index](../../RE
 
 **Cases.** `parse/constraint/oscal-component-prop-ipv4address-value-datatype`
 
-**Requirements.** `CNS-010.01`, `PRS-015.01`, `PRS-015.04`
+**Requirements.** `CNS-010.01`, `PRS-015.01`, `PRS-015.04`, `PRS-029.01`
 
 ## `oscal-component-prop-ipv6address-value-datatype.json`
 
@@ -646,7 +642,7 @@ This file describes each document in this directory. [The corpus index](../../RE
 
 **Cases.** `parse/constraint/oscal-component-prop-ipv6address-value-datatype`
 
-**Requirements.** `CNS-010.01`, `PRS-015.01`, `PRS-015.04`
+**Requirements.** `CNS-010.01`, `PRS-015.01`, `PRS-015.04`, `PRS-029.01`
 
 ## `oscal-component-prop-is-public-values.json`
 
@@ -705,7 +701,7 @@ This file describes each document in this directory. [The corpus index](../../RE
 
 **Cases.** `parse/constraint/oscal-component-prop-name-values`
 
-**Requirements.** `CNS-008.02`, `PRS-015.01`, `PRS-015.04`
+**Requirements.** `CNS-008.02`, `PRS-015.01`, `PRS-015.04`, `PRS-029.01`
 
 ## `oscal-component-prop-name.json`
 
@@ -720,7 +716,7 @@ This file describes each document in this directory. [The corpus index](../../RE
 
 **Cases.** `parse/constraint/oscal-component-prop-name`
 
-**Requirements.** `CNS-008.02`, `PRS-015.01`, `PRS-015.04`
+**Requirements.** `CNS-008.02`, `PRS-015.01`, `PRS-015.04`, `PRS-029.01`
 
 ## `oscal-component-prop-physical-location.json`
 
@@ -730,9 +726,7 @@ This file describes each document in this directory. [The corpus index](../../RE
 
 **Fault.**
 
-1. `oscal-component-prop-name-values` at `$['assessment-plan']['local-definitions']['components'][0]['props'][0]['name']`
-2. `oscal-component-prop-physical-location` at `$['assessment-plan']['local-definitions']['components'][0]['props'][0]`
-3. `oscal-metadata-prop-name-values` at `$['assessment-plan']['local-definitions']['components'][0]['props'][0]['name']`
+1. `oscal-component-prop-physical-location` at `$['assessment-plan']['local-definitions']['components'][0]['props'][0]`
 
 **Cases.** `parse/constraint/oscal-component-prop-physical-location`
 
@@ -752,7 +746,7 @@ This file describes each document in this directory. [The corpus index](../../RE
 
 **Cases.** `parse/constraint/oscal-component-prop-uri-value-datatype`
 
-**Requirements.** `CNS-010.01`, `PRS-015.01`, `PRS-015.04`
+**Requirements.** `CNS-010.01`, `PRS-015.01`, `PRS-015.04`, `PRS-029.01`
 
 ## `oscal-component-public-value.json`
 
@@ -812,7 +806,7 @@ This file describes each document in this directory. [The corpus index](../../RE
 
 **Cases.** `parse/constraint/oscal-component-software-prop-name-values`
 
-**Requirements.** `CNS-008.02`, `PRS-015.01`, `PRS-015.04`
+**Requirements.** `CNS-008.02`, `PRS-015.01`, `PRS-015.04`, `PRS-029.01`
 
 ## `oscal-component-virtual-value.json`
 
@@ -1851,9 +1845,7 @@ This file describes each document in this directory. [The corpus index](../../RE
 
 **Fault.**
 
-1. `oscal-component-prop-name` at `$['component-definition']['components'][0]['props'][0]['name']`
-2. `oscal-index-metadata-location-uuid` at `$['component-definition']['components'][0]['props'][0]`
-3. `oscal-metadata-prop-name-values` at `$['component-definition']['components'][0]['props'][0]['name']`
+1. `oscal-index-metadata-location-uuid` at `$['component-definition']['components'][0]['props'][0]`
 
 **Cases.** `parse/constraint/oscal-index-metadata-location-uuid-defined-component`
 
@@ -2465,7 +2457,7 @@ This file describes each document in this directory. [The corpus index](../../RE
 
 **Cases.** `parse/constraint/oscal-software-component-prop-name`
 
-**Requirements.** `CNS-008.02`, `PRS-015.01`, `PRS-015.04`
+**Requirements.** `CNS-008.02`, `PRS-015.01`, `PRS-015.04`, `PRS-029.01`
 
 ## `oscal-ssp-by-component-uuid-index.json`
 

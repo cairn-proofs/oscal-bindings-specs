@@ -109,6 +109,18 @@ This file describes each document in this directory.
 
 **Requirements.** `ELV-001.02`, `ELV-006.01`
 
+## `parameter-without-id.json`
+
+**Use.** Tests that the `parameter` element type rejects a parameter without the required `id` member.
+
+**Origin.** Written for the corpus.
+
+**Fault.** The parameter holds only `label`. The metaschema requires `id` for each parameter.
+
+**Cases.** `element/parameter-without-id`
+
+**Requirements.** `PRS-032.07`
+
 ## `property-invalid-name.json`
 
 **Use.** Tests that a `property` element fails when its `name` is not a token.
