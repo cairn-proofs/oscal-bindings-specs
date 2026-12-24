@@ -395,7 +395,7 @@ function selfTest(): number {
     const r = check(fakeGit({ tags: { "v0.9.0+oscal.1.2.3": old, "v0.10.0+oscal.1.2.3": tagged } }), { [N]: released, [S]: "{}" }, "0.10.1+oscal.1.2.3");
     return (r.failures.length === 0 && r.lines.some((l) => l.includes("v0.10.0"))) || JSON.stringify(r);
   });
-  test("STO-030.01 highest precedence tag is the latest release", () => {
+  test("STO-029.05 highest precedence tag is the latest release", () => {
     const older = { files: { [N]: m([["Old", "#/definitions/h"]]), [S]: "{}" } };
     const r = check(fakeGit({ tags: { "v0.5.0+oscal.1.2.3": older, "v0.6.0+oscal.1.2.3": tagged } }), { [N]: released, [S]: "{}" }, "0.6.1+oscal.1.2.3");
     return (r.failures.length === 0 && r.lines.some((l) => l.includes("compared with v0.6.0+oscal.1.2.3"))) || JSON.stringify(r);

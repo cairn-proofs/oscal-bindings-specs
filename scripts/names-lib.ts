@@ -483,7 +483,7 @@ export function derive(input: DeriveInput): DeriveResult {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Validation (STO-122, STO-123, STO-021, STO-022)
+// Validation (STO-122, STO-123, STO-021)
 
 const cache = new Map<string, ValidateFunction>();
 function validatorFor(file: string): ValidateFunction {

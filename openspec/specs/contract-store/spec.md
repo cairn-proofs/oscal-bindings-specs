@@ -914,96 +914,6 @@ that the manifest describes.
 - **WHEN** a site holds the escape `~1` in a segment
 - **THEN** the contract store checks resolve the segment to the key with `/` in place of `~1`
 
-### Requirement: STO-016 The manifest records each canonical type with its name, kind, and kind data
-
-The naming manifest SHALL be one JSON file, `names.json`, for each OSCAL release. It SHALL record these items:
-
-1. The version of the manifest format.
-2. The OSCAL release that it describes.
-3. The file name and the SHA-256 hash of the complete schema that its pointers refer to.
-4. One entry for each canonical type.
-
-Each entry SHALL record the canonical name, the kind, and the pointers of the type.
-
-#### Scenario: STO-016.03 Schema hash mismatch is detected
-
-- **WHEN** the schema hash that `names.json` records differs from the hash of the complete schema of its release
-- **THEN** the contract store checks fail
-
-### Requirement: STO-017 Each kind of manifest entry adds fixed data
-
-The kind of each entry, and the data that the kind adds, SHALL be one of these:
-
-1. `object`: no added data.
-2. `document`: the body field of the wrapper ([PRS-013]).
-3. `document-union`: the canonical names of the document wrappers.
-4. `union`: for each branch, its type name and its distinguishing property ([PRS-014]).
-5. `enum`: open or closed ([PRS-009]).
-6. `single-or-many`: the name of the item type ([GEN-006]).
-
-A union branch is also an entry of kind `object`.
-
-#### Scenario: STO-017.01 Document entry records its body field
-
-- **WHEN** the manifest records the System Security Plan document wrapper
-- **THEN** the entry has kind `document`, name `SystemSecurityPlanDocument`, and body field `system-security-plan`
-
-#### Scenario: STO-017.02 Union entry records each branch
-
-- **WHEN** the manifest records the `catalog:group` union
-- **THEN** the entry has kind `union`, and it lists each branch name with the property that distinguishes the branch
-
-#### Scenario: STO-017.03 Enum entry records whether it is open
-
-- **WHEN** the manifest records the `HashAlgorithm` enum
-- **THEN** the entry has kind `enum`, and it marks the enum as open
-
-#### Scenario: STO-017.04 Single-or-many entry records its item type
-
-- **WHEN** the manifest records the `MappingCollectionMappings` type
-- **THEN** the entry has kind `single-or-many` and item type `Mapping`
-
-### Requirement: STO-018 The manifest records no field names, enum values, or enum member names
-
-An entry of [STO-017] SHALL NOT record field names, enum values, or enum member names.
-
-#### Scenario: STO-018.01 Enum entry holds no enum value
-
-- **WHEN** the manifest records the `HashAlgorithm` enum
-- **THEN** the entry holds no enum value and no enum member name
-
-#### Scenario: STO-018.02 Object entry holds no field name
-
-- **WHEN** the manifest records the `hash` definition
-- **THEN** the entry holds no field name, for example no `algorithm`
-
-### Requirement: STO-020 Each manifest format holds its format version in the member `format`
-
-Each manifest format SHALL be a JSON object that holds its format version in the top-level member `format`. The
-contract store checks MUST fail for a manifest file that is not a JSON object, or that has no `format` member.
-
-#### Scenario: STO-020.01 Manifest without a format version is invalid
-
-- **WHEN** a manifest file of the contract store is not a JSON object, or has no `format` member
-- **THEN** the contract store checks fail
-
-### Requirement: STO-021 The contract store publishes a JSON Schema for each manifest file
-
-The contract store SHALL publish a JSON Schema for `names.json` and a JSON Schema for `overrides.json`. Each file in the
-contract store MUST conform to its JSON Schema. The contract store checks MUST fail when a file does not conform. The
-contract store checks SHALL also check the rules that a JSON Schema cannot express, for example uniqueness across
-entries, pointers that resolve, and property names that are keys at their pointer.
-
-#### Scenario: STO-021.01 Nonconforming manifest fails the contract store checks
-
-- **WHEN** `names.json` has an entry without a kind
-- **THEN** the contract store checks fail and name the entry
-
-#### Scenario: STO-021.03 Distinguishing property that is not a key fails the contract store checks
-
-- **WHEN** a union entry names a distinguishing property that is not a property key of the branch at its pointer
-- **THEN** the contract store checks fail and name the entry
-
 ### Requirement: STO-122 The contract store checks the names of each naming manifest
 
 The contract store checks MUST fail for a naming manifest, `names.json`, unless all of these rules
@@ -1087,24 +997,37 @@ state that the format version is not supported. They MUST apply the other checks
 - **THEN** the contract store checks state that format 2 is not supported, and they report no JSON
   Schema failure
 
-### Requirement: STO-022 The JSON Schemas of the manifest files constrain every string
+### Requirement: STO-021 The contract store publishes a JSON Schema for each manifest file
 
-The JSON Schemas of [STO-021] SHALL constrain every string in the files, not only the names:
+The contract store SHALL publish a JSON Schema for each manifest file: `names.json`,
+`overrides.json` and `constraint-exclusions.json`. Each manifest file MUST conform to its JSON Schema. The contract
+store checks MUST fail when a file does not conform. The contract store checks SHALL also check the
+rules that a JSON Schema cannot express, for example the schema hash of [STO-123], uniqueness across
+entries, pointers that resolve, and property names that are keys at their pointer.
 
-1. Names and type references match the name pattern of [STO-122].
-2. Pointers use a fixed set of characters.
-3. Property names and body fields match the pattern of OSCAL property keys.
-4. The schema file name is a bare file name, with no directory part.
-5. No object holds a member that the JSON Schema does not define.
+#### Scenario: STO-021.01 Nonconforming manifest fails the contract store checks
 
-#### Scenario: STO-022.01 Schema file name with a path fails the contract store checks
+- **WHEN** `names.json` has an entry without a kind
+- **THEN** the contract store checks fail and name the entry
+
+#### Scenario: STO-021.03 Distinguishing property that is not a key fails the contract store checks
+
+- **WHEN** a union entry names a distinguishing property that is not a property key of the branch at its pointer
+- **THEN** the contract store checks fail and name the entry
+
+#### Scenario: STO-021.04 Schema file name with a path fails the contract store checks
 
 - **WHEN** the schema file name in `names.json` holds a directory part, for example `../schema.json`
 - **THEN** the contract store checks fail
 
-#### Scenario: STO-022.02 Unknown member fails the contract store checks
+#### Scenario: STO-021.05 Unknown member fails the contract store checks
 
 - **WHEN** an entry of `names.json` holds a member that the JSON Schema does not define
+- **THEN** the contract store checks fail
+
+#### Scenario: STO-021.06 Constraint exclusions file without format fails the contract store checks
+
+- **WHEN** `constraint-exclusions.json` has no `format` member
 - **THEN** the contract store checks fail
 
 ### Requirement: STO-023 The override data is the only hand-edited naming input
@@ -1172,8 +1095,8 @@ each OSCAL release, in release order. The checks MUST fail when a result differs
 
 ### Requirement: STO-026 The generation checks the manifest of the previous release before use
 
-Before the generation of [STO-025] uses the manifest of the previous OSCAL release, it MUST check that manifest against
-[STO-122], [STO-123], [STO-021], [STO-022], and the hash of the previous schema.
+Before the generation of [STO-025] uses the manifest of the previous OSCAL release, it MUST check
+that manifest against [STO-122], [STO-123], [STO-021], and the hash of the previous schema.
 
 #### Scenario: STO-026.01 Previous manifest with a wrong schema hash
 
@@ -1218,10 +1141,12 @@ in the new schema.
 
 ### Requirement: STO-029 A changed released name needs a breaking version increment
 
-The contract store checks SHALL compare `names.json` with the manifest for the same OSCAL release in the latest released
-spec artifact, when one exists. The checks MUST fail when a name of the released manifest is changed or removed, unless
-the version marks a breaking change: an increment of the major component, or of the minor component when the major
-component is 0. The checks SHALL list each changed or removed name, also when the version permits the change.
+The contract store checks SHALL compare `names.json` with the manifest of the same OSCAL release in
+the latest release: the release tag on the main branch with the highest Semantic Versioning
+precedence for that OSCAL release. The checks MUST fail when a released name is changed or
+removed, unless the version increments the major component, or the minor component when the major
+component is 0. The checks SHALL list each changed or removed name, also when the version permits
+the change.
 
 #### Scenario: STO-029.01 Rename without a breaking increment fails
 
@@ -1238,12 +1163,7 @@ component is 0. The checks SHALL list each changed or removed name, also when th
 - **WHEN** a pull request renames a released type and increments the version as a breaking change
 - **THEN** the name check passes and lists the old name and the new name
 
-### Requirement: STO-030 The latest released artifact is the release tag with the highest precedence
-
-The latest released spec artifact of [STO-029] SHALL be the release tag on the main branch with the highest Semantic
-Versioning precedence among the tags for that OSCAL release.
-
-#### Scenario: STO-030.01 Highest precedence tag is the latest release
+#### Scenario: STO-029.05 Highest precedence tag is the latest release
 
 - **WHEN** the main branch has the release tags `v0.5.0+oscal.1.2.3` and `v0.6.0+oscal.1.2.3`
 - **THEN** the name check compares with the manifest of `v0.6.0+oscal.1.2.3`
@@ -1314,22 +1234,10 @@ The root schema is the union of the document wrappers. Its canonical name SHALL 
 - **WHEN** the derivation names the root schema
 - **THEN** the canonical name is `OscalDocument`
 
-### Requirement: STO-036 An override name has the status of a rule-derived name
-
-The naming manifest can replace a rule-derived name with an override name. A replacement name SHALL have the same
-status as a rule-derived name.
-
-#### Scenario: STO-036.01 Override name replaces a rule-derived name
-
-- **WHEN** the override data names the inline object `risk-log` of the `risk` definition `RiskLog`
-- **THEN** the canonical name of the inline object is `RiskLog`
-
 ### Requirement: STO-037 Document wrapper names derive from each wrapper's single body field
 
-OSCAL defines one wrapper type for each document type. Each wrapper holds one body field ([PRS-013]), for example
-`catalog` or `system-security-plan`, and the `$schema` directive field. The implementation SHALL name each wrapper
-`<PascalCaseBodyField>Document`. It SHALL read the body field from the wrapper itself, with the `$schema` directive
-field excluded.
+The implementation SHALL name each document wrapper `<PascalCaseBodyField>Document`. It SHALL read
+the body field ([PRS-013]) from the wrapper itself, with the `$schema` directive field excluded.
 
 #### Scenario: STO-037.01 Wrapper named from its body field
 
@@ -1350,11 +1258,11 @@ field excluded.
 
 ### Requirement: STO-038 Definitions that share a local name across modules get module-prefixed names
 
-OSCAL definitions in different modules can share a local name and have different structures. The derivation MUST
-keep such definitions distinct and MUST NOT merge them. When two or more definitions share a local name, the canonical
-name of each SHALL be the PascalCase module name, then the PascalCase local name. The module name is the part of the
-namespace after `oscal-complete-oscal-`. A name that the naming manifest pins for a definition has precedence over
-this rule.
+The derivation MUST keep definitions in different modules that share a local name distinct, and
+MUST NOT merge them. When two or more definitions share a local name, the canonical name of each
+SHALL be the PascalCase module name, then the PascalCase local name. The module name is the part of
+the namespace after `oscal-complete-oscal-`. A name that the naming manifest pins for a definition
+has precedence over this rule.
 
 #### Scenario: STO-038.01 Colliding short names get namespace-qualified names
 
@@ -1369,11 +1277,12 @@ this rule.
 
 ### Requirement: STO-039 Union branches are named from the union and the property that only the branch has
 
-The complete schema expresses a choice between alternatives as a union with one branch for each alternative. Each
-branch SHALL have a distinguishing property that no other branch of the union has. The branch requires that property,
-or only the branch defines it. The canonical name of a branch SHALL be the canonical name of the union, then `With`,
-then the PascalCase name of the distinguishing property. The canonical name of the union comes from the rules for its
-place in the schema.
+Each branch of a union SHALL have a distinguishing property that no other branch has. The branch
+requires that property, or only the branch defines it. The canonical name of a branch
+SHALL be the canonical name of the union, then `With`, then the PascalCase name of the
+distinguishing property. The canonical name of the union comes from the rules for its place in the
+schema. The naming manifest SHALL record the distinguishing property of each branch, also when the
+branch defines it as optional.
 
 #### Scenario: STO-039.01 Numbered variant gets a meaningful name
 
@@ -1392,41 +1301,11 @@ place in the schema.
 - **WHEN** the `profile:merge` definition is a union
 - **THEN** the canonical name of the union is `Merge`, as for any definition, and each branch name starts with `Merge`
 
-### Requirement: STO-040 A distinguishing property identifies a branch only when an object holds it
-
-The `property` member of each variant of a `union` entry of [STO-017] SHALL hold the distinguishing property of
-[STO-039] for that branch, also when the branch defines that property as optional.
-
-#### Scenario: STO-040.01 Variant records its distinguishing property when the branch defines it as optional
+#### Scenario: STO-039.04 Variant records its distinguishing property when the branch defines it as optional
 
 - **WHEN** the `CatalogGroup` entry records the distinguishing properties `groups` and `controls`, and each branch
   defines its distinguishing property as optional
 - **THEN** the `property` member of the two variants is `groups` and `controls`
-
-### Requirement: STO-041 Derivation guards abort on ambiguity, count mismatch, or uncovered collision
-
-The derivation MUST abort, and MUST NOT emit wrong or colliding types, in each of these cases:
-
-1. A wrapper does not have exactly one body field, with the `$schema` directive field excluded. The report MUST name
-   the wrapper.
-2. The count of derived wrappers differs from the count of top-level document types.
-3. A duplicate canonical name remains after renaming, and no override covers it. The report MUST list each uncovered
-   collision at once.
-
-#### Scenario: STO-041.01 Ambiguous wrapper aborts
-
-- **WHEN** a wrapper has two body fields after the `$schema` directive field is excluded
-- **THEN** the derivation stops and names that wrapper
-
-#### Scenario: STO-041.02 Wrapper count mismatch aborts
-
-- **WHEN** the number of derived wrappers does not equal the number of top-level document types in the schema
-- **THEN** the derivation stops
-
-#### Scenario: STO-041.03 Uncovered collisions are all reported
-
-- **WHEN** two distinct definitions still resolve to the same canonical name and no override covers them
-- **THEN** the derivation stops and reports every uncovered collision, not just the first one found
 
 ### Requirement: STO-043 Inline types are named from the canonical name of their parent and their own local name
 
@@ -1474,11 +1353,8 @@ parent.
 
 Each enum site SHALL produce a canonical enum type, also for a closed enum. The kinds of enum are:
 
-1. An enum in an `anyOf` with its base datatype is open, as [PRS-009] states.
+1. An enum in an `anyOf` with its base datatype is open.
 2. An enum in an `allOf` with its base datatype is closed.
-
-The naming manifest SHALL record whether each enum is open or closed. It does not record the enum values or member
-names.
 
 #### Scenario: STO-044.02 Closed enum gets a type
 
@@ -1529,10 +1405,11 @@ take the canonical name of the definition.
 
 ### Requirement: STO-046 A property that holds one item or a list of items is a single-or-many type
 
-The complete schema expresses some properties as a union of one item and a list of one or more of the same item. Such
-a property SHALL produce a type of the single-or-many kind, not a union with named branches. The canonical name of the
-type SHALL be the canonical name of the nearest definition, inline type, or union that holds the property, followed by
-the PascalCase property key. The naming manifest SHALL record the canonical name of the item type.
+A property that the complete schema expresses as a union of one item and a list of one or more of
+the same item SHALL produce a type of the single-or-many kind, not a union with named branches. The
+canonical name of the type SHALL be the canonical name of the nearest definition, inline type, or
+union that holds the property, followed by the PascalCase property key. The naming manifest SHALL
+record the canonical name of the item type.
 
 #### Scenario: STO-046.01 One-or-list property is a single-or-many type
 
@@ -1572,13 +1449,14 @@ The pointers of [STO-015] SHALL meet these constraints:
 
 ### Requirement: STO-049 Types deduplicate only for union-branch copies and explicit merges
 
-The definition of each shared element type that several document types use, for example `metadata`, SHALL produce a
-single canonical type. Two places SHALL produce one canonical type only when one of these conditions applies:
+Each element type that several document types use, for example `metadata`, SHALL produce one
+canonical type. Two places SHALL produce one canonical type only when one of these is true:
 
 1. The JSON pointers of the two places differ only in the index of one or more union branches.
 2. The naming manifest lists the two places as an explicit merge.
 
-Equal structure alone MUST NOT merge two places.
+Equal structure alone MUST NOT merge two places. Two places that merge MUST be structurally
+identical: the same fields, field types and constraints.
 
 #### Scenario: STO-049.01 A shared type referenced by many document types yields one canonical type
 
@@ -1601,57 +1479,55 @@ Equal structure alone MUST NOT merge two places.
   explicit merge
 - **THEN** the derivation produces two enum types
 
-### Requirement: STO-050 Merged places are structurally identical
-
-Two places that [STO-049] merges MUST be structurally identical. "Structurally identical" means the same fields, the
-same field types, and the same constraints.
-
-#### Scenario: STO-050.01 Identical places merge
+#### Scenario: STO-049.05 Identical places merge
 
 - **WHEN** the override data lists two places as an explicit merge, and the two places have the same fields, field
   types, and constraints
 - **THEN** the derivation produces one canonical type, and the naming manifest records both places for it
+### Requirement: STO-041 Derivation guards abort and name each failure
 
-### Requirement: STO-051 A merge is not a name collision
+The derivation MUST abort and name each failure when a guard fails:
 
-A merge of [STO-049] and a name collision MUST NOT be conflated. A merge produces one type from two places. A
-collision is two different types that resolve to the same name, which [STO-038] and [STO-041] handle.
+1. A wrapper does not have exactly one body field of [STO-037].
+2. There are more or fewer wrappers than top-level document types.
+3. No override covers a duplicate canonical name.
+4. A list item has no singular local name of [STO-033].
+5. A branch does not have exactly one distinguishing property of [STO-039].
+6. Two places that [STO-049] merges are not structurally identical.
 
-#### Scenario: STO-051.01 Clashing definitions are not merged
+Guards 3 to 6 report every failure at once.
 
-- **WHEN** two definitions in different modules have the local name `control-implementation`, and the naming manifest
-  does not list them as an explicit merge
-- **THEN** the derivation produces two types with module-prefixed names, and the naming manifest records no merge of
-  them
+#### Scenario: STO-041.01 Ambiguous wrapper aborts
 
-### Requirement: STO-052 Derivation guards abort on a missing singular name, an ambiguous branch, or an unequal merge
+- **WHEN** a wrapper has two body fields after the `$schema` directive field is excluded
+- **THEN** the derivation stops and names that wrapper
 
-The derivation SHALL also apply these guards:
+#### Scenario: STO-041.02 Wrapper count mismatch aborts
 
-1. A list item without a singular local name of [STO-033] MUST abort the derivation and name the list.
-2. A union branch without exactly one distinguishing property of [STO-039] MUST abort the derivation and name the
-   branch.
-3. Two places that [STO-049] merges, and that are not structurally identical as [STO-050] defines, MUST abort the
-   derivation and name both places.
+- **WHEN** the number of derived wrappers does not equal the number of top-level document types in the schema
+- **THEN** the derivation stops
 
-Each of these guards reports every failure at once.
+#### Scenario: STO-041.03 Uncovered collisions are all reported
 
-#### Scenario: STO-052.01 Missing singular name aborts
+- **WHEN** two distinct definitions still resolve to the same canonical name and no override covers them
+- **THEN** the derivation stops and reports every uncovered collision, not just the first one found
+
+#### Scenario: STO-041.04 Missing singular name aborts
 
 - **WHEN** a list property holds inline items, and the override data has no singular local name for the items
 - **THEN** the derivation stops and names the list property
 
-#### Scenario: STO-052.02 Branch without a distinguishing property aborts
+#### Scenario: STO-041.05 Branch without a distinguishing property aborts
 
 - **WHEN** every property of a union branch also occurs in another branch of the same union
 - **THEN** the derivation stops and names the branch
 
-#### Scenario: STO-052.03 Merge of different structures aborts
+#### Scenario: STO-041.06 Merge of different structures aborts
 
 - **WHEN** the override data lists two places as an explicit merge, and the two places have different fields
 - **THEN** the derivation stops and names both places
 
-#### Scenario: STO-052.04 Each missing singular name is reported
+#### Scenario: STO-041.07 Each missing singular name is reported
 
 - **WHEN** two list properties hold inline items, and the override data has no singular local name for either
 - **THEN** the derivation stops and names both list properties

@@ -292,6 +292,8 @@ function selfTest(): number {
   test("STO-008: a module, definition and kind never identify a constraint that has an id", () =>
     checkItems(doc([{ module: "m", definition: "assembly:x", kind: "expect", issue }]), all).some((f) => f.includes("identifies 0")));
   test("STO-011: a cannot-fail item without a reason fails the schema", () => checkSchema(schema, file([{ id: "b" }])).length > 0);
+  test("STO-021.06: a constraint exclusions file without format fails the schema", () =>
+    checkSchema(schema, { "oscal-release": "1.2.3", "cannot-fail": [] }).length > 0);
   test("STO-097.02: a file of format 2 with a cannot-fail item passes the schema", () => checkSchema(schema, file([{ id: "b", reason: "r" }])).length === 0);
   test("STO-097: a file of format 2 with the list excluded fails the schema", () =>
     checkSchema(schema, { ...file([]), excluded: [] }).length > 0);
