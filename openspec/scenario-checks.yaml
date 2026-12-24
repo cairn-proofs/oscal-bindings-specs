@@ -79,7 +79,6 @@ by-design:
   SRF-022.05: The rule applies to the release pipeline of a binding, which no store script can observe.
   VER-001.01: The rule applies to the process of a binding repository, which no store script can observe.
   VER-001.02: The rule applies to the process of a binding repository, which no store script can observe.
-  VER-002.01: The rule applies to the process of a binding repository, which no store script can observe.
   VER-002.02: The rule applies to the process of a binding repository, which no store script can observe.
   STO-001.01: A reviewer decides the kind of each change, and no store script can observe the decision.
   STO-001.02: A reviewer decides the kind of each change, and no store script can observe the decision.

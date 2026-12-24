@@ -9590,11 +9590,6 @@
     {
       "by-design": "The rule applies to the process of a binding repository, which no store script can observe.",
       "capability": "schema-versioning",
-      "id": "VER-002.01"
-    },
-    {
-      "by-design": "The rule applies to the process of a binding repository, which no store script can observe.",
-      "capability": "schema-versioning",
       "id": "VER-002.02"
     },
     {

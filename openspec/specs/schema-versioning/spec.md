@@ -30,11 +30,6 @@ version for an incompatible model change
 A binding SHALL have exactly one active OSCAL release at a time. The binding MUST record that exact
 release, and a consumer MUST be able to read it from the binding.
 
-#### Scenario: VER-002.01 Active release is explicit
-
-- **WHEN** more than one OSCAL release is vendored
-- **THEN** the active release is the one named by the explicit identifier, not the newest directory present
-
 #### Scenario: VER-002.02 Recorded release is discoverable
 
 - **WHEN** a consumer inspects a binding

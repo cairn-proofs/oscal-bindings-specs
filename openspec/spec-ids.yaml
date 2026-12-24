@@ -701,3 +701,7 @@ retired:
     reason: >-
       The scenario moved to BMB-003.
     replaced_by: BMB-003.04
+  - id: VER-002.01
+    reason: >-
+      The scenario tested how a binding selects its release when it builds, which no consumer of a binding can
+      observe.
