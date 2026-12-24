@@ -68,8 +68,8 @@ export interface RemoteIndex {
 
 /**
  * The failures of `entries` for `data`. `data` is the document, or an array that holds the element (CNS-007). An element
- * is checked with the entries that have element context queries for its type, except `index` and `index-has-key` entries
- * (CNS-018).
+ * is checked with the entries that have element context queries for its type (CNS-018). For an element, the index holds
+ * the keys of the target nodes in the element, because the queries run on the array that holds the element.
  */
 export function evaluateManifest(entries: Entry[], data: unknown, form: Form, remote?: RemoteIndex): ManifestFailure[] {
   const failures: ManifestFailure[] = [];
@@ -93,7 +93,6 @@ export function evaluateManifest(entries: Entry[], data: unknown, form: Form, re
   for (const phase of ["index", "other"] as const) {
     for (const [i, e] of entries.entries()) {
       if ((e.kind === "index") !== (phase === "index")) continue;
-      if ("element" in form && (e.kind === "index" || e.kind === "index-has-key")) continue;
       for (const ctx of contexts(e)) {
         const targets = targetsOf(e, ctx);
         switch (e.kind) {

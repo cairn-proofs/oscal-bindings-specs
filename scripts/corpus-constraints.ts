@@ -16,7 +16,7 @@
 /**
  * The constraint failures of a corpus input (openspec/specs/constraint-validation, STO-014). The failures come from the
  * reference evaluator (STO-012) and the entries of the committed constraint manifest. The failures of an element follow
- * CNS-018: the entries that have element context queries for its type, except the index kinds.
+ * CNS-018: the entries that have element context queries for its type, of each kind.
  */
 import fs from "node:fs";
 import { evaluate, evaluateWithRemote } from "./constraint-reference.js";
@@ -81,7 +81,7 @@ export class CorpusConstraints {
     if (!target) return [];
     const applies = this.constraints.filter((c) => {
       const e = this.entries[this.constraints.indexOf(c)];
-      return e.context.elements[type] !== undefined && e.kind !== "index" && e.kind !== "index-has-key";
+      return e.context.elements[type] !== undefined;
     });
     const failuresOf = (item: unknown) => {
       const tree = target.def ? loadElement(item as JsonValue, target.def) : loadDoc(item as JsonValue, this.gen.model.roots, "$[0]");

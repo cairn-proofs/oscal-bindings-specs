@@ -25,8 +25,12 @@ The generator does these steps:
    such an entry names with the effect `corrected` (see [Corrected constraints](#corrected-constraints)).
 2. **Translate the queries.** A Metapath expression becomes RFC 9535 (JSONPath) queries over the JSON keys of OSCAL.
    Each entry has three groups: the context queries for a whole document, the context queries for each type of element
-   that can hold a context node, and the target queries. A key field of a uniqueness or index entry has its own target
-   queries. An `expect` entry has a test query.
+   that can hold a context node, and the target queries. An `allowed-values` entry has the context queries of an
+   element type only when the element holds each entry that can allow a value of the same node. An `index` or
+   `index-has-key` entry has them only when the element type can hold a context node of the entry, its index is not
+   partial, and the element type can hold a context node of each `index` entry with its name. An element is checked
+   with the entries that have context queries for its type. A key field of a uniqueness or index entry has its own
+   target queries. An `expect` entry has a test query.
 3. **Translate the patterns.** A pattern of a `matches` constraint, or the pattern of a datatype, becomes an I-Regexp
    of RFC 9485. Each pattern in the manifest is an I-Regexp.
 4. **Set `reportable`.** An entry is reportable unless no document can fail it. This is the case for an

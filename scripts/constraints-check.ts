@@ -86,8 +86,9 @@ export function checkQueries(constraints: Constraint[], entries: Entry[], units:
       const queries = "document" in u.form ? e.context.document : e.context.elements[u.form.element];
       const refContexts = u.nodes.filter((n) => n.def === c.def && n.kind !== "doc");
       if (queries === undefined) {
-        // STO-068: an allowed-values entry can lack the element context queries of a type.
-        if (c.kind !== "allowed-values" && refContexts.length) report.add(`${at}: no context queries for ${JSON.stringify(u.form)}, and the element holds context nodes`, u.name);
+        // STO-068, STO-127: an allowed-values, index or index-has-key entry can lack the element context queries of a type.
+        if (c.kind !== "allowed-values" && c.kind !== "index" && c.kind !== "index-has-key" && refContexts.length)
+          report.add(`${at}: no context queries for ${JSON.stringify(u.form)}, and the element holds context nodes`, u.name);
         continue;
       }
       const contexts = dedupe(queries.flatMap((q) => runOnUnit.get(u)!(q)));
@@ -150,9 +151,9 @@ export function checkFailures(constraints: Constraint[], entries: Entry[], units
   for (const u of units) {
     const manifest = Array.from({ length: entries.length }, () => 0);
     for (const f of evaluateManifest(entries, u.data, u.form)) manifest[f.entry]++;
-    // CNS-018: an element meets the entries that have element context queries for its type, except the index kinds.
-    const applies = (i: number) =>
-      "document" in u.form || (entries[i].context.elements[u.form.element] !== undefined && entries[i].kind !== "index" && entries[i].kind !== "index-has-key");
+    // CNS-018: an element meets the entries that have element context queries for its type, of each kind. STO-127 limits
+    // the element context queries of an index or index-has-key entry to the types that hold what its index reads.
+    const applies = (i: number) => "document" in u.form || entries[i].context.elements[u.form.element] !== undefined;
     const index = new Map<Constraint, number>();
     const subset: Constraint[] = [];
     for (let i = 0; i < entries.length; i++)

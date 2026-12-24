@@ -30,7 +30,7 @@ import { check } from "iregexp-check";
 import { identify, identifyCorrected, rows, type Row } from "./check-constraint-exclusions.js";
 import { checkFailures, checkQueries, unitsOf } from "./constraints-check.js";
 import { corpusDocuments, elementsOf, generatedDocuments } from "./constraints-docs.js";
-import { Generator, serializeManifest, type ConstraintManifest, type Entry } from "./constraints-lib.js";
+import { Generator, serializeManifest, type ConstraintManifest, type ElementTarget, type Entry } from "./constraints-lib.js";
 import { evaluateRemote, evaluateManifest } from "./constraints-manifest.js";
 import { evaluate, evaluateWithRemote } from "./constraint-reference.js";
 import { exclusionsFrom, readLedger, type ConstraintItem, type ExclusionList, type Ledger } from "./departures.js";
@@ -162,7 +162,12 @@ function selfTest(): number {
     return found[0];
   };
   const { selected, cannotFail } = gen.select();
-  const inputs = { partial: new Set(["by-component-uuid"]), cannotFail, elementTypesOf: gen.elementTypesOfAllowedValues(selected) };
+  const inputs = {
+    partial: new Set(["by-component-uuid"]),
+    cannotFail,
+    elementTypesOf: gen.elementTypesOfAllowedValues(selected),
+    elementTypesOfIndex: gen.elementTypesOfIndexes(selected, new Set(["by-component-uuid"])),
+  };
   const model = gen.model;
   const base = (id: string) => model.constraints.find((c) => c.id === id)!;
   /** A constraint made for a test, declared on the definition of the constraint `like`. */
@@ -397,7 +402,16 @@ function selfTest(): number {
   const secondHasKey = { ...base("oscal-by-component-uuid-index"), uid: "second-has-key", id: "second-has-key", indexName: "second" };
   const sameNameIndex = { ...secondIndex, uid: "same-name-index", id: "same-name-index", indexName: "by-component-uuid" };
   const withExtra = (extra: Constraint[]) => ({
-    entries: [...entries, ...extra.map((c) => gen.buildEntry(c, { ...inputs, partial: new Set(["by-component-uuid", "second"]) }))],
+    entries: [
+      ...entries,
+      ...extra.map((c) =>
+        gen.buildEntry(c, {
+          ...inputs,
+          partial: new Set(["by-component-uuid", "second"]),
+          elementTypesOfIndex: gen.elementTypesOfIndexes(selected, new Set(["by-component-uuid", "second"])),
+        }),
+      ),
+    ],
     constraints: [...selected, ...extra],
   });
   test("CNS-028.04: a document link that two entries with different index names select gives a failure for the first index only", () => {
@@ -901,6 +915,56 @@ function selfTest(): number {
   test("STO-068.01: the property entry has no element context queries for the type property", () => {
     const e = byId("oscal-metadata-prop-name-values").find((x) => x.definition === "assembly:property")!;
     return e.context.elements["property"] === undefined && e.context.elements["control"] !== undefined;
+  });
+  test("STO-127.01: the component uuid entries have element context queries for system-implementation", () => {
+    const index = one("oscal-system-implementation-component-uuid-index", "index");
+    const hasKey = one("oscal-system-implementation-component-depends-on-link-index", "index-has-key");
+    return index.context.elements["system-implementation"] !== undefined && hasKey.context.elements["system-implementation"] !== undefined;
+  });
+  test("STO-127.02: the role id reference has no element context queries for system-implementation", () => {
+    const e = one("oscal-index-metadata-role-id", "index-has-key");
+    return e.context.elements["system-implementation"] === undefined && e.context.elements["system-security-plan"] !== undefined;
+  });
+  test("STO-127.03: the entries of the partial index have no element context queries", () =>
+    entries.filter((e) => e["index-name"] === "by-component-uuid").every((e) => Object.keys(e.context.elements).length === 0));
+  test("STO-127: each index entry has element context queries for a type exactly when the full predicate holds", () => {
+    // The check uses the units of the generated documents and of their elements, not the synthetic forms of the
+    // generator. It finds a pair that the generator adds by mistake and a pair that it misses.
+    const allUnits = unitsOf(generated, elementsOf(generated, gen.targets().values(), model));
+    const unitsOfType = (t: ElementTarget) =>
+      allUnits.filter((u) =>
+        t.def
+          ? "element" in u.form && u.form.element === t.key
+          : "document" in u.form &&
+            t.roots!.some((r) => r.rootName !== undefined && u.data !== null && typeof u.data === "object" && r.rootName in u.data),
+      );
+    const canHold = (t: ElementTarget, def: Constraint["def"]) => unitsOfType(t).some((u) => u.nodes.some((n) => n.def === def && n.kind !== "doc"));
+    const indexes = selected.filter((c) => c.kind === "index");
+    const wrong: string[] = [];
+    for (const [i, e] of entries.entries()) {
+      if (e.kind !== "index" && e.kind !== "index-has-key") continue;
+      const c = selected[i];
+      const sameName = indexes.filter((ic) => ic.indexName === c.indexName);
+      for (const t of gen.targets().values()) {
+        if (!t.def && !t.roots) continue;
+        const expected = !e.partial && canHold(t, c.def) && sameName.every((ic) => canHold(t, ic.def));
+        const actual = e.context.elements[t.key] !== undefined;
+        if (actual !== expected) wrong.push(`${e.id} ${t.key}: ${actual} is not ${expected}`);
+      }
+    }
+    return wrong.length === 0 || wrong.slice(0, 5).join("; ");
+  });
+  test("CNS-018: an element of system-implementation gives the index failure that a document gives", () => {
+    const element = {
+      components: [
+        { uuid: "22222222-2222-4222-8222-222222222222", type: "this-system", title: "System", description: "The system.", status: { state: "operational" } },
+        { uuid: "22222222-2222-4222-8222-222222222222", type: "this-system", title: "Copy", description: "A second component with the same uuid.", status: { state: "operational" } },
+      ],
+    };
+    const failures = evaluateManifest(entries, [element], { element: "system-implementation" }).filter(
+      (f) => f.id === "oscal-system-implementation-component-uuid-index",
+    );
+    return (failures.length === 1 && failures[0].location === "$[0]['components'][1]") || JSON.stringify(failures);
   });
   test("STO-068: an entry on a control has element context queries for the type control", () => one("oscal-control-prop-name").context.elements["control"] !== undefined);
   test("STO-068: a document context query of a root assembly selects the root", () => one("oscal-catalog-parts").context.document.join() === "$['catalog']");

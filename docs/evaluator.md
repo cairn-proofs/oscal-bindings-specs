@@ -26,10 +26,8 @@ It gives the failures of the document for those entries, as the requirements of 
 `constraint-validation` capability define them. A binding calls the six functions on the same
 document and joins the six lists of failures. An `index-has-key` entry reads the index that the
 `index` entries of its name define, so one function takes the entries of both kinds. The other
-kinds do not interact, so the order of the calls does not change the failures. A binding calls
-`Api.CheckIndexes` for a document only, because the check of an element does not include these
-two kinds (CNS-018). The evaluator does not check the other kinds. It does not check an element. A
-binding checks those with its own code.
+kinds do not interact, so the order of the calls does not change the failures. The evaluator does not check the other
+kinds. It does not check an element. A binding checks those with its own code.
 
 ## The API
 
