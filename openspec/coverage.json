@@ -1503,19 +1503,6 @@
     {
       "capability": "profile-resolution",
       "corpus": [
-        "resolve-profile/cycle-chain"
-      ],
-      "id": "PRR-004.01",
-      "self-test": [
-        {
-          "script": "scripts/profile-resolver.ts",
-          "test": "PRR-004.01: a chain that comes back"
-        }
-      ]
-    },
-    {
-      "capability": "profile-resolution",
-      "corpus": [
         "resolve-profile/include-all"
       ],
       "id": "PRR-005.01",
@@ -1601,6 +1588,19 @@
         {
           "script": "scripts/profile-resolver.ts",
           "test": "PRR-008.02: no with-child-controls"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/not-included"
+      ],
+      "id": "PRR-008.03",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-008.03: a child that is not included"
         }
       ]
     },
@@ -2017,6 +2017,19 @@
     {
       "capability": "profile-resolution",
       "corpus": [
+        "resolve-profile/nested-alter"
+      ],
+      "id": "PRR-020.04",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-020.04: an alter of a nested control"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
         "resolve-profile/starting-link"
       ],
       "id": "PRR-021.01",
@@ -2058,11 +2071,11 @@
       "corpus": [
         "resolve-profile/start-part"
       ],
-      "id": "PRR-022.01",
+      "id": "PRR-021.04",
       "self-test": [
         {
           "script": "scripts/profile-resolver.ts",
-          "test": "PRR-022.01: a part at the start"
+          "test": "PRR-021.04: a part at the start"
         }
       ]
     },
@@ -2108,13 +2121,13 @@
     {
       "capability": "profile-resolution",
       "corpus": [
-        "resolve-profile/nested-alter"
+        "resolve-profile/nested-by-id"
       ],
-      "id": "PRR-024.01",
+      "id": "PRR-023.04",
       "self-test": [
         {
           "script": "scripts/profile-resolver.ts",
-          "test": "PRR-024.01: an alter of a nested control"
+          "test": "PRR-023.04: an add by id on a nested control"
         }
       ]
     },
@@ -2409,13 +2422,13 @@
     {
       "capability": "profile-resolution",
       "corpus": [
-        "resolve-profile/two-imports"
+        "resolve-profile/unused-param"
       ],
-      "id": "PRR-031.01",
+      "id": "PRR-030.03",
       "self-test": [
         {
           "script": "scripts/profile-resolver.ts",
-          "test": "PRR-031.01: one catalog in two imports"
+          "test": "PRR-030.03: a prop is not in the scope"
         }
       ]
     },
@@ -2646,6 +2659,19 @@
     {
       "capability": "profile-resolution",
       "corpus": [
+        "resolve-profile/marker-title"
+      ],
+      "id": "PRR-038.05",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-038.05: the markup members of the vendored schema"
+        }
+      ]
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
         "resolve-profile/remove-add"
       ],
       "id": "PRR-039.01",
@@ -2675,6 +2701,19 @@
         "resolve-profile/embedded-profile"
       ],
       "id": "PRR-040.02"
+    },
+    {
+      "capability": "profile-resolution",
+      "corpus": [
+        "resolve-profile/two-imports"
+      ],
+      "id": "PRR-040.03",
+      "self-test": [
+        {
+          "script": "scripts/profile-resolver.ts",
+          "test": "PRR-040.03: one catalog in two imports"
+        }
+      ]
     },
     {
       "capability": "profile-resolution",
@@ -2769,13 +2808,13 @@
     {
       "capability": "profile-resolution",
       "corpus": [
-        "resolve-profile/not-included"
+        "resolve-profile/cycle-chain"
       ],
-      "id": "PRR-043.01",
+      "id": "PRR-042.03",
       "self-test": [
         {
           "script": "scripts/profile-resolver.ts",
-          "test": "PRR-043.01: a child that is not included"
+          "test": "PRR-042.03: a chain that comes back"
         }
       ]
     },
@@ -2927,19 +2966,6 @@
     {
       "capability": "profile-resolution",
       "corpus": [
-        "resolve-profile/unused-param"
-      ],
-      "id": "PRR-050.01",
-      "self-test": [
-        {
-          "script": "scripts/profile-resolver.ts",
-          "test": "PRR-050.01: a prop is not in the scope"
-        }
-      ]
-    },
-    {
-      "capability": "profile-resolution",
-      "corpus": [
         "resolve-profile/set-added-param"
       ],
       "id": "PRR-051.01"
@@ -2987,19 +3013,6 @@
         {
           "script": "scripts/profile-resolver.ts",
           "test": "PRR-052.03: a title after a part"
-        }
-      ]
-    },
-    {
-      "capability": "profile-resolution",
-      "corpus": [
-        "resolve-profile/marker-title"
-      ],
-      "id": "PRR-053.01",
-      "self-test": [
-        {
-          "script": "scripts/profile-resolver.ts",
-          "test": "PRR-053.01: the markup members of the vendored schema"
         }
       ]
     },

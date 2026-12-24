@@ -77,21 +77,21 @@ The number of entries of each kind. Each entry has one kind.
 
 | Kind | Entries |
 |---|---|
-| `fills-silence` | 5 |
+| `fills-silence` | 7 |
 | `corrects-defect` | 8 |
-| `chooses-between-sources` | 4 |
-| `restricts` | 3 |
+| `chooses-between-sources` | 8 |
+| `restricts` | 4 |
 | `omits` | 0 |
 
 The number of entries of each status. Each entry has one status.
 
 | Status | Entries |
 |---|---|
-| `open` | 20 |
+| `open` | 27 |
 | `resolved-upstream` | 0 |
 | `retired` | 0 |
 
-Entries with the upstream `none`: 9.
+Entries with the upstream `none`: 14.
 
 ## By kind
 
@@ -104,6 +104,8 @@ Each entry, grouped by kind, with its status and the requirements that it affect
 | `fills-silence` | [D-016](#d-016) | `open` | [FAC-006](../openspec/specs/document-facade/spec.md#requirement-fac-006-the-assessment-period-of-assessment-results-aggregates-result-dates) |
 | `fills-silence` | [D-018](#d-018) | `open` | [PRS-020](../openspec/specs/document-parsing/spec.md#requirement-prs-020-a-json-object-has-no-two-members-with-the-same-key) |
 | `fills-silence` | [D-019](#d-019) | `open` | [PRS-023](../openspec/specs/document-parsing/spec.md#requirement-prs-023-a-json-string-has-no-lone-surrogate-escape) |
+| `fills-silence` | [D-023](#d-023) | `open` | [PRR-021](../openspec/specs/profile-resolution/spec.md#requirement-prr-021-an-add-without-by-id-applies-to-the-control) |
+| `fills-silence` | [D-025](#d-025) | `open` | [PRR-033](../openspec/specs/profile-resolution/spec.md#requirement-prr-033-the-order-of-insert-controls) |
 | `corrects-defect` | [D-001](#d-001) | `open` | [CNS-017](../openspec/specs/constraint-validation/spec.md#requirement-cns-017-a-document-meets-the-manifest-when-no-entry-fails-for-it), [CNS-018](../openspec/specs/constraint-validation/spec.md#requirement-cns-018-an-element-meets-the-manifest-when-no-entry-that-it-can-decide-fails) |
 | `corrects-defect` | [D-002](#d-002) | `open` | [CNS-017](../openspec/specs/constraint-validation/spec.md#requirement-cns-017-a-document-meets-the-manifest-when-no-entry-fails-for-it), [CNS-018](../openspec/specs/constraint-validation/spec.md#requirement-cns-018-an-element-meets-the-manifest-when-no-entry-that-it-can-decide-fails) |
 | `corrects-defect` | [D-003](#d-003) | `open` | [CNS-017](../openspec/specs/constraint-validation/spec.md#requirement-cns-017-a-document-meets-the-manifest-when-no-entry-fails-for-it), [CNS-018](../openspec/specs/constraint-validation/spec.md#requirement-cns-018-an-element-meets-the-manifest-when-no-entry-that-it-can-decide-fails) |
@@ -116,9 +118,14 @@ Each entry, grouped by kind, with its status and the requirements that it affect
 | `chooses-between-sources` | [D-010](#d-010) | `open` | [PRR-013](../openspec/specs/profile-resolution/spec.md#requirement-prr-013-flat-structuring) |
 | `chooses-between-sources` | [D-017](#d-017) | `open` | [PRS-016](../openspec/specs/document-parsing/spec.md#requirement-prs-016-the-patterns-of-the-schema-decide-a-value-not-its-format-keyword), [PRS-018](../openspec/specs/document-parsing/spec.md#requirement-prs-018-an-email-address-holds-no-control-character) |
 | `chooses-between-sources` | [D-020](#d-020) | `open` | [PRS-007](../openspec/specs/document-parsing/spec.md#requirement-prs-007-a-pattern-gives-the-same-result-in-each-regex-engine) |
+| `chooses-between-sources` | [D-021](#d-021) | `open` | [PRR-005](../openspec/specs/profile-resolution/spec.md#requirement-prr-005-include-all-includes-each-control-and-group) |
+| `chooses-between-sources` | [D-022](#d-022) | `open` | [PRR-021](../openspec/specs/profile-resolution/spec.md#requirement-prr-021-an-add-without-by-id-applies-to-the-control) |
+| `chooses-between-sources` | [D-026](#d-026) | `open` | [PRR-049](../openspec/specs/profile-resolution/spec.md#requirement-prr-049-the-criteria-of-a-remove) |
+| `chooses-between-sources` | [D-027](#d-027) | `open` | [PRR-035](../openspec/specs/profile-resolution/spec.md#requirement-prr-035-the-source-profile-link-and-prop) |
 | `restricts` | [D-008](#d-008) | `open` | [PRS-017](../openspec/specs/document-parsing/spec.md#requirement-prs-017-a-uri-value-matches-the-grammar-of-rfc-3986) |
 | `restricts` | [D-011](#d-011) | `open` | [PRR-041](../openspec/specs/profile-resolution/spec.md#requirement-prr-041-a-major-version-that-differs) |
 | `restricts` | [D-013](#d-013) | `open` | [PRS-018](../openspec/specs/document-parsing/spec.md#requirement-prs-018-an-email-address-holds-no-control-character) |
+| `restricts` | [D-024](#d-024) | `open` | [PRR-028](../openspec/specs/profile-resolution/spec.md#requirement-prr-028-the-metadata-of-the-result) |
 
 ## By requirement
 
@@ -130,9 +137,15 @@ several requirements is in several rows.
 | [CNS-017](../openspec/specs/constraint-validation/spec.md#requirement-cns-017-a-document-meets-the-manifest-when-no-entry-fails-for-it) | [D-001](#d-001), [D-002](#d-002), [D-003](#d-003), [D-004](#d-004), [D-005](#d-005), [D-006](#d-006), [D-007](#d-007) |
 | [CNS-018](../openspec/specs/constraint-validation/spec.md#requirement-cns-018-an-element-meets-the-manifest-when-no-entry-that-it-can-decide-fails) | [D-001](#d-001), [D-002](#d-002), [D-003](#d-003), [D-004](#d-004), [D-005](#d-005), [D-006](#d-006), [D-007](#d-007) |
 | [FAC-006](../openspec/specs/document-facade/spec.md#requirement-fac-006-the-assessment-period-of-assessment-results-aggregates-result-dates) | [D-016](#d-016) |
+| [PRR-005](../openspec/specs/profile-resolution/spec.md#requirement-prr-005-include-all-includes-each-control-and-group) | [D-021](#d-021) |
 | [PRR-012](../openspec/specs/profile-resolution/spec.md#requirement-prr-012-keep-is-the-combination-rule) | [D-009](#d-009) |
 | [PRR-013](../openspec/specs/profile-resolution/spec.md#requirement-prr-013-flat-structuring) | [D-010](#d-010) |
+| [PRR-021](../openspec/specs/profile-resolution/spec.md#requirement-prr-021-an-add-without-by-id-applies-to-the-control) | [D-022](#d-022), [D-023](#d-023) |
+| [PRR-028](../openspec/specs/profile-resolution/spec.md#requirement-prr-028-the-metadata-of-the-result) | [D-024](#d-024) |
+| [PRR-033](../openspec/specs/profile-resolution/spec.md#requirement-prr-033-the-order-of-insert-controls) | [D-025](#d-025) |
+| [PRR-035](../openspec/specs/profile-resolution/spec.md#requirement-prr-035-the-source-profile-link-and-prop) | [D-027](#d-027) |
 | [PRR-041](../openspec/specs/profile-resolution/spec.md#requirement-prr-041-a-major-version-that-differs) | [D-011](#d-011) |
+| [PRR-049](../openspec/specs/profile-resolution/spec.md#requirement-prr-049-the-criteria-of-a-remove) | [D-026](#d-026) |
 | [PRS-007](../openspec/specs/document-parsing/spec.md#requirement-prs-007-a-pattern-gives-the-same-result-in-each-regex-engine) | [D-020](#d-020) |
 | [PRS-016](../openspec/specs/document-parsing/spec.md#requirement-prs-016-the-patterns-of-the-schema-decide-a-value-not-its-format-keyword) | [D-017](#d-017) |
 | [PRS-017](../openspec/specs/document-parsing/spec.md#requirement-prs-017-a-uri-value-matches-the-grammar-of-rfc-3986) | [D-008](#d-008) |
@@ -154,7 +167,7 @@ the capability.
 | `constraint-validation` | [D-001](#d-001), [D-002](#d-002), [D-003](#d-003), [D-004](#d-004), [D-005](#d-005), [D-006](#d-006), [D-007](#d-007) |
 | `document-facade` | [D-016](#d-016) |
 | `document-parsing` | [D-008](#d-008), [D-012](#d-012), [D-013](#d-013), [D-014](#d-014), [D-017](#d-017), [D-018](#d-018), [D-019](#d-019), [D-020](#d-020) |
-| `profile-resolution` | [D-009](#d-009), [D-010](#d-010), [D-011](#d-011) |
+| `profile-resolution` | [D-009](#d-009), [D-010](#d-010), [D-011](#d-011), [D-021](#d-021), [D-022](#d-022), [D-023](#d-023), [D-024](#d-024), [D-025](#d-025), [D-026](#d-026), [D-027](#d-027) |
 | `reference-resolution` | [D-015](#d-015) |
 
 ## Entries
@@ -262,9 +275,9 @@ the capability.
 2. Status: `open`.
 3. OSCAL release: 1.2.3.
 4. Requirements: [PRR-012](../openspec/specs/profile-resolution/spec.md#requirement-prr-012-keep-is-the-combination-rule).
-5. The contract follows JSON Schema pointer `#/definitions/oscal-complete-oscal-profile:merge/anyOf/0/properties/combine`. A tool that follows Metaschema definition `assembly:merge` of `oscal-profile`; NIST requirement `req-merge-use-first` gets another result.
+5. The contract follows JSON Schema pointer `#/definitions/oscal-complete-oscal-profile:merge/anyOf/0/properties/combine`. A tool that follows Metaschema definition `assembly:merge` of `oscal-profile`; NIST requirement `req-merge-use-first`; <https://github.com/usnistgov/OSCAL/blob/v1.2.3/src/specifications/profile-resolution/requirement-tests/output-expected/req-merge-usefirst1_RESOLVED.xml> gets another result.
 6. Upstream: <https://github.com/usnistgov/OSCAL/issues/2259>.
-7. Difference: The metaschema and the requirement `req-merge-use-first` give `combine` a `method` flag. The JSON Schema of OSCAL 1.2.3 gives the `combine` object no member. The contract follows the JSON Schema: a `combine` object does not change the result, and the operation keeps each control.
+7. Difference: The metaschema and the requirement `req-merge-use-first` give `combine` a `method` flag, and the NIST expected output of `req-merge-usefirst1` applies `use-first`. The JSON Schema of OSCAL 1.2.3 gives the `combine` object no member. The contract follows the JSON Schema: a `combine` object does not change the result, and the operation keeps each control.
 8. Reason: A binding reads OSCAL JSON, and the JSON Schema rejects a `method` member of `combine`. The requirement `req-merge-keep` keeps each control.
 
 ### D-010
@@ -273,10 +286,10 @@ the capability.
 2. Status: `open`.
 3. OSCAL release: 1.2.3.
 4. Requirements: [PRR-013](../openspec/specs/profile-resolution/spec.md#requirement-prr-013-flat-structuring).
-5. The contract follows <https://github.com/usnistgov/OSCAL/blob/v1.2.3/src/specifications/profile-resolution/requirement-tests/output-expected/req-with-parent-controls-none_RESOLVED.xml>. A tool that follows NIST requirement `req-merge-flat` gets another result.
+5. The contract follows <https://github.com/usnistgov/OSCAL/blob/v1.2.3/src/specifications/profile-resolution/requirement-tests/output-expected/req-with-parent-controls-none_RESOLVED.xml>; <https://github.com/usnistgov/OSCAL/blob/v1.2.3/src/specifications/profile-resolution/requirement-tests/output-expected/req-include-all-flat_RESOLVED.xml>. A tool that follows NIST requirement `req-merge-flat` gets another result.
 6. Upstream: <https://github.com/usnistgov/OSCAL/issues/1663>.
-7. Difference: The text of `req-merge-flat` says that a flat result has no grouping or nesting of controls. The reference output of `req-with-parent-controls-none` keeps each nested control in its parent. The contract follows the reference output.
-8. Reason: The reference output is the result that NIST tests a resolver with, and it keeps the nesting that the control model defines.
+7. Difference: The text of `req-merge-flat` says that a flat result has no grouping or nesting of controls. The reference outputs of `req-with-parent-controls-none` and `req-include-all-flat` keep each nested control in its parent. The contract follows the reference outputs.
+8. Reason: The reference outputs are the results that NIST tests a resolver with, and they keep the nesting that the control model defines.
 
 ### D-011
 
@@ -388,5 +401,82 @@ the capability.
 6. Upstream: <https://github.com/usnistgov/metaschema/issues/325>.
 7. Difference: The NIST sources disagree on the regex dialect of a pattern. The JSON Schema declares draft-07, which says that a pattern SHOULD be valid ECMA-262. The datatypes XSD holds the pattern of `StringDatatype` as an XSD regular expression, which the JSON Schema repeats with anchors. The contract follows the XSD reading, in which `\s` is TAB, LF, CR and SPACE, and `.` is each character except LF and CR. ECMA-262 rejects five values of `StringDatatype` that the XSD reading accepts, such as U+00A0, `a`.
 8. Reason: Each regex engine reads `\s`, `\S` and `.` in its own way, so bindings that follow their engines give different results for the same value. The XSD reading is also the reading of the constraint manifest and of the shipped evaluator.
+
+### D-021
+
+1. Kind: `chooses-between-sources`.
+2. Status: `open`.
+3. OSCAL release: 1.2.3.
+4. Requirements: [PRR-005](../openspec/specs/profile-resolution/spec.md#requirement-prr-005-include-all-includes-each-control-and-group).
+5. The contract follows NIST requirement `id-structure-as-is-list-1`. A tool that follows NIST requirement `req-include-all` gets another result.
+6. Upstream: none. No issue or discussion of usnistgov/OSCAL or usnistgov/metaschema reports that `req-include-all` includes a group that holds no included control.
+7. Difference: The requirement `req-include-all` includes each control and each group of the imported document. The requirement `id-structure-as-is-list-1` requires each group that holds an included control to appear in the result. The contract follows `id-structure-as-is-list-1`: an `include-all` includes a group only when the group holds an included control.
+8. Reason: The section `import-group` lets a resolver prune unused groups. A binding that keeps a group with no included control and a binding that drops it give different results for the same profile.
+
+### D-022
+
+1. Kind: `chooses-between-sources`.
+2. Status: `open`.
+3. OSCAL release: 1.2.3.
+4. Requirements: [PRR-021](../openspec/specs/profile-resolution/spec.md#requirement-prr-021-an-add-without-by-id-applies-to-the-control).
+5. The contract follows NIST requirement `req-modify-alter-add-implicit-position`. A tool that follows Metaschema definition `assembly:modify` of `oscal-profile` gets another result.
+6. Upstream: none. No issue or discussion of usnistgov/OSCAL or usnistgov/metaschema reports that the remarks of `add` and `req-modify-alter-add-implicit-position` disagree.
+7. Difference: The remarks of `add` in the metaschema permit only the `position` values `starting` and `ending` for an `add` with no `by-id`. The requirement `req-modify-alter-add-implicit-position` gives `before` the effect of `starting` and `after` the effect of `ending` for such an `add`. The contract follows the requirement.
+8. Reason: The constraint `oscal-alter-position-values` accepts `before` and `after` for each `add`. A binding that rejects such a profile and a binding that resolves it give different results for the same profile.
+
+### D-023
+
+1. Kind: `fills-silence`.
+2. Status: `open`.
+3. OSCAL release: 1.2.3.
+4. Requirements: [PRR-021](../openspec/specs/profile-resolution/spec.md#requirement-prr-021-an-add-without-by-id-applies-to-the-control).
+5. NIST sources: NIST requirement `req-modify-alter-add-implicit0contents`.
+6. Upstream: <https://github.com/usnistgov/OSCAL/issues/2269>.
+7. Difference: NIST sets no result for the `title` of an `add` with no `by-id`, and a control has one `title`. PRR-021 replaces the `title` of the control with the `title` of the `add`.
+8. Reason: A binding that adds a second `title` gives a schema-invalid catalog, and a binding that ignores the `title` of the `add` keeps the old one. The two give different results for the same profile.
+
+### D-024
+
+1. Kind: `restricts`.
+2. Status: `open`.
+3. OSCAL release: 1.2.3.
+4. Requirements: [PRR-028](../openspec/specs/profile-resolution/spec.md#requirement-prr-028-the-metadata-of-the-result).
+5. NIST sources: <https://github.com/usnistgov/OSCAL/blob/v1.2.3/src/specifications/profile-resolution/profile-resolution-specml.xml>; NIST requirement `req-meta-resolution-tool`.
+6. Upstream: none. No issue or discussion of usnistgov/OSCAL or usnistgov/metaschema reports that the free use of the metadata lets two resolvers give different catalogs for the same profile.
+7. Difference: The section `target-metadata` lets a tool add any object to the metadata of the result, and `req-meta-resolution-tool` says that a tool SHOULD add a `prop` with the name `resolution-tool`. PRR-028 allows only the members that it lists, so the metadata holds no `resolution-tool` prop and no other added member.
+8. Reason: The metadata is part of the name of the UUIDv5 of PRR-026. A binding that adds a member gives another catalog and another `uuid` than a binding that adds none.
+
+### D-025
+
+1. Kind: `fills-silence`.
+2. Status: `open`.
+3. OSCAL release: 1.2.3.
+4. Requirements: [PRR-033](../openspec/specs/profile-resolution/spec.md#requirement-prr-033-the-order-of-insert-controls).
+5. NIST sources: constraint `oscal-profile-insert-controls-order-values`.
+6. Upstream: none. No issue or discussion of usnistgov/OSCAL or usnistgov/metaschema reports that NIST does not define the alphanumeric order of `order`.
+7. Difference: The allowed values of `order` sort the selected controls in alphanumeric order by `id`. NIST does not define alphanumeric order, the order of two controls with equal `id` values or the order for an absent `order`. PRR-033 compares by Unicode code point, keeps the `keep` order for equal values and uses `keep` for an absent `order`.
+8. Reason: A binding that compares without case, by locale or by number gives another order of the same controls than a binding that compares by code point.
+
+### D-026
+
+1. Kind: `chooses-between-sources`.
+2. Status: `open`.
+3. OSCAL release: 1.2.3.
+4. Requirements: [PRR-049](../openspec/specs/profile-resolution/spec.md#requirement-prr-049-the-criteria-of-a-remove).
+5. The contract follows Metaschema definition `assembly:modify` of `oscal-profile`. A tool that follows NIST requirement `req-modify-alter-remove-name-ref`; NIST requirement `req-modify-alter-remove-item-name` gets another result.
+6. Upstream: <https://github.com/usnistgov/OSCAL/issues/1246>.
+7. Difference: The requirements `req-modify-alter-remove-name-ref` and `req-modify-alter-remove-item-name` name the criteria `name-ref` and `item-name`. The flags of `remove` in the metaschema are `by-name` and `by-item-name`. The contract follows the metaschema.
+8. Reason: A profile that conforms to the schema holds `by-name` and `by-item-name`, and the schema has no `name-ref` and no `item-name` member of `remove`.
+
+### D-027
+
+1. Kind: `chooses-between-sources`.
+2. Status: `open`.
+3. OSCAL release: 1.2.3.
+4. Requirements: [PRR-035](../openspec/specs/profile-resolution/spec.md#requirement-prr-035-the-source-profile-link-and-prop).
+5. The contract follows constraint `oscal-catalog-metadata-link-rel-type`; constraint `oscal-catalog-metadata-prop-name`. A tool that follows NIST requirement `req-meta-source-profile` gets another result.
+6. Upstream: none. No issue or discussion of usnistgov/OSCAL or usnistgov/metaschema reports that `req-meta-source-profile` names a `prop` that the catalog metaschema does not allow.
+7. Difference: The requirement `req-meta-source-profile` asks for a `prop` with the name `source-profile`. The allowed values of the catalog metaschema give no `prop` name `source-profile` in the OSCAL namespace. They give the `link` `rel` `source-profile` and the `prop` name `source-profile-uuid`. The contract follows the metaschema.
+8. Reason: A catalog with a `prop` of the name `source-profile` in the OSCAL namespace fails the constraint `oscal-catalog-metadata-prop-name`.
 
 ## Resolved and retired entries

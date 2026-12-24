@@ -305,6 +305,9 @@
         },
         {
           "nist-requirement": "req-merge-use-first"
+        },
+        {
+          "url": "https://github.com/usnistgov/OSCAL/blob/v1.2.3/src/specifications/profile-resolution/requirement-tests/output-expected/req-merge-usefirst1_RESOLVED.xml"
         }
       ],
       "follows": [
@@ -312,7 +315,7 @@
           "schema": "#/definitions/oscal-complete-oscal-profile:merge/anyOf/0/properties/combine"
         }
       ],
-      "difference": "The metaschema and the requirement `req-merge-use-first` give `combine` a `method` flag. The JSON Schema of OSCAL 1.2.3 gives the `combine` object no member. The contract follows the JSON Schema: a `combine` object does not change the result, and the operation keeps each control.",
+      "difference": "The metaschema and the requirement `req-merge-use-first` give `combine` a `method` flag, and the NIST expected output of `req-merge-usefirst1` applies `use-first`. The JSON Schema of OSCAL 1.2.3 gives the `combine` object no member. The contract follows the JSON Schema: a `combine` object does not change the result, and the operation keeps each control.",
       "reason": "A binding reads OSCAL JSON, and the JSON Schema rejects a `method` member of `combine`. The requirement `req-merge-keep` keeps each control.",
       "upstream": "https://github.com/usnistgov/OSCAL/issues/2259",
       "status": "open",
@@ -335,10 +338,13 @@
       "follows": [
         {
           "url": "https://github.com/usnistgov/OSCAL/blob/v1.2.3/src/specifications/profile-resolution/requirement-tests/output-expected/req-with-parent-controls-none_RESOLVED.xml"
+        },
+        {
+          "url": "https://github.com/usnistgov/OSCAL/blob/v1.2.3/src/specifications/profile-resolution/requirement-tests/output-expected/req-include-all-flat_RESOLVED.xml"
         }
       ],
-      "difference": "The text of `req-merge-flat` says that a flat result has no grouping or nesting of controls. The reference output of `req-with-parent-controls-none` keeps each nested control in its parent. The contract follows the reference output.",
-      "reason": "The reference output is the result that NIST tests a resolver with, and it keeps the nesting that the control model defines.",
+      "difference": "The text of `req-merge-flat` says that a flat result has no grouping or nesting of controls. The reference outputs of `req-with-parent-controls-none` and `req-include-all-flat` keep each nested control in its parent. The contract follows the reference outputs.",
+      "reason": "The reference outputs are the results that NIST tests a resolver with, and they keep the nesting that the control model defines.",
       "upstream": "https://github.com/usnistgov/OSCAL/issues/1663",
       "status": "open",
       "capabilities": [
@@ -606,6 +612,189 @@
       "status": "open",
       "capabilities": [
         "document-parsing"
+      ]
+    },
+    {
+      "id": "D-021",
+      "requirements": [
+        "PRR-005"
+      ],
+      "kind": "chooses-between-sources",
+      "oscal-release": "1.2.3",
+      "nist-source": [
+        {
+          "nist-requirement": "req-include-all"
+        }
+      ],
+      "follows": [
+        {
+          "nist-requirement": "id-structure-as-is-list-1"
+        }
+      ],
+      "difference": "The requirement `req-include-all` includes each control and each group of the imported document. The requirement `id-structure-as-is-list-1` requires each group that holds an included control to appear in the result. The contract follows `id-structure-as-is-list-1`: an `include-all` includes a group only when the group holds an included control.",
+      "reason": "The section `import-group` lets a resolver prune unused groups. A binding that keeps a group with no included control and a binding that drops it give different results for the same profile.",
+      "upstream": "none",
+      "upstream-reason": "No issue or discussion of usnistgov/OSCAL or usnistgov/metaschema reports that `req-include-all` includes a group that holds no included control.",
+      "status": "open",
+      "capabilities": [
+        "profile-resolution"
+      ]
+    },
+    {
+      "id": "D-022",
+      "requirements": [
+        "PRR-021"
+      ],
+      "kind": "chooses-between-sources",
+      "oscal-release": "1.2.3",
+      "nist-source": [
+        {
+          "metaschema": {
+            "module": "oscal-profile",
+            "definition": "assembly:modify"
+          }
+        }
+      ],
+      "follows": [
+        {
+          "nist-requirement": "req-modify-alter-add-implicit-position"
+        }
+      ],
+      "difference": "The remarks of `add` in the metaschema permit only the `position` values `starting` and `ending` for an `add` with no `by-id`. The requirement `req-modify-alter-add-implicit-position` gives `before` the effect of `starting` and `after` the effect of `ending` for such an `add`. The contract follows the requirement.",
+      "reason": "The constraint `oscal-alter-position-values` accepts `before` and `after` for each `add`. A binding that rejects such a profile and a binding that resolves it give different results for the same profile.",
+      "upstream": "none",
+      "upstream-reason": "No issue or discussion of usnistgov/OSCAL or usnistgov/metaschema reports that the remarks of `add` and `req-modify-alter-add-implicit-position` disagree.",
+      "status": "open",
+      "capabilities": [
+        "profile-resolution"
+      ]
+    },
+    {
+      "id": "D-023",
+      "requirements": [
+        "PRR-021"
+      ],
+      "kind": "fills-silence",
+      "oscal-release": "1.2.3",
+      "nist-source": [
+        {
+          "nist-requirement": "req-modify-alter-add-implicit0contents"
+        }
+      ],
+      "follows": [],
+      "difference": "NIST sets no result for the `title` of an `add` with no `by-id`, and a control has one `title`. PRR-021 replaces the `title` of the control with the `title` of the `add`.",
+      "reason": "A binding that adds a second `title` gives a schema-invalid catalog, and a binding that ignores the `title` of the `add` keeps the old one. The two give different results for the same profile.",
+      "upstream": "https://github.com/usnistgov/OSCAL/issues/2269",
+      "status": "open",
+      "capabilities": [
+        "profile-resolution"
+      ]
+    },
+    {
+      "id": "D-024",
+      "requirements": [
+        "PRR-028"
+      ],
+      "kind": "restricts",
+      "oscal-release": "1.2.3",
+      "nist-source": [
+        {
+          "url": "https://github.com/usnistgov/OSCAL/blob/v1.2.3/src/specifications/profile-resolution/profile-resolution-specml.xml"
+        },
+        {
+          "nist-requirement": "req-meta-resolution-tool"
+        }
+      ],
+      "follows": [],
+      "difference": "The section `target-metadata` lets a tool add any object to the metadata of the result, and `req-meta-resolution-tool` says that a tool SHOULD add a `prop` with the name `resolution-tool`. PRR-028 allows only the members that it lists, so the metadata holds no `resolution-tool` prop and no other added member.",
+      "reason": "The metadata is part of the name of the UUIDv5 of PRR-026. A binding that adds a member gives another catalog and another `uuid` than a binding that adds none.",
+      "upstream": "none",
+      "upstream-reason": "No issue or discussion of usnistgov/OSCAL or usnistgov/metaschema reports that the free use of the metadata lets two resolvers give different catalogs for the same profile.",
+      "status": "open",
+      "capabilities": [
+        "profile-resolution"
+      ]
+    },
+    {
+      "id": "D-025",
+      "requirements": [
+        "PRR-033"
+      ],
+      "kind": "fills-silence",
+      "oscal-release": "1.2.3",
+      "nist-source": [
+        {
+          "constraint": "oscal-profile-insert-controls-order-values"
+        }
+      ],
+      "follows": [],
+      "difference": "The allowed values of `order` sort the selected controls in alphanumeric order by `id`. NIST does not define alphanumeric order, the order of two controls with equal `id` values or the order for an absent `order`. PRR-033 compares by Unicode code point, keeps the `keep` order for equal values and uses `keep` for an absent `order`.",
+      "reason": "A binding that compares without case, by locale or by number gives another order of the same controls than a binding that compares by code point.",
+      "upstream": "none",
+      "upstream-reason": "No issue or discussion of usnistgov/OSCAL or usnistgov/metaschema reports that NIST does not define the alphanumeric order of `order`.",
+      "status": "open",
+      "capabilities": [
+        "profile-resolution"
+      ]
+    },
+    {
+      "id": "D-026",
+      "requirements": [
+        "PRR-049"
+      ],
+      "kind": "chooses-between-sources",
+      "oscal-release": "1.2.3",
+      "nist-source": [
+        {
+          "nist-requirement": "req-modify-alter-remove-name-ref"
+        },
+        {
+          "nist-requirement": "req-modify-alter-remove-item-name"
+        }
+      ],
+      "follows": [
+        {
+          "metaschema": {
+            "module": "oscal-profile",
+            "definition": "assembly:modify"
+          }
+        }
+      ],
+      "difference": "The requirements `req-modify-alter-remove-name-ref` and `req-modify-alter-remove-item-name` name the criteria `name-ref` and `item-name`. The flags of `remove` in the metaschema are `by-name` and `by-item-name`. The contract follows the metaschema.",
+      "reason": "A profile that conforms to the schema holds `by-name` and `by-item-name`, and the schema has no `name-ref` and no `item-name` member of `remove`.",
+      "upstream": "https://github.com/usnistgov/OSCAL/issues/1246",
+      "status": "open",
+      "capabilities": [
+        "profile-resolution"
+      ]
+    },
+    {
+      "id": "D-027",
+      "requirements": [
+        "PRR-035"
+      ],
+      "kind": "chooses-between-sources",
+      "oscal-release": "1.2.3",
+      "nist-source": [
+        {
+          "nist-requirement": "req-meta-source-profile"
+        }
+      ],
+      "follows": [
+        {
+          "constraint": "oscal-catalog-metadata-link-rel-type"
+        },
+        {
+          "constraint": "oscal-catalog-metadata-prop-name"
+        }
+      ],
+      "difference": "The requirement `req-meta-source-profile` asks for a `prop` with the name `source-profile`. The allowed values of the catalog metaschema give no `prop` name `source-profile` in the OSCAL namespace. They give the `link` `rel` `source-profile` and the `prop` name `source-profile-uuid`. The contract follows the metaschema.",
+      "reason": "A catalog with a `prop` of the name `source-profile` in the OSCAL namespace fails the constraint `oscal-catalog-metadata-prop-name`.",
+      "upstream": "none",
+      "upstream-reason": "No issue or discussion of usnistgov/OSCAL or usnistgov/metaschema reports that `req-meta-source-profile` names a `prop` that the catalog metaschema does not allow.",
+      "status": "open",
+      "capabilities": [
+        "profile-resolution"
       ]
     }
   ]

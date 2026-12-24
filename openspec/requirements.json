@@ -316,14 +316,12 @@
       "title": "Each import resolves as REF-010 states"
     },
     {
-      "id": "PRR-004",
-      "capability": "profile-resolution",
-      "title": "A circular import is a resolution error"
-    },
-    {
       "id": "PRR-005",
       "capability": "profile-resolution",
-      "title": "include-all includes each control and group"
+      "title": "include-all includes each control and group",
+      "departures": [
+        "D-021"
+      ]
     },
     {
       "id": "PRR-006",
@@ -409,22 +407,16 @@
     {
       "id": "PRR-021",
       "capability": "profile-resolution",
-      "title": "An add without by-id applies to the control"
-    },
-    {
-      "id": "PRR-022",
-      "capability": "profile-resolution",
-      "title": "Control contents keep the model order after an add"
+      "title": "An add without by-id applies to the control",
+      "departures": [
+        "D-022",
+        "D-023"
+      ]
     },
     {
       "id": "PRR-023",
       "capability": "profile-resolution",
       "title": "An add with by-id applies to one object"
-    },
-    {
-      "id": "PRR-024",
-      "capability": "profile-resolution",
-      "title": "An alter applies to nested controls"
     },
     {
       "id": "PRR-025",
@@ -444,7 +436,10 @@
     {
       "id": "PRR-028",
       "capability": "profile-resolution",
-      "title": "The metadata of the result"
+      "title": "The metadata of the result",
+      "departures": [
+        "D-024"
+      ]
     },
     {
       "id": "PRR-029",
@@ -457,11 +452,6 @@
       "title": "Pruning"
     },
     {
-      "id": "PRR-031",
-      "capability": "profile-resolution",
-      "title": "Cycle identity"
-    },
-    {
       "id": "PRR-032",
       "capability": "profile-resolution",
       "title": "A custom group with an included group"
@@ -469,7 +459,10 @@
     {
       "id": "PRR-033",
       "capability": "profile-resolution",
-      "title": "The order of insert-controls"
+      "title": "The order of insert-controls",
+      "departures": [
+        "D-025"
+      ]
     },
     {
       "id": "PRR-034",
@@ -479,7 +472,10 @@
     {
       "id": "PRR-035",
       "capability": "profile-resolution",
-      "title": "The source-profile link and prop"
+      "title": "The source-profile link and prop",
+      "departures": [
+        "D-027"
+      ]
     },
     {
       "id": "PRR-036",
@@ -520,11 +516,6 @@
       "title": "A tracked URI of the chain"
     },
     {
-      "id": "PRR-043",
-      "capability": "profile-resolution",
-      "title": "A control that no import included"
-    },
-    {
       "id": "PRR-044",
       "capability": "profile-resolution",
       "title": "Two groups with one id"
@@ -552,12 +543,10 @@
     {
       "id": "PRR-049",
       "capability": "profile-resolution",
-      "title": "The criteria of a remove"
-    },
-    {
-      "id": "PRR-050",
-      "capability": "profile-resolution",
-      "title": "The objects that pruning covers"
+      "title": "The criteria of a remove",
+      "departures": [
+        "D-026"
+      ]
     },
     {
       "id": "PRR-051",
@@ -568,11 +557,6 @@
       "id": "PRR-052",
       "capability": "profile-resolution",
       "title": "The title of an explicit add"
-    },
-    {
-      "id": "PRR-053",
-      "capability": "profile-resolution",
-      "title": "A markup value"
     },
     {
       "id": "PRS-001",
