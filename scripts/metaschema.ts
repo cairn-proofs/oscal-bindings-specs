@@ -119,7 +119,7 @@ const DATATYPE_TYPES: Record<string, string> = {
 };
 
 /** The datatypes whose pattern holds the branches that `correctDatePattern` corrects (PRS-028, STO-107). */
-const LEAP_YEAR_DATATYPES = new Set(["date", "date-time", "date-time-with-timezone"]);
+const CORRECTED_DATE_DATATYPES = new Set(["date", "date-time", "date-time-with-timezone"]);
 
 /**
  * The first `xs:pattern` of the datatype in `metaschema-datatypes.xsd` exactly as NIST writes it, or undefined when the
@@ -145,7 +145,7 @@ export function datatypePatternAsWritten(release: string, datatype: string): str
  */
 export function datatypePattern(release: string, datatype: string): string | undefined {
   const pattern = datatypePatternAsWritten(release, datatype);
-  return pattern !== undefined && LEAP_YEAR_DATATYPES.has(datatype) ? correctDatePattern(pattern) : pattern;
+  return pattern !== undefined && CORRECTED_DATE_DATATYPES.has(datatype) ? correctDatePattern(pattern) : pattern;
 }
 
 /**

@@ -365,7 +365,8 @@ function selfTest(): number {
     const expected = "[corrected] id plain identifies the matches constraint of m1 field:g, which the contract does not correct";
     return (failures.length === 1 && failures[0] === expected) || JSON.stringify(failures);
   });
-  test("STO-090: rows marks the date matches constraints whose pattern the generator corrects", () => {    const all = rows(loadModel("1.2.3").constraints, "1.2.3");
+  test("STO-090: rows marks the date matches constraints whose pattern the generator corrects", () => {
+    const all = rows(loadModel("1.2.3").constraints, "1.2.3");
     const dated = all
       .filter((r) => r.kind === "matches" && r.corrected)
       .map((r) => r.id)

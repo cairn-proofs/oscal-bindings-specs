@@ -145,7 +145,7 @@ export const datatypeRules: Record<
   base64: (value) => decodeBase64(value) !== undefined,
 };
 
-/** Register the four formats on an ajv instance. */
+/** Register the datatype formats on an ajv instance. */
 export function addDatatypeFormats(ajv: Ajv): Ajv {
   for (const [name, validate] of Object.entries(datatypeRules)) ajv.addFormat(name, { type: "string", validate });
   return ajv;
@@ -548,7 +548,7 @@ const message = (fn: () => unknown): string => {
 };
 
 /** PRS-028: checks of `correctDatePattern` and `correctDatePatterns`. Returns the number of failures. */
-function selfTestLeapYears(): number {
+function selfTestDatePatterns(): number {
   let failed = 0;
   const check = (name: string, ok: boolean) => {
     if (!ok) {
@@ -921,7 +921,7 @@ function selfTestXsdPatterns(): number {
 
 function selfTest(): number {
   let failed =
-    selfTestLeapYears() + selfTestRequiredFlags() + selfTestBase64() + selfTestSchema() + selfTestXsdPatterns();
+    selfTestDatePatterns() + selfTestRequiredFlags() + selfTestBase64() + selfTestSchema() + selfTestXsdPatterns();
   for (const [format, value, want] of cases) {
     const got = datatypeRules[format](value);
     if (got !== want) {
