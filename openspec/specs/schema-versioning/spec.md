@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines how an OSCAL binding scopes its namespace to the OSCAL major version and records the exact vendored release.
+Defines how an OSCAL binding scopes its namespace to the OSCAL major version and records its one active OSCAL release.
 Also defines how a binding pins the spec artifact, and how a binding records its expected conformance failures.
 
 ## Requirements
@@ -10,9 +10,10 @@ Also defines how a binding pins the spec artifact, and how a binding records its
 ### Requirement: VER-001 Bindings are namespaced by OSCAL major version
 
 A binding SHALL scope its namespace to the OSCAL major version, with no minor or patch component. For example, a `v1`
-namespace covers the whole OSCAL 1.x line. OSCAL is backward-compatible within a major version, so one binding set
-covers every producer of that major line. A new OSCAL major version, such as OSCAL 2.0, is the trigger for a second
-version namespace. A routine minor or patch refresh MUST NOT create a new namespace.
+namespace covers the whole OSCAL 1.x line. A new OSCAL major version, such as OSCAL 2.0, is the trigger for a second
+version namespace. A routine minor or patch refresh MUST NOT create a new namespace. OSCAL increments the MAJOR
+version for an incompatible model change
+([OSCAL versioning](https://github.com/usnistgov/OSCAL/blob/v1.2.3/versioning-and-branching.md)).
 
 #### Scenario: VER-001.01 Minor refresh keeps the namespace
 
@@ -24,11 +25,10 @@ version namespace. A routine minor or patch refresh MUST NOT create a new namesp
 - **WHEN** OSCAL releases a new major version with breaking changes
 - **THEN** a second version namespace is introduced for it
 
-### Requirement: VER-002 A binding is generated from exactly one active OSCAL release
+### Requirement: VER-002 A binding has exactly one active OSCAL release
 
-Each binding set SHALL be generated from exactly one vendored OSCAL release at a time. An explicit identifier selects
-the active release, not a scan or a "newest wins" rule. The binding MUST record the exact release it was generated from.
-This makes the strict-coverage boundary visible to a consumer: a binding supports the vendored release and earlier.
+A binding SHALL have exactly one active OSCAL release at a time. The binding MUST record that exact
+release, and a consumer MUST be able to read it from the binding.
 
 #### Scenario: VER-002.01 Active release is explicit
 
@@ -40,11 +40,11 @@ This makes the strict-coverage boundary visible to a consumer: a binding support
 - **WHEN** a consumer inspects a binding
 - **THEN** the exact OSCAL release the binding was generated from is readable
 
-### Requirement: VER-005 Spec artifacts are distributed pinned and hash-verified
+### Requirement: VER-005 A binding pins the spec artifact by its content hash
 
-The spec artifact SHALL be distributed as a tagged archive. The tag is `v` followed by the artifact version, for
-example `v0.1.0+oscal.1.2.3`. A consumer pins the archive by a recorded content hash, so a build stays reproducible
-even if a tag moves. The pinned, hash-verified artifact version is the contract a consumer builds against.
+A binding SHALL pin the archive of the spec artifact by a recorded content hash, and SHALL verify
+the hash before use. A build then stays reproducible even if a tag moves. The pinned,
+hash-verified artifact version is the contract that a consumer builds against.
 
 #### Scenario: VER-005.01 Consumer pins by content hash
 
@@ -92,7 +92,7 @@ traceability entry cites VER-009.
 ### Requirement: VER-007 Each binding keeps its own expected conformance failures
 
 A binding that fails a corpus case SHALL record the expected failure in its own repository. A change to that record
-MUST NOT need a change or a release of the contract store. The corpus states the same expected result for every binding.
+MUST NOT need a change or a release of the contract store.
 
 #### Scenario: VER-007.01 A binding fix needs no contract store change
 

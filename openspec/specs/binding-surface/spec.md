@@ -7,7 +7,9 @@ A binding is an
 implementation of the OSCAL bindings contract in one programming language. A public operation is a function, a type, or
 a member of a type that the binding exports in its public API. The entry-point function of a command-line validator
 is not a public operation ([CLI-002]). A contract requirement is a requirement in the main
-specs of the contract store. A binding-local requirement is a requirement in the specs of one binding.
+specs of the contract store. The requirement index is the file
+`openspec/requirements.json` of a spec artifact version. A binding-local requirement is a requirement
+in the specs of one binding.
 
 ## Requirements
 
@@ -137,34 +139,12 @@ Condition 3 of [SRF-002] does not apply to a deprecated operation until the bind
   operation does not conform to that definition
 - **THEN** the binding deprecates the operation in the same release
 
-### Requirement: SRF-004 Contract identifiers in a traceability record resolve in the requirement index
+### Requirement: SRF-015 The traceability record conforms to the traceability schema
 
-Each contract requirement identifier in a traceability record MUST name a requirement in the requirement index,
-`openspec/requirements.json`, of the spec artifact version that the binding pins. A scenario identifier, a retired
-requirement identifier, or the identifier of a requirement that the contract store implements does not meet this rule,
-because the index has no entry for it.
-
-#### Scenario: SRF-004.01 Live requirement resolves
-
-- **WHEN** a record entry holds [PRS-001], and the index of the pinned version has an entry for [PRS-001]
-- **THEN** the identifier resolves
-
-#### Scenario: SRF-004.02 Retired requirement does not resolve
-
-- **WHEN** a record entry holds the retired identifier [YML-011]
-- **THEN** the record is invalid, because the index has no entry for that identifier
-
-#### Scenario: SRF-004.03 Requirement that the contract store implements does not resolve
-
-- **WHEN** a record entry holds `STO-053`, a requirement that the contract store implements
-- **THEN** the record is invalid, because the index has no entry for that identifier
-
-### Requirement: SRF-015 The traceability record holds the pin, the statuses, the badge and a corpus result
-
-The traceability record SHALL conform to `openspec/traceability.schema.json` of the spec artifact version that the
-binding pins. It SHALL have `format` 2, `pin`, `operations`, `requirements` and `badge`. The member `pin` holds
-`archive` and `sha256`. It holds no version: `VERSION` of the archive that `sha256` fixes gives the version. The member `requirements` maps requirement identifiers to statuses. The record MAY
-have `corpus`, which holds `cases`, `failed` and `expected`.
+The traceability record SHALL conform to `openspec/traceability.schema.json` of the spec artifact
+version that the binding pins. `VERSION` of the archive that `pin.sha256` fixes gives the version
+that the binding pins. The member `pin.sha256`, and not the URL in `pin.archive`, fixes the content
+that the binding pins.
 
 #### Scenario: SRF-015.01 Record without a pin is invalid
 
@@ -176,19 +156,13 @@ have `corpus`, which holds `cases`, `failed` and `expected`.
 - **WHEN** a record has `format`, `pin`, `operations`, `requirements` and `badge`, and has no `corpus` member
 - **THEN** the record conforms to the JSON Schema
 
-### Requirement: SRF-021 The pin names the archive by the URL of its release asset
-
-The member `archive` of `pin` in the traceability record ([SRF-015]) SHALL be an `https` URL. It
-names the release asset that holds the archive. The member `sha256`, and not the URL, fixes the
-content that the binding pins.
-
-#### Scenario: SRF-021.01 Record with an https URL is valid
+#### Scenario: SRF-015.03 Record with an https URL is valid
 
 - **WHEN** `pin.archive` of a record is
   `https://github.com/cairn-proofs/oscal-bindings-specs/releases/download/v0.11.0%2Boscal.1.2.3/oscal-bindings-specs-0.11.0%2Boscal.1.2.3.tar.gz`
 - **THEN** the record conforms to the JSON Schema
 
-#### Scenario: SRF-021.02 Record with a file path is invalid
+#### Scenario: SRF-015.04 Record with a file path is invalid
 
 - **WHEN** `pin.archive` of a record is `vendor/specs.tar.gz`
 - **THEN** the record does not conform to the JSON Schema
@@ -196,11 +170,10 @@ content that the binding pins.
 ### Requirement: SRF-016 Each requirement that a binding implements has a status in the record
 
 The member `requirements` SHALL hold one status for each requirement in the index of the pinned
-version, and no other. A status is `implemented`, `not-implemented` or
-`not-offered`. A requirement is conditional when its index entry has `conditional` `true`. A
+version, and no other. A requirement is conditional when its index entry has `conditional` `true`. A
 binding SHALL give `not-offered` to each conditional requirement for a feature that its text or
-[YML-001] names and that the binding does not offer, and to no other. A requirement that an
-operation entry cites MUST be `implemented`.
+[YML-001] names and that the binding does not offer, and to no other. An identifier that an
+operation entry cites MUST name a requirement in the index and MUST have the status `implemented`.
 
 #### Scenario: SRF-016.01 Every binding requirement has a status
 
@@ -239,6 +212,11 @@ operation entry cites MUST be `implemented`.
 - **WHEN** the index entry of [REF-012] has `conditional` `true`, the binding offers no resolver,
   and `requirements` gives `REF-012` the status `not-implemented`
 - **THEN** the binding does not conform
+
+#### Scenario: SRF-016.08 Retired requirement is not in the index
+
+- **WHEN** a record entry holds the retired identifier [YML-011]
+- **THEN** the record is invalid, because the index has no entry for that identifier
 
 ### Requirement: SRF-017 The badge text states the version, the implemented share and the pass share
 

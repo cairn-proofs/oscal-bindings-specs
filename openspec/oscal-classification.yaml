@@ -9,7 +9,6 @@ classification:
   BMB-002: false
   BMB-003: false
   BMB-004: false
-  BMB-005: false
   CLI-001: false
   CLI-002: false
   CLI-003: false
@@ -162,7 +161,6 @@ classification:
   SRF-001: false
   SRF-002: false
   SRF-003: false
-  SRF-004: false
   SRF-005: false
   SRF-010: false
   SRF-015: false
@@ -171,7 +169,6 @@ classification:
   SRF-018: false
   SRF-019: false
   SRF-020: false
-  SRF-021: false
   SRF-022: false
   SRF-023: false
   SRF-024: false

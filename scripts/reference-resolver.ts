@@ -245,7 +245,7 @@ export function selectFormat(bytes: Uint8Array): "json" | "yaml" {
  * A SHA-256 hash passes when its value is a string that equals the digest, ignoring case. Any other algorithm, also
  * one that is not a string, fails: the reference supports SHA-256 only, and REF-008 reports an integrity error for a
  * hash that the binding cannot check. A corpus case uses `SHA-999`, which names no digest method, so no binding
- * supports it and the case has one result for every binding (VER-007).
+ * supports it and the case has one result for every binding (STO-003).
  */
 export function hashFailure(bytes: Uint8Array, hashes: unknown): string | undefined {
   if (!Array.isArray(hashes)) return undefined;
