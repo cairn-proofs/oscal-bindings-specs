@@ -162,3 +162,27 @@ This file describes each document in this directory.
 **Cases.** `element/responsible-party-unknown-party`
 
 **Requirements.** `CNS-018.01`, `ELV-005.02`
+
+## `system-implementation-dangling-depends-on.json`
+
+**Use.** Tests that a `system-implementation` element fails when a component has a `depends-on` link to a `uuid` that no component of the element has.
+
+**Origin.** Written for the corpus.
+
+**Fault.** The only component has a `depends-on` link to `#33333333-3333-4333-8333-333333333333`, and no component has that `uuid`. The link is the only fault.
+
+**Cases.** `element/system-implementation-dangling-depends-on`
+
+**Requirements.** `CNS-018.05`
+
+## `system-implementation-duplicate-component-uuid.json`
+
+**Use.** Tests that a `system-implementation` element fails when two components have the same `uuid`.
+
+**Origin.** Written for the corpus.
+
+**Fault.** The two components have the same `uuid`. The second component is the only fault.
+
+**Cases.** `element/system-implementation-duplicate-component-uuid`
+
+**Requirements.** `CNS-018.04`

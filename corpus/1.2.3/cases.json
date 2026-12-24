@@ -1196,6 +1196,30 @@
       "notes": "The property entry lists only marking. An entry of a parent lists sort-id, and a standalone property cannot tell which entries apply."
     },
     {
+      "id": "element/system-implementation-duplicate-component-uuid",
+      "operation": "validate-element",
+      "input": "elements/system-implementation-duplicate-component-uuid.json",
+      "element-type": "system-implementation",
+      "expected-valid": false,
+      "expected-constraints": [
+        { "id": "oscal-system-implementation-component-uuid-index", "location": "$[0]['components'][1]" }
+      ],
+      "requirements": ["CNS-018.04"],
+      "notes": "Two components have the same uuid. The index entry gives one failure, at the second component."
+    },
+    {
+      "id": "element/system-implementation-dangling-depends-on",
+      "operation": "validate-element",
+      "input": "elements/system-implementation-dangling-depends-on.json",
+      "element-type": "system-implementation",
+      "expected-valid": false,
+      "expected-constraints": [
+        { "id": "oscal-system-implementation-component-depends-on-link-index", "location": "$[0]['components'][0]['links'][0]" }
+      ],
+      "requirements": ["CNS-018.05"],
+      "notes": "The depends-on link names the uuid of no component of the element. The index-has-key entry gives one failure, at the link."
+    },
+    {
       "id": "element/back-matter-valid",
       "operation": "validate-element",
       "input": "elements/back-matter-valid.json",

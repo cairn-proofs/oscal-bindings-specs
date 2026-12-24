@@ -42,7 +42,7 @@ commit message holds `#301`.
       that `grep -c 'for a document only' docs/evaluator.md` prints `0`, that
       `grep -c 'each .index. entry with its name' docs/constraint-manifest.md` prints `1`, and that
       `npm run shipped:check` passes.
-- [ ] 2.7 Commit group 2. Verify before the commit that `npm run typecheck`, `npm run lint`,
+- [x] 2.7 Commit group 2. Verify before the commit that `npm run typecheck`, `npm run lint`,
       `npm run constraints:self-test`, `npm run constraints:check`, `npm run reference:self-test`,
       `npm run corpus:self-test`, `npm run corpus:cases:self-test`, `npm run corpus:check`,
       `npm run coverage:faults:self-test`, `npm run coverage:faults`, `npm run evaluator:corpus:check`
@@ -50,7 +50,7 @@ commit message holds `#301`.
 
 ## 3. Sync, records and corpus cases
 
-- [ ] 3.1 Sync the deltas by hand ([D8] item 1). In `openspec/specs/constraint-validation/spec.md`,
+- [x] 3.1 Sync the deltas by hand ([D8] item 1). In `openspec/specs/constraint-validation/spec.md`,
       replace the block of CNS-018 with the block of
       [specs/constraint-validation/spec.md](specs/constraint-validation/spec.md). In
       `openspec/specs/contract-store/spec.md`, replace the block of STO-068 with the block of
@@ -60,20 +60,20 @@ commit message holds `#301`.
       `grep -c '^#### Scenario: ' openspec/specs/constraint-validation/spec.md` prints `46`, that
       `grep -c '^### Requirement: ' openspec/specs/contract-store/spec.md` prints `108`, and that
       `grep -c '^#### Scenario: ' openspec/specs/contract-store/spec.md` prints `378`.
-- [ ] 3.2 Set `next: 128` for `STO` in `openspec/spec-ids.yaml` ([D8] item 1). Run
+- [x] 3.2 Set `next: 128` for `STO` in `openspec/spec-ids.yaml` ([D8] item 1). Run
       `npm run requirements:write`. Verify that `npm run spec-ids` and `npm run validate` pass, that
       `npm run requirements:check` prints `179 requirements`, that
       `git status --short openspec/requirements.json` shows no change ([D8] item 2), and that
       `npm run departures:check` passes.
-- [ ] 3.3 Add the two inputs of [D6] item 1 to `corpus/1.2.3/elements/`, their entries in
+- [x] 3.3 Add the two inputs of [D6] item 1 to `corpus/1.2.3/elements/`, their entries in
       `corpus/1.2.3/document-register.yaml` ([D6] item 3), and the two cases of [D6] item 2 to
       `corpus/1.2.3/cases.json`. Run `npm run corpus:write`. Verify that `npm run corpus:check`
       prints `corpus: ok (632 cases, 10 error categories)`, and that `git status --short corpus`
       shows changes only to `cases.json`, `document-register.yaml`, the two inputs and
       `elements/README.md`.
-- [ ] 3.4 Run `npm run coverage:write`. Verify that `npm run coverage:check` prints
+- [x] 3.4 Run `npm run coverage:write`. Verify that `npm run coverage:check` prints
       `coverage: ok (990 scenarios: 893 checked, 97 by-design, 0 gap)` ([D8] item 3).
-- [ ] 3.5 Commit group 3. Verify before the commit that `npm run spec-ids`, `npm run validate`,
+- [x] 3.5 Commit group 3. Verify before the commit that `npm run spec-ids`, `npm run validate`,
       `npm run requirements:check`, `npm run departures:check`, `npm run corpus:check`,
       `npm run coverage:check`, `npm run shipped:check`, `npm run headers:check`,
       `npm run templates:check` and `npm run version:check` pass, and that `VERSION` is

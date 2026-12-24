@@ -2068,11 +2068,10 @@ gives no pattern that it can write as an I-Regexp.
 ### Requirement: STO-068 Each entry of the constraint manifest holds three groups of queries
 
 Each entry SHALL hold the [CNS-007] queries, with element context queries for each element type
-that can hold a context node. An `allowed-values` entry has them instead for a type when, and only
-when, its element holds the context node of each entry in the applicable set of [CNS-008] of each
-target node in it. A single-or-many type SHALL have those of its item type. A target query SHALL
-select only the context node or its descendants. An `is-unique` key field SHALL select at most one
-value.
+that can hold a context node. A later requirement states the exceptions for `allowed-values`
+entries and for `index` and `index-has-key` entries. A single-or-many type SHALL have those of its
+item type. A target query SHALL select only the context node or its descendants. An `is-unique`
+key field SHALL select at most one value.
 
 #### Scenario: STO-068.01 The property entry has no element context queries for the type property
 
@@ -2106,6 +2105,37 @@ value.
 
 - **WHEN** a key field of an `is-unique` constraint can select several values
 - **THEN** the generation fails
+
+### Requirement: STO-127 An allowed-values or index entry has element context queries only for a type that holds what it reads
+
+An `allowed-values`, `index` or `index-has-key` entry SHALL have the element context queries of
+[STO-068] only for these types:
+
+1. `allowed-values`: a type whose element holds the context node of each entry in the applicable
+   set of [CNS-008] of each target node in it.
+2. `index` or `index-has-key`: a type that can hold a context node of the entry and of each
+   `index` entry with its name, if its index of [CNS-014] is not partial.
+
+#### Scenario: STO-127.01 The entries of the component identifiers of a system implementation
+
+- **WHEN** the `index` entry `oscal-system-implementation-component-uuid-index` is the only
+  `index` entry of its name, it is not partial, and its context node is a `system-implementation`
+- **THEN** that entry and the `index-has-key` entry
+  `oscal-system-implementation-component-depends-on-link-index` have element context queries for
+  the type `system-implementation`
+
+#### Scenario: STO-127.02 A reference to a role that the element type cannot hold
+
+- **WHEN** the `index` entry of the index `index-metadata-role-id` has its context node in
+  `metadata`, and an element of the type `system-implementation` cannot hold a `metadata`
+- **THEN** the `index-has-key` entry `oscal-index-metadata-role-id` has no element context
+  queries for the type `system-implementation`
+
+#### Scenario: STO-127.03 The entries of a partial index
+
+- **WHEN** the index `by-component-uuid` is partial
+- **THEN** its `index` entry and its `index-has-key` entry have no element context queries for
+  any type
 
 ### Requirement: STO-069 A partial index entry holds the queries of its remote part
 
