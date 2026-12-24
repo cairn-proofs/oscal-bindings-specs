@@ -570,7 +570,7 @@ function selfTest(): number {
       const out = formalCheck(host);
       return (out.code === 1 && text(out).includes("build.sh failed")) || text(out);
     }],
-    ["STO-070.03: a failure at another location fails the harness and names the case", () => {
+    ["a failure at another location fails the harness and names the case", () => {
       const recorded = path.join(harnessDir, "recorded.json");
       // The first run has no recorded answers: it records what the corpus expects.
       runHarness(harnessDir, {}, recorded);
@@ -579,7 +579,7 @@ function selfTest(): number {
       const moved = runHarness(harnessDir, { STUB_RECORDED: recorded });
       return (moved.code === 1 && /DISAGREE \S+ expected/.test(moved.out) && moved.out.includes("$['moved']")) || `code ${moved.code}: ${moved.out.slice(-300)}`;
     }],
-    ["STO-070.04: a has-cardinality failure at a target node fails the harness and names the case", () => {
+    ["a has-cardinality failure at a target node fails the harness and names the case", () => {
       const recorded = path.join(harnessDir, "recorded-card.json");
       runHarness(harnessDir, {}, recorded);
       const exact = runHarness(harnessDir, { STUB_RECORDED: recorded, STUB_EXACT: "1" });
@@ -588,7 +588,7 @@ function selfTest(): number {
       const ok = moved.code === 1 && /DISAGREE parse\/constraint\/oscal-assessment-objective-cardinality expected .* got .*oscal-assessment-objective-cardinality\\t[^"]*\['parts'\]\[0\]/.test(moved.out) && !moved.out.includes("$['moved']");
       return ok || `code ${moved.code}: ${moved.out.slice(-300)}`;
     }],
-    ["STO-070.05: an is-unique failure at the first node with a key fails the harness and names the case", () => {
+    ["an is-unique failure at the first node with a key fails the harness and names the case", () => {
       const recorded = path.join(harnessDir, "recorded-uniq.json");
       runHarness(harnessDir, {}, recorded);
       const exact = runHarness(harnessDir, { STUB_RECORDED: recorded, STUB_EXACT: "1" });
@@ -597,7 +597,7 @@ function selfTest(): number {
       const ok = moved.code === 1 && /DISAGREE parse\/constraint\/oscal-unique-step-responsible-role expected .* got .*oscal-unique-step-responsible-role\\t[^"]*\['responsible-roles'\]\[0\]/.test(moved.out) && !moved.out.includes("$['moved']");
       return ok || `code ${moved.code}: ${moved.out.slice(-300)}`;
     }],
-    ["STO-070.06: an index failure at the first node with a key fails the harness and names the case", () => {
+    ["an index failure at the first node with a key fails the harness and names the case", () => {
       const recorded = path.join(harnessDir, "recorded-index.json");
       runHarness(harnessDir, {}, recorded);
       const exact = runHarness(harnessDir, { STUB_RECORDED: recorded, STUB_EXACT: "1" });
@@ -606,7 +606,7 @@ function selfTest(): number {
       const ok = moved.code === 1 && /DISAGREE parse\/index-parts-in-two-members expected .* got .*oscal-catalog-groups-controls-parts\\t[^"]*\['controls'\]\[0\]\['parts'\]\[0\]/.test(moved.out) && !moved.out.includes("$['moved']");
       return ok || `code ${moved.code}: ${moved.out.slice(-300)}`;
     }],
-    ["STO-070.07: an index-has-key failure that the checker does not give fails the harness and names the case", () => {
+    ["an index-has-key failure that the checker does not give fails the harness and names the case", () => {
       const recorded = path.join(harnessDir, "recorded-haskey.json");
       runHarness(harnessDir, {}, recorded);
       const exact = runHarness(harnessDir, { STUB_RECORDED: recorded, STUB_EXACT: "1" });
@@ -615,7 +615,7 @@ function selfTest(): number {
       const ok = dropped.code === 1 && /DISAGREE parse\/constraint\/oscal-metadata-link-reference-index-back-matter-resource expected \["oscal-metadata-link-reference-index-back-matter-resource\\t.*"\] got \[\]/.test(dropped.out) && !dropped.out.includes("$['moved']");
       return ok || `code ${dropped.code}: ${dropped.out.slice(-300)}`;
     }],
-    ["STO-070.08: an expect failure that the checker does not give fails the harness and names the case", () => {
+    ["an expect failure that the checker does not give fails the harness and names the case", () => {
       const recorded = path.join(harnessDir, "recorded-expect.json");
       runHarness(harnessDir, {}, recorded);
       const exact = runHarness(harnessDir, { STUB_RECORDED: recorded, STUB_EXACT: "1" });
@@ -624,7 +624,7 @@ function selfTest(): number {
       const ok = dropped.code === 1 && /DISAGREE parse\/constraint\/oscal-catalog-control-require-statement-when-appropriate expected \["oscal-catalog-control-require-statement-when-appropriate\\t.*"\] got \[\]/.test(dropped.out) && !dropped.out.includes("$['moved']");
       return ok || `code ${dropped.code}: ${dropped.out.slice(-300)}`;
     }],
-    ["STO-070.09: a matches failure that the checker does not give fails the harness and names the case", () => {
+    ["a matches failure that the checker does not give fails the harness and names the case", () => {
       const recorded = path.join(harnessDir, "recorded-matches.json");
       runHarness(harnessDir, {}, recorded);
       const exact = runHarness(harnessDir, { STUB_RECORDED: recorded, STUB_EXACT: "1" });
@@ -698,7 +698,7 @@ function selfTest(): number {
       const ok = wrong.code === 1 && /PARSED-FILTER entry oscal-metadata-link-reference-index-back-matter-resource: query .*match\(.* holds .*expected LExists\("href", StartsWith\("#"\)\)/.test(wrong.out);
       return ok || `code ${wrong.code}: ${wrong.out.slice(-300)}`;
     }],
-    ["STO-070.03: a failing harness fails the check", () => {
+    ["a failing harness fails the check", () => {
       const { host } = fakeHost({ run: (command) => (command !== "bash" ? 1 : 0) });
       const out = formalCheck(host);
       return (out.code === 1 && text(out).includes("run.js failed")) || text(out);

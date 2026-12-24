@@ -460,7 +460,7 @@ retired:
   - id: CNS-007.01
     reason: >-
       The scenario describes how the constraint manifest is generated, so it moved to the contract-store capability.
-    replaced_by: STO-060.02
+    replaced_by: STO-068.03
   - id: CNS-014.02
     reason: >-
       The scenario describes how the constraint manifest is generated, so it moved to the contract-store capability.
@@ -892,3 +892,55 @@ retired:
     reason: >-
       The scenario moved to STO-041.
     replaced_by: STO-041.07
+  - id: STO-060
+    reason: >-
+      STO-068 holds the rules of the queries of each entry of the constraint manifest.
+    replaced_by: STO-068
+  - id: STO-060.01
+    reason: >-
+      The scenario moved to STO-068.
+    replaced_by: STO-068.02
+  - id: STO-060.02
+    reason: >-
+      The scenario moved to STO-068.
+    replaced_by: STO-068.03
+  - id: STO-060.03
+    reason: >-
+      The scenario moved to STO-068.
+    replaced_by: STO-068.04
+  - id: STO-060.04
+    reason: >-
+      The scenario moved to STO-068.
+    replaced_by: STO-068.05
+  - id: STO-060.05
+    reason: >-
+      The scenario moved to STO-068.
+    replaced_by: STO-068.06
+  - id: STO-070.03
+    reason: >-
+      The scenario tests the failures of the Dafny translation before the edits of the generation,
+      and no requirement states that check. STO-074 checks the failures of each shipped evaluator.
+  - id: STO-070.04
+    reason: >-
+      The scenario tests the failures of the Dafny translation before the edits of the generation,
+      and no requirement states that check. STO-074 checks the failures of each shipped evaluator.
+  - id: STO-070.05
+    reason: >-
+      The scenario tests the failures of the Dafny translation before the edits of the generation,
+      and no requirement states that check. STO-074 checks the failures of each shipped evaluator.
+  - id: STO-070.06
+    reason: >-
+      The scenario tests the failures of the Dafny translation before the edits of the generation,
+      and no requirement states that check. STO-074 checks the failures of each shipped evaluator.
+  - id: STO-070.07
+    reason: >-
+      The scenario tests the failures of the Dafny translation before the edits of the generation,
+      and no requirement states that check. STO-074 checks the failures of each shipped evaluator.
+  - id: STO-070.08
+    reason: >-
+      The scenario tests the failures of the Dafny translation before the edits of the generation,
+      and no requirement states that check. STO-074 checks the failures of each shipped evaluator.
+  - id: STO-070.09
+    reason: >-
+      The scenario tests the failures of the Dafny translation before the edits of the generation,
+      and no requirement states that check. STO-074 checks the failures of each shipped evaluator.
