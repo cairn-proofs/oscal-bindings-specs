@@ -5439,7 +5439,7 @@
         "https://example.org/rp-cycle-b.json"
       ],
       "requirements": [
-        "PRR-004.01"
+        "PRR-042.03"
       ]
     },
     {
@@ -5481,7 +5481,7 @@
         "https://example.org/rp-basic.json"
       ],
       "requirements": [
-        "PRR-031.01"
+        "PRR-040.03"
       ]
     },
     {
@@ -5961,7 +5961,7 @@
         "https://example.org/rp-basic.json"
       ],
       "requirements": [
-        "PRR-043.01"
+        "PRR-008.03"
       ]
     },
     {
@@ -6481,7 +6481,7 @@
         "https://example.org/rp-modify.json"
       ],
       "requirements": [
-        "PRR-022.01"
+        "PRR-021.04"
       ]
     },
     {
@@ -6671,7 +6671,26 @@
         "https://example.org/rp-modify.json"
       ],
       "requirements": [
-        "PRR-024.01"
+        "PRR-020.04"
+      ]
+    },
+    {
+      "id": "resolve-profile/nested-by-id",
+      "operation": "resolve-profile",
+      "input": "documents/resolution/rp-profile-nested-by-id.json",
+      "base-uri": "https://example.org/p/profile.json",
+      "resolver": {
+        "https://example.org/rp-modify.json": {
+          "input": "documents/resolution/rp-modify.json"
+        }
+      },
+      "timestamp": "2026-01-02T00:00:00Z",
+      "expected": "expected/resolve-profile-nested-by-id.json",
+      "expected-requests": [
+        "https://example.org/rp-modify.json"
+      ],
+      "requirements": [
+        "PRR-023.04"
       ]
     },
     {
@@ -7327,7 +7346,7 @@
       ],
       "requirements": [
         "PRR-030.01",
-        "PRR-050.01"
+        "PRR-030.03"
       ]
     },
     {
@@ -7460,7 +7479,7 @@
         "https://example.org/rp-marker-title.json"
       ],
       "requirements": [
-        "PRR-053.01"
+        "PRR-038.05"
       ]
     },
     {

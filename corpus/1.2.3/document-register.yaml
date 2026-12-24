@@ -1531,6 +1531,11 @@ documents:
       Tests an `alter` of a nested control. The profile imports `rp-modify.json` in full and adds a property
       `label` to the control `ac-2.1`.
     origin: written
+  documents/resolution/rp-profile-nested-by-id.json:
+    use: >-
+      Tests an `add` with a `by-id` of a nested control. The profile imports `rp-modify.json` in full, alters
+      the control `ac-2`, and adds a property `label` to the control `ac-2.1`.
+    origin: written
   documents/resolution/rp-profile-nested-order.json:
     use: >-
       Tests the ascending order of nested controls. The profile imports `rp-nested-order.json` in full and

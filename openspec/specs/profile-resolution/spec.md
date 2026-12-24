@@ -81,25 +81,13 @@ Source: NIST `req-circular-resolve` and `req-resolve-profile`.
 - **WHEN** the target of an import conforms to the schema, and it fails the constraint manifest
 - **THEN** the operation returns the resolved catalog, and it reports no error
 
-### Requirement: PRR-031 Cycle identity
-
-The operation SHALL track the profiles on the current import chain. For each profile on the
-chain, it tracks the `uuid` of the profile, the URI that it gave to the resolver to read that
-profile, and the retrieval URI of that profile. The base URI of the caller, without its fragment,
-is a tracked URI of the first profile. When the resolution of a profile returns, the operation
-SHALL remove that profile from the chain. A catalog target is not circular.
-
-Source: NIST `req-circular-error`.
-
-#### Scenario: PRR-031.01 One catalog in two imports
-
-- **WHEN** a profile imports one catalog twice
-- **THEN** the operation returns the resolved catalog, and it reports no resolution error
-
 ### Requirement: PRR-042 A tracked URI of the chain
 
-The URI of an import can be a tracked URI of a profile on the chain. The operation SHALL then
-report the resolution-error category of [ERR-001]. It SHALL NOT call the resolver.
+The import chain holds each profile whose resolution has started and not returned. The tracked
+URIs of a profile on the chain are the URI that the operation gave to the resolver for it, its
+retrieval URI and, for the first profile, the base URI of the caller without its fragment. When
+the URI of an import is a tracked URI of a profile on the chain, the operation SHALL report the
+resolution-error category of [ERR-001], and SHALL NOT call the resolver for it.
 
 Source: NIST `req-circular-error`.
 
@@ -115,10 +103,17 @@ Source: NIST `req-circular-error`.
   `rlink` resolves to the base URI of the profile
 - **THEN** the operation reports the resolution-error category, and it does not call the resolver
 
+#### Scenario: PRR-042.03 A chain that comes back
+
+- **WHEN** profile A imports profile B, and profile B imports profile A
+- **THEN** the operation reports the resolution-error category
+
 ### Requirement: PRR-040 A profile that the chain already holds
 
-The `uuid` or the retrieval URI of a target profile can already be tracked on the chain. The
-operation SHALL then report the resolution-error category of [ERR-001] and stop.
+The `uuid` of a target profile can be the `uuid` of a profile on the import chain of [PRR-042],
+or its retrieval URI can be a tracked URI of [PRR-042]. The operation SHALL then report the
+resolution-error category of [ERR-001] and stop. The chain holds no catalog, so a catalog target
+SHALL NOT report this error.
 
 Source: NIST `req-circular-error`.
 
@@ -134,22 +129,15 @@ Source: NIST `req-circular-error`.
   `base64` object
 - **THEN** the operation returns the resolved catalog
 
-### Requirement: PRR-004 A circular import is a resolution error
+#### Scenario: PRR-040.03 One catalog in two imports
 
-A profile that imports itself, directly or through a chain of profiles, SHALL report the
-resolution-error category of [ERR-001], as [PRR-031] states.
-
-Source: NIST `req-circular-error`.
-
-#### Scenario: PRR-004.01 A chain that comes back
-
-- **WHEN** profile A imports profile B, and profile B imports profile A
-- **THEN** the operation reports the resolution-error category
+- **WHEN** a profile imports one catalog twice
+- **THEN** the operation returns the resolved catalog, and it reports no resolution error
 
 ### Requirement: PRR-005 include-all includes each control and group
 
 An `include-all` of an import SHALL include each control of the imported catalog or resolved
-catalog, including each nested control. It SHALL include each group that holds an included
+catalog as NIST `req-include-all` states. It SHALL include each group that holds an included
 control.
 
 Source: NIST `req-include-all`.
@@ -162,8 +150,8 @@ Source: NIST `req-include-all`.
 
 ### Requirement: PRR-006 with-ids includes the named controls
 
-A `with-ids` entry of an `include-controls` or `exclude-controls` SHALL select each control whose
-`id` equals the entry.
+A `with-ids` entry of an `include-controls` or `exclude-controls` SHALL select controls as NIST
+`req-include-by-id` states.
 
 Source: NIST `req-include-by-id`.
 
@@ -197,11 +185,11 @@ Source: NIST `req-include-by-match` and `req-include-by-match-empty`.
 
 ### Requirement: PRR-008 with-child-controls
 
-A `with-child-controls` of `yes` SHALL also include each descendant of the selected control. `no`
-SHALL include only the selected control. An absent `with-child-controls` SHALL have the effect of
-`no`.
+A `with-child-controls` of a selection SHALL include or leave out the descendants of the selected
+control as NIST `req-with-child-controls-yes`, `req-with-child-controls-no` and
+`req-with-child-controls-none` state.
 
-Source: NIST `include-child-controls`.
+Source: NIST `req-with-child-controls-yes`, `req-with-child-controls-no` and `req-with-child-controls-none`.
 
 #### Scenario: PRR-008.01 Descendants included
 
@@ -213,12 +201,15 @@ Source: NIST `include-child-controls`.
 - **WHEN** `with-ids` holds `ac-2`, and the selection has no `with-child-controls`
 - **THEN** the result holds `ac-2`, and it does not hold the descendants of `ac-2`
 
+#### Scenario: PRR-008.03 A child that is not included
+
+- **WHEN** `with-ids` holds `ac-2`, `with-child-controls` is `no`, and the `merge` is `flat`
+- **THEN** the result holds `ac-2`, and it does not hold `ac-2.1`
+
 ### Requirement: PRR-009 exclude-controls
 
-An `exclude-controls` SHALL remove controls from the inclusion of its import. It SHALL select
-them with the `with-ids` and `matching` selectors of [PRR-006] and [PRR-007], and with the
-`with-child-controls` rule of [PRR-008]. A control that is both included and excluded SHALL be
-excluded, irrespective of the specificity of the selectors.
+An `exclude-controls` SHALL remove controls from the inclusion of its import as NIST
+`req-exclude` and `req-exclude-additional` state.
 
 Source: NIST `req-exclude` and `req-exclude-additional`.
 
@@ -370,18 +361,6 @@ Source: NIST `merge-as-is`.
   `merge` is `as-is`
 - **THEN** the result holds the group, and the subgroup inside it
 
-### Requirement: PRR-043 A control that no import included
-
-A control that no import included SHALL NOT appear in the result, also when an included control
-holds it.
-
-Source: NIST `req-with-child-controls-no`.
-
-#### Scenario: PRR-043.01 A child that is not included
-
-- **WHEN** `with-ids` holds `ac-2`, `with-child-controls` is `no`, and the `merge` is `flat`
-- **THEN** the result holds `ac-2`, and it does not hold `ac-2.1`
-
 ### Requirement: PRR-044 Two groups with one id
 
 Two groups with the same `id` from different imports SHALL stay separate, as [PRR-012] keeps
@@ -475,11 +454,10 @@ A selected control keeps its selected descendants nested inside it. A control th
 
 ### Requirement: PRR-033 The order of insert-controls
 
-The `order` of an `insert-controls` SHALL be `keep` (the depth-first order of the imports),
-`ascending` or `descending` by `id`. `ascending` and `descending` SHALL order the controls of all
-the imports together, and the selected controls nested in each selected control. They SHALL
-compare the `id` values by Unicode code point. Controls with equal `id` values SHALL keep their
-`keep` order. An absent `order` SHALL be `keep`.
+The `ascending` and `descending` values of the `order` of an `insert-controls` SHALL order the
+controls of all the imports together, and the selected controls nested in each selected control.
+They SHALL compare the `id` values by Unicode code point. Controls with equal `id` values SHALL
+keep their `keep` order. An absent `order` SHALL be `keep`.
 
 Source: NIST `req-custom-select`.
 
@@ -596,10 +574,11 @@ Source: NIST `param-setting`.
 
 ### Requirement: PRR-020 An alter targets an included control
 
-An `alter` SHALL apply to the included control whose `id` equals its `control-id`. An `alter`
-whose `control-id` matches no included control SHALL be ignored.
+An `alter` SHALL apply to the included control whose `id` equals its `control-id`, also when that
+control is nested in another control. An `alter` whose `control-id` matches no included control
+SHALL be ignored.
 
-Source: NIST `control-altering`.
+Source: NIST `control-altering` and `req-modify-alter-add-nested`.
 
 #### Scenario: PRR-020.01 An included control
 
@@ -616,12 +595,19 @@ Source: NIST `control-altering`.
 - **WHEN** two imports include `ac-1`, and an `alter` has the `control-id` `ac-1`
 - **THEN** the operation applies the `alter` to the first `ac-1` only
 
+#### Scenario: PRR-020.04 An alter of a nested control
+
+- **WHEN** the control `ac-2` holds the control `ac-2.1`, and the `control-id` of an `alter` is
+  `ac-2.1`
+- **THEN** the operation applies the `alter` to `ac-2.1`
+
 ### Requirement: PRR-021 An add without by-id applies to the control
 
-An `add` with no `by-id` SHALL add its `title`, `params`, `props`, `links` and `parts` to the
-control. A `title` of the `add` SHALL replace the `title` of the control. `position` `starting`
-SHALL add the contents after the `title`. `ending` or an absent `position` SHALL add them at the
-end. `before` SHALL have the effect of `starting`, and `after` SHALL have the effect of `ending`.
+An `add` with no `by-id` SHALL apply to the control as NIST `req-modify-alter-add-implicit`,
+`req-modify-alter-add-implicit0contents`, `req-modify-alter-add-implicit-position` and
+`req-modify-alter-add-implicit-order` state. An absent `position` SHALL have the default value of
+the `position` flag of `add` in the metaschema. A `title` of the `add` SHALL replace the `title` of
+the control.
 
 Source: NIST `add-to-control`.
 
@@ -640,25 +626,18 @@ Source: NIST `add-to-control`.
 - **WHEN** an `add` has `position` `before` and a `part`
 - **THEN** the operation applies the `add` as for `starting`
 
-### Requirement: PRR-022 Control contents keep the model order after an add
-
-The `params`, `props`, `links` and `parts` of an `add` with no `by-id` SHALL go in their arrays.
-They SHALL come before the existing items for `starting`, and after the existing items for
-`ending`.
-
-Source: NIST `req-modify-alter-add-implicit-order`.
-
-#### Scenario: PRR-022.01 A part at the start
+#### Scenario: PRR-021.04 A part at the start
 
 - **WHEN** an `add` with `starting` adds a `part`, and the control has a `part`
 - **THEN** the new `part` comes before the existing `part`
 
 ### Requirement: PRR-023 An add with by-id applies to one object
 
-An `add` with a `by-id` SHALL apply to the object inside the control whose `id` equals `by-id`,
-and not to the control itself. `starting` and `ending` SHALL add the contents inside the target.
-`before` and `after` SHALL add the contents outside the target. A `by-id` that matches no object
-SHALL make the `add` inoperative.
+An `add` with a `by-id` SHALL apply to one object inside the control as NIST
+`req-modify-alter-add-explicit`, `req-modify-alter-add-explicit-id`,
+`req-modify-alter-add-explicit-id-ignore`, `req-modify-alter-add-explicit-inside` and
+`req-modify-alter-add-explicit-outside` state. A nested control of the control, and each object
+inside a nested control, is such an object.
 
 Source: NIST `add-to-element`.
 
@@ -676,6 +655,12 @@ Source: NIST `add-to-element`.
 
 - **WHEN** two `part` objects in a control have the `id` `p1`, and an `add` has the `by-id` `p1`
 - **THEN** the operation adds the contents to the first `part` only
+
+#### Scenario: PRR-023.04 A nested control
+
+- **WHEN** the control `ac-2` holds the control `ac-2.1`, the `control-id` of an `alter` is
+  `ac-2`, and an `add` has the `by-id` `ac-2.1` and a `prop`
+- **THEN** the operation adds the `prop` to `ac-2.1`
 
 ### Requirement: PRR-034 The arrays of an explicit add
 
@@ -741,27 +726,13 @@ Source: NIST `add-to-element`.
   is a `part` of the control `c1`
 - **THEN** the new `part` comes directly after `s1`, and no `title` of the result changes
 
-### Requirement: PRR-024 An alter applies to nested controls
-
-An `add` SHALL also apply to a nested control. The `control-id` or the `by-id` names the nested
-control or an object in it. A `remove` SHALL apply to a nested control when the `control-id`
-names it.
-
-Source: NIST `nested-controls`.
-
-#### Scenario: PRR-024.01 An alter of a nested control
-
-- **WHEN** the control `ac-2` holds the control `ac-2.1`, and the `control-id` of an `alter` is
-  `ac-2.1`
-- **THEN** the operation applies the `alter` to `ac-2.1`
-
 ### Requirement: PRR-049 The criteria of a remove
 
 `by-id` SHALL match `id`. `by-name` SHALL match `name`. `by-ns` SHALL apply only to a `part` and
 a `prop`. It SHALL match `ns`, and SHALL match the OSCAL namespace when the object has no `ns`.
 `by-class` SHALL match `class`. `by-item-name` SHALL match the singular name of the object. The
 allowed `by-item-name` values are those of `oscal-profile-alter-by-item-name-values` in
-`manifest/1.2.3/constraints.json`.
+`metaschema/1.2.3/oscal_profile_metaschema_RESOLVED.xml`.
 
 Source: NIST `remove-directive`.
 
@@ -984,7 +955,7 @@ When the caller gives a base URI, the metadata SHALL hold a `link` with `rel` `s
 and the base URI without its fragment as `href`. When the caller gives no base URI, the metadata
 SHALL hold a `prop` with name `source-profile-uuid` and the `uuid` of the profile as value.
 
-Source: `oscal-catalog-metadata-link-rel-type` and `oscal-catalog-metadata-prop-name` in `manifest/1.2.3/constraints.json`.
+Source: NIST metaschema, `oscal-catalog-metadata-link-rel-type` and `oscal-catalog-metadata-prop-name` of `catalog`.
 
 #### Scenario: PRR-035.01 A base URI
 
@@ -1078,25 +1049,13 @@ Source: NIST `target-back-matter`.
   of `A`, no resource has `keep` `always`, and links of kept controls reference each resource
 - **THEN** the `resources` of the result are `A'` and then `B`
 
-### Requirement: PRR-053 A markup value
-
-A markup value SHALL be a string of a member whose OSCAL type is `MarkupLine` or `MarkupMultiline`.
-A string of a member of another type, such as the `value` of a `prop`, SHALL NOT be a markup value.
-
-Source: NIST `cleanup`.
-
-#### Scenario: PRR-053.01 A markup member and a non-markup member
-
-- **WHEN** a control holds the `prose` `A` and a `prop` with the `value` `B`
-- **THEN** `A` is a markup value, and `B` is not
-
 ### Requirement: PRR-038 A reference
 
 A reference SHALL be a `#<id>` text in any string value of the result, or an insert marker in a
-markup value ([PRR-053]). An insert marker is `{{`, then `insert`, then `:`, then `param`, then
-`,`, then the `id`, then `}}`, with optional whitespace between the tokens and around the `id`.
-A `#` reference names each object with the `id` or `uuid` that matches after the `#`. When two
-identifiers match, the reference names the objects with the longest identifier.
+markup value. A markup value is a string of a member of the OSCAL type `MarkupLine` or
+`MarkupMultiline`. An insert marker is `{{`, `insert`, `:`, `param`, `,`, the `id` and `}}`, in
+that order, with optional whitespace between the tokens. A `#` reference names each object whose
+`id` or `uuid` is the longest identifier that matches after the `#`.
 
 Source: NIST `cleanup`.
 
@@ -1123,6 +1082,11 @@ Source: NIST `cleanup`.
 - **WHEN** the result holds a loose param with the `id` `p1`, the `value` of a `prop` of a control
   is `{{ insert: param, p1 }}`, and no other reference names `p1`
 - **THEN** the result does not hold that param
+
+#### Scenario: PRR-038.05 A markup member and a non-markup member
+
+- **WHEN** a control holds the `prose` `A` and a `prop` with the `value` `B`
+- **THEN** `A` is a markup value, and `B` is not
 
 ### Requirement: PRR-046 A reference that counts
 
@@ -1168,25 +1132,10 @@ Source: NIST `req-prune-ref`.
   `gp`, and `gp` has the only link to the resource `r1`
 - **THEN** the result holds neither `gp` nor `r1`
 
-### Requirement: PRR-050 The objects that pruning covers
-
-The operation SHALL remove each of these objects when it is not used:
-
-1. A loose param.
-2. A back-matter resource.
-
-Source: NIST `req-prune`.
-
-#### Scenario: PRR-050.01 A prop is not in the scope
-
-- **WHEN** the result holds a loose param that no reference names, and a control with a `prop` that
-  no reference names
-- **THEN** the result does not hold the loose param, and it holds the `prop`
-
 ### Requirement: PRR-030 Pruning
 
-The operation SHALL remove each object of [PRR-050] that is not used. It SHALL NOT remove an
-object that meets one of these conditions:
+The operation SHALL remove each loose param and each back-matter resource that is not used. It
+SHALL NOT remove an object that meets one of these conditions:
 
 1. It has a `prop` with name `keep` and value `always`.
 2. A `custom` section references it.
@@ -1205,6 +1154,12 @@ Source: NIST `cleanup`.
 - **WHEN** a group has a `prop` with name `keep` and value `always`, no included control is in it,
   and the `merge` is `as-is`
 - **THEN** the result holds that group
+
+#### Scenario: PRR-030.03 A prop is not in the scope
+
+- **WHEN** the result holds a loose param that no reference names, and a control with a `prop` that
+  no reference names
+- **THEN** the result does not hold the loose param, and it holds the `prop`
 
 ### Requirement: PRR-037 An emptied array
 

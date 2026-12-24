@@ -514,7 +514,7 @@ function merge(profile: Obj, imported: Imported[]): Merged {
     for (const declaration of list<Obj>(custom.groups)) groups.push(buildCustomGroup(declaration, imported, held, customParams));
     for (const node of list<Obj>(custom["insert-controls"])) controls.push(...runInsertControls(node, imported));
   } else if (mergeNode?.["as-is"] === true) {
-    // PRR-014, PRR-043, PRR-044
+    // PRR-014, PRR-008, PRR-044
     for (const item of imported) {
       emitAsIsControls(list<Obj>(item.catalog.controls), item.selection, controls);
       for (const group of list<Obj>(item.catalog.groups)) {
@@ -612,7 +612,7 @@ interface Found {
   index: number;
 }
 
-/** PRR-023, PRR-024: the first object with the id inside the control, in document order, and not the control itself. */
+/** PRR-023, PRR-020: the first object with the id inside the control, in document order, and not the control itself. */
 function findInControl(control: Obj, id: string): Found | undefined {
   const inArray = (holder: Obj, key: string): Found | undefined => {
     const items = list<Obj>(holder[key]);
@@ -716,7 +716,7 @@ function addToControl(control: Obj, add: Obj, modifyParams: Set<Obj>): void {
   for (const param of content.params) modifyParams.add(param);
 
   if (byId === undefined) {
-    // PRR-021, PRR-022: an implicit add applies to the control.
+    // PRR-021: an implicit add applies to the control.
     if (add.title !== undefined) control.title = clone(add.title);
     for (const key of ["params", "props", "links", "parts"]) {
       if (content[key].length === 0) continue;
@@ -898,7 +898,7 @@ const CATALOG_DEFINITION = "oscal-complete-oscal-catalog:catalog";
 const MARKUP_DEFINITIONS = new Set(["#/definitions/MarkupLineDatatype", "#/definitions/MarkupMultilineDatatype"]);
 
 /**
- * The member names of the catalog model whose OSCAL type is `MarkupLine` or `MarkupMultiline` (PRR-053).
+ * The member names of the catalog model whose OSCAL type is `MarkupLine` or `MarkupMultiline` (PRR-038).
  *
  * `schema` is the parsed complete JSON schema of one OSCAL release. The walk starts at the catalog definition and
  * follows `$ref` (into `#/definitions/`), `allOf`, `anyOf`, `oneOf`, `items` and `properties`. A member is
@@ -958,14 +958,14 @@ function markupMembers(): Set<string> {
   return markupNames;
 }
 
-/** A string of an object, and whether it is a markup value (PRR-053). */
+/** A string of an object, and whether it is a markup value (PRR-038). */
 interface PrunableString {
   text: string;
   markup: boolean;
 }
 
 /**
- * Each string of an object, with the boundaries of the objects that pruning covers (PRR-046, PRR-050). A string is
+ * Each string of an object, with the boundaries of the objects that pruning covers (PRR-046, PRR-030). A string is
  * markup when the member that holds it, or the member that holds its array, has a name in `markupMembers()`.
  */
 function stringsOf(object: Obj, kind: "control" | "group" | "other", out: PrunableString[]): void {
@@ -1311,7 +1311,7 @@ function selfTest(): number {
   const chained = run(profile({ imports: [{ href: "https://example.org/b.json", "include-all": {} }] }), { base: "https://example.org/p.json" });
   check("PRR-003.02: a profile imports a profile", chained.kind === "catalog" && JSON.stringify((chained.catalog as Obj).controls) === JSON.stringify([{ id: "ac-1", title: "AC-1" }]) ? [] : [JSON.stringify(chained)]);
 
-  // PRR-031, PRR-040, PRR-042, PRR-004: cycles.
+  // PRR-040, PRR-042: cycles.
   serve("https://example.org/self.json", "self-profile", { profile: profile({ imports: [{ href: "https://example.org/self.json", "include-all": {} }] }) });
   const self = run({ profile: profile({ imports: [{ href: "https://example.org/self.json", "include-all": {} }] }) }, { base: "https://example.org/self.json" });
   check("PRR-042.01: a profile imports itself", self.kind === "error" && self.category === "resolution-error" && self.requests.length === 0 ? [] : [JSON.stringify(self)]);
@@ -1325,9 +1325,9 @@ function selfTest(): number {
   serve("https://example.org/a-cycle.json", "cycle-a", { profile: cycleA });
   serve("https://example.org/b-cycle.json", "cycle-b", { profile: cycleB });
   const cycle = run({ profile: cycleA }, { base: "https://example.org/a-cycle.json" });
-  check("PRR-004.01: a chain that comes back", cycle.kind === "error" && cycle.category === "resolution-error" ? [] : [JSON.stringify(cycle)]);
+  check("PRR-042.03: a chain that comes back", cycle.kind === "error" && cycle.category === "resolution-error" ? [] : [JSON.stringify(cycle)]);
   const twice = run(profile({ imports: [{ href: "https://example.org/c.json", "include-all": {} }, { href: "https://example.org/c.json", "include-all": {} }] }), { base: "https://example.org/p.json" });
-  check("PRR-031.01: one catalog in two imports", twice.kind === "catalog" ? [] : [JSON.stringify(twice)]);
+  check("PRR-040.03: one catalog in two imports", twice.kind === "catalog" ? [] : [JSON.stringify(twice)]);
 
   // PRR-005 to PRR-011: selection.
   const grouped = catalog({
@@ -1404,7 +1404,7 @@ function selfTest(): number {
   const emptySub = run(profile({ imports: [{ href: "https://example.org/grouped.json", "include-all": {} }], merge: { "as-is": true } }), { base: "https://example.org/p.json" });
   check("PRR-014.05: an empty subgroup", emptySub.kind === "catalog" && !JSON.stringify((emptySub.catalog as Obj).groups).includes("empty") ? [] : [JSON.stringify(emptySub)]);
   const notIncluded = run(profile({ imports: [{ href: "https://example.org/grouped.json", "include-controls": [{ "with-ids": ["ac-2"] }] }] }), { base: "https://example.org/p.json" });
-  check("PRR-043.01: a child that is not included", notIncluded.kind === "catalog" && !JSON.stringify((notIncluded.catalog as Obj).controls).includes("ac-2.1") ? [] : [JSON.stringify(notIncluded)]);
+  check("PRR-008.03: a child that is not included", notIncluded.kind === "catalog" && !JSON.stringify((notIncluded.catalog as Obj).controls).includes("ac-2.1") ? [] : [JSON.stringify(notIncluded)]);
   const duplicateGroup = run(profile({ imports: [{ href: "https://example.org/grouped.json", "include-all": {} }, { href: "https://example.org/grouped.json", "include-all": {} }], merge: { "as-is": true } }), { base: "https://example.org/p.json" });
   check("PRR-044.01: one group in two imports", duplicateGroup.kind === "catalog" && list<Obj>((duplicateGroup.catalog as Obj).groups).length === 2 ? [] : [JSON.stringify(duplicateGroup)]);
 
@@ -1504,7 +1504,7 @@ function selfTest(): number {
   const before = run(profile({ imports: [{ href: "https://example.org/modify.json", "include-all": {} }], modify: { alters: [{ "control-id": "ac-2", adds: [{ position: "before", parts: [{ name: "note", prose: "n" }] }] }] } }), { base: "https://example.org/p.json" });
   check("PRR-021.03: before", before.kind === "catalog" && list<Obj>(list<Obj>((before.catalog as Obj).controls)[0].parts)[0].name === "note" ? [] : [JSON.stringify(before)]);
   const partStart = run(profile({ imports: [{ href: "https://example.org/modify.json", "include-all": {} }], modify: { alters: [{ "control-id": "ac-2", adds: [{ position: "starting", parts: [{ name: "note", prose: "n" }] }] }] } }), { base: "https://example.org/p.json" });
-  check("PRR-022.01: a part at the start", partStart.kind === "catalog" && list<Obj>(list<Obj>((partStart.catalog as Obj).controls)[0].parts)[0].name === "note" ? [] : [JSON.stringify(partStart)]);
+  check("PRR-021.04: a part at the start", partStart.kind === "catalog" && list<Obj>(list<Obj>((partStart.catalog as Obj).controls)[0].parts)[0].name === "note" ? [] : [JSON.stringify(partStart)]);
   const inside = run(profile({ imports: [{ href: "https://example.org/modify.json", "include-all": {} }], modify: { alters: [{ "control-id": "ac-2", adds: [{ "by-id": "ac-2_smt", position: "starting", parts: [{ name: "note", prose: "n" }] }] }] } }), { base: "https://example.org/p.json" });
   check("PRR-023.01: inside the target", inside.kind === "catalog" && list<Obj>(list<Obj>(list<Obj>((inside.catalog as Obj).controls)[0].parts)[0].parts)[0].name === "note" ? [] : [JSON.stringify(inside)]);
   const noTarget = run(profile({ imports: [{ href: "https://example.org/modify.json", "include-all": {} }], modify: { alters: [{ "control-id": "ac-2", adds: [{ "by-id": "nope", parts: [{ name: "note" }] }] }] } }), { base: "https://example.org/p.json" });
@@ -1533,9 +1533,50 @@ function selfTest(): number {
   check("PRR-052: a title at the end of a part", titleEnding.kind === "catalog" && titleEndingControl.title === "AC-2" && list<Obj>(titleEndingControl.parts)[0].title === "New" && list<Obj>(list<Obj>(titleEndingControl.parts)[0].props).map((p) => p.name).join() === "label,added" ? [] : [JSON.stringify(titleEnding)]);
   const titleNested = run(profile({ imports: [{ href: "https://example.org/modify.json", "include-all": {} }], modify: { alters: [{ "control-id": "ac-2", adds: [{ "by-id": "ac-2.1", position: "starting", title: "New" }] }] } }), { base: "https://example.org/p.json" });
   const titleNestedControl = titleNested.kind === "catalog" ? list<Obj>((titleNested.catalog as Obj).controls)[0] : {};
-  check("PRR-052: a title on a nested control", titleNested.kind === "catalog" && titleNestedControl.title === "AC-2" && list<Obj>(titleNestedControl.controls)[0].title === "New" ? [] : [JSON.stringify(titleNested)]);
+  check("PRR-023.04: an add by id on a nested control", titleNested.kind === "catalog" && titleNestedControl.title === "AC-2" && list<Obj>(titleNestedControl.controls)[0].title === "New" ? [] : [JSON.stringify(titleNested)]);
+  // PRR-023: the by-id of an add also names an object inside a nested control.
+  const nestedPart = catalog({
+    controls: [
+      {
+        id: "ac-2",
+        title: "AC-2",
+        controls: [
+          {
+            id: "ac-2.1",
+            title: "AC-2.1",
+            parts: [{ id: "ac-2.1_smt", name: "statement", prose: "old" }],
+          },
+        ],
+      },
+    ],
+  });
+  serve("https://example.org/nested-part.json", "nested-part", nestedPart);
+  const nestedPartAdd = run(profile({ imports: [{ href: "https://example.org/nested-part.json", "include-all": {} }], modify: { alters: [{ "control-id": "ac-2", adds: [{ "by-id": "ac-2.1_smt", props: [{ name: "new", value: "1" }] }] }] } }), { base: "https://example.org/p.json" });
+  const nestedPartControl = nestedPartAdd.kind === "catalog" ? list<Obj>((nestedPartAdd.catalog as Obj).controls)[0] : undefined;
+  const nestedPartChild = list<Obj>(nestedPartControl?.controls)[0];
+  const nestedPartTarget = list<Obj>(list<Obj>(nestedPartChild?.parts)[0]?.props);
+  check(
+    "PRR-023.04: an add by id to an object inside a nested control",
+    nestedPartAdd.kind === "catalog" &&
+      nestedPartControl?.title === "AC-2" &&
+      list<Obj>(nestedPartChild?.props).length === 0 &&
+      nestedPartTarget.map((p) => p.name).join() === "new"
+      ? []
+      : [JSON.stringify(nestedPartAdd)],
+  );
+  const nestedPartMissing = run(profile({ imports: [{ href: "https://example.org/nested-part.json", "include-all": {} }], modify: { alters: [{ "control-id": "ac-2", adds: [{ "by-id": "ac-2.1_smt_missing", props: [{ name: "new", value: "1" }] }] }] } }), { base: "https://example.org/p.json" });
+  const nestedPartMissingChild =
+    nestedPartMissing.kind === "catalog" ? list<Obj>(list<Obj>((nestedPartMissing.catalog as Obj).controls)[0]?.controls)[0] : undefined;
+  check(
+    "PRR-023.02: no object inside a nested control",
+    nestedPartMissing.kind === "catalog" &&
+      list<Obj>(nestedPartMissingChild?.props).length === 0 &&
+      list<Obj>(list<Obj>(nestedPartMissingChild?.parts)[0]?.props).length === 0
+      ? []
+      : [JSON.stringify(nestedPartMissing)],
+  );
   const nestedAlter = run(profile({ imports: [{ href: "https://example.org/modify.json", "include-all": {} }], modify: { alters: [{ "control-id": "ac-2.1", adds: [{ props: [{ name: "new", value: "1" }] }] }] } }), { base: "https://example.org/p.json" });
-  check("PRR-024.01: an alter of a nested control", nestedAlter.kind === "catalog" && JSON.stringify(list<Obj>(list<Obj>((nestedAlter.catalog as Obj).controls)[0].controls)[0].props).includes("new") ? [] : [JSON.stringify(nestedAlter)]);
+  check("PRR-020.04: an alter of a nested control", nestedAlter.kind === "catalog" && JSON.stringify(list<Obj>(list<Obj>((nestedAlter.catalog as Obj).controls)[0].controls)[0].props).includes("new") ? [] : [JSON.stringify(nestedAlter)]);
   const nsRemove = run(profile({ imports: [{ href: "https://example.org/modify.json", "include-all": {} }], modify: { alters: [{ "control-id": "ac-2", removes: [{ "by-ns": OSCAL_NS, "by-item-name": "prop" }] }] } }), { base: "https://example.org/p.json" });
   check("PRR-049.01: the default namespace", nsRemove.kind === "catalog" && list<Obj>((nsRemove.catalog as Obj).controls)[0].props === undefined ? [] : [JSON.stringify(nsRemove)]);
   const twoCriteria = run(profile({ imports: [{ href: "https://example.org/modify.json", "include-all": {} }], modify: { alters: [{ "control-id": "ac-2", removes: [{ "by-item-name": "prop", "by-class": "test" }] }] } }), { base: "https://example.org/p.json" });
@@ -1647,10 +1688,10 @@ function selfTest(): number {
   serve("https://example.org/marker-prop.json", "marker-prop", catalog({ params: [{ id: "p1", label: "P1" }], controls: [{ id: "ac-1", title: "AC-1", props: [{ name: "marker", ns: "https://example.org/ns", value: "{{ insert: param, p1 }}" }] }] }));
   const markerProp = run(profile({ imports: [{ href: "https://example.org/marker-prop.json", "include-all": {} }] }), { base: "https://example.org/p.json" });
   check("PRR-038.04: an insert marker in a non-markup string", markerProp.kind === "catalog" && (markerProp.catalog as Obj).params === undefined ? [] : [JSON.stringify(markerProp)]);
-  // PRR-053.01: the markup-typed members of the vendored schema are the eight names that the catalog model reaches.
+  // PRR-038.05: the markup-typed members of the vendored schema are the eight names that the catalog model reaches.
   const markupNamesOfRelease = [...markupMembers()].sort().join();
   const wantMarkupNames = ["choice", "description", "label", "prose", "remarks", "text", "title", "usage"].join();
-  check("PRR-053.01: the markup members of the vendored schema", markupNamesOfRelease === wantMarkupNames ? [] : [`want ${wantMarkupNames}, got ${markupNamesOfRelease}`]);
+  check("PRR-038.05: the markup members of the vendored schema", markupNamesOfRelease === wantMarkupNames ? [] : [`want ${wantMarkupNames}, got ${markupNamesOfRelease}`]);
   const throwsWith = (action: () => unknown, text: string): string[] => {
     try {
       action();
@@ -1677,7 +1718,7 @@ function selfTest(): number {
   const directStrings: PrunableString[] = [];
   stringsOf({ prose: "A", props: [{ value: "B" }] }, "other", directStrings);
   check(
-    "PRR-053: a markup member and a non-markup member are distinguished in object strings",
+    "PRR-038: a markup member and a non-markup member are distinguished in object strings",
     equal(directStrings, [
       { text: "A", markup: true },
       { text: "B", markup: false },
@@ -1720,7 +1761,7 @@ function selfTest(): number {
   const hashProp = run(profile({ imports: [{ href: "https://example.org/hash-prop.json", "include-all": {} }] }), { base: "https://example.org/p.json" });
   check("PRR-038: a hash reference in a non-markup string keeps a loose param", hashProp.kind === "catalog" && list<Obj>((hashProp.catalog as Obj).params).length === 1 ? [] : [JSON.stringify(hashProp)]);
   check(
-    "PRR-053: a schema reference without a target fails",
+    "PRR-038: a schema reference without a target fails",
     throwsWith(
       () =>
         markupMembersOf({
@@ -1744,7 +1785,7 @@ function selfTest(): number {
       MarkupMultilineDatatype: { type: "string" },
     },
   });
-  check("PRR-053: the walk follows anyOf and oneOf members", equal([...combined].sort(), ["fromAnyOf", "fromOneOf"]));
+  check("PRR-038: the walk follows anyOf and oneOf members", equal([...combined].sort(), ["fromAnyOf", "fromOneOf"]));
   const removedRef = run(profile({ imports: [{ href: "https://example.org/removed-ref.json", "include-all": {} }] }), { base: "https://example.org/p.json" });
   serve("https://example.org/removed-ref.json", "removed-ref", catalog({ params: [{ id: "p1", label: "P" }, { id: "p2", label: "unused", props: [{ name: "ref", value: "#p1" }] }], controls: [{ id: "ac-1", title: "AC-1" }] }));
   const removedRef2 = run(profile({ imports: [{ href: "https://example.org/removed-ref.json", "include-all": {} }] }), { base: "https://example.org/p.json" });
@@ -1764,7 +1805,7 @@ function selfTest(): number {
   serve("https://example.org/unused.json", "unused", catalog({ params: [{ id: "p1", label: "P" }], controls: [{ id: "ac-1", title: "AC-1", props: [{ name: "x", value: "y" }] }] }));
   const unused2 = run(profile({ imports: [{ href: "https://example.org/unused.json", "include-all": {} }] }), { base: "https://example.org/p.json" });
   check("PRR-030.01: an unused loose param", unused2.kind === "catalog" && (unused2.catalog as Obj).params === undefined ? [] : [JSON.stringify(unused2)]);
-  check("PRR-050.01: a prop is not in the scope", unused2.kind === "catalog" && JSON.stringify((unused2.catalog as Obj).controls).includes("props") ? [] : [JSON.stringify(unused2)]);
+  check("PRR-030.03: a prop is not in the scope", unused2.kind === "catalog" && JSON.stringify((unused2.catalog as Obj).controls).includes("props") ? [] : [JSON.stringify(unused2)]);
   void unused;
   const keepGroup = run(profile({ imports: [{ href: "https://example.org/keep-group.json", "include-all": {} }], merge: { "as-is": true } }), { base: "https://example.org/p.json" });
   serve("https://example.org/keep-group.json", "keep-group", catalog({ groups: [{ id: "g", title: "G", props: [{ name: "keep", value: "always" }] }] }));

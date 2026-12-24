@@ -705,3 +705,63 @@ retired:
     reason: >-
       The scenario tested how a binding selects its release when it builds, which no consumer of a binding can
       observe.
+  - id: PRR-004
+    reason: >-
+      PRR-042 reports the resolution error for an import of a tracked URI of a profile on the import
+      chain, which is each circular import.
+    replaced_by: PRR-042
+  - id: PRR-004.01
+    reason: >-
+      The scenario moved to PRR-042.
+    replaced_by: PRR-042.03
+  - id: PRR-031
+    reason: >-
+      PRR-042 defines the import chain and its tracked URIs, and PRR-040 states that a catalog
+      target is not circular.
+    replaced_by: PRR-042
+  - id: PRR-031.01
+    reason: >-
+      The scenario moved to PRR-040.
+    replaced_by: PRR-040.03
+  - id: PRR-043
+    reason: >-
+      PRR-008 points to the NIST rule that leaves out each descendant that the selection does not
+      include.
+    replaced_by: PRR-008
+  - id: PRR-043.01
+    reason: >-
+      The scenario moved to PRR-008.
+    replaced_by: PRR-008.03
+  - id: PRR-022
+    reason: >-
+      PRR-021 points to the NIST rule for the order of the contents of an add with no by-id.
+    replaced_by: PRR-021
+  - id: PRR-022.01
+    reason: >-
+      The scenario moved to PRR-021.
+    replaced_by: PRR-021.04
+  - id: PRR-024
+    reason: >-
+      PRR-020 applies an alter to an included control that is nested in another control, and PRR-023
+      applies an add with a by-id to a nested control and to an object inside it.
+    replaced_by: PRR-020
+  - id: PRR-024.01
+    reason: >-
+      The scenario moved to PRR-020.
+    replaced_by: PRR-020.04
+  - id: PRR-053
+    reason: >-
+      PRR-038 defines a markup value.
+    replaced_by: PRR-038
+  - id: PRR-053.01
+    reason: >-
+      The scenario moved to PRR-038.
+    replaced_by: PRR-038.05
+  - id: PRR-050
+    reason: >-
+      PRR-030 names the objects that pruning covers.
+    replaced_by: PRR-030
+  - id: PRR-050.01
+    reason: >-
+      The scenario moved to PRR-030.
+    replaced_by: PRR-030.03

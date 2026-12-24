@@ -123,7 +123,7 @@ This file describes each document in this directory. [The corpus index](../READM
 
 **Cases.** `resolve-profile/alter-first` (resolver), `resolve-profile/ancestor` (resolver), `resolve-profile/ascending` (resolver), `resolve-profile/basic` (resolver), `resolve-profile/chain` (resolver), `resolve-profile/chain-target-fails-manifest` (resolver), `resolve-profile/combine` (resolver), `resolve-profile/cumulative` (resolver), `resolve-profile/embedded-profile` (resolver), `resolve-profile/exclude-child` (resolver), `resolve-profile/exclude-wins` (resolver), `resolve-profile/glob` (resolver), `resolve-profile/keep-duplicate` (resolver), `resolve-profile/metadata-exact` (resolver), `resolve-profile/no-pattern` (resolver), `resolve-profile/not-included` (resolver), `resolve-profile/same-profile` (resolver), `resolve-profile/separate-imports` (resolver), `resolve-profile/source-link` (resolver), `resolve-profile/source-prop` (resolver), `resolve-profile/two-imports` (resolver), `resolve-profile/uuid-time` (resolver), `resolve-profile/with-children` (resolver), `resolve-profile/with-ids` (resolver), `resolve-profile/without-children` (resolver)
 
-**Requirements.** `PRR-001.01`, `PRR-002.01`, `PRR-003.01`, `PRR-003.02`, `PRR-003.03`, `PRR-006.01`, `PRR-007.01`, `PRR-007.02`, `PRR-008.01`, `PRR-008.02`, `PRR-009.01`, `PRR-009.02`, `PRR-010.01`, `PRR-010.02`, `PRR-010.03`, `PRR-012.01`, `PRR-012.02`, `PRR-020.03`, `PRR-026.01`, `PRR-026.02`, `PRR-028.01`, `PRR-031.01`, `PRR-033.01`, `PRR-035.01`, `PRR-035.02`, `PRR-040.01`, `PRR-040.02`, `PRR-043.01`
+**Requirements.** `PRR-001.01`, `PRR-002.01`, `PRR-003.01`, `PRR-003.02`, `PRR-003.03`, `PRR-006.01`, `PRR-007.01`, `PRR-007.02`, `PRR-008.01`, `PRR-008.02`, `PRR-008.03`, `PRR-009.01`, `PRR-009.02`, `PRR-010.01`, `PRR-010.02`, `PRR-010.03`, `PRR-012.01`, `PRR-012.02`, `PRR-020.03`, `PRR-026.01`, `PRR-026.02`, `PRR-028.01`, `PRR-033.01`, `PRR-035.01`, `PRR-035.02`, `PRR-040.01`, `PRR-040.02`, `PRR-040.03`
 
 ## `rp-case.json`
 
@@ -193,7 +193,7 @@ This file describes each document in this directory. [The corpus index](../READM
 
 **Cases.** `resolve-profile/cycle-chain`
 
-**Requirements.** `PRR-004.01`
+**Requirements.** `PRR-042.03`
 
 ## `rp-cycle-b.json`
 
@@ -203,7 +203,7 @@ This file describes each document in this directory. [The corpus index](../READM
 
 **Cases.** `resolve-profile/cycle-chain` (resolver)
 
-**Requirements.** `PRR-004.01`
+**Requirements.** `PRR-042.03`
 
 ## `rp-dup-part.json`
 
@@ -325,7 +325,7 @@ This file describes each document in this directory. [The corpus index](../READM
 
 **Cases.** `resolve-profile/marker-title` (resolver)
 
-**Requirements.** `PRR-053.01`
+**Requirements.** `PRR-038.05`
 
 ## `rp-marker.json`
 
@@ -343,9 +343,9 @@ This file describes each document in this directory. [The corpus index](../READM
 
 **Origin.** Written for the corpus.
 
-**Cases.** `resolve-profile/after-part` (resolver), `resolve-profile/alter` (resolver), `resolve-profile/alter-missing` (resolver), `resolve-profile/before-part` (resolver), `resolve-profile/ending-prop` (resolver), `resolve-profile/inside-part` (resolver), `resolve-profile/nested-alter` (resolver), `resolve-profile/no-byid` (resolver), `resolve-profile/prop-after-part` (resolver), `resolve-profile/prop-start-part` (resolver), `resolve-profile/remove-add` (resolver), `resolve-profile/remove-nested` (resolver), `resolve-profile/remove-none` (resolver), `resolve-profile/remove-ns` (resolver), `resolve-profile/remove-props` (resolver), `resolve-profile/remove-two-criteria` (resolver), `resolve-profile/set-added-param` (resolver), `resolve-profile/set-control-param` (resolver), `resolve-profile/set-first` (resolver), `resolve-profile/set-missing` (resolver), `resolve-profile/set-then-remove` (resolver), `resolve-profile/start-part` (resolver), `resolve-profile/starting-link` (resolver), `resolve-profile/title-after` (resolver), `resolve-profile/title-inside` (resolver), `resolve-profile/title-param` (resolver)
+**Cases.** `resolve-profile/after-part` (resolver), `resolve-profile/alter` (resolver), `resolve-profile/alter-missing` (resolver), `resolve-profile/before-part` (resolver), `resolve-profile/ending-prop` (resolver), `resolve-profile/inside-part` (resolver), `resolve-profile/nested-alter` (resolver), `resolve-profile/nested-by-id` (resolver), `resolve-profile/no-byid` (resolver), `resolve-profile/prop-after-part` (resolver), `resolve-profile/prop-start-part` (resolver), `resolve-profile/remove-add` (resolver), `resolve-profile/remove-nested` (resolver), `resolve-profile/remove-none` (resolver), `resolve-profile/remove-ns` (resolver), `resolve-profile/remove-props` (resolver), `resolve-profile/remove-two-criteria` (resolver), `resolve-profile/set-added-param` (resolver), `resolve-profile/set-control-param` (resolver), `resolve-profile/set-first` (resolver), `resolve-profile/set-missing` (resolver), `resolve-profile/set-then-remove` (resolver), `resolve-profile/start-part` (resolver), `resolve-profile/starting-link` (resolver), `resolve-profile/title-after` (resolver), `resolve-profile/title-inside` (resolver), `resolve-profile/title-param` (resolver)
 
-**Requirements.** `PRR-018.01`, `PRR-018.02`, `PRR-018.03`, `PRR-020.01`, `PRR-020.02`, `PRR-021.01`, `PRR-021.02`, `PRR-021.03`, `PRR-022.01`, `PRR-023.01`, `PRR-023.02`, `PRR-024.01`, `PRR-025.01`, `PRR-025.02`, `PRR-025.03`, `PRR-034.01`, `PRR-037.01`, `PRR-039.01`, `PRR-045.01`, `PRR-048.01`, `PRR-048.02`, `PRR-049.01`, `PRR-049.02`, `PRR-051.01`, `PRR-051.02`, `PRR-052.01`, `PRR-052.02`, `PRR-052.03`
+**Requirements.** `PRR-018.01`, `PRR-018.02`, `PRR-018.03`, `PRR-020.01`, `PRR-020.02`, `PRR-020.04`, `PRR-021.01`, `PRR-021.02`, `PRR-021.03`, `PRR-021.04`, `PRR-023.01`, `PRR-023.02`, `PRR-023.04`, `PRR-025.01`, `PRR-025.02`, `PRR-025.03`, `PRR-034.01`, `PRR-037.01`, `PRR-039.01`, `PRR-045.01`, `PRR-048.01`, `PRR-048.02`, `PRR-049.01`, `PRR-049.02`, `PRR-051.01`, `PRR-051.02`, `PRR-052.01`, `PRR-052.02`, `PRR-052.03`
 
 ## `rp-nested-order.json`
 
@@ -935,7 +935,7 @@ This file describes each document in this directory. [The corpus index](../READM
 
 **Cases.** `resolve-profile/marker-title`
 
-**Requirements.** `PRR-053.01`
+**Requirements.** `PRR-038.05`
 
 ## `rp-profile-marker.json`
 
@@ -975,7 +975,17 @@ This file describes each document in this directory. [The corpus index](../READM
 
 **Cases.** `resolve-profile/nested-alter`
 
-**Requirements.** `PRR-024.01`
+**Requirements.** `PRR-020.04`
+
+## `rp-profile-nested-by-id.json`
+
+**Use.** Tests an `add` with a `by-id` of a nested control. The profile imports `rp-modify.json` in full, alters the control `ac-2`, and adds a property `label` to the control `ac-2.1`.
+
+**Origin.** Written for the corpus.
+
+**Cases.** `resolve-profile/nested-by-id`
+
+**Requirements.** `PRR-023.04`
 
 ## `rp-profile-nested-order.json`
 
@@ -1035,7 +1045,7 @@ This file describes each document in this directory. [The corpus index](../READM
 
 **Cases.** `resolve-profile/not-included`
 
-**Requirements.** `PRR-043.01`
+**Requirements.** `PRR-008.03`
 
 ## `rp-profile-one-char.json`
 
@@ -1425,7 +1435,7 @@ This file describes each document in this directory. [The corpus index](../READM
 
 **Cases.** `resolve-profile/start-part`
 
-**Requirements.** `PRR-022.01`
+**Requirements.** `PRR-021.04`
 
 ## `rp-profile-starting-link.json`
 
@@ -1495,7 +1505,7 @@ This file describes each document in this directory. [The corpus index](../READM
 
 **Cases.** `resolve-profile/two-imports`
 
-**Requirements.** `PRR-031.01`
+**Requirements.** `PRR-040.03`
 
 ## `rp-profile-unused-param.json`
 
@@ -1505,7 +1515,7 @@ This file describes each document in this directory. [The corpus index](../READM
 
 **Cases.** `resolve-profile/unused-param`
 
-**Requirements.** `PRR-030.01`, `PRR-050.01`
+**Requirements.** `PRR-030.01`, `PRR-030.03`
 
 ## `rp-profile-unused-res.json`
 
@@ -1825,7 +1835,7 @@ This file describes each document in this directory. [The corpus index](../READM
 
 **Cases.** `resolve-profile/unused-param` (resolver)
 
-**Requirements.** `PRR-030.01`, `PRR-050.01`
+**Requirements.** `PRR-030.01`, `PRR-030.03`
 
 ## `rp-unused-res.json`
 
