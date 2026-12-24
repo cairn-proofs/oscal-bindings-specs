@@ -1182,7 +1182,7 @@ function checkBuilderFactory(constraints: CorpusConstraints, { expectFailures, e
       return;
     }
     if (category !== "builder-error") fail(c.id, `a ${c.operation} case has the category builder-error`);
-    // STO-014: an element that conforms to the schema and fails the manifest is invalid input (BMB-005), and the case lists the failures.
+    // STO-014: an element that conforms to the schema and fails the manifest is invalid input (BMB-001, BMB-002 and BMB-003), and the case lists the failures.
     if (failures.length > 0 || c["expected-constraints"] !== undefined) expectFailures(c, failures);
     if (c.operation !== "build-resource") {
       if (valid && failures.length === 0) fail(c.id, "the element is valid and meets the constraint manifest, so the builder reports no error");

@@ -212,7 +212,7 @@ release as [build metadata][STO-002].
 ## Add an operation to a binding
 
 A binding exposes only the operations that [SRF-001] allows. Each binding keeps a traceability record that conforms to
-[openspec/traceability.schema.json](openspec/traceability.schema.json) ([SRF-003], [SRF-004]).
+[openspec/traceability.schema.json](openspec/traceability.schema.json) ([SRF-003], [SRF-016]).
 
 When a binding needs an operation that the contract does not define:
 
@@ -239,7 +239,7 @@ contract:
 [SRF-001]: openspec/specs/binding-surface/spec.md#requirement-srf-001-a-binding-exposes-only-operations-that-a-requirement-defines
 [SRF-002]: openspec/specs/binding-surface/spec.md#requirement-srf-002-a-binding-local-operation-adds-no-contract-behavior
 [SRF-003]: openspec/specs/binding-surface/spec.md#requirement-srf-003-a-binding-records-the-requirement-that-covers-each-public-operation
-[SRF-004]: openspec/specs/binding-surface/spec.md#requirement-srf-004-contract-identifiers-in-a-traceability-record-resolve-in-the-requirement-index
+[SRF-016]: openspec/specs/binding-surface/spec.md#requirement-srf-016-each-requirement-that-a-binding-implements-has-a-status-in-the-record
 [SRF-005]: openspec/specs/binding-surface/spec.md#requirement-srf-005-a-binding-local-operation-that-the-contract-defines-conforms-or-is-deprecated
 [STO-053]: openspec/specs/contract-store/spec.md#requirement-sto-053-the-contract-store-publishes-a-requirement-index
 [SRF-010]: openspec/specs/binding-surface/spec.md#requirement-srf-010-a-binding-local-requirement-does-not-use-a-contract-store-prefix

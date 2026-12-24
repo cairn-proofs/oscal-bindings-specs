@@ -38,10 +38,10 @@ spec. Do not cite a requirement that the contract store implements.
 2. A binding-local requirement is in `openspec/specs/` of this binding. Its identifier uses a prefix of this binding
    from `openspec/spec-ids.yaml`, never a prefix of the contract store [SRF-010].
 3. The traceability record, `openspec/traceability.json` by default, holds one entry for each public operation
-   [SRF-003]. Each contract identifier in it is in the requirement index of the pinned archive [SRF-004].
+   [SRF-003]. Each contract identifier in it is in the requirement index of the pinned archive [SRF-016].
 4. The record also holds `pin`, a status for each requirement in the index [SRF-016], the `badge` text [SRF-017], and
    optionally the result of the corpus [SRF-019]. `pin` is the only place that holds the pin of this binding.
-   `pin.archive` is the URL of the release asset that holds the pinned archive [SRF-021], and `pin.sha256` fixes the
+   `pin.archive` is the URL of the release asset that holds the pinned archive [SRF-015], and `pin.sha256` fixes the
    content. The workflow `pin-move-check.yml` compares `pin.sha256` with the hashes that each release publishes.
 5. This binding keeps its expected conformance failures in its own repository [VER-007].
 6. This binding can run the evaluator that the pinned archive ships in `evaluator/<language>/`. A JavaScript or Python

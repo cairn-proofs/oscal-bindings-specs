@@ -1,0 +1,91 @@
+## MODIFIED Requirements
+
+### Requirement: BMB-001 Build a back-matter hash value
+
+The implementation SHALL provide a hash builder that takes a digest value and an algorithm and returns a validated hash
+element. The algorithm SHALL default to SHA-256 when the caller omits it. The builder SHALL accept each algorithm that
+the schema accepts, also one that OSCAL does not name. Input is invalid when the schema rejects the hash element that
+it gives, or when that element does not meet the constraint manifest of [CNS-018]. Invalid input MUST report a
+validation error.
+
+#### Scenario: BMB-001.01 Build a hash with the default algorithm
+
+- **WHEN** the caller builds a hash from a digest value and omits the algorithm
+- **THEN** the builder returns a hash element whose algorithm is SHA-256
+
+#### Scenario: BMB-001.02 Build a hash with an explicit algorithm string
+
+- **WHEN** the caller builds a hash and passes the algorithm as a string
+- **THEN** the builder accepts the string and returns a hash element with that algorithm
+
+#### Scenario: BMB-001.03 Invalid algorithm reports a validation error
+
+- **WHEN** the caller passes an algorithm string that the schema rejects, for example ` SHA-256` with a leading space
+- **THEN** the builder reports a validation error
+
+#### Scenario: BMB-001.04 An algorithm that is not a named algorithm is accepted
+
+- **WHEN** the caller builds a hash and passes the algorithm string `SHA-999`
+- **THEN** the builder returns a hash element whose algorithm is `SHA-999`
+
+#### Scenario: BMB-001.05 A hash value with the wrong length
+
+- **WHEN** the caller builds a hash from a value of 63 hexadecimal digits and omits the algorithm
+- **THEN** the builder reports a validation error
+
+### Requirement: BMB-002 Build a back-matter rlink value
+
+The implementation SHALL provide an rlink builder. It takes a target reference, and optionally a media type and a list
+of hashes, and returns a validated rlink element. Omitted optional inputs MUST be absent from the result rather than
+present as null. Input is invalid when the rlink element that it gives does not meet the
+constraint manifest of [CNS-018]. Invalid input MUST report a validation error.
+
+#### Scenario: BMB-002.01 Build an rlink with only a reference
+
+- **WHEN** the caller builds an rlink from a target reference and omits the optional inputs
+- **THEN** the builder returns an rlink with the reference set and no media type or hashes present
+
+#### Scenario: BMB-002.02 Build an rlink with media type and hashes
+
+- **WHEN** the caller builds an rlink and supplies a media type and a list of hashes
+- **THEN** the builder returns an rlink carrying all three
+
+### Requirement: BMB-003 Build a back-matter resource value
+
+The implementation SHALL provide a resource builder. It accepts an optional title, description, list
+of rlinks, identifier, key, and list of document identifiers, and returns a validated resource. When
+the caller omits the identifier and the key, the builder SHALL generate a fresh unique identifier.
+Omitted optional inputs MUST be absent from the result. An empty list, an invalid list item, or a
+resource that does not meet the constraint manifest of [CNS-018] MUST report a validation error.
+
+#### Scenario: BMB-003.01 Resource gets a generated identifier when none is given
+
+- **WHEN** the caller builds a resource without an identifier or a key
+- **THEN** the builder generates a fresh unique identifier for the resource
+
+#### Scenario: BMB-003.02 Omitted optional inputs are absent
+
+- **WHEN** the caller builds a resource and omits the document identifiers
+- **THEN** the resource does not carry a document-identifiers field
+
+#### Scenario: BMB-003.03 Invalid list item reports a validation error
+
+- **WHEN** the caller supplies a document-identifiers list containing an item that is not a valid
+  document identifier
+- **THEN** the builder reports a validation error
+
+#### Scenario: BMB-003.04 A resource with two links to the same reference
+
+- **WHEN** the caller builds a resource with two rlinks that have the same target
+  reference and no media type
+- **THEN** the builder reports a validation error
+
+## REMOVED Requirements
+
+### Requirement: BMB-005 A builder input is invalid when its element fails the constraint manifest
+
+**Reason**: [BMB-001], [BMB-002] and [BMB-003] each state the rule for their own builder.
+
+**Migration**: Cite [BMB-001], [BMB-002] or [BMB-003] in place of BMB-005, for the builder that the
+citation is about. BMB-001.05 holds the case of BMB-005.01, and BMB-003.04 holds the case of
+BMB-005.02.

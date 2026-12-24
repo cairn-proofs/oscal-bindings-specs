@@ -53,7 +53,7 @@ prefixes:
     implemented-by: binding
   STO:
     capability: contract-store
-    next: 125
+    next: 126
     implemented-by: contract-store
   YML:
     capability: yaml-documents
@@ -669,3 +669,39 @@ retired:
     reason: >-
       The scenario moved to FAC-001.
     replaced_by: FAC-001.04
+  - id: SRF-004
+    reason: >-
+      SRF-016 requires an identifier that an operation entry cites to name a requirement in the index, so it holds the
+      rule.
+    replaced_by: SRF-016
+  - id: SRF-004.02
+    reason: >-
+      The scenario moved to SRF-016.
+    replaced_by: SRF-016.08
+  - id: SRF-021
+    reason: >-
+      The traceability schema requires an https URL, and SRF-015 states that the hash fixes the content.
+    replaced_by: SRF-015
+  - id: SRF-021.01
+    reason: >-
+      The scenario moved to SRF-015.
+    replaced_by: SRF-015.03
+  - id: SRF-021.02
+    reason: >-
+      The scenario moved to SRF-015.
+    replaced_by: SRF-015.04
+  - id: BMB-005
+    reason: >-
+      BMB-001, BMB-002 and BMB-003 each state the rule for their own builder.
+  - id: BMB-005.01
+    reason: >-
+      The scenario moved to BMB-001.
+    replaced_by: BMB-001.05
+  - id: BMB-005.02
+    reason: >-
+      The scenario moved to BMB-003.
+    replaced_by: BMB-003.04
+  - id: VER-002.01
+    reason: >-
+      The scenario tested how a binding selects its release when it builds, which no consumer of a binding can
+      observe.

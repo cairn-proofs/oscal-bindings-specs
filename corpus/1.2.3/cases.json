@@ -1332,7 +1332,7 @@
       "expected-constraints": [
         { "id": "oscal-check-hash-length-SHA2-3-256", "location": "$[0]['value']" }
       ],
-      "requirements": ["BMB-005.01"],
+      "requirements": ["BMB-001.05"],
       "notes": "The value has 63 hexadecimal digits, and the default algorithm SHA-256 needs 64."
     },
     {
@@ -1343,7 +1343,7 @@
       "expected-constraints": [
         { "id": "oscal-unique-resource-rlink-href", "location": "$[0]['rlinks'][1]" }
       ],
-      "requirements": ["BMB-005.02"]
+      "requirements": ["BMB-003.04"]
     },
     {
       "id": "build-rlink/reference-only",
@@ -1365,6 +1365,17 @@
       "arguments": {"href": "a b"},
       "expected-category": "builder-error",
       "requirements": ["PRS-017.09"]
+    },
+    {
+      "id": "build-rlink/hash-wrong-length",
+      "operation": "build-rlink",
+      "arguments": {"href": "https://example.org/policies/access-control.pdf", "hashes": [{"algorithm": "SHA-256", "value": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a0"}]},
+      "expected-category": "builder-error",
+      "expected-constraints": [
+        { "id": "oscal-check-hash-length-SHA2-3-256", "location": "$[0]['hashes'][0]['value']" }
+      ],
+      "requirements": ["BMB-002"],
+      "notes": "The rlink conforms to the schema, but the SHA-256 hash value has 63 hexadecimal digits and the constraint manifest needs 64."
     },
     {
       "id": "build-resource/generated-identifier",
@@ -2336,7 +2347,7 @@
       "expected-category": "integrity-error",
       "expected-requests": ["https://example.org/c/catalog.json"],
       "requirements": ["REF-008.04", "ERR-009.04"],
-      "notes": "The rlink has one hash of the algorithm SHA-999, which names no digest method, so no binding supports it and the case has one result for every binding (VER-007). The binding reads the bytes from the resolver, and then reports an integrity error because it cannot check the hash, which is not a parse error and not a reference error (REF-008, ERR-009). The value of the hash is the SHA-256 value of the bytes, so only the algorithm decides the result."
+      "notes": "The rlink has one hash of the algorithm SHA-999, which names no digest method, so no binding supports it and the case has one result for every binding. The binding reads the bytes from the resolver, and then reports an integrity error because it cannot check the hash, which is not a parse error and not a reference error (REF-008, ERR-009). The value of the hash is the SHA-256 value of the bytes, so only the algorithm decides the result."
     },
     {
       "id": "resolve-import/hash-matches-and-unsupported",
@@ -2350,7 +2361,7 @@
       "expected-category": "integrity-error",
       "expected-requests": ["https://example.org/c/catalog.json"],
       "requirements": ["REF-008.05"],
-      "notes": "The rlink has a SHA-256 hash of the bytes that the resolver gives, and then a hash of the algorithm SHA-999, which names no digest method, so no binding supports it (VER-007). The verified hash does not make the rlink pass: the hash that the binding cannot check fails it (REF-008). The value of the SHA-999 hash is the SHA-256 value of the bytes."
+      "notes": "The rlink has a SHA-256 hash of the bytes that the resolver gives, and then a hash of the algorithm SHA-999, which names no digest method, so no binding supports it. The verified hash does not make the rlink pass: the hash that the binding cannot check fails it (REF-008). The value of the SHA-999 hash is the SHA-256 value of the bytes."
     },
     {
       "id": "resolve-import/media-type-with-parameter",

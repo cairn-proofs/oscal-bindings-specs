@@ -15243,12 +15243,12 @@ function selfTest2() {
     rule: "record-contract",
     needle: "MDL-004"
   });
-  scenario("SRF-004.02 the retired requirement YML-011 does not resolve in the index", record({ name: "read_yaml", requirements: ["YML-011"] }), {
+  scenario("SRF-016.08 the retired requirement YML-011 does not resolve in the index", record({ name: "read_yaml", requirements: ["YML-011"] }), {
     rule: "record-contract",
     needle: "YML-011 is not in the requirement index"
   });
   scenario(
-    "SRF-004.03 the requirement STO-053, which the contract store implements, does not resolve in the index",
+    "record-contract: the requirement STO-053, which the contract store implements, does not resolve in the index",
     record({ name: "f", requirements: ["STO-053"] }),
     { rule: "record-contract", needle: "STO-053 is not in the requirement index" }
   );
@@ -15263,7 +15263,7 @@ function selfTest2() {
     { rule: "record-duplicate", needle: "operation parse_oscal" }
   );
   scenario("STO-057.05 a record with PRS-001 and the live binding-local PYB-001 passes", valid, null);
-  scenario("SRF-004.01 the live requirement PRS-001 resolves in the index", valid, null);
+  scenario("record-contract: the live requirement PRS-001 resolves in the index", valid, null);
   scenario(
     "record-local: a binding-local identifier with a contract store prefix fails",
     record({ name: "f", "binding-local": "PRS-101" }),

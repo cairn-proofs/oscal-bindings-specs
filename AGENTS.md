@@ -224,7 +224,7 @@ These rules are not obvious from the file names:
 [STO-073]: openspec/specs/contract-store/spec.md#requirement-sto-073-the-contract-store-generates-the-evaluator-from-the-dafny-source-with-a-pinned-toolchain
 [STO-055]: openspec/specs/contract-store/spec.md#requirement-sto-055-the-spec-artifact-holds-the-binding-templates
 [STO-005]: openspec/specs/contract-store/spec.md#requirement-sto-005-the-valid-corpus-uses-each-listed-key-pair
-[VER-005]: openspec/specs/schema-versioning/spec.md#requirement-ver-005-spec-artifacts-are-distributed-pinned-and-hash-verified
+[VER-005]: openspec/specs/schema-versioning/spec.md#requirement-ver-005-a-binding-pins-the-spec-artifact-by-its-content-hash
 [STO-003]: openspec/specs/contract-store/spec.md#requirement-sto-003-dependencies-run-from-bindings-to-the-contract-store-never-back
 [VER-007]: openspec/specs/schema-versioning/spec.md#requirement-ver-007-each-binding-keeps-its-own-expected-conformance-failures
 [STO-113]: openspec/specs/contract-store/spec.md#requirement-sto-113-each-edit-of-the-translation-changes-packaging-or-the-document-names-it

@@ -38,6 +38,13 @@
     {
       "capability": "backmatter-builders",
       "corpus": [
+        "build-hash/wrong-length"
+      ],
+      "id": "BMB-001.05"
+    },
+    {
+      "capability": "backmatter-builders",
+      "corpus": [
         "build-rlink/reference-only"
       ],
       "id": "BMB-002.01"
@@ -73,6 +80,13 @@
     {
       "capability": "backmatter-builders",
       "corpus": [
+        "build-resource/duplicate-rlink-href"
+      ],
+      "id": "BMB-003.04"
+    },
+    {
+      "capability": "backmatter-builders",
+      "corpus": [
         "build-resource/key"
       ],
       "id": "BMB-004.01"
@@ -104,20 +118,6 @@
         "build-resource/empty-key"
       ],
       "id": "BMB-004.05"
-    },
-    {
-      "capability": "backmatter-builders",
-      "corpus": [
-        "build-hash/wrong-length"
-      ],
-      "id": "BMB-005.01"
-    },
-    {
-      "capability": "backmatter-builders",
-      "corpus": [
-        "build-resource/duplicate-rlink-href"
-      ],
-      "id": "BMB-005.02"
     },
     {
       "by-design": "The rule applies to the command-line validator of a binding, which no store script can observe.",
@@ -5158,36 +5158,6 @@
       "id": "SRF-003.05"
     },
     {
-      "capability": "binding-surface",
-      "id": "SRF-004.01",
-      "self-test": [
-        {
-          "script": "scripts/traceability.ts",
-          "test": "SRF-004.01 the live requirement PRS-001 resolves in the index"
-        }
-      ]
-    },
-    {
-      "capability": "binding-surface",
-      "id": "SRF-004.02",
-      "self-test": [
-        {
-          "script": "scripts/traceability.ts",
-          "test": "SRF-004.02 the retired requirement YML-011 does not resolve in the index"
-        }
-      ]
-    },
-    {
-      "capability": "binding-surface",
-      "id": "SRF-004.03",
-      "self-test": [
-        {
-          "script": "scripts/traceability.ts",
-          "test": "SRF-004.03 the requirement STO-053, which the contract store implements, does not resolve in the index"
-        }
-      ]
-    },
-    {
       "by-design": "The rule applies to the process of a binding repository, which no store script can observe.",
       "capability": "binding-surface",
       "id": "SRF-005.01"
@@ -5234,6 +5204,26 @@
         {
           "script": "scripts/requirements.ts",
           "test": "SRF-015.02: Record without a corpus result is valid"
+        }
+      ]
+    },
+    {
+      "capability": "binding-surface",
+      "id": "SRF-015.03",
+      "self-test": [
+        {
+          "script": "scripts/requirements.ts",
+          "test": "SRF-015.03: Record with an https URL is valid"
+        }
+      ]
+    },
+    {
+      "capability": "binding-surface",
+      "id": "SRF-015.04",
+      "self-test": [
+        {
+          "script": "scripts/requirements.ts",
+          "test": "SRF-015.04: Record with a file path is invalid"
         }
       ]
     },
@@ -5296,6 +5286,16 @@
       "by-design": "The rule applies to the features of a binding, which no store script can observe.",
       "capability": "binding-surface",
       "id": "SRF-016.07"
+    },
+    {
+      "capability": "binding-surface",
+      "id": "SRF-016.08",
+      "self-test": [
+        {
+          "script": "scripts/traceability.ts",
+          "test": "SRF-016.08 the retired requirement YML-011 does not resolve in the index"
+        }
+      ]
     },
     {
       "capability": "binding-surface",
@@ -5438,26 +5438,6 @@
         {
           "script": "scripts/templates.ts",
           "test": "SRF-020.03 a copy that differs from the pinned directory makes the record invalid"
-        }
-      ]
-    },
-    {
-      "capability": "binding-surface",
-      "id": "SRF-021.01",
-      "self-test": [
-        {
-          "script": "scripts/requirements.ts",
-          "test": "SRF-021.01: Record with an https URL is valid"
-        }
-      ]
-    },
-    {
-      "capability": "binding-surface",
-      "id": "SRF-021.02",
-      "self-test": [
-        {
-          "script": "scripts/requirements.ts",
-          "test": "SRF-021.02: Record with a file path is invalid"
         }
       ]
     },
@@ -9588,6 +9568,16 @@
       ]
     },
     {
+      "by-design": "The release job of `.github/workflows/build.yml` checks the tag, and no store script runs that job.",
+      "capability": "contract-store",
+      "id": "STO-125.01"
+    },
+    {
+      "by-design": "The release job of `.github/workflows/build.yml` checks the tag, and no store script runs that job.",
+      "capability": "contract-store",
+      "id": "STO-125.02"
+    },
+    {
       "by-design": "The rule applies to the process of a binding repository, which no store script can observe.",
       "capability": "schema-versioning",
       "id": "VER-001.01"
@@ -9596,11 +9586,6 @@
       "by-design": "The rule applies to the process of a binding repository, which no store script can observe.",
       "capability": "schema-versioning",
       "id": "VER-001.02"
-    },
-    {
-      "by-design": "The rule applies to the process of a binding repository, which no store script can observe.",
-      "capability": "schema-versioning",
-      "id": "VER-002.01"
     },
     {
       "by-design": "The rule applies to the process of a binding repository, which no store script can observe.",

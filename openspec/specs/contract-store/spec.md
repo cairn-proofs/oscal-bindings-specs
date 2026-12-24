@@ -77,15 +77,15 @@ OSCAL major version is a break.
 
 ### Requirement: STO-003 Dependencies run from bindings to the contract store, never back
 
-A binding MAY pin a spec artifact of the contract store. The contract store SHALL NOT hold content whose correctness
-depends on the state of a binding. It includes:
+The contract store SHALL NOT hold content whose correctness depends on the state of a binding. It
+includes:
 
 1. The known defects, expected failures, or conformance results of a binding.
 2. The versions that a binding supports.
 3. A link to an individual issue or pull request in a binding repository.
 
-The contract store MAY link the repository and issue tracker of each known implementation. An OpenSpec change MAY name a
-binding issue.
+The corpus states one expected result for every binding. The contract store MAY link the repository
+and issue tracker of each known implementation. An OpenSpec change MAY name a binding issue.
 
 #### Scenario: STO-003.01 A corpus case carries no binding-specific data
 
@@ -104,10 +104,26 @@ binding issue.
 - **WHEN** the contract store lists a known implementation with a link to its repository and a link to its issue tracker
 - **THEN** the contract store checks pass
 
+### Requirement: STO-125 Each release of the spec artifact is a tagged archive
+
+The contract store SHALL distribute each release of the spec artifact as a tagged archive. The tag
+is `v` followed by the artifact version, for example `v0.14.0+oscal.1.2.3`.
+
+#### Scenario: STO-125.01 The release tag names the version
+
+- **WHEN** the contract store releases the artifact version `0.14.0+oscal.1.2.3`
+- **THEN** the tag of the release is `v0.14.0+oscal.1.2.3`, and the release holds the archive of
+  that version
+
+#### Scenario: STO-125.02 A tag that differs from the version makes no release
+
+- **WHEN** the tag `v0.15.0+oscal.1.2.3` names a commit whose `VERSION` holds `0.14.0+oscal.1.2.3`
+- **THEN** the contract store makes no release for that tag
+
 ### Requirement: STO-004 The version is the latest release or one step above it
 
 The contract store checks SHALL compare the version in `VERSION` with the latest release. The latest release is the
-release tag of [VER-005] on the main branch with the highest precedence, for all OSCAL releases. The checks MUST fail
+release tag of [STO-125] on the main branch with the highest precedence, for all OSCAL releases. The checks MUST fail
 unless the version is one of these:
 
 1. The version of the latest release, with the same build metadata.
@@ -2074,7 +2090,7 @@ The binding checker SHALL check the traceability record of a binding against the
 It SHALL fail when:
 
 1. The record does not conform to the JSON Schema of [STO-054].
-2. A contract requirement identifier does not resolve, as [SRF-004] states.
+2. A contract requirement identifier is not in the index of [SRF-016].
 3. A binding-local requirement identifier names no requirement in the main specs of the binding, or starts with a
    prefix of the contract store, as [SRF-010] states.
 4. An operation name occurs in more than one entry.

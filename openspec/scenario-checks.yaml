@@ -79,7 +79,6 @@ by-design:
   SRF-022.05: The rule applies to the release pipeline of a binding, which no store script can observe.
   VER-001.01: The rule applies to the process of a binding repository, which no store script can observe.
   VER-001.02: The rule applies to the process of a binding repository, which no store script can observe.
-  VER-002.01: The rule applies to the process of a binding repository, which no store script can observe.
   VER-002.02: The rule applies to the process of a binding repository, which no store script can observe.
   STO-001.01: A reviewer decides the kind of each change, and no store script can observe the decision.
   STO-001.02: A reviewer decides the kind of each change, and no store script can observe the decision.
@@ -88,6 +87,8 @@ by-design:
   STO-001.05: A reviewer decides the kind of each change, and no store script can observe the decision.
   STO-002.02: A reviewer decides the kind of each change, and no store script can observe the decision.
   STO-002.03: A reviewer decides the kind of each change, and no store script can observe the decision.
+  STO-125.01: The release job of `.github/workflows/build.yml` checks the tag, and no store script runs that job.
+  STO-125.02: The release job of `.github/workflows/build.yml` checks the tag, and no store script runs that job.
   VER-005.01: The rule applies to the process of a binding repository, which no store script can observe.
   VER-005.02: The rule applies to the process of a binding repository, which no store script can observe.
   VER-007.01: The rule applies to the process of a binding repository, which no store script can observe.

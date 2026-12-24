@@ -11,9 +11,9 @@ identifier ([Back-matter resource keys](../../../docs/back-matter-keys.md)).
 ### Requirement: BMB-001 Build a back-matter hash value
 
 The implementation SHALL provide a hash builder that takes a digest value and an algorithm and returns a validated hash
-element. The algorithm MAY be given as the named algorithm or as its string form, and SHALL default to SHA-256 when the
-caller omits it. The builder SHALL accept each algorithm that the schema accepts, also one that is not a named
-algorithm. Input is invalid when the schema rejects the hash element that it gives. Invalid input MUST report a
+element. The algorithm SHALL default to SHA-256 when the caller omits it. The builder SHALL accept each algorithm that
+the schema accepts, also one that OSCAL does not name. Input is invalid when the schema rejects the hash element that
+it gives, or when that element does not meet the constraint manifest of [CNS-018]. Invalid input MUST report a
 validation error.
 
 #### Scenario: BMB-001.01 Build a hash with the default algorithm
@@ -36,11 +36,17 @@ validation error.
 - **WHEN** the caller builds a hash and passes the algorithm string `SHA-999`
 - **THEN** the builder returns a hash element whose algorithm is `SHA-999`
 
+#### Scenario: BMB-001.05 A hash value with the wrong length
+
+- **WHEN** the caller builds a hash from a value of 63 hexadecimal digits and omits the algorithm
+- **THEN** the builder reports a validation error
+
 ### Requirement: BMB-002 Build a back-matter rlink value
 
 The implementation SHALL provide an rlink builder. It takes a target reference, and optionally a media type and a list
 of hashes, and returns a validated rlink element. Omitted optional inputs MUST be absent from the result rather than
-present as null.
+present as null. Input is invalid when the rlink element that it gives does not meet the
+constraint manifest of [CNS-018]. Invalid input MUST report a validation error.
 
 #### Scenario: BMB-002.01 Build an rlink with only a reference
 
@@ -54,11 +60,11 @@ present as null.
 
 ### Requirement: BMB-003 Build a back-matter resource value
 
-The implementation SHALL provide a resource builder for inclusion in a back-matter resource list. It
-accepts an optional title, description, list of rlinks, identifier, key, and list of document
-identifiers, and returns a validated resource. When the caller omits the identifier and the key, the
-builder SHALL generate a fresh unique identifier. Omitted optional inputs MUST be absent from the
-result. An empty list or an invalid item where a list is given MUST report a validation error.
+The implementation SHALL provide a resource builder. It accepts an optional title, description, list
+of rlinks, identifier, key, and list of document identifiers, and returns a validated resource. When
+the caller omits the identifier and the key, the builder SHALL generate a fresh unique identifier.
+Omitted optional inputs MUST be absent from the result. An empty list, an invalid list item, or a
+resource that does not meet the constraint manifest of [CNS-018] MUST report a validation error.
 
 #### Scenario: BMB-003.01 Resource gets a generated identifier when none is given
 
@@ -74,6 +80,12 @@ result. An empty list or an invalid item where a list is given MUST report a val
 
 - **WHEN** the caller supplies a document-identifiers list containing an item that is not a valid
   document identifier
+- **THEN** the builder reports a validation error
+
+#### Scenario: BMB-003.04 A resource with two links to the same reference
+
+- **WHEN** the caller builds a resource with two rlinks that have the same target
+  reference and no media type
 - **THEN** the builder reports a validation error
 
 ### Requirement: BMB-004 A key gives the resource identifier
@@ -113,21 +125,4 @@ a validation error.
 #### Scenario: BMB-004.05 An empty key reports a validation error
 
 - **WHEN** the caller builds a resource with an empty key
-- **THEN** the builder reports a validation error
-
-### Requirement: BMB-005 A builder input is invalid when its element fails the constraint manifest
-
-The input of the builders of [BMB-001], [BMB-002] and [BMB-003] SHALL also be invalid when the
-element that it gives does not meet the constraint manifest as an element of its type, as
-[CNS-018] states. Invalid input MUST report a validation error.
-
-#### Scenario: BMB-005.01 A hash value with the wrong length
-
-- **WHEN** the caller builds a hash from a value of 63 hexadecimal digits and omits the algorithm
-- **THEN** the builder reports a validation error
-
-#### Scenario: BMB-005.02 A resource with two links to the same reference
-
-- **WHEN** the caller builds a resource with two rlinks that have the same target
-  reference and no media type
 - **THEN** the builder reports a validation error
