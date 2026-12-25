@@ -90,6 +90,8 @@ interface Inputs {
   cannotFail: Set<Constraint>;
   /** The element types for which an allowed-values constraint has element context queries (STO-068). */
   elementTypesOf: Map<Constraint, Set<string>>;
+  /** The element types for which an index or index-has-key constraint of each index name has element context queries (STO-127). */
+  elementTypesOfIndex: Map<string, Set<string>>;
 }
 
 const SCHEMA_FILE = "oscal_complete_schema.json";
@@ -428,6 +430,29 @@ export class Generator {
     return out;
   }
 
+  /**
+   * The element types for which the `index` and `index-has-key` constraints of each index name have element context
+   * queries (STO-127): a type that can hold a context node of each `index` constraint of the name, when the index is
+   * not partial. A name with no `index` constraint has no entry in the map, so its entries get no element context
+   * queries. The check reads the structure only, as `elementTypesOfAllowedValues` does.
+   */
+  elementTypesOfIndexes(selected: Constraint[], partial: Set<string>): Map<string, Set<string>> {
+    const names = new Set(selected.filter((c) => c.kind === "index").map((c) => c.indexName!));
+    const out = new Map<string, Set<string>>();
+    for (const name of names) {
+      const types = new Set<string>();
+      if (!partial.has(name)) {
+        const indexes = selected.filter((c) => c.kind === "index" && c.indexName === name);
+        for (const t of this.targets().values()) {
+          if (!t.def && !t.roots) continue;
+          if (indexes.every((c) => this.reaches(t, c.def))) types.add(t.key);
+        }
+      }
+      out.set(name, types);
+    }
+    return out;
+  }
+
   // -------------------------------------------------------------------------------------------------------------
   // The JSON Schema
 
@@ -582,6 +607,7 @@ export class Generator {
     entry.context.document = this.documentContext(c.def);
     for (const t of this.targets().values()) {
       if (c.kind === "allowed-values" && !inputs.elementTypesOf.get(c)?.has(t.key)) continue;
+      if ((c.kind === "index" || c.kind === "index-has-key") && !inputs.elementTypesOfIndex.get(c.indexName!)?.has(t.key)) continue;
       if (!t.def && !t.roots) continue;
       if (!this.reaches(t, c.def)) continue;
       entry.context.elements[t.key] = this.elementContext(c.def, t);
@@ -595,7 +621,12 @@ export class Generator {
     if (failures.length) return { failures };
     const partial = new Set<string>();
     for (const c of selected) if (c.kind === "index" && localPart(this.parse(c.target)).dropped) partial.add(c.indexName!);
-    const inputs: Inputs = { partial, cannotFail, elementTypesOf: this.elementTypesOfAllowedValues(selected) };
+    const inputs: Inputs = {
+      partial,
+      cannotFail,
+      elementTypesOf: this.elementTypesOfAllowedValues(selected),
+      elementTypesOfIndex: this.elementTypesOfIndexes(selected, partial),
+    };
     const entries: Entry[] = [];
     for (const c of selected) {
       try {

@@ -734,6 +734,20 @@
     },
     {
       "capability": "constraint-validation",
+      "corpus": [
+        "element/system-implementation-duplicate-component-uuid"
+      ],
+      "id": "CNS-018.04"
+    },
+    {
+      "capability": "constraint-validation",
+      "corpus": [
+        "element/system-implementation-dangling-depends-on"
+      ],
+      "id": "CNS-018.05"
+    },
+    {
+      "capability": "constraint-validation",
       "id": "CNS-023.01",
       "self-test": [
         {
@@ -9725,6 +9739,36 @@
         {
           "script": "scripts/constraints.ts",
           "test": "STO-126.05: a physical location of a system component that exists"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-127.01",
+      "self-test": [
+        {
+          "script": "scripts/constraints.ts",
+          "test": "STO-127.01: the component uuid entries have element context queries for system-implementation"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-127.02",
+      "self-test": [
+        {
+          "script": "scripts/constraints.ts",
+          "test": "STO-127.02: the role id reference has no element context queries for system-implementation"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-127.03",
+      "self-test": [
+        {
+          "script": "scripts/constraints.ts",
+          "test": "STO-127.03: the entries of the partial index have no element context queries"
         }
       ]
     },

@@ -111,6 +111,20 @@ documents:
       Tests that a `responsible-party` element is valid although its `party-uuids` item names a party that the element
       does not hold. A reference to a party needs the document around it, so a standalone element cannot fail it.
     origin: written
+  elements/system-implementation-dangling-depends-on.json:
+    use: >-
+      Tests that a `system-implementation` element fails when a component has a `depends-on` link to a `uuid` that no
+      component of the element has.
+    origin: written
+    fault: >-
+      The only component has a `depends-on` link to `#33333333-3333-4333-8333-333333333333`, and no component has
+      that `uuid`. The link is the only fault.
+  elements/system-implementation-duplicate-component-uuid.json:
+    use: >-
+      Tests that a `system-implementation` element fails when two components have the same `uuid`.
+    origin: written
+    fault: >-
+      The two components have the same `uuid`. The second component is the only fault.
   documents/valid/assessment-plan-at-frequency.json:
     use: >-
       Tests the assessment period of an assessment plan whose tasks have only `at-frequency` timing. A task and its
