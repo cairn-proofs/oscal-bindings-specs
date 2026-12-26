@@ -164,7 +164,7 @@ The bundle holds these packages. It keeps their license comments.
 
 1. `ajv` 8.20.0: MIT
 2. `fast-deep-equal` 3.1.3: MIT
-3. `fast-uri` 3.1.8: BSD-3-Clause
+3. `fast-uri` 3.1.9: BSD-3-Clause
 4. `github-slugger` 2.0.0: ISC
 5. `json-schema-traverse` 1.0.0: MIT
 6. `yaml` 2.9.1: ISC
