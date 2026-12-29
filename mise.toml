@@ -3,6 +3,8 @@
 # mise.lock records the checksum of each tool. CI installs from the lockfile (mise-action adds --locked).
 node = "26.13.0"
 "npm:@fission-ai/openspec" = "2.4.1"
+# The spec-ids and openspec-issue-link commands. The preset's link-issue action runs the second.
+"npm:https://github.com/cairn-proofs/spec-ids/releases/download/v0.3.0/cairn-proofs-spec-ids-0.3.0.tgz" = "latest"
 # The Dafny verifier for formal/ (npm run formal:check). The release holds its own .NET runtime and its Z3 builds.
 "github:dafny-lang/dafny" = "4.11.0"
 # The tools that scripts/evaluator.ts runs on the Dafny translation (evaluator/). Go and Python are the versions that

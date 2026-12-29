@@ -4,6 +4,8 @@ presets:
     use: [cairn-spec-driven]
 
 schema: spec-driven
+# The cairn-proofs "Openspec change" issue field. openspec-issue-link reads it.
+x-github-issue-field: 51495396
 
 context: |
   To find what OSCAL says about a subject, follow `CONTRIBUTING.md`, section "Find OSCAL facts".

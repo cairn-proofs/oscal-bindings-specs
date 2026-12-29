@@ -54,6 +54,11 @@ aube = { path = ".mise/locks/npm-fission-ai-openspec/2.4.1", digest = "sha256:2a
 backend = "npm:@fission-ai/openspec"
 specifiers = ["2.4.1"]
 
+[[tools."npm:https://github.com/cairn-proofs/spec-ids/releases/download/v0.3.0/cairn-proofs-spec-ids-0.3.0.tgz"]]
+version = "a5630dbaffd94cab9158e35b9a0b1a9e645ac01eccab5217d10c79b6959984ab"
+backend = "npm:https://github.com/cairn-proofs/spec-ids/releases/download/v0.3.0/cairn-proofs-spec-ids-0.3.0.tgz"
+specifiers = ["latest"]
+
 [[tools.python]]
 version = "3.14.8"
 backend = "core:python"
