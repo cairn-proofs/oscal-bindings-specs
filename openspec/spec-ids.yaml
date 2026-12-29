@@ -1,9 +1,10 @@
 # Identifier ledger for the main specs in openspec/specs/.
 # The rules are in openspec/config.yaml. `npm run spec-ids` (scripts/check-spec-ids.ts) enforces them.
 # A prefix entry is permanent. `next` is the next free requirement number.
-# Update this file in the commit that syncs or archives a change into the main specs.
+# Add the prefix of a new capability with `spec-ids prefix add` in the commit that writes its first requirement.
+# Make every other change of this file in the commit that syncs or archives a change into the main specs.
 
-# One entry for each capability in openspec/specs/: prefix -> { capability, next, implemented-by }.
+# One entry for each capability in openspec/specs/ or in a change: prefix -> { capability, next, implemented-by }.
 # `implemented-by` is `binding` when a binding implements the requirements of the capability, and `contract-store` when
 # the contract store implements them. Only the requirements of a `binding` capability are in the requirement index.
 prefixes:
