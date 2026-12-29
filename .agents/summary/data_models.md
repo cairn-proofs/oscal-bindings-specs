@@ -112,8 +112,10 @@ The kinds are `allowed-values`, `matches`, `has-cardinality`, `is-unique`, `inde
 and `expect`. A relative query runs on a one-element array that wraps its node. `$[0]` selects that
 node.
 
-`constraint-exclusions.json` has `excluded` and `cannot-fail` lists. Each item identifies exactly
-one Metaschema constraint.
+`constraint-exclusions.json` has `format: 2` and one list, `cannot-fail`. Each item identifies
+exactly one Metaschema constraint that the JSON Schema makes unable to fail, and gives the reason.
+Such an item is not a departure. An excluded or corrected constraint, and a constraint that a
+contract rule makes unable to fail, is a constraint item of the departure ledger (STO-097).
 
 ## Corpus
 

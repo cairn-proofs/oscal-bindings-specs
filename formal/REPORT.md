@@ -1343,9 +1343,12 @@ The parser is not proved. `Parser.ParsePattern` gives the meaning of a pattern t
    the list, and when the section of `docs/evaluator.md` does not name exactly the list (STO-077).
    The harnesses compare the corpus expectations of the built entries only, so an expected failure
    of a rejected entry does not take part.
-3. **Four entries cannot fail.** The four entries with the pattern of `PTrimmedLine` are in
-   `cannot-fail` of `manifest/1.2.3/constraint-exclusions.json`:
-   `oscal-metadata-link-reference-href-datatype-uri-reference` and three others. The pattern
+3. **Four entries cannot fail.** The four entries with the pattern of `PTrimmedLine` have the
+   effect `cannot-fail`: `oscal-metadata-link-reference-href-datatype-uri-reference` and three
+   others. When this section was written, they were in the list `cannot-fail` of
+   `manifest/1.2.3/constraint-exclusions.json`. Since #267 they are constraint items of the
+   departure D-008 in `openspec/oscal-departures.yaml`, because a contract rule, not the JSON
+   Schema, makes them unable to fail (STO-097). The pattern
    rejects only a value with white space at an end or with a line break. PRS-017 requires that
    such a value matches the production `URI-reference` of RFC 3986, which allows no white space.
    Thus no schema-conforming harness input fails them, and no corpus case expects them. The

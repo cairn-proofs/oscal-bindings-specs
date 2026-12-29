@@ -135,7 +135,7 @@ The release steps are in [DEVELOPING.md, Release](DEVELOPING.md#release).
 | `manifest/<release>/overrides.json` | Naming input | Yes |
 | `manifest/<release>/names.json` | Naming manifest | No. Run `npm run names:write` |
 | `manifest/<release>/constraints.json` | Constraints | No. `npm run constraints:write` |
-| `manifest/<release>/constraint-exclusions.json` | Constraints that cannot fail by the JSON Schema | Yes |
+| `manifest/<release>/constraint-exclusions.json` | Constraints that cannot fail by the JSON Schema. They are not departures: see `docs/constraint-manifest.md` | Yes |
 | `openspec/oscal-departures.yaml` | Departures from OSCAL, the only record of one | Yes. Read `CONTRIBUTING.md`, "Find OSCAL facts" |
 | `openspec/oscal-classification.yaml` | The `true` or `false` value of each requirement, and `missing-source` | Yes |
 | `docs/oscal-departures.json`, `docs/oscal-departures.md` | The departure report | No. Run `npm run departures:write` |

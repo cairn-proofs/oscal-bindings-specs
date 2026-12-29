@@ -4,7 +4,7 @@
   "cannot-fail": [
     {
       "id": "oscal-profile-req-merge-combine",
-      "reason": "The test `not(@method='merge')` is always true for a document that conforms to the schema, because the JSON Schema gives `combine` no `method` member."
+      "reason": "The test `not(@method='merge')` is always true for a document that conforms to the schema, because the JSON Schema gives `combine` no `method` member. The ledger entries D-003 and D-004 of openspec/oscal-departures.yaml record this gap between the metaschema and the JSON Schema (https://github.com/usnistgov/OSCAL/issues/2259). This item is not a departure: a tool that follows the NIST sources gives the same result."
     },
     {
       "id": "oscal-unique-resource-base64-filename",

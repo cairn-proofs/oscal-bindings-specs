@@ -133,11 +133,27 @@ identifies has no `departure`. This holds for an entry that only `constraint-exc
 An item without a `kind` that identifies two constraints gives the `departure` to both entries. The generator never
 chooses between two items for one constraint: the check of the items fails first.
 
+### Two lists of constraints that cannot fail
+
+A departure is a place where the contract gives a result that a tool that follows the NIST sources would not give.
+The cause of a constraint that cannot fail decides whether it is a departure:
+
+1. **The JSON Schema makes the constraint unable to fail.** A tool that follows the NIST sources gives the same
+   result as the contract. The constraint is not a departure. Its item is in `constraint-exclusions.json`, with the
+   reason, and its entry has no `departure`. When a NIST defect causes the gap, the reason names the ledger entry
+   that records the defect.
+2. **A requirement of the contract that is stricter than NIST makes the constraint unable to fail.** A tool that
+   follows only the NIST sources can give a failure that the contract does not give. The constraint is a departure.
+   Its item has the effect `cannot-fail` in the ledger entry of that requirement, and its entry has the `departure`
+   of that ledger entry.
+
+The entry is not reportable in both cases.
+
 ## Change the manifest
 
 Edit the departure ledger `openspec/oscal-departures.yaml` when a constraint is defective, needs a correction,
 or cannot fail because a requirement is stricter than NIST. Give the reason and the NIST issue in the entry. Edit
 `constraint-exclusions.json` only for a constraint that the JSON Schema guarantees cannot fail, and give the reason.
-Then regenerate and commit the generated files. The commands are in `DEVELOPING.md` in the
+[Two lists of constraints that cannot fail](#two-lists-of-constraints-that-cannot-fail) gives the difference. Then regenerate and commit the generated files. The commands are in `DEVELOPING.md` in the
 contract store repository. A change to `names.json` or to the Metaschema also changes the manifest, because the
 queries use the canonical names.
