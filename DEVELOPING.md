@@ -45,6 +45,8 @@ git config blame.ignoreRevsFile .git-blame-ignore-revs
    that a binding runs. The departure ledger `openspec/oscal-departures.yaml` names the constraints that the manifest
    leaves out or corrects, and the entries that cannot fail because a requirement is stricter than NIST.
    `constraint-exclusions.json` is the hand-edited list of the entries that the JSON Schema guarantees cannot fail.
+   These entries are not departures. See
+   [docs/constraint-manifest.md](docs/constraint-manifest.md#two-lists-of-constraints-that-cannot-fail).
    `manifest/*.schema.json` are the JSON Schemas of these files (see
    [manifest/1.2.3/README.md](manifest/1.2.3/README.md)).
 5. `corpus/<release>/`: the conformance corpus (see [corpus/1.2.3/README.md](corpus/1.2.3/README.md)).

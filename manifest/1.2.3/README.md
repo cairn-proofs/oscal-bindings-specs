@@ -21,7 +21,9 @@ constraint-validation capability in `openspec/specs/` defines it, and `constrain
    `metaschema/1.2.3/`, with its kind, its queries, and whether a binding reports its failure. Do not edit it. A
    binding reads only this file.
 2. `constraint-exclusions.json` holds each constraint that no document can fail because the JSON Schema guarantees
-   its test, with the reason. A person edits this file, and `constraint-exclusions.schema.json` is its JSON Schema.
+   its test, with the reason. These constraints are not departures (see
+   [docs/constraint-manifest.md](../../docs/constraint-manifest.md#two-lists-of-constraints-that-cannot-fail)). A
+   person edits this file, and `constraint-exclusions.schema.json` is its JSON Schema.
    The constraints that the manifest leaves out or corrects, and those that cannot fail because a requirement is
    stricter than NIST, are in the departure ledger `openspec/oscal-departures.yaml` of the contract store repository,
    which this archive does not hold. Each defective constraint has an entry with its issue in `usnistgov/OSCAL` or

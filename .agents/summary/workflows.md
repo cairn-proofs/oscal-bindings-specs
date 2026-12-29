@@ -62,8 +62,9 @@ decide. Then:
 
 `docs/constraint-manifest.md` explains the generation and the checks behind these steps.
 
-1. Edit `manifest/<release>/constraint-exclusions.json` for an exclusion or a cannot-fail
-   constraint.
+1. Edit `openspec/oscal-departures.yaml` to exclude or correct a constraint, or for a constraint
+   that a contract rule makes unable to fail. Edit `manifest/<release>/constraint-exclusions.json`
+   only for a constraint that the JSON Schema makes unable to fail.
 2. Run `npm run constraints:write`.
 3. Run `npm run corpus:cases`. This rewrites the generated constraint cases and inputs.
 4. Run `npm run corpus:write`, then `npm run coverage:write`.
