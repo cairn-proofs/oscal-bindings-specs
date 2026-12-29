@@ -24,8 +24,9 @@ flowchart TD
 ```
 
 1. One pull request carries the change from proposal to archive.
-2. Update `openspec/spec-ids.yaml` only in the sync or archive commit. Add prefixes and advance
-   `next` values there.
+2. Add the prefix of a new capability to `openspec/spec-ids.yaml` with `spec-ids prefix add` in the
+   commit that writes its first requirement. Make every other ledger change, such as `retire` and
+   `sync`, in the sync or archive commit.
 3. Run `npm run requirements:write` when main specs change.
 4. Give every new scenario a corpus case, a self-test name that starts with its identifier, or a
    `by-design` reason.

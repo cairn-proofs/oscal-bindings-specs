@@ -127,7 +127,7 @@ The release steps are in [DEVELOPING.md, Release](DEVELOPING.md#release).
 |---|---|---|
 | `openspec/specs/<capability>/spec.md` | Normative requirements | Only through an OpenSpec change |
 | `openspec/config.yaml` | OpenSpec authoring rules | Yes. Read it before you write a change |
-| `openspec/spec-ids.yaml` | Identifier ledger | Yes, in the sync or archive commit |
+| `openspec/spec-ids.yaml` | Identifier ledger | Yes. A new prefix with the first requirement of its capability, all else in the sync or archive commit |
 | `openspec/requirements.json` | Requirement index | No. Run `npm run requirements:write` |
 | `openspec/coverage.json` | Scenario coverage | No. Run `npm run coverage:write` |
 | `openspec/scenario-checks.yaml` | `by-design` reasons and `gap` issues | Yes |

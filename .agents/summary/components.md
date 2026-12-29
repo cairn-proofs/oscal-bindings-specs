@@ -8,7 +8,7 @@
 | Active changes | `openspec/changes/<change>/` | Yes | OpenSpec workflow |
 | Archived changes | `openspec/changes/archive/` | Normally no | OpenSpec archive |
 | Authoring rules | `openspec/config.yaml` | Yes | Then `templates:write` |
-| Identifier ledger | `openspec/spec-ids.yaml` | Yes, in sync or archive commits | `spec-ids` |
+| Identifier ledger | `openspec/spec-ids.yaml` | Yes: a new prefix with its first requirement, all else in sync or archive commits | `spec-ids` |
 | Requirement index | `openspec/requirements.json` | No | `requirements:write` |
 | Scenario coverage | `openspec/coverage.json` | No | `coverage:write` |
 | Scenario exceptions | `openspec/scenario-checks.yaml` | Yes | `coverage:check` |
