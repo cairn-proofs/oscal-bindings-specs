@@ -1616,6 +1616,165 @@ function selfTest(): number {
     if (result.markdown === undefined) throw new Error(JSON.stringify(result.failures));
     return result.markdown;
   };
+  /** A temporary repository root whose report schema is absent or has `schemaText`. */
+  const withTempReportRoot = (schemaText: string | undefined, fn: (root: string) => boolean | string): boolean | string => {
+    const root = fs.mkdtempSync(path.join(process.env.TMPDIR ?? "/tmp", "departures-schema-"));
+    try {
+      for (const directory of ["openspec", "schemas", "metaschema", "manifest"]) {
+        fs.symlinkSync(path.resolve(directory), path.join(root, directory), "dir");
+      }
+      fs.mkdirSync(path.join(root, "scripts"));
+      fs.symlinkSync(path.resolve(TEMPLATE_FILE), path.join(root, TEMPLATE_FILE), "file");
+      fs.mkdirSync(path.join(root, "docs"));
+      if (schemaText !== undefined) fs.writeFileSync(path.join(root, REPORT_SCHEMA), schemaText);
+      return fn(root);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  };
+
+  /** Runs `fn` with a `git` executable that gives the base ref the repository ledger and classification, and a
+   * report schema that is `absent` or `malformed`. No repository history is changed. */
+  const withFakeBaseSchema = (mode: "absent" | "malformed", fn: () => boolean | string): boolean | string => {
+    const directory = fs.mkdtempSync(path.join(process.env.TMPDIR ?? "/tmp", "departures-base-"));
+    const names = ["PATH", "FAKE_REPORT_SCHEMA_MODE", "FAKE_LEDGER_FILE", "FAKE_CLASSIFICATION_FILE", "FAKE_REPORT_SCHEMA_FILE"];
+    const old = new Map<string, string | undefined>();
+    for (const name of names) old.set(name, process.env[name]);
+    const script = `#!/bin/sh
+if [ "$1" = "rev-parse" ]; then
+  exit 0
+fi
+if [ "$1" = "cat-file" ]; then
+  case "$3" in
+    *:openspec/oscal-departures.yaml) exit 0 ;;
+    *:openspec/oscal-classification.yaml) exit 0 ;;
+    *:docs/oscal-departures.schema.json)
+      if [ "$FAKE_REPORT_SCHEMA_MODE" = "absent" ]; then exit 1; fi
+      exit 0 ;;
+    *) exit 1 ;;
+  esac
+fi
+if [ "$1" = "show" ]; then
+  case "$2" in
+    *:openspec/oscal-departures.yaml) cat "$FAKE_LEDGER_FILE" ;;
+    *:openspec/oscal-classification.yaml) cat "$FAKE_CLASSIFICATION_FILE" ;;
+    *:docs/oscal-departures.schema.json) printf '%s' '{not json' ;;
+    *) exit 1 ;;
+  esac
+  exit 0
+fi
+exit 1
+`;
+    try {
+      fs.writeFileSync(path.join(directory, "git"), script, { mode: 0o755 });
+      process.env.PATH = `${directory}${path.delimiter}${old.get("PATH") ?? ""}`;
+      process.env.FAKE_REPORT_SCHEMA_MODE = mode;
+      process.env.FAKE_LEDGER_FILE = path.resolve(LEDGER_FILE);
+      process.env.FAKE_CLASSIFICATION_FILE = path.resolve(CLASSIFICATION_FILE);
+      process.env.FAKE_REPORT_SCHEMA_FILE = path.resolve(REPORT_SCHEMA);
+      return fn();
+    } finally {
+      for (const name of names) {
+        const value = old.get(name);
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
+      fs.rmSync(directory, { recursive: true, force: true });
+    }
+  };
+
+  test("STO-110: each departure of the committed requirement index has an entry in the JSON report", () => {
+    const index = JSON.parse(fs.readFileSync("openspec/requirements.json", "utf8")) as { requirements: Array<{ departures?: string[] }> };
+    const report = JSON.parse(fs.readFileSync(REPORT_JSON, "utf8")) as { entries: Array<{ id: string }> };
+    const ids = new Set(report.entries.map((entry) => entry.id));
+    const missing = [...new Set(index.requirements.flatMap((requirement) => requirement.departures ?? []))].filter((id) => !ids.has(id));
+    return missing.length === 0 || JSON.stringify(missing);
+  });
+  test("extra: STO-128: the report schema copies the ledger schema definitions and adds capabilities", () => {
+    const ledgerDefinitions = (schema as { definitions: Record<string, unknown> }).definitions;
+    const reportDefinitions = JSON.parse(JSON.stringify((reportSchema as { definitions: Record<string, unknown> }).definitions)) as {
+      entry: { properties: Record<string, unknown>; required: string[] };
+    };
+    delete reportDefinitions.entry.properties.capabilities;
+    reportDefinitions.entry.required = reportDefinitions.entry.required.filter((member) => member !== "capabilities");
+    return JSON.stringify(reportDefinitions) === JSON.stringify(ledgerDefinitions) || JSON.stringify({ ledgerDefinitions, reportDefinitions });
+  });
+  test("extra: STO-128: a schema that Ajv cannot compile fails and names the schema", () => {
+    const failures = checkReportSchema({ type: "bogus" }, report());
+    return (failures.length === 1 && failures[0].startsWith(`${REPORT_SCHEMA}: `)) || JSON.stringify(failures);
+  });
+  test("extra: STO-128: a missing report schema fails and names the file", () =>
+    withTempReportRoot(undefined, (root) => {
+      const checked = runChecks(root, "HEAD");
+      return (checked.failures.some((failure) => failure === `${REPORT_SCHEMA} is missing`) && checked.report === undefined) ||
+        JSON.stringify(checked.failures);
+    }));
+  test("extra: STO-128: a report schema that is not JSON fails and names the file", () =>
+    withTempReportRoot("{not json", (root) => {
+      const checked = runChecks(root, "HEAD");
+      return (checked.failures.some((failure) => failure.startsWith(`${REPORT_SCHEMA} is not valid JSON: `)) && checked.report === undefined) ||
+        JSON.stringify(checked.failures);
+    }));
+  test("extra: STO-128: a base report schema that is not JSON fails and names the base ref", () =>
+    withTempReportRoot(fs.readFileSync(REPORT_SCHEMA, "utf8"), (root) =>
+      withFakeBaseSchema("malformed", () => {
+        const checked = runChecks(root, "HEAD");
+        return checked.failures.some((failure) => failure.startsWith(`at the base ref: ${REPORT_SCHEMA}: `)) || JSON.stringify(checked.failures);
+      })));
+  test("extra: STO-128: a base ref without the report schema passes", () =>
+    withTempReportRoot(fs.readFileSync(REPORT_SCHEMA, "utf8"), (root) =>
+      withFakeBaseSchema("absent", () => {
+        const checked = runChecks(root, "HEAD");
+        return (checked.failures.length === 0 && checked.report !== undefined) || JSON.stringify(checked.failures);
+      })));
+  test("extra: STO-128: a top-level report failure names its instance path", () => {
+    const r = report() as unknown as Record<string, unknown>;
+    delete r.description;
+    const failures = checkReportSchema(reportSchema, r as unknown as Report);
+    return (failures.length === 1 && failures[0].startsWith(`${REPORT_JSON}: / `) && failures[0].includes("description")) ||
+      JSON.stringify(failures);
+  });
+  test("extra: STO-128: an entry without a valid id is named by its position", () => {
+    const failures = checkReportSchema(reportSchema, report(entry({ id: "X-1" })));
+    return (failures.length === 1 && failures[0].startsWith(`${REPORT_JSON}: entries/0: /id `)) || JSON.stringify(failures);
+  });
+  test("extra: STO-128: a member with undefined value is absent before validation", () => {
+    const r = report(entry({ id: "D-901" }));
+    (r.entries[0] as Report["entries"][number] & { extra?: unknown }).extra = undefined;
+    const failures = checkReportSchema(reportSchema, r);
+    return failures.length === 0 || JSON.stringify(failures);
+  });
+  test("extra: STO-128: a repeated report schema failure is given once", () => {
+    const changed = JSON.parse(JSON.stringify(reportSchema)) as { definitions: { entry: { properties: { reason: unknown } } } };
+    changed.definitions.entry.properties.reason = {
+      allOf: [
+        { type: "string", minLength: 20 },
+        { type: "string", minLength: 20 },
+      ],
+    };
+    const failures = checkReportSchema(changed, report(entry({ reason: "short" })));
+    return (failures.length === 1 && failures[0].startsWith(`${REPORT_JSON}: D-001: /reason `)) || JSON.stringify(failures);
+  });
+  test("extra: STO-128: a new required member without a new format version fails and names it", () => {
+    const base = JSON.parse(JSON.stringify(reportSchema)) as { required: string[]; definitions: { entry: { required: string[] } } };
+    const current = JSON.parse(JSON.stringify(reportSchema)) as typeof base;
+    current.required.push("extra");
+    current.definitions.entry.required.push("extra");
+    const failures = incompatibleSchemaChange(base, current);
+    const expected = [
+      `${REPORT_SCHEMA}: properties: required gains extra and format stays 1`,
+      `${REPORT_SCHEMA}: entry: required gains extra and format stays 1`,
+    ];
+    return JSON.stringify(failures) === JSON.stringify(expected) || JSON.stringify(failures);
+  });
+  test("extra: STO-128: a removed top-level member without a new format version fails and names it", () => {
+    const current = JSON.parse(JSON.stringify(reportSchema)) as { properties: Record<string, unknown> };
+    delete current.properties.description;
+    const failures = incompatibleSchemaChange(reportSchema, current);
+    const expected = `${REPORT_SCHEMA}: properties.description is gone and format stays 1`;
+    return (failures.length === 1 && failures[0] === expected) || JSON.stringify(failures);
+  });
+
   test("STO-104: the report holds each entry in id order and no other entry", () => {
     const r = report(e1, e2, e3);
     return r.entries.map((e) => e.id).join() === "D-001,D-002,D-003" || JSON.stringify(r.entries.map((e) => e.id));

@@ -206,6 +206,43 @@ function selfTest(): number {
   test("STO-053.04 the spec artifact holds the requirement index", () => inArchive.includes("openspec/requirements.json"));
   test("STO-054.03 the spec artifact holds the traceability JSON Schema", () => inArchive.includes("openspec/traceability.schema.json"));
   const tracked = (file: string) => git("ls-files", file).trim() === file;
+  test("extra: STO-104: relative links that the archive holds pass, and non-file targets are skipped", () => {
+    const paths = ["docs/oscal-departures.json", "docs/oscal-departures.md", "docs/guide.md"];
+    const text = [
+      "[json](oscal-departures.json)",
+      "[md](./oscal-departures.md#intro)",
+      "[guide](../docs/guide.md)",
+      "[absolute](/docs/guide.md)",
+      "[fragment](#d-001)",
+      "[web](https://example.com/a)",
+      "   [guide]: <guide.md> \"Guide\"",
+    ].join("\n");
+    const failures = unresolvedLinks("docs/oscal-departures.md", text, paths);
+    return failures.length === 0 || JSON.stringify(failures);
+  });
+  test("extra: STO-104: a link failure names the line, target and resolved path", () => {
+    const text = ["# Heading", "", "[ledger](../openspec/oscal-departures.yaml)", "[missing](missing.md#x)"].join("\n");
+    const failures = unresolvedLinks("docs/oscal-departures.md", text, ["docs/oscal-departures.md"]);
+    const expected = [
+      "[contents] docs/oscal-departures.md:3: the link ../openspec/oscal-departures.yaml names openspec/oscal-departures.yaml, which the archive does not hold.",
+      "[contents] docs/oscal-departures.md:4: the link missing.md#x names docs/missing.md, which the archive does not hold.",
+    ];
+    return JSON.stringify(failures) === JSON.stringify(expected) || JSON.stringify(failures);
+  });
+  test("extra: STO-104: links in fenced code and code spans are ignored", () => {
+    const text = [
+      "```md",
+      "[missing](../openspec/no.md)",
+      "```",
+      "Use `[missing](../openspec/no.md)` here.",
+      "~~~",
+      "[also missing](../missing.md)",
+      "~~~",
+    ].join("\n");
+    const failures = unresolvedLinks("docs/oscal-departures.md", text, []);
+    return failures.length === 0 || JSON.stringify(failures);
+  });
+
   test("STO-104.03 the spec artifact holds each file of docs/ and the target of each relative link of the Markdown report", () => {
     const report = ["docs/oscal-departures.json", "docs/oscal-departures.md"];
     const untracked = report.filter((f) => !tracked(f));
