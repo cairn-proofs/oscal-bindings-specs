@@ -125,6 +125,8 @@ none of them has to reimplement and re-test it.
    [issue tracker](https://github.com/cairn-proofs/oscal-bindings-typescript/issues).
 3. `oscal-bindings-go`, in Go: [repository](https://github.com/cairn-proofs/oscal-bindings-go),
    [issue tracker](https://github.com/cairn-proofs/oscal-bindings-go/issues).
+4. `oscal-bindings-rust`, in Rust: [repository](https://github.com/cairn-proofs/oscal-bindings-rust),
+   [issue tracker](https://github.com/cairn-proofs/oscal-bindings-rust/issues).
 
 Each binding keeps its own expected conformance failures, in its own repository. This contract store holds no data about
 the state of a binding (see [schema-versioning](openspec/specs/schema-versioning/spec.md)).
