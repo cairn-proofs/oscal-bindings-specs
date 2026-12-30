@@ -5,8 +5,8 @@
 ## About this report
 
 A departure is a place where the contract gives a result that a tool that follows the NIST sources
-of OSCAL would not give ({{STO-092}}). This report lists each departure that the ledger
-[`openspec/oscal-departures.yaml`](../openspec/oscal-departures.yaml) records.
+of OSCAL would not give. This report lists each departure that the ledger
+`openspec/oscal-departures.yaml` of the contract store repository records.
 
 ### Who reads it
 
@@ -59,11 +59,13 @@ of OSCAL would not give ({{STO-092}}). This report lists each departure that the
 
 ### Where to go next
 
-1. The ledger [`openspec/oscal-departures.yaml`](../openspec/oscal-departures.yaml) and its JSON
-   Schema [`openspec/oscal-departures.schema.json`](../openspec/oscal-departures.schema.json).
-2. {{STO-092}} and the requirements after it, which state the rules of the ledger.
-3. [`CONTRIBUTING.md`, "Find OSCAL facts"](../CONTRIBUTING.md#find-oscal-facts): how to add an
-   entry and how to dispute one.
+1. [`oscal-departures.json`](oscal-departures.json): the entries of this report as data. Its JSON
+   Schema is [`oscal-departures.schema.json`](oscal-departures.schema.json).
+2. The ledger `openspec/oscal-departures.yaml` and its JSON Schema
+   `openspec/oscal-departures.schema.json`, files of the contract store repository. A person
+   records each departure in the ledger, and the contract store generates this report from it.
+3. [`CONTRIBUTING.md`, "Find OSCAL facts"](https://github.com/cairn-proofs/oscal-bindings-specs/blob/main/CONTRIBUTING.md#find-oscal-facts):
+   how to add an entry and how to dispute one.
 
 ## Summary
 

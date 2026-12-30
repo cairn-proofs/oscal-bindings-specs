@@ -30,6 +30,10 @@ spec. Do not cite a requirement that the contract store implements.
    corpus come from the pinned archive without change.
 3. No step of an install, of a pin move or of a build needs a clone of the contract store, and none needs a checkout
    of a tag.
+4. A departure identifier, such as `D-008`, is the `id` of an entry of `docs/oscal-departures.json` of the pinned
+   archive. The member `departures` of the requirement index, the member `departure` of a manifest entry or of a
+   corpus case, and the departure of a structured entry [ERR-017] hold such identifiers. The entry holds each member
+   of the departure, with its reason. `docs/oscal-departures.md` is its readable form.
 
 ### The contract rules that this binding follows
 

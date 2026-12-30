@@ -50,7 +50,7 @@
       ]
     },
     "departure": {
-      "description": "The id of the entry of openspec/oscal-departures.yaml with the status open that names the constraint of this entry in a constraint item (STO-111).",
+      "description": "The id of the entry of docs/oscal-departures.json with the status open that names the constraint of this entry in a constraint item (STO-111). That entry holds each member of the departure.",
       "type": "string",
       "pattern": "^D-[0-9]{3}$"
     },

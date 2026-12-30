@@ -90,7 +90,8 @@ Each case has these fields:
       list of pairs with the failures of the binding as multisets. A failure at another location than the list gives
       is a different failure. The field applies to a `parse`, `validate-element`, `check-remote-constraints`, report, or
       builder case. An object of a `parse` case or a report case has the string `departure` when the manifest entry of the
-      failure has the member `departure`: the `id` of an entry of the departure ledger
+      failure has the member `departure`: the `id` of an entry of
+      [`docs/oscal-departures.json`](../../docs/oscal-departures.json)
       ([ERR-017](../../openspec/specs/error-model/spec.md#requirement-err-017-a-structured-entry-of-a-parse-error-can-carry-a-departure),
       [PRS-029](../../openspec/specs/document-parsing/spec.md#requirement-prs-029-a-constraint-failure-carries-the-departure-of-its-manifest-entry)).
       An object for an entry without that member has no `departure`. The runner compares the triples of `id`, location and
@@ -183,7 +184,7 @@ Each case has these fields:
       structured entry carries one
       ([PRS-030](../../openspec/specs/document-parsing/spec.md#requirement-prs-030-a-schema-fault-of-a-rule-that-departs-from-oscal-carries-its-departure)).
       It is a list of objects with two strings: `location` is an item of `expected-locations`, and `departure` is the `id`
-      of an entry of the departure ledger. A fault with another location than the list gives carries no departure, so a
+      of an entry of `docs/oscal-departures.json`. A fault with another location than the list gives carries no departure, so a
       case without the field states that no fault of its input carries one. The list is in any order, and the runner
       compares it with the departures of the structured entries of the binding as multisets. A fault carries a departure
       only when the vendored schema as NIST writes it, with no `format` check, accepts the value, and the requirement
