@@ -47,9 +47,9 @@ graph LR
 2. **Builds and conformance.** The binding downloads the release archive and verifies its `sha256`.
    Only paths in `CONTENTS` of `scripts/build-archive.ts` are available to it.
 
-The archive contains `LICENSE`, `NOTICE`, `VERSION`, `corpus`, `docs` (without the generated
-departure report), `evaluator`, `manifest`, `metaschema`, the requirement index, the identifier
-ledger, binding-implemented specs, the traceability schema, `schemas` and `templates`.
+The archive contains `LICENSE`, `NOTICE`, `VERSION`, `corpus`, `docs` (with the generated
+departure report and its JSON Schema), `evaluator`, `manifest`, `metaschema`, the requirement index,
+the identifier ledger, binding-implemented specs, the traceability schema, `schemas` and `templates`.
 `scripts/verify-release.sh` reads that literal list at each release tag. The pin of a binding names
 the archive by the URL of its release asset. The path of a downloaded file is not part of the pin.
 

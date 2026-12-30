@@ -8780,7 +8780,7 @@
       "self-test": [
         {
           "script": "scripts/build-archive.ts",
-          "test": "STO-104.03 the spec artifact holds the other files of docs/, and holds neither departure report file"
+          "test": "STO-104.03 the spec artifact holds each file of docs/ and the target of each relative link of the Markdown report"
         }
       ]
     },
@@ -8791,6 +8791,26 @@
         {
           "script": "scripts/departures.ts",
           "test": "STO-104.04: the JSON report holds description after format, and the text names docs/oscal-departures.md"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-104.05",
+      "self-test": [
+        {
+          "script": "scripts/build-archive.ts",
+          "test": "STO-104.05 a link of the Markdown report to a file that the archive does not hold fails and names the link"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-104.06",
+      "self-test": [
+        {
+          "script": "scripts/build-archive.ts",
+          "test": "STO-104.06 a reference definition of the Markdown report to a file that the archive does not hold fails and names the link"
         }
       ]
     },
@@ -9769,6 +9789,56 @@
         {
           "script": "scripts/constraints.ts",
           "test": "STO-127.03: the entries of the partial index have no element context queries"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-128.01",
+      "self-test": [
+        {
+          "script": "scripts/departures.ts",
+          "test": "STO-128.01: a report entry with a member that the JSON Schema does not define fails and names the entry"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-128.02",
+      "self-test": [
+        {
+          "script": "scripts/departures.ts",
+          "test": "STO-128.02: a report of another format version fails and names the report"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-128.03",
+      "self-test": [
+        {
+          "script": "scripts/build-archive.ts",
+          "test": "STO-128.03 the spec artifact holds the JSON Schema of the departure report"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-128.04",
+      "self-test": [
+        {
+          "script": "scripts/departures.ts",
+          "test": "STO-128.04: a title that does not follow the format version fails and names the schema"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-128.05",
+      "self-test": [
+        {
+          "script": "scripts/departures.ts",
+          "test": "STO-128.05: a removed member without a new format version fails and names the member"
         }
       ]
     },

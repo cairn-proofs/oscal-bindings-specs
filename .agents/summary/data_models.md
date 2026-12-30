@@ -138,7 +138,8 @@ resolution, profile resolution and YAML variants. `corpus/1.2.3/README.md` defin
 | `docs/resolved-catalog-uuid.md` | UUID namespace and canonical name for a resolved catalog |
 | `docs/sticker.md` | Binding badge content |
 | `docs/evaluator.md` | Evaluator API, language layouts, the Go module, vendoring, examples and the edits that the generation makes |
-| `docs/oscal-departures.json`, `docs/oscal-departures.md` | Generated departure report. Not in the archive |
+| `docs/oscal-departures.json`, `docs/oscal-departures.md` | Generated departure report. In the archive |
+| `docs/oscal-departures.schema.json` | JSON Schema of the JSON departure report. Hand-written |
 | `docs/constraint-manifest.md` | How the constraint manifest is generated and checked |
 
 ## Evaluator values

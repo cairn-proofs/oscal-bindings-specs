@@ -59,10 +59,12 @@ export const LEDGER_FILE = DEPARTURE_LEDGER;
 export const SCHEMA_FILE = "openspec/oscal-departures.schema.json";
 /** The hand-edited classification of the requirements. It is not in the spec artifact (STO-100). */
 export const CLASSIFICATION_FILE = "openspec/oscal-classification.yaml";
-/** The generated report as data. It is not in the spec artifact (STO-104). */
+/** The generated report as data. The spec artifact holds it (STO-104). */
 export const REPORT_JSON = "docs/oscal-departures.json";
-/** The generated report for a reader. It is not in the spec artifact (STO-104). */
+/** The generated report for a reader. The spec artifact holds it (STO-104). */
 export const REPORT_MD = "docs/oscal-departures.md";
+/** The hand-written JSON Schema of the JSON report. The spec artifact holds it (STO-128). */
+export const REPORT_SCHEMA = "docs/oscal-departures.schema.json";
 /** The fixed prose of the Markdown report. It is in `scripts/` because it is tooling, not report data. */
 export const TEMPLATE_FILE = "scripts/oscal-departures.template.md";
 /** The version of the ledger and of the report JSON file. */
@@ -73,7 +75,7 @@ export const KINDS = ["fills-silence", "corrects-defect", "chooses-between-sourc
 export const STATUSES = ["open", "resolved-upstream", "retired"] as const;
 /** The top-level `description` of the JSON report (STO-104). It is one string without line feeds. */
 export const REPORT_DESCRIPTION =
-  "Departures from OSCAL of the contract for OSCAL data bindings. A departure is a place where the contract gives a result that a tool that follows the NIST sources of OSCAL would not give. Each entry holds the members of one entry of openspec/oscal-departures.yaml and the capabilities of its requirements. docs/oscal-departures.md explains each member.";
+  "Departures from OSCAL of the contract for OSCAL data bindings. A departure is a place where the contract gives a result that a tool that follows the NIST sources of OSCAL would not give. Each entry holds the members of one entry of the departure ledger openspec/oscal-departures.yaml, a file of the contract store repository, and the capabilities of its requirements. docs/oscal-departures.schema.json is the JSON Schema of this file. docs/oscal-departures.md explains each member.";
 
 /** A constraint of the manifest, by `id`, by `id` and `kind`, or by module, declaring definition and kind. */
 export type ConstraintRef = string | { id: string; kind: string } | { module: string; definition: string; kind: string };
@@ -153,6 +155,82 @@ export function checkLedgerSchema(schema: object, data: unknown): string[] {
     out.add(`${LEDGER_FILE}: ${name}: ${m[2] ? `${m[2]} ` : ""}${message}`);
   }
   return [...out];
+}
+
+/**
+ * The failures of the generated report against `docs/oscal-departures.schema.json` (STO-128). `schema` is the parsed
+ * schema, and `report` the report that the generator would write. The report is serialized before validation, so a
+ * member whose value is `undefined` is absent, as it is in the file. Each failure starts with the report file and
+ * names the entry by its `id`, the top level by its instance path, and an unknown member in parentheses. Repeated
+ * messages are given once. An Ajv compilation failure and a schema title that does not end with `format <n>` give a
+ * failure that names the schema file, where `<n>` is the `format` of the report.
+ */
+export function checkReportSchema(schema: object, report: Report): string[] {
+  let validate: ReturnType<Ajv["compile"]>;
+  try {
+    validate = new Ajv({ allErrors: true, strict: false }).compile(schema);
+  } catch (error) {
+    return [`${REPORT_SCHEMA}: ${(error as Error).message}`];
+  }
+  const data = JSON.parse(reportJson(report)) as Report;
+  const out = new Set<string>();
+  const errors = validate(data) ? [] : validate.errors ?? [];
+  for (const error of errors) {
+    const unknownMember = error.keyword === "additionalProperties" ? ` (${String(error.params.additionalProperty)})` : "";
+    const message = `${error.message}${unknownMember}`;
+    const m = /^\/entries\/(\d+)(.*)$/.exec(error.instancePath);
+    if (m === null) {
+      out.add(`${REPORT_JSON}: ${error.instancePath || "/"} ${message}`);
+      continue;
+    }
+    const id = data.entries[Number(m[1])]?.id;
+    const name = typeof id === "string" && /^D-[0-9]{3}$/.test(id) ? id : `entries/${m[1]}`;
+    out.add(`${REPORT_JSON}: ${name}: ${m[2] ? `${m[2]} ` : ""}${message}`);
+  }
+  const title = (schema as { title?: unknown }).title;
+  const suffix = `format ${report.format}`;
+  if (typeof title !== "string" || !title.endsWith(suffix)) {
+    out.add(`${REPORT_SCHEMA}: the title does not end with "${suffix}"`);
+  }
+  return [...out];
+}
+
+/** The parts of the report schema that the format ratchet compares. Other keywords stay free to change. */
+interface ReportSchemaShape {
+  properties?: Record<string, { const?: unknown } | undefined>;
+  required?: string[];
+  definitions?: Record<string, ReportSchemaShape | undefined>;
+}
+
+/**
+ * The failures of an incompatible report schema change against the schema at the base ref (STO-128). When
+ * `properties.format.const` differs, every difference is allowed and the result is empty. When it is unchanged, a
+ * property of the top level or of a definition of `base` that `current` lacks gives one failure, and each member that
+ * `current` adds to a `required` list of the top level or of a definition gives one failure. A property removal gives
+ * a message that starts `<definition>.<member> is gone`, and a new required member gives `<definition>: required
+ * gains <member>`. The top level is named `properties`. `format stays <n>` uses the shared `const`.
+ */
+export function incompatibleSchemaChange(base: object, current: object): string[] {
+  const b = base as ReportSchemaShape;
+  const c = current as ReportSchemaShape;
+  const baseFormat = b.properties?.format?.const;
+  if (baseFormat !== c.properties?.format?.const) return [];
+  const suffix = `and format stays ${String(baseFormat)}`;
+  const failures: string[] = [];
+  const compare = (label: string, baseNode: ReportSchemaShape, currentNode: ReportSchemaShape | undefined) => {
+    for (const member of Object.keys(baseNode.properties ?? {})) {
+      if (currentNode?.properties?.[member] === undefined) failures.push(`${REPORT_SCHEMA}: ${label}.${member} is gone ${suffix}`);
+    }
+    const baseRequired = new Set(baseNode.required ?? []);
+    for (const member of currentNode?.required ?? []) {
+      if (!baseRequired.has(member)) failures.push(`${REPORT_SCHEMA}: ${label}: required gains ${member} ${suffix}`);
+    }
+  };
+  compare("properties", b, c);
+  for (const [name, definition] of Object.entries(b.definitions ?? {})) {
+    if (definition !== undefined) compare(name, definition, c.definitions?.[name]);
+  }
+  return failures;
 }
 
 /**
@@ -351,11 +429,13 @@ export interface BaseTexts {
   failure?: string;
   ledger?: string;
   classification?: string;
+  reportSchema?: string;
 }
 
 /**
- * Reads the ledger and the classification file at `ref` with `resolves` and `show` of the `realGit` of
- * `scripts/coverage.ts`. A ref that does not resolve is a failure. A ref without a file gives no text for it.
+ * Reads the ledger, the classification file and the report schema at `ref` with `resolves` and `show` of the
+ * `realGit` of `scripts/coverage.ts`. A ref that does not resolve is a failure. A ref without a file gives no text
+ * for it.
  */
 export function readBaseTexts(g: CoverageGit, ref: string): BaseTexts {
   if (!g.resolves(ref)) {
@@ -364,7 +444,12 @@ export function readBaseTexts(g: CoverageGit, ref: string): BaseTexts {
       failure: `[base] SPEC_IDS_BASE "${ref}" does not name a commit, so the ledger and the list missing-source cannot be compared with it.`,
     };
   }
-  return { ref, ledger: g.show(ref, LEDGER_FILE), classification: g.show(ref, CLASSIFICATION_FILE) };
+  return {
+    ref,
+    ledger: g.show(ref, LEDGER_FILE),
+    classification: g.show(ref, CLASSIFICATION_FILE),
+    reportSchema: g.show(ref, REPORT_SCHEMA),
+  };
 }
 
 /** True for a non-null, non-array object. */
@@ -1043,11 +1128,30 @@ interface Checked {
 function runChecks(root: string, ref: string): Checked {
   const input = readRepositoryInputs(root);
   const failures = [...input.failures];
+  const reportSchemaText = readText(root, REPORT_SCHEMA);
+  let reportSchema: object | undefined;
+  if (reportSchemaText === undefined) failures.push(`${REPORT_SCHEMA} is missing`);
+  else {
+    try {
+      reportSchema = JSON.parse(reportSchemaText) as object;
+    } catch (error) {
+      failures.push(`${REPORT_SCHEMA} is not valid JSON: ${(error as Error).message}`);
+    }
+  }
   if (input.ledger === undefined) return { failures };
   failures.push(...checkEntries(input.ledger, storeResolver(root)));
   const base = readBaseTexts(realCoverageGit, ref);
   if (base.failure !== undefined) failures.push(base.failure);
-  else failures.push(...checkIdentifiers(base.ledger, input.ledger));
+  else {
+    failures.push(...checkIdentifiers(base.ledger, input.ledger));
+    if (reportSchema !== undefined && base.reportSchema !== undefined) {
+      try {
+        failures.push(...incompatibleSchemaChange(JSON.parse(base.reportSchema) as object, reportSchema));
+      } catch (error) {
+        failures.push(`at the base ref: ${REPORT_SCHEMA}: ${(error as Error).message}`);
+      }
+    }
+  }
   const built = buildIndex(input.files);
   if (built.output === undefined) return { failures: [...failures, ...built.failures], ledger: input.ledger };
   const requirements = (JSON.parse(built.output) as { requirements: Array<{ id: string }> }).requirements.map((r) => r.id);
@@ -1064,6 +1168,7 @@ function runChecks(root: string, ref: string): Checked {
   if (failures.length) return { failures, ledger: input.ledger };
   const info = requirementInfo(input.files);
   const report = buildReport(input.ledger, info);
+  if (reportSchema !== undefined) failures.push(...checkReportSchema(reportSchema, report));
   const definitions = readDefinitions(input.files, input.schema);
   const rendered = reportMarkdown(report, info, {
     template: readText(root, TEMPLATE_FILE),
@@ -1130,6 +1235,7 @@ function notes(out: string | undefined): number {
 function selfTest(): number {
   const root = ".";
   const schema = JSON.parse(fs.readFileSync(SCHEMA_FILE, "utf8")) as object;
+  const reportSchema = JSON.parse(fs.readFileSync(REPORT_SCHEMA, "utf8")) as object;
   const resolver = storeResolver(root);
   const cases: Array<[string, () => boolean | string]> = [];
   const test = (name: string, fn: () => boolean | string) => cases.push([name, fn]);
@@ -1510,6 +1616,165 @@ function selfTest(): number {
     if (result.markdown === undefined) throw new Error(JSON.stringify(result.failures));
     return result.markdown;
   };
+  /** A temporary repository root whose report schema is absent or has `schemaText`. */
+  const withTempReportRoot = (schemaText: string | undefined, fn: (root: string) => boolean | string): boolean | string => {
+    const root = fs.mkdtempSync(path.join(process.env.TMPDIR ?? "/tmp", "departures-schema-"));
+    try {
+      for (const directory of ["openspec", "schemas", "metaschema", "manifest"]) {
+        fs.symlinkSync(path.resolve(directory), path.join(root, directory), "dir");
+      }
+      fs.mkdirSync(path.join(root, "scripts"));
+      fs.symlinkSync(path.resolve(TEMPLATE_FILE), path.join(root, TEMPLATE_FILE), "file");
+      fs.mkdirSync(path.join(root, "docs"));
+      if (schemaText !== undefined) fs.writeFileSync(path.join(root, REPORT_SCHEMA), schemaText);
+      return fn(root);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  };
+
+  /** Runs `fn` with a `git` executable that gives the base ref the repository ledger and classification, and a
+   * report schema that is `absent` or `malformed`. No repository history is changed. */
+  const withFakeBaseSchema = (mode: "absent" | "malformed", fn: () => boolean | string): boolean | string => {
+    const directory = fs.mkdtempSync(path.join(process.env.TMPDIR ?? "/tmp", "departures-base-"));
+    const names = ["PATH", "FAKE_REPORT_SCHEMA_MODE", "FAKE_LEDGER_FILE", "FAKE_CLASSIFICATION_FILE", "FAKE_REPORT_SCHEMA_FILE"];
+    const old = new Map<string, string | undefined>();
+    for (const name of names) old.set(name, process.env[name]);
+    const script = `#!/bin/sh
+if [ "$1" = "rev-parse" ]; then
+  exit 0
+fi
+if [ "$1" = "cat-file" ]; then
+  case "$3" in
+    *:openspec/oscal-departures.yaml) exit 0 ;;
+    *:openspec/oscal-classification.yaml) exit 0 ;;
+    *:docs/oscal-departures.schema.json)
+      if [ "$FAKE_REPORT_SCHEMA_MODE" = "absent" ]; then exit 1; fi
+      exit 0 ;;
+    *) exit 1 ;;
+  esac
+fi
+if [ "$1" = "show" ]; then
+  case "$2" in
+    *:openspec/oscal-departures.yaml) cat "$FAKE_LEDGER_FILE" ;;
+    *:openspec/oscal-classification.yaml) cat "$FAKE_CLASSIFICATION_FILE" ;;
+    *:docs/oscal-departures.schema.json) printf '%s' '{not json' ;;
+    *) exit 1 ;;
+  esac
+  exit 0
+fi
+exit 1
+`;
+    try {
+      fs.writeFileSync(path.join(directory, "git"), script, { mode: 0o755 });
+      process.env.PATH = `${directory}${path.delimiter}${old.get("PATH") ?? ""}`;
+      process.env.FAKE_REPORT_SCHEMA_MODE = mode;
+      process.env.FAKE_LEDGER_FILE = path.resolve(LEDGER_FILE);
+      process.env.FAKE_CLASSIFICATION_FILE = path.resolve(CLASSIFICATION_FILE);
+      process.env.FAKE_REPORT_SCHEMA_FILE = path.resolve(REPORT_SCHEMA);
+      return fn();
+    } finally {
+      for (const name of names) {
+        const value = old.get(name);
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
+      fs.rmSync(directory, { recursive: true, force: true });
+    }
+  };
+
+  test("STO-110: each departure of the committed requirement index has an entry in the JSON report", () => {
+    const index = JSON.parse(fs.readFileSync("openspec/requirements.json", "utf8")) as { requirements: Array<{ departures?: string[] }> };
+    const report = JSON.parse(fs.readFileSync(REPORT_JSON, "utf8")) as { entries: Array<{ id: string }> };
+    const ids = new Set(report.entries.map((entry) => entry.id));
+    const missing = [...new Set(index.requirements.flatMap((requirement) => requirement.departures ?? []))].filter((id) => !ids.has(id));
+    return missing.length === 0 || JSON.stringify(missing);
+  });
+  test("extra: STO-128: the report schema copies the ledger schema definitions and adds capabilities", () => {
+    const ledgerDefinitions = (schema as { definitions: Record<string, unknown> }).definitions;
+    const reportDefinitions = JSON.parse(JSON.stringify((reportSchema as { definitions: Record<string, unknown> }).definitions)) as {
+      entry: { properties: Record<string, unknown>; required: string[] };
+    };
+    delete reportDefinitions.entry.properties.capabilities;
+    reportDefinitions.entry.required = reportDefinitions.entry.required.filter((member) => member !== "capabilities");
+    return JSON.stringify(reportDefinitions) === JSON.stringify(ledgerDefinitions) || JSON.stringify({ ledgerDefinitions, reportDefinitions });
+  });
+  test("extra: STO-128: a schema that Ajv cannot compile fails and names the schema", () => {
+    const failures = checkReportSchema({ type: "bogus" }, report());
+    return (failures.length === 1 && failures[0].startsWith(`${REPORT_SCHEMA}: `)) || JSON.stringify(failures);
+  });
+  test("extra: STO-128: a missing report schema fails and names the file", () =>
+    withTempReportRoot(undefined, (root) => {
+      const checked = runChecks(root, "HEAD");
+      return (checked.failures.some((failure) => failure === `${REPORT_SCHEMA} is missing`) && checked.report === undefined) ||
+        JSON.stringify(checked.failures);
+    }));
+  test("extra: STO-128: a report schema that is not JSON fails and names the file", () =>
+    withTempReportRoot("{not json", (root) => {
+      const checked = runChecks(root, "HEAD");
+      return (checked.failures.some((failure) => failure.startsWith(`${REPORT_SCHEMA} is not valid JSON: `)) && checked.report === undefined) ||
+        JSON.stringify(checked.failures);
+    }));
+  test("extra: STO-128: a base report schema that is not JSON fails and names the base ref", () =>
+    withTempReportRoot(fs.readFileSync(REPORT_SCHEMA, "utf8"), (root) =>
+      withFakeBaseSchema("malformed", () => {
+        const checked = runChecks(root, "HEAD");
+        return checked.failures.some((failure) => failure.startsWith(`at the base ref: ${REPORT_SCHEMA}: `)) || JSON.stringify(checked.failures);
+      })));
+  test("extra: STO-128: a base ref without the report schema passes", () =>
+    withTempReportRoot(fs.readFileSync(REPORT_SCHEMA, "utf8"), (root) =>
+      withFakeBaseSchema("absent", () => {
+        const checked = runChecks(root, "HEAD");
+        return (checked.failures.length === 0 && checked.report !== undefined) || JSON.stringify(checked.failures);
+      })));
+  test("extra: STO-128: a top-level report failure names its instance path", () => {
+    const r = report() as unknown as Record<string, unknown>;
+    delete r.description;
+    const failures = checkReportSchema(reportSchema, r as unknown as Report);
+    return (failures.length === 1 && failures[0].startsWith(`${REPORT_JSON}: / `) && failures[0].includes("description")) ||
+      JSON.stringify(failures);
+  });
+  test("extra: STO-128: an entry without a valid id is named by its position", () => {
+    const failures = checkReportSchema(reportSchema, report(entry({ id: "X-1" })));
+    return (failures.length === 1 && failures[0].startsWith(`${REPORT_JSON}: entries/0: /id `)) || JSON.stringify(failures);
+  });
+  test("extra: STO-128: a member with undefined value is absent before validation", () => {
+    const r = report(entry({ id: "D-901" }));
+    (r.entries[0] as Report["entries"][number] & { extra?: unknown }).extra = undefined;
+    const failures = checkReportSchema(reportSchema, r);
+    return failures.length === 0 || JSON.stringify(failures);
+  });
+  test("extra: STO-128: a repeated report schema failure is given once", () => {
+    const changed = JSON.parse(JSON.stringify(reportSchema)) as { definitions: { entry: { properties: { reason: unknown } } } };
+    changed.definitions.entry.properties.reason = {
+      allOf: [
+        { type: "string", minLength: 20 },
+        { type: "string", minLength: 20 },
+      ],
+    };
+    const failures = checkReportSchema(changed, report(entry({ reason: "short" })));
+    return (failures.length === 1 && failures[0].startsWith(`${REPORT_JSON}: D-001: /reason `)) || JSON.stringify(failures);
+  });
+  test("extra: STO-128: a new required member without a new format version fails and names it", () => {
+    const base = JSON.parse(JSON.stringify(reportSchema)) as { required: string[]; definitions: { entry: { required: string[] } } };
+    const current = JSON.parse(JSON.stringify(reportSchema)) as typeof base;
+    current.required.push("extra");
+    current.definitions.entry.required.push("extra");
+    const failures = incompatibleSchemaChange(base, current);
+    const expected = [
+      `${REPORT_SCHEMA}: properties: required gains extra and format stays 1`,
+      `${REPORT_SCHEMA}: entry: required gains extra and format stays 1`,
+    ];
+    return JSON.stringify(failures) === JSON.stringify(expected) || JSON.stringify(failures);
+  });
+  test("extra: STO-128: a removed top-level member without a new format version fails and names it", () => {
+    const current = JSON.parse(JSON.stringify(reportSchema)) as { properties: Record<string, unknown> };
+    delete current.properties.description;
+    const failures = incompatibleSchemaChange(reportSchema, current);
+    const expected = `${REPORT_SCHEMA}: properties.description is gone and format stays 1`;
+    return (failures.length === 1 && failures[0] === expected) || JSON.stringify(failures);
+  });
+
   test("STO-104: the report holds each entry in id order and no other entry", () => {
     const r = report(e1, e2, e3);
     return r.entries.map((e) => e.id).join() === "D-001,D-002,D-003" || JSON.stringify(r.entries.map((e) => e.id));
@@ -1532,7 +1797,62 @@ function selfTest(): number {
   test("STO-104.04: the JSON report holds description after format, and the text names docs/oscal-departures.md", () => {
     const r = report();
     const keys = Object.keys(r).join();
-    return (keys === "format,description,entries" && r.description.includes("openspec/oscal-departures.yaml") && r.description.includes("docs/oscal-departures.md")) || JSON.stringify(r);
+    return (keys === "format,description,entries" && r.description.includes("openspec/oscal-departures.yaml") &&
+      r.description.includes("contract store repository") && r.description.includes("docs/oscal-departures.md")) || JSON.stringify(r);
+  });
+  test("STO-128: the report of the repository conforms to its JSON Schema", () => {
+    const files = readRepository(root, [SPEC_IDS, CONDITIONAL, LEDGER_FILE]);
+    const failures = checkReportSchema(reportSchema, buildReport(readLedger(), requirementInfo(files)));
+    return failures.length === 0 || JSON.stringify(failures);
+  });
+  test("STO-128: a member of a ledger entry is in its report entry", () => {
+    const files = readRepository(root, [SPEC_IDS, CONDITIONAL, LEDGER_FILE]);
+    const generated = new Map(buildReport(readLedger(), requirementInfo(files)).entries.map((e) => [e.id, e as unknown as Record<string, unknown>]));
+    const missing: string[] = [];
+    for (const entry of readLedger().entries) {
+      const reportEntry = generated.get(entry.id);
+      for (const [member, value] of Object.entries(entry)) {
+        if (member === "capabilities") continue;
+        if (reportEntry === undefined || !Object.hasOwn(reportEntry, member) || JSON.stringify(reportEntry[member]) !== JSON.stringify(value)) {
+          missing.push(`${entry.id}.${member}`);
+        }
+      }
+    }
+    return missing.length === 0 || JSON.stringify(missing);
+  });
+  test("STO-128.01: a report entry with a member that the JSON Schema does not define fails and names the entry", () => {
+    const r = report(entry({ id: "D-901" }));
+    (r.entries[0] as Report["entries"][number] & { extra?: number }).extra = 1;
+    const failures = checkReportSchema(reportSchema, r);
+    return (failures.some((f) => f.startsWith(`${REPORT_JSON}: D-901`) && f.includes("extra"))) || JSON.stringify(failures);
+  });
+  test("STO-128.02: a report of another format version fails and names the report", () => {
+    const changed = JSON.parse(JSON.stringify(reportSchema)) as { properties: { format: { const: number } } };
+    changed.properties.format.const = 2;
+    const failures = checkReportSchema(changed, report());
+    return failures.some((f) => f.startsWith(REPORT_JSON)) || JSON.stringify(failures);
+  });
+  test("STO-128.04: a title that does not follow the format version fails and names the schema", () => {
+    const changed = JSON.parse(JSON.stringify(reportSchema)) as { properties: { format: { const: number } } };
+    changed.properties.format.const = 2;
+    const r = { ...report(), format: 2 } as unknown as Report;
+    const failures = checkReportSchema(changed, r);
+    return failures.some((f) => f.startsWith(REPORT_SCHEMA)) || JSON.stringify(failures);
+  });
+  test("STO-128.05: a removed member without a new format version fails and names the member", () => {
+    const base = JSON.parse(JSON.stringify(reportSchema)) as { properties: { format: { const: number } } };
+    const current = JSON.parse(JSON.stringify(reportSchema)) as {
+      properties: { format: { const: number } };
+      definitions: { entry: { properties: Record<string, unknown> } };
+    };
+    delete current.definitions.entry.properties.reason;
+    const failures = incompatibleSchemaChange(base, current);
+    const bumped = JSON.parse(JSON.stringify(current)) as { properties: { format: { const: number } } };
+    bumped.properties.format.const = 2;
+    return (
+      (failures.length === 1 && failures[0].includes(REPORT_SCHEMA) && failures[0].includes("reason") &&
+        incompatibleSchemaChange(base, bumped).length === 0) || JSON.stringify(failures)
+    );
   });
   test("STO-104: a report file that does not exist fails", () => compareReport({}, { [REPORT_JSON]: "{}" })[0].includes("does not exist"));
   test("STO-104: the generator gives the same bytes for the same ledger", () => markdown(e1, e2, e3) === markdown(e3, e2, e1));
@@ -1611,13 +1931,14 @@ function selfTest(): number {
     return (out.markdown === undefined && out.failures.some((f) => f.startsWith(`${TEMPLATE_FILE}:`) && f.includes("other text"))) || JSON.stringify(out);
   });
   test("STO-121: an unknown requirement identifier fails with its line", () => {
-    const out = fillWith(templateText().split("{{STO-092}}").join("{{STO-999}}"));
+    const out = fillWith(templateText().replace("NIST sources\n", "NIST sources {{STO-999}}\n"));
     return (out.markdown === undefined && out.failures.some((f) => f.startsWith(`${TEMPLATE_FILE}:`) && f.includes("STO-999") && f.includes("no main spec"))) || JSON.stringify(out);
   });
   test("STO-121: a requirement placeholder links to the heading of the requirement", () => {
-    const md = markdown(e1);
+    const out = fillWith(templateText().replace("NIST sources\n", "NIST sources {{STO-092}}\n"));
+    const md = out.markdown ?? "";
     const intro = md.slice(0, md.indexOf("## Summary"));
-    return intro.includes("[STO-092](../openspec/specs/contract-store/spec.md#requirement-sto-092-") || intro;
+    return (out.markdown !== undefined && intro.includes("[STO-092](../openspec/specs/contract-store/spec.md#requirement-sto-092-")) || JSON.stringify(out);
   });
   test("STO-121: an empty block leaves no run of two blank lines", () => {
     const md = markdown(e1);
@@ -1641,11 +1962,11 @@ function selfTest(): number {
       "### When it changes",
       "### Where to go next",
       "openspec/oscal-departures.yaml",
-      "openspec/oscal-departures.schema.json",
-      "[STO-092](../openspec/specs/contract-store/spec.md#requirement-sto-092-",
-      "CONTRIBUTING.md#find-oscal-facts",
+      "[`oscal-departures.json`](oscal-departures.json)",
+      "https://github.com/cairn-proofs/oscal-bindings-specs/blob/main/CONTRIBUTING.md#find-oscal-facts",
     ];
-    return (parsed.failures.length === 0 && out.failures.length === 0 && expected.every((text) => intro.includes(text))) ||
+    return (parsed.failures.length === 0 && out.failures.length === 0 && expected.every((text) => intro.includes(text)) &&
+      !intro.includes("](../openspec/oscal-departures") && !intro.includes("contract-store/spec.md")) ||
       JSON.stringify({ parsed: parsed.failures, out: out.failures, intro });
   });
   test("STO-121: the fill is literal", () => {

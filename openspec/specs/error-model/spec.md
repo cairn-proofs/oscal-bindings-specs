@@ -61,7 +61,8 @@ other input. A conformant document conforms to the schema, meets [PRS-026], and 
 
 A structured entry of [PRS-006] SHALL carry a departure only when the contract states the
 departure for its failure. A departure is the `id` of a departure of the contract from OSCAL: `D-`
-and three digits. An entry carries one departure or none. In each binding, a caller can read the
+and three digits. `docs/oscal-departures.json` of the spec artifact holds the entry of each such
+`id`. A structured entry carries one departure or none. In each binding, a caller can read the
 departure of an entry, or test that the entry has none.
 
 #### Scenario: ERR-017.01 A failure that the vendored schema also gives carries no departure

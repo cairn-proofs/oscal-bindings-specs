@@ -112,8 +112,9 @@ care:
 4. **Manifests.** `names:check` and `constraints:check` fail when a generated manifest differs from the generator
    output. `constraints:check` also compares the manifest with the Metapath reference evaluator (see
    [docs/constraint-manifest.md](docs/constraint-manifest.md)). `exclusions:check` checks the constraint items of the
-   ledger and of the exclusion list, and `departures:check` checks the ledger, the classification of the requirements and the departure report (see
-   [docs/oscal-departures.md](docs/oscal-departures.md)).
+   ledger and of the exclusion list, and `departures:check` checks the ledger, the classification of
+   the requirements and the departure report, and checks the JSON report against
+   `docs/oscal-departures.schema.json` (see [docs/oscal-departures.md](docs/oscal-departures.md)).
 5. **Corpus.** `corpus:check` runs every case with the reference oracles. `coverage:check` fails when a scenario has
    no corpus case, no self-test, and no entry in `openspec/scenario-checks.yaml`. `coverage:faults` runs the corpus
    against faulty copies of the manifest evaluator, and it fails when no case detects a fault.

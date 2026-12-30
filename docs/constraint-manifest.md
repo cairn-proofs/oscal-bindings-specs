@@ -123,7 +123,9 @@ When NIST fixes the constraint, set the `status` of the entry to `resolved-upstr
 ## The departure of an entry
 
 A manifest entry has the member `departure` when an item of an `open` ledger entry identifies its constraint. The value
-is the `id` of that ledger entry, for example `D-007`. The item can have the effect `corrected`, `cannot-fail` or
+is the `id` of that ledger entry, for example `D-007`. `docs/oscal-departures.json` holds the entry of each such `id`
+with each of its members. It also holds each item with the effect `excluded`, with the reason of its entry, so it
+explains each constraint that the manifest leaves out. The item can have the effect `corrected`, `cannot-fail` or
 `excluded`. A constraint with the effect `excluded` has no entry, so it gives no `departure`.
 
 A binding copies the value to the structured entry of a failure of the constraint. A caller can then tell a failure

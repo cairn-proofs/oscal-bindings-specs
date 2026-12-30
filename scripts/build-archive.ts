@@ -29,6 +29,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { LEDGER, parseLedger } from "./spec-ids.js";
+import { LINK, proseLines, withoutCode } from "./spec-markdown.js";
 
 /**
  * The paths the artifact holds. Tooling, the changes, and CI config stay out. scripts/verify-release.sh reads this
@@ -40,8 +41,6 @@ export const CONTENTS = [
   "VERSION",
   "corpus",
   "docs",
-  ":(exclude)docs/oscal-departures.json",
-  ":(exclude)docs/oscal-departures.md",
   "evaluator",
   "manifest",
   "metaschema",
@@ -124,6 +123,37 @@ export function archivePaths(ref: string, contents: string[]): string[] {
   return listing.split("\n").filter((l) => l.length > 0 && !l.endsWith("/")).map((l) => l.slice("x/".length));
 }
 
+/** A link reference definition: at most three spaces of indentation, then `[label]:` and a target in optional angle brackets. */
+const REFERENCE_DEFINITION = /^ {0,3}\[[^\]]+\]:\s*<?([^\s>]+)>?(?:\s|$)/;
+
+/**
+ * The relative links of the Markdown file `file` whose target the archive does not hold (STO-104). `text` is the file
+ * content, and `paths` the file paths of the archive relative to its root. Inline links and link reference definitions
+ * outside fenced code are read, and code spans are ignored. A target with a URI scheme, an absolute path, or only a
+ * fragment is skipped, because the archive check does not resolve it. A relative target resolves against the directory
+ * of `file` after its fragment is cut. Each failure names the file, the line, the target and the missing path.
+ */
+export function unresolvedLinks(file: string, text: string, paths: string[]): string[] {
+  const held = new Set(paths);
+  const failures: string[] = [];
+  const directory = path.posix.dirname(file);
+  const check = (line: number, target: string) => {
+    const filePart = target.split("#")[0];
+    if (filePart === "" || /^[a-z][a-z0-9+.-]*:/.test(filePart) || filePart.startsWith("/")) return;
+    const resolved = path.posix.normalize(path.posix.join(directory, filePart));
+    if (!held.has(resolved)) {
+      failures.push(`[contents] ${file}:${line}: the link ${target} names ${resolved}, which the archive does not hold.`);
+    }
+  };
+  for (const [line, lineText] of proseLines(text)) {
+    const prose = withoutCode(lineText);
+    for (const match of prose.matchAll(LINK)) check(line, match[1]);
+    const reference = REFERENCE_DEFINITION.exec(prose);
+    if (reference !== null) check(line, reference[1]);
+  }
+  return failures;
+}
+
 function build(ref: string): void {
   const contents = contentsOf(git("show", `${ref}:scripts/build-archive.ts`));
   if (contents.length === 0) {
@@ -176,11 +206,71 @@ function selfTest(): number {
   test("STO-053.04 the spec artifact holds the requirement index", () => inArchive.includes("openspec/requirements.json"));
   test("STO-054.03 the spec artifact holds the traceability JSON Schema", () => inArchive.includes("openspec/traceability.schema.json"));
   const tracked = (file: string) => git("ls-files", file).trim() === file;
-  test("STO-104.03 the spec artifact holds the other files of docs/, and holds neither departure report file", () => {
+  test("extra: STO-104: relative links that the archive holds pass, and non-file targets are skipped", () => {
+    const paths = ["docs/oscal-departures.json", "docs/oscal-departures.md", "docs/guide.md"];
+    const text = [
+      "[json](oscal-departures.json)",
+      "[md](./oscal-departures.md#intro)",
+      "[guide](../docs/guide.md)",
+      "[absolute](/docs/guide.md)",
+      "[fragment](#d-001)",
+      "[web](https://example.com/a)",
+      "   [guide]: <guide.md> \"Guide\"",
+    ].join("\n");
+    const failures = unresolvedLinks("docs/oscal-departures.md", text, paths);
+    return failures.length === 0 || JSON.stringify(failures);
+  });
+  test("extra: STO-104: a link failure names the line, target and resolved path", () => {
+    const text = ["# Heading", "", "[ledger](../openspec/oscal-departures.yaml)", "[missing](missing.md#x)"].join("\n");
+    const failures = unresolvedLinks("docs/oscal-departures.md", text, ["docs/oscal-departures.md"]);
+    const expected = [
+      "[contents] docs/oscal-departures.md:3: the link ../openspec/oscal-departures.yaml names openspec/oscal-departures.yaml, which the archive does not hold.",
+      "[contents] docs/oscal-departures.md:4: the link missing.md#x names docs/missing.md, which the archive does not hold.",
+    ];
+    return JSON.stringify(failures) === JSON.stringify(expected) || JSON.stringify(failures);
+  });
+  test("extra: STO-104: links in fenced code and code spans are ignored", () => {
+    const text = [
+      "```md",
+      "[missing](../openspec/no.md)",
+      "```",
+      "Use `[missing](../openspec/no.md)` here.",
+      "~~~",
+      "[also missing](../missing.md)",
+      "~~~",
+    ].join("\n");
+    const failures = unresolvedLinks("docs/oscal-departures.md", text, []);
+    return failures.length === 0 || JSON.stringify(failures);
+  });
+
+  test("STO-104.03 the spec artifact holds each file of docs/ and the target of each relative link of the Markdown report", () => {
     const report = ["docs/oscal-departures.json", "docs/oscal-departures.md"];
     const untracked = report.filter((f) => !tracked(f));
     if (untracked.length) return `${untracked.join(", ")} is not committed. Commit the report before the self-test, because it reads HEAD.`;
-    return (inArchive.includes("docs/constraint-manifest.md") && report.every((f) => !inArchive.includes(f))) || `the archive holds ${report.filter((f) => inArchive.includes(f)).join(", ")}`;
+    const docs = git("ls-files", "docs").split("\n").filter((f) => f.length > 0);
+    const lacking = docs.filter((f) => !inArchive.includes(f));
+    const links = unresolvedLinks("docs/oscal-departures.md", git("show", "HEAD:docs/oscal-departures.md"), inArchive);
+    return (lacking.length === 0 && links.length === 0) || `the archive lacks ${lacking.join(", ")}; ${links.join(" ")}`;
+  });
+  test("STO-104.05 a link of the Markdown report to a file that the archive does not hold fails and names the link", () => {
+    const text = [
+      "[ledger](../openspec/oscal-departures.yaml)",
+      "[error](../openspec/specs/error-model/spec.md#x)",
+      "[entry](#d-001)",
+      "[example](https://example.com/a)",
+    ].join("\n");
+    const failures = unresolvedLinks("docs/oscal-departures.md", text, inArchive);
+    return (failures.length === 1 && failures[0].includes("../openspec/oscal-departures.yaml")) || JSON.stringify(failures);
+  });
+  test("STO-104.06 a reference definition of the Markdown report to a file that the archive does not hold fails and names the link", () => {
+    const failures = unresolvedLinks("docs/oscal-departures.md", "[ledger]: ../openspec/oscal-departures.yaml", inArchive);
+    return (failures.length === 1 && failures[0].includes("../openspec/oscal-departures.yaml")) || JSON.stringify(failures);
+  });
+  test("STO-128.03 the spec artifact holds the JSON Schema of the departure report", () => {
+    if (!tracked("docs/oscal-departures.schema.json")) {
+      return "docs/oscal-departures.schema.json is not committed. Commit the report before the self-test, because it reads HEAD.";
+    }
+    return inArchive.includes("docs/oscal-departures.schema.json");
   });
   test("STO-100.03 the spec artifact holds no classification, and the requirement index holds none", () => {
     if (!tracked("openspec/oscal-classification.yaml")) return "openspec/oscal-classification.yaml is not committed. Commit it before the self-test, because it reads HEAD.";

@@ -25,14 +25,15 @@ constraint-validation capability in `openspec/specs/` defines it, and `constrain
    [docs/constraint-manifest.md](../../docs/constraint-manifest.md#two-lists-of-constraints-that-cannot-fail)). A
    person edits this file, and `constraint-exclusions.schema.json` is its JSON Schema.
    The constraints that the manifest leaves out or corrects, and those that cannot fail because a requirement is
-   stricter than NIST, are in the departure ledger `openspec/oscal-departures.yaml` of the contract store repository,
-   which this archive does not hold. Each defective constraint has an entry with its issue in `usnistgov/OSCAL` or
-   `usnistgov/metaschema`. A defective constraint that the manifest keeps with a correction has an item with the
-   effect `corrected`. For an `index-has-key` constraint, the correction is the key field prefix `#`. For a `matches`
-   constraint with the datatype `date`, `date-time` or `date-time-with-timezone`, it is a pattern that also accepts
-   29 February of 1904 to 1996. An entry of `constraints.json` has the member `departure` when an item of an `open`
-   ledger entry identifies its constraint. The value is the `id` of that ledger entry, and a binding copies it to the
-   structured entry of each failure of the entry.
+   stricter than NIST, are in the departure ledger of the contract store repository.
+   `docs/oscal-departures.json` of this archive holds each ledger entry with each of its members, also the items with
+   the effect `excluded`, and `docs/oscal-departures.md` is its readable form. Each defective constraint has an entry
+   with its issue in `usnistgov/OSCAL` or `usnistgov/metaschema`. A defective constraint that the manifest keeps with
+   a correction has an item with the effect `corrected`. For an `index-has-key` constraint, the correction is the key
+   field prefix `#`. For a `matches` constraint with the datatype `date`, `date-time` or
+   `date-time-with-timezone`, it is a pattern that also accepts 29 February of 1904 to 1996. An entry of
+   `constraints.json` has the member `departure` when an item of an `open` ledger entry identifies its constraint.
+   The value is the `id` of that ledger entry and of its entry in `docs/oscal-departures.json`.
 [docs/constraint-manifest.md](../../docs/constraint-manifest.md) explains how the generator builds the manifest and how
 the contract store checks it.
 
