@@ -136,10 +136,11 @@ const REFERENCE_DEFINITION = /^ {0,3}\[[^\]]+\]:\s*<?([^\s>]+)>?(?:\s|$)/;
 export function unresolvedLinks(file: string, text: string, paths: string[]): string[] {
   const held = new Set(paths);
   const failures: string[] = [];
+  const directory = path.posix.dirname(file);
   const check = (line: number, target: string) => {
     const filePart = target.split("#")[0];
     if (filePart === "" || /^[a-z][a-z0-9+.-]*:/.test(filePart) || filePart.startsWith("/")) return;
-    const resolved = path.posix.normalize(path.posix.join(path.posix.dirname(file), filePart));
+    const resolved = path.posix.normalize(path.posix.join(directory, filePart));
     if (!held.has(resolved)) {
       failures.push(`[contents] ${file}:${line}: the link ${target} names ${resolved}, which the archive does not hold.`);
     }

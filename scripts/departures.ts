@@ -172,22 +172,20 @@ export function checkReportSchema(schema: object, report: Report): string[] {
   } catch (error) {
     return [`${REPORT_SCHEMA}: ${(error as Error).message}`];
   }
-  const parsed: unknown = JSON.parse(reportJson(report));
-  const data = parsed as Report;
+  const data = JSON.parse(reportJson(report)) as Report;
   const out = new Set<string>();
-  if (!validate(parsed)) {
-    for (const error of validate.errors ?? []) {
-      const unknown = error.keyword === "additionalProperties" ? ` (${String(error.params.additionalProperty)})` : "";
-      const message = `${error.message}${unknown}`;
-      const m = /^\/entries\/(\d+)(.*)$/.exec(error.instancePath);
-      if (m === null) {
-        out.add(`${REPORT_JSON}: ${error.instancePath || "/"} ${message}`);
-        continue;
-      }
-      const id = data.entries[Number(m[1])]?.id;
-      const name = typeof id === "string" && /^D-[0-9]{3}$/.test(id) ? id : `entries/${m[1]}`;
-      out.add(`${REPORT_JSON}: ${name}: ${m[2] ? `${m[2]} ` : ""}${message}`);
+  const errors = validate(data) ? [] : validate.errors ?? [];
+  for (const error of errors) {
+    const unknownMember = error.keyword === "additionalProperties" ? ` (${String(error.params.additionalProperty)})` : "";
+    const message = `${error.message}${unknownMember}`;
+    const m = /^\/entries\/(\d+)(.*)$/.exec(error.instancePath);
+    if (m === null) {
+      out.add(`${REPORT_JSON}: ${error.instancePath || "/"} ${message}`);
+      continue;
     }
+    const id = data.entries[Number(m[1])]?.id;
+    const name = typeof id === "string" && /^D-[0-9]{3}$/.test(id) ? id : `entries/${m[1]}`;
+    out.add(`${REPORT_JSON}: ${name}: ${m[2] ? `${m[2]} ` : ""}${message}`);
   }
   const title = (schema as { title?: unknown }).title;
   const suffix = `format ${report.format}`;
