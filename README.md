@@ -58,8 +58,10 @@ rules it follows and anyone can check it (see [Verify a release](#verify-a-relea
 
 ## Tenets
 
-The project has five tenets. They state the purpose of the contract and act as tie-breakers and
-decision aids.
+The project has two tenets of its own, and shares more with the other cairn-proofs projects.
+The [`cairn-spec-driven` preset](https://github.com/cairn-proofs/openspec/blob/main/presets/cairn-spec-driven.yaml)
+supplies the shared tenets. All of them state the purpose of the contract and act as
+tie-breakers and decision aids.
 
 1. **Same input, same result.** Interoperability is the purpose of this initiative. The contract's
    job is to simplify complexity and clarify ambiguity, not to extend, override or restate
@@ -69,13 +71,6 @@ decision aids.
    of conformance. The rest is up to its maintainers. Consumers in every language get the same
    capabilities and behavior, in the idiom of their language. Dependencies run from a binding to
    the contract, never back. The contract keeps no binding state.
-3. **Smallest durable change.** Prefer the smallest change that is a durable solution.
-4. **Close gaps now.** When upstream has a defect or inconsistency, close the interoperability gap
-   by the standard's intent, then report it upstream. Don't wait for upstream to respond or to
-   update the standard.
-5. **Proof.** Security compliance is about proof. Prove what we can formally, and generate from the
-   proven source. Ship only what a consumer can verify cryptographically. Where we can't prove
-   something yet, build it so we can prove it later.
 
 The tenets are not ordered.
 

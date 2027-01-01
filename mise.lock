@@ -49,10 +49,10 @@ checksum = "sha256:d38bd5e5a2ddce6bbb5ce45e46e208337da4d51fffe611e567fd32073d643
 url = "https://nodejs.org/dist/v26.13.0/node-v26.13.0-darwin-arm64.tar.gz"
 
 [[tools."npm:@fission-ai/openspec"]]
-version = "2.4.1"
-aube = { path = ".mise/locks/npm-fission-ai-openspec/2.4.1", digest = "sha256:2a16553d28743c61a7296c5af92a333084fc406ab6479936d4ec639efa77c487" }
+version = "2.4.2"
+aube = { path = ".mise/locks/npm-fission-ai-openspec/2.4.2", digest = "sha256:18cb5efbad023496b31f28809570174cf257cd2ad8f324d1d1623f5a870e60a7" }
 backend = "npm:@fission-ai/openspec"
-specifiers = ["2.4.1"]
+specifiers = ["2.4"]
 
 [[tools."npm:https://github.com/cairn-proofs/spec-ids/releases/download/v0.3.0/cairn-proofs-spec-ids-0.3.0.tgz"]]
 version = "a5630dbaffd94cab9158e35b9a0b1a9e645ac01eccab5217d10c79b6959984ab"

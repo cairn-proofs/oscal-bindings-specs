@@ -1,9 +1,8 @@
 presets:
   - repo: https://github.com/cairn-proofs/openspec
-    sha: 77406c8b39dd3e39ecdd9730e5f72e184fa3a6f2cacbf3d35d5d1a027d35962c
+    sha: 4922244ffe7a2e004c5f138502a41df49823506fdab5405fccfa182003ab2f2d
     use: [cairn-spec-driven]
 
-schema: spec-driven
 # The cairn-proofs "Openspec change" issue field. openspec-issue-link reads it.
 x-github-issue-field: 51495396
 
@@ -16,8 +15,10 @@ context: |
     Where interpretation is required, we prioritize interoperability, consistency, correctness in our choices.
   ## Tenets
 
-  The project has five tenets. They state the purpose of the contract and act as tie-breakers and
-  decision aids.
+  The project has two tenets of its own, and shares more with the other cairn-proofs projects.
+  The [`cairn-spec-driven` preset](https://github.com/cairn-proofs/openspec/blob/main/presets/cairn-spec-driven.yaml)
+  supplies the shared tenets. All of them state the purpose of the contract and act as
+  tie-breakers and decision aids.
 
   1. **Same input, same result.** Interoperability is the purpose of this initiative. The contract's
      job is to simplify complexity and clarify ambiguity, not to extend, override or restate
@@ -27,13 +28,6 @@ context: |
      of conformance. The rest is up to its maintainers. Consumers in every language get the same
      capabilities and behavior, in the idiom of their language. Dependencies run from a binding to
      the contract, never back. The contract keeps no binding state.
-  3. **Smallest durable change.** Prefer the smallest change that is a durable solution.
-  4. **Close gaps now.** When upstream has a defect or inconsistency, close the interoperability gap
-     by the standard's intent, then report it upstream. Don't wait for upstream to respond or to
-     update the standard.
-  5. **Proof.** Security compliance is about proof. Prove what we can formally, and generate from
-     the proven source. Ship only what a consumer can verify cryptographically. Where we can't prove
-     something yet, build it so we can prove it later.
 
   The tenets are not ordered.
 
