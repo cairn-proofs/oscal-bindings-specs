@@ -19,7 +19,7 @@ the text that the other members of the record give.
 The badge links to the conformance report of the binding. The report restates the record: the pin, the status of each
 requirement with a link to its text, and the corpus result. Like the badge, the report does not prove that the binding
 ran the corpus.
-[SRF-018] defines when a binding can show the sticker.
+[SRF-018] defines when a binding can show the sticker. [SRF-025] states where the binding keeps the report.
 
 ## Add the sticker
 
@@ -42,12 +42,15 @@ ran the corpus.
    [![oscal-bindings-specs](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2F<owner>%2F<repo>%2F<branch>%2Fopenspec%2Ftraceability.json&query=%24.badge&label=oscal-bindings-specs)](https://github.com/<owner>/<repo>/blob/<branch>/docs/conformance.md)
    ```
 
-   The URL names the default record path, `openspec/traceability.json`. For another path, encode that path in place of
+   The URL names the default record path, `openspec/traceability.json`.
+   For another path, encode each segment of the path as for the report path, then
+   percent-encode the result with `encodeURIComponent`, and write it in place of
    `openspec%2Ftraceability.json`.
 3. Run the binding checker in the CI of the binding. The CI then fails when `badge` is not the text that the other
-   members give, when the report is missing or differs from the report that the record gives, or when `corpus` names a
-   case that the pinned corpus does not hold. The checker does not run the
-   corpus, so `corpus` states only the last run that the binding wrote with `--results`.
+   members give, when the report is missing or differs from the report that the record gives, when `corpus` names a
+   case that the pinned corpus does not hold, or when a sticker in `README.md` does not read the record or does not
+   link to the report path. The checker does not run the corpus, so `corpus` states only the last run that the
+   binding wrote with `--results`.
 4. To state a corpus result, run the corpus, and write the identifiers of the failed cases and of the expected
    failures to a JSON file with the arrays `failed` and `expected`. Run the binding checker with `--write --results
    <file>`. It writes `corpus`, `badge` and the report.
@@ -59,3 +62,4 @@ The badge shows data that a third-party service, [Shields](https://shields.io), 
 binding. The contract store needs no access to that repository.
 
 [SRF-018]: ../openspec/specs/binding-surface/spec.md
+[SRF-025]: ../openspec/specs/binding-surface/spec.md

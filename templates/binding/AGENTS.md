@@ -47,6 +47,8 @@ spec. Do not cite a requirement that the contract store implements.
    optionally the result of the corpus [SRF-019]. `pin` is the only place that holds the pin of this binding.
    `pin.archive` is the URL of the release asset that holds the pinned archive [SRF-015], and `pin.sha256` fixes the
    content. The workflow `pin-move-check.yml` compares `pin.sha256` with the hashes that each release publishes.
+   The conformance report, `docs/conformance.md` or the path in the member `report`, restates the record. This binding
+   keeps it at that path [SRF-025].
 5. This binding keeps its expected conformance failures in its own repository [VER-007].
 6. This binding can run the evaluator that the pinned archive ships in `evaluator/<language>/`. A JavaScript or Python
    binding keeps the files of its copy with no change, and gives the `language` and the `path` of the copy in the member
@@ -87,7 +89,9 @@ names by that hash. The hook fails when the variable is not set or names no file
 URL. Then it runs the binding checker of that archive on the staged files. When the staged files hold
 `openspec/spec-ids.yaml`, it also runs `openspec validate --all --strict`. The binding checker checks the traceability
 record: its contract identifiers, its statuses, its corpus result and its badge. It also checks the conformance report,
-`docs/conformance.md` by default, which restates the record. For a binding that has `openspec/spec-ids.yaml`, it also
+`docs/conformance.md` by default, which restates the record. It also checks each sticker of `docs/sticker.md` in
+`README.md`: the badge reads the record and links to the report [SRF-018]. For a binding that has
+`openspec/spec-ids.yaml`, it also
 applies the identifier rules of the contract store to the specs of this binding. Each failure starts with the name of
 its rule. Fix the cause. Run the checker with `--write` to refresh `badge` and to write the report, and commit the
 report with the record. Do not skip the hook with `--no-verify`.

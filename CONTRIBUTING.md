@@ -23,6 +23,14 @@ the capabilities that the ledger gives `implemented-by` `binding`. A new capabil
 [openspec/spec-ids.yaml](openspec/spec-ids.yaml) ([STO-061]). The spec of a capability that the contract store
 implements is not in the archive, so a shipped file does not cite it ([STO-067]).
 
+A duty of a binding goes in a requirement, with a scenario, of a capability that a binding
+implements, also when a file of `docs/` or `templates/binding/` states it ([STO-129]). A duty
+is a statement that changes a result of a binding, or its traceability record, conformance
+report, evaluator copy or README sticker. A step that tells a person how to run a tool is not
+a duty. A requirement of a capability that the contract store implements states no binding
+duty ([STO-130]). A reviewer applies these rules to each change, because no script can tell a
+duty from an explanation.
+
 When a commit adds a scenario to the main specs, the scenario needs one of these:
 
 1. A corpus case that cites the scenario identifier.
@@ -248,3 +256,5 @@ contract:
 [STO-002]: openspec/specs/contract-store/spec.md#requirement-sto-002-the-oscal-release-is-recorded-as-semantic-versioning-build-metadata
 [STO-004]: openspec/specs/contract-store/spec.md#requirement-sto-004-the-version-is-the-latest-release-or-one-step-above-it
 [STO-029]: openspec/specs/contract-store/spec.md#requirement-sto-029-a-changed-released-name-needs-a-breaking-version-increment
+[STO-129]: openspec/specs/contract-store/spec.md#requirement-sto-129-a-binding-duty-that-a-shipped-doc-states-has-a-requirement-of-a-binding-capability
+[STO-130]: openspec/specs/contract-store/spec.md#requirement-sto-130-a-requirement-that-the-contract-store-implements-states-no-binding-duty

@@ -136,6 +136,9 @@ on a failure, 2 on a usage error, and 0 otherwise.
    `version` is not `v` and the `MAJOR.MINOR.PATCH` of `VERSION` of the archive, `go.mod` does not exist or does not
    require the module at that version, `go.mod` has a `replace` directive for the module, or `go.sum` does not exist or
    lacks one of the two hash lines of the module at that version.
+5. When `README.md` of the binding shows the sticker of `docs/sticker.md`, the checker fails
+   when the badge does not read the record, or does not link to the report path (SRF-018).
+   It reports no failure for a binding with no `README.md` or no sticker.
 
 ## Use the evaluator
 

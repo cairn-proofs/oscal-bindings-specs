@@ -39,7 +39,7 @@ import { type StoreSpecs, storeSpecs } from "./check-spec-ids.js";
 import { check as checkHeader, render as renderHeader } from "./headers.js";
 import { canonical, CITATION, isRetired, LEDGER, render } from "./spec-ids.js";
 import { proseLines, readRepository, withoutCode } from "./spec-markdown.js";
-import { DEFAULT_REPORT, reportText } from "./traceability.js";
+import { DEFAULT_REPORT, encodePath, reportText } from "./traceability.js";
 
 export const DIR = "templates/binding";
 export const BUNDLE = `${DIR}/bin/check-binding.mjs`;
@@ -226,6 +226,9 @@ on a failure, 2 on a usage error, and 0 otherwise.
    \`version\` is not \`v\` and the \`MAJOR.MINOR.PATCH\` of \`VERSION\` of the archive, \`go.mod\` does not exist or does not
    require the module at that version, \`go.mod\` has a \`replace\` directive for the module, or \`go.sum\` does not exist or
    lacks one of the two hash lines of the module at that version.
+5. When \`README.md\` of the binding shows the sticker of \`docs/sticker.md\`, the checker fails
+   when the badge does not read the record, or does not link to the report path (SRF-018).
+   It reports no failure for a binding with no \`README.md\` or no sticker.
 
 ## Use the evaluator
 
@@ -944,6 +947,105 @@ async function selfTest(): Promise<number> {
       fs.writeFileSync(file, fs.readFileSync(file, "utf8").replace(/\n/g, "\r\n"));
       const r = run(dir);
       return (r.status === 0 && !r.stderr.includes("[report]")) || `exit ${r.status}: ${r.stderr}`;
+    });
+    /** The repository of the contract store, used as a wrong sticker target. */
+    const stickerStoreLink = "https://github.com/cairn-proofs/oscal-bindings-specs";
+    /** The URL of a record file of the example binding, before the sticker encodes it as a query parameter. */
+    const stickerRecordUrl = (recordPath: string) =>
+      `https://raw.githubusercontent.com/example/oscal-py/main/${encodePath(recordPath)}`;
+    /** The image URL of a candidate sticker for `recordPath` and `query`. */
+    const stickerImage = (recordPath: string, query: string | null) =>
+      `https://img.shields.io/badge/dynamic/json?url=${encodeURIComponent(stickerRecordUrl(recordPath))}` +
+      `${query === null ? "" : `&query=${encodeURIComponent(query)}`}&label=oscal-bindings-specs`;
+    /** A Markdown sticker. `link` replaces the report link, for a sticker that points somewhere else. */
+    const readmeSticker = (
+      recordPath = "openspec/traceability.json",
+      query: string | null = "$.badge",
+      report = DEFAULT_REPORT,
+      link?: string,
+    ) =>
+      `[![oscal-bindings-specs](${stickerImage(recordPath, query)})]` +
+      `(${link ?? `https://github.com/example/oscal-py/blob/main/${encodePath(report)}`})`;
+    await test("STO-131.01 a repository without a README passes", () => {
+      const r = run(fixture("sticker-no-readme"));
+      return (r.status === 0 && !r.stderr.includes("[sticker]")) || `exit ${r.status}: ${r.stderr}`;
+    });
+    await test("SRF-018.03 a badge that links to the report of the binding passes", () => {
+      const dir = fixture("sticker-report", (d) => fs.writeFileSync(path.join(d, "README.md"), `${readmeSticker()}\n`));
+      const r = run(dir);
+      return (r.status === 0 && !r.stderr.includes("[sticker]")) || `exit ${r.status}: ${r.stderr}`;
+    });
+    await test("SRF-018.04 a badge that links to the contract store fails", () => {
+      const readme = readmeSticker("openspec/traceability.json", "$.badge", DEFAULT_REPORT, stickerStoreLink);
+      const dir = fixture("sticker-store", (d) => fs.writeFileSync(path.join(d, "README.md"), `${readme}\n`));
+      const r = run(dir);
+      return (
+        (r.status === 1 && r.stderr.includes("[sticker] README.md:") && r.stderr.includes(`the badge links to ${stickerStoreLink}`)) ||
+        `exit ${r.status}: ${r.stderr}`
+      );
+    });
+    await test("SRF-018.05 a badge that reads another file fails", () => {
+      const readme = readmeSticker("spec-pin.json");
+      const dir = fixture("sticker-other-file", (d) => fs.writeFileSync(path.join(d, "README.md"), `${readme}\n`));
+      const r = run(dir);
+      return (
+        (r.status === 1 &&
+          r.stderr.includes("[sticker] README.md:") &&
+          r.stderr.includes("the badge reads https://raw.githubusercontent.com/example/oscal-py/main/spec-pin.json") &&
+          r.stderr.includes("not the record openspec/traceability.json")) ||
+        `exit ${r.status}: ${r.stderr}`
+      );
+    });
+    await test("SRF-025.01 a report at the default path passes", () => {
+      const dir = fixture("report-duty-default");
+      const record = readRecord(dir);
+      const text = fs.readFileSync(path.join(dir, "docs/conformance.md"), "utf8");
+      const r = run(dir);
+      return (
+        (r.status === 0 && !("report" in record) && text === reportOf(dir) && !r.stderr.includes("[report]")) ||
+        `exit ${r.status}: ${r.stderr}`
+      );
+    });
+    await test("SRF-025.02 a report at the path of the record passes", () => {
+      const dir = fixture("report-duty-record", (d) => editRecord(d, (record) => (record.report = "doc/conformance.md")));
+      const record = readRecord(dir);
+      const text = fs.readFileSync(path.join(dir, "doc/conformance.md"), "utf8");
+      const r = run(dir);
+      return (
+        (r.status === 0 &&
+          record.report === "doc/conformance.md" &&
+          text === reportOf(dir) &&
+          !fs.existsSync(path.join(dir, "docs/conformance.md")) &&
+          !r.stderr.includes("[report]")) ||
+        `exit ${r.status}: ${r.stderr}`
+      );
+    });
+    await test("SRF-025.03 a missing report fails", () => {
+      const r = run(fixture("report-duty-missing", () => {}, { noReport: true }));
+      return (
+        (r.status === 1 && r.stderr.includes("[report] docs/conformance.md does not exist")) ||
+        `exit ${r.status}: ${r.stderr}`
+      );
+    });
+    await test("SRF-025.04 a report of an earlier record fails", () => {
+      const dir = fixture("report-duty-stale");
+      flip(dir);
+      const r = run(dir);
+      return (
+        (r.status === 1 && r.stderr.includes("[report] docs/conformance.md differs from the report that the record gives")) ||
+        `exit ${r.status}: ${r.stderr}`
+      );
+    });
+    await test("SRF-025.05 a report with other line endings passes", () => {
+      const dir = fixture("report-duty-crlf");
+      const file = path.join(dir, "docs/conformance.md");
+      fs.writeFileSync(file, fs.readFileSync(file, "utf8").replace(/\n/g, "\r\n"));
+      const text = fs.readFileSync(file, "utf8");
+      const r = run(dir);
+      return (
+        (r.status === 0 && text.includes("\r\n") && text.replace(/\r\n/g, "\n") === reportOf(dir) && !r.stderr.includes("[report]")) ||
+        `exit ${r.status}: ${r.stderr}`
+      );
     });
     await test("STO-108: a directory at the report path fails on write, names the path and changes no file", () => {
       const dir = fixture("report-directory-write", (d) => fs.mkdirSync(path.join(d, "docs/conformance.md"), { recursive: true }), { noReport: true });

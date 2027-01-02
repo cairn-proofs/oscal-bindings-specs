@@ -18,6 +18,8 @@
  * STO-064). scripts/binding-check.ts calls checkRecord(), badgeText() and reportText(). Each failure starts with the
  * name of the rule that failed.
  *
+ * The pure README sticker rules are encodePath() and stickerFailures() (STO-131, SRF-018).
+ *
  *   npx tsx scripts/traceability.ts --self-test   run the rule scenarios on in-memory records
  */
 import fs from "node:fs";
@@ -28,7 +30,7 @@ import GithubSlugger from "github-slugger";
 
 import { canonical, LEDGER, parseSpec } from "./spec-ids.js";
 import { storeSpecs } from "./check-spec-ids.js";
-import { anchors, type Files, readRepository, SPEC_PATH } from "./spec-markdown.js";
+import { anchors, type Files, proseLines, readRepository, SPEC_PATH, withoutCode } from "./spec-markdown.js";
 
 export const RECORD = "openspec/traceability.json";
 export const RECORD_SCHEMA = "openspec/traceability.schema.json";
@@ -83,6 +85,106 @@ export function badgeText(record: BadgeRecord, version: string): string {
     if (expected.length > 0) text += ` (${expected.length} expected failures)`;
   }
   return text;
+}
+
+/**
+ * Percent-encodes each slash-separated segment of a repository-relative path (SRF-018). Slashes stay as path
+ * separators. Parentheses become percent escapes because they end a Markdown link destination.
+ */
+export function encodePath(p: string): string {
+  return p
+    .split("/")
+    .map((segment) => encodeURIComponent(segment).replace(/[()]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase()))
+    .join("/");
+}
+
+/** The decoded parameters of a candidate sticker image URL (STO-131). */
+interface StickerUrl {
+  /** The `url` parameter, or `null` when the image URL has none. */
+  url: string | null;
+  /** The `query` parameter, or `null` when the image URL has none. */
+  query: string | null;
+}
+
+/**
+ * Parses an image URL as a sticker candidate (STO-131). Returns `undefined` unless the URL is an HTTPS Shields
+ * dynamic JSON badge whose label is `oscal-bindings-specs`. URLSearchParams decodes its parameters.
+ */
+function stickerUrl(value: string): StickerUrl | undefined {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return undefined;
+  }
+  if (
+    url.protocol !== "https:" ||
+    url.host !== "img.shields.io" ||
+    url.pathname !== "/badge/dynamic/json" ||
+    url.searchParams.get("label") !== "oscal-bindings-specs"
+  ) {
+    return undefined;
+  }
+  return { url: url.searchParams.get("url"), query: url.searchParams.get("query") };
+}
+
+/** Escapes the regular-expression metacharacters of literal text for use in a `RegExp` constructor. */
+const patternText = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * Checks the README sticker of a binding (STO-131, SRF-018). The function reads no file. `recordPath` and `reportPath`
+ * are repository-relative POSIX paths. The result holds one failure for each broken `query`, image `url`, or link
+ * target, in line order. A README with no sticker gives an empty result.
+ */
+export function stickerFailures(readme: string, recordPath: string, reportPath: string): string[] {
+  const failures: string[] = [];
+  const recordPattern = new RegExp(
+    `^https://raw\\.githubusercontent\\.com/[^/?#]+/[^/?#]+/[^?#]+/${patternText(encodePath(recordPath))}$`,
+  );
+  const reportPattern = new RegExp(
+    `^https://github\\.com/[^/?#]+/[^/?#]+/blob/[^?#]+/${patternText(encodePath(reportPath))}$`,
+  );
+  const markdownImage = /!\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/g;
+  const markdownLink = /^\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/;
+  const htmlSticker = /<a\s[^>]*?href\s*=\s*(["'])(.*?)\1[^>]*>\s*<img\s[^>]*?src\s*=\s*(["'])(.*?)\3[^>]*>\s*<\/a>/g;
+
+  /** Checks one candidate sticker at `line`. `imageUrl` and `target` are the destinations as the README writes them. */
+  const check = (line: number, imageUrl: string, target: string) => {
+    const sticker = stickerUrl(imageUrl);
+    if (sticker === undefined) return;
+
+    // Each broken member is a separate failure. A candidate stays a sticker when its query is wrong, so it cannot
+    // hide a bad image URL or link target.
+    if (sticker.query !== "$.badge") {
+      failures.push(`[sticker] README.md:${line}: the badge query is ${sticker.query ?? "no query"}, not $.badge (SRF-018)`);
+    }
+    if (sticker.url === null || !recordPattern.test(sticker.url)) {
+      failures.push(
+        `[sticker] README.md:${line}: the badge reads ${sticker.url ?? "no url"}, not the record ${recordPath} (SRF-018)`,
+      );
+    }
+    if (!reportPattern.test(target)) {
+      failures.push(
+        `[sticker] README.md:${line}: the badge links to ${target}, not to the report path ${reportPath} (SRF-018)`,
+      );
+    }
+  };
+
+  // proseLines() splits on LF. Remove CR of CRLF first so it cannot become part of a URL or a line tail.
+  const text = readme.replace(/\r(?=\n)/g, "");
+  for (const [number, line] of proseLines(text)) {
+    const prose = withoutCode(line);
+    for (const match of prose.matchAll(markdownImage)) {
+      if (prose[match.index - 1] !== "[") continue;
+      const link = markdownLink.exec(prose.slice(match.index + match[0].length));
+      if (link !== null) check(number, match[1], link[1]);
+    }
+    for (const match of prose.matchAll(htmlSticker)) {
+      // HTML escapes the ampersands between query parameters as &amp;. Decode both destinations before parsing.
+      check(number, match[4].replace(/&amp;/g, "&"), match[2].replace(/&amp;/g, "&"));
+    }
+  }
+  return failures;
 }
 
 /** The members of a record of format 2 that the conformance report reads (STO-109). */
@@ -750,6 +852,142 @@ function selfTest(): number {
         { links: links.length, requirements: index.requirements.length, missing: missing.map((m) => m[0]) },
       );
     }
+  }
+
+  console.log("\n## README sticker");
+  {
+    const recordPath = "openspec/traceability.json";
+    const reportPath = DEFAULT_REPORT;
+    const storeLink = "https://github.com/cairn-proofs/oscal-bindings-specs";
+
+    /** The image URL of a candidate sticker. `null` omits the query parameter. */
+    const imageUrl = (urlPath = recordPath, query: string | null = "$.badge", label = "oscal-bindings-specs") =>
+      `https://img.shields.io/badge/dynamic/json?url=${encodeURIComponent(
+        `https://raw.githubusercontent.com/example/oscal-py/main/${encodePath(urlPath)}`,
+      )}${query === null ? "" : `&query=${encodeURIComponent(query)}`}&label=${encodeURIComponent(label)}`;
+
+    /** The report link of the example binding for a repository-relative report path. */
+    const reportLink = (path = reportPath) => `https://github.com/example/oscal-py/blob/main/${encodePath(path)}`;
+
+    /** A Markdown image link. Optional titles test the link forms that D4 accepts. */
+    const markdownSticker = (
+      urlPath = recordPath,
+      query: string | null = "$.badge",
+      link = reportLink(),
+      label = "oscal-bindings-specs",
+      imageTitle = "",
+      linkTitle = "",
+    ) =>
+      `[![oscal-bindings-specs](${imageUrl(urlPath, query, label)}${imageTitle === "" ? "" : ` "${imageTitle}"`})]` +
+      `(${link}${linkTitle === "" ? "" : ` "${linkTitle}"`})`;
+
+    const otherLabel = markdownSticker(recordPath, "$.badge", reportLink(), "another-label");
+    check(
+      "STO-131.02 a README with a Shields badge of another label has no sticker",
+      stickerFailures(otherLabel, recordPath, reportPath).length === 0,
+      otherLabel,
+    );
+
+    const store = stickerFailures(markdownSticker(recordPath, "$.badge", storeLink), recordPath, reportPath);
+    check(
+      "STO-131.03 a sticker that links to the contract store fails and names README and the link",
+      store.length === 1 && store[0].startsWith(`[sticker] README.md:1: the badge links to ${storeLink}`),
+      store,
+    );
+
+    const documented = fs
+      .readFileSync("docs/sticker.md", "utf8")
+      .split("\n")
+      .find((line) => line.trimStart().startsWith("[![oscal-bindings-specs](https://img.shields.io/"))
+      ?.trim()
+      .replaceAll("<owner>", "example")
+      .replaceAll("<repo>", "oscal-py")
+      .replaceAll("<branch>", "main");
+    check(
+      "STO-131.04 the sticker of docs/sticker.md passes with its placeholders filled",
+      documented !== undefined && stickerFailures(documented, recordPath, reportPath).length === 0,
+      documented,
+    );
+
+    const encodedReport = "docs/claims#2026/conformance.md";
+    const encoded = stickerFailures(markdownSticker(recordPath, "$.badge", reportLink(encodedReport)), recordPath, encodedReport);
+    const unencoded = stickerFailures(
+      markdownSticker(recordPath, "$.badge", `https://github.com/example/oscal-py/blob/main/${encodedReport}`),
+      recordPath,
+      encodedReport,
+    );
+    check(
+      "STO-131.05 an encoded report path passes and an unencoded path fails",
+      encoded.length === 0 && unencoded.length === 1 && unencoded[0].includes("the badge links to"),
+      { encoded, unencoded },
+    );
+
+    const otherFile = stickerFailures(markdownSticker("spec-pin.json"), recordPath, reportPath);
+    check(
+      "STO-131.06 a sticker that reads another file fails and names the url",
+      otherFile.length === 1 &&
+        otherFile[0].includes("the badge reads https://raw.githubusercontent.com/example/oscal-py/main/spec-pin.json") &&
+        otherFile[0].includes("not the record openspec/traceability.json"),
+      otherFile,
+    );
+
+    const imageOnly = `![oscal-bindings-specs](${imageUrl()})`;
+    check(
+      "STO-131.07 an image of the sticker without a link is not checked",
+      stickerFailures(imageOnly, recordPath, reportPath).length === 0,
+      imageOnly,
+    );
+
+    const fenced = `\`\`\`markdown\n${markdownSticker(recordPath, "$.badge", storeLink)}\n\`\`\`\n`;
+    check(
+      "STO-131.08 a sticker in a fenced code block is not checked",
+      stickerFailures(fenced, recordPath, reportPath).length === 0,
+      fenced,
+    );
+
+    const otherRecord = "meta/record.json";
+    const moved = stickerFailures(markdownSticker(otherRecord), otherRecord, reportPath);
+    check("STO-131.09 a record at another path matches the image url", moved.length === 0, moved);
+
+    const otherQuery = stickerFailures(markdownSticker(recordPath, "$.other"), recordPath, reportPath);
+    const noQuery = stickerFailures(markdownSticker(recordPath, null), recordPath, reportPath);
+    check(
+      "STO-131.10 another query or no query fails and names the query",
+      otherQuery.length === 1 &&
+        otherQuery[0].includes("the badge query is $.other") &&
+        noQuery.length === 1 &&
+        noQuery[0].includes("the badge query is no query"),
+      { otherQuery, noQuery },
+    );
+
+    const htmlStore = `<a href="${storeLink}"><img src="${imageUrl()}"></a>`;
+    const htmlStoreOut = stickerFailures(htmlStore, recordPath, reportPath);
+    check(
+      "STO-131.11 an HTML sticker that links to the contract store fails",
+      htmlStoreOut.length === 1 && htmlStoreOut[0].startsWith(`[sticker] README.md:1: the badge links to ${storeLink}`),
+      htmlStoreOut,
+    );
+
+    const htmlReport = `<a href="${reportLink()}"><img src="${imageUrl().replace(/&/g, "&amp;")}"></a>`;
+    const htmlReportOut = stickerFailures(htmlReport, recordPath, reportPath);
+    check(
+      "STO-131.12 an HTML sticker with escaped ampersands and a report link passes",
+      htmlReportOut.length === 0,
+      htmlReportOut,
+    );
+
+    const titled = markdownSticker(recordPath, "$.badge", reportLink(), "oscal-bindings-specs", "badge", "report");
+    check("STO-131: a sticker with a link title passes", stickerFailures(titled, recordPath, reportPath).length === 0, titled);
+
+    const crlf = `A binding.\r\n${markdownSticker()}\r\n`;
+    check("STO-131: a README with CRLF line endings passes", stickerFailures(crlf, recordPath, reportPath).length === 0, crlf);
+
+    const inline = `The wrong sticker: \`${markdownSticker(recordPath, "$.badge", storeLink)}\`.`;
+    check(
+      "STO-131: a sticker in inline code is not checked",
+      stickerFailures(inline, recordPath, reportPath).length === 0,
+      inline,
+    );
   }
 
   console.log(failed ? `\n${failed} FAILED` : "\nall traceability record scenarios pass");
