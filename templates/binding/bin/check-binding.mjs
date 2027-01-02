@@ -15099,7 +15099,7 @@ function badgeText(record, version) {
   return text;
 }
 function encodePath(p) {
-  return p.split("/").map((segment) => encodeURIComponent(segment).replace(/[()]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase())).join("/");
+  return p.split("/").map((segment) => encodeURIComponent(segment).replaceAll("(", "%28").replaceAll(")", "%29")).join("/");
 }
 function stickerUrl(value) {
   let url;
@@ -15125,7 +15125,7 @@ function stickerFailures(readme, recordPath, reportPath2) {
   const markdownImage = /!\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/g;
   const markdownLink = /^\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/;
   const htmlSticker = /<a\s[^>]*?href\s*=\s*(["'])(.*?)\1[^>]*>\s*<img\s[^>]*?src\s*=\s*(["'])(.*?)\3[^>]*>\s*<\/a>/g;
-  const check = (line, imageUrl, target) => {
+  const checkCandidate = (line, imageUrl, target) => {
     const sticker = stickerUrl(imageUrl);
     if (sticker === void 0) return;
     if (sticker.query !== "$.badge") {
@@ -15142,16 +15142,16 @@ function stickerFailures(readme, recordPath, reportPath2) {
       );
     }
   };
-  const text = readme.replace(/\r(?=\n)/g, "");
+  const text = readme.replaceAll("\r\n", "\n");
   for (const [number, line] of proseLines(text)) {
     const prose = withoutCode(line);
     for (const match of prose.matchAll(markdownImage)) {
       if (prose[match.index - 1] !== "[") continue;
       const link = markdownLink.exec(prose.slice(match.index + match[0].length));
-      if (link !== null) check(number, match[1], link[1]);
+      if (link !== null) checkCandidate(number, match[1], link[1]);
     }
     for (const match of prose.matchAll(htmlSticker)) {
-      check(number, match[4].replace(/&amp;/g, "&"), match[2].replace(/&amp;/g, "&"));
+      checkCandidate(number, match[4].replace(/&amp;/g, "&"), match[2].replace(/&amp;/g, "&"));
     }
   }
   return failures;

@@ -94,12 +94,12 @@ export function badgeText(record: BadgeRecord, version: string): string {
 export function encodePath(p: string): string {
   return p
     .split("/")
-    .map((segment) => encodeURIComponent(segment).replace(/[()]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase()))
+    .map((segment) => encodeURIComponent(segment).replaceAll("(", "%28").replaceAll(")", "%29"))
     .join("/");
 }
 
 /** The decoded parameters of a candidate sticker image URL (STO-131). */
-interface StickerUrl {
+interface StickerParameters {
   /** The `url` parameter, or `null` when the image URL has none. */
   url: string | null;
   /** The `query` parameter, or `null` when the image URL has none. */
@@ -110,7 +110,7 @@ interface StickerUrl {
  * Parses an image URL as a sticker candidate (STO-131). Returns `undefined` unless the URL is an HTTPS Shields
  * dynamic JSON badge whose label is `oscal-bindings-specs`. URLSearchParams decodes its parameters.
  */
-function stickerUrl(value: string): StickerUrl | undefined {
+function stickerUrl(value: string): StickerParameters | undefined {
   let url: URL;
   try {
     url = new URL(value);
@@ -149,7 +149,7 @@ export function stickerFailures(readme: string, recordPath: string, reportPath: 
   const htmlSticker = /<a\s[^>]*?href\s*=\s*(["'])(.*?)\1[^>]*>\s*<img\s[^>]*?src\s*=\s*(["'])(.*?)\3[^>]*>\s*<\/a>/g;
 
   /** Checks one candidate sticker at `line`. `imageUrl` and `target` are the destinations as the README writes them. */
-  const check = (line: number, imageUrl: string, target: string) => {
+  const checkCandidate = (line: number, imageUrl: string, target: string) => {
     const sticker = stickerUrl(imageUrl);
     if (sticker === undefined) return;
 
@@ -170,18 +170,18 @@ export function stickerFailures(readme: string, recordPath: string, reportPath: 
     }
   };
 
-  // proseLines() splits on LF. Remove CR of CRLF first so it cannot become part of a URL or a line tail.
-  const text = readme.replace(/\r(?=\n)/g, "");
+  // proseLines() splits on LF, so normalize CRLF first; a trailing CR would become part of a URL or a line tail.
+  const text = readme.replaceAll("\r\n", "\n");
   for (const [number, line] of proseLines(text)) {
     const prose = withoutCode(line);
     for (const match of prose.matchAll(markdownImage)) {
       if (prose[match.index - 1] !== "[") continue;
       const link = markdownLink.exec(prose.slice(match.index + match[0].length));
-      if (link !== null) check(number, match[1], link[1]);
+      if (link !== null) checkCandidate(number, match[1], link[1]);
     }
     for (const match of prose.matchAll(htmlSticker)) {
       // HTML escapes the ampersands between query parameters as &amp;. Decode both destinations before parsing.
-      check(number, match[4].replace(/&amp;/g, "&"), match[2].replace(/&amp;/g, "&"));
+      checkCandidate(number, match[4].replace(/&amp;/g, "&"), match[2].replace(/&amp;/g, "&"));
     }
   }
   return failures;
