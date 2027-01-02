@@ -42,5 +42,11 @@ rules:
       A spec of a capability that a binding implements does not depend on a requirement of a capability that the
       contract store implements. It does not cite one, and it does not use a term or a rule that only such a
       requirement defines. It states the rule, or it names the shipped file that holds the data.
+    - >-
+      A duty of a binding is a statement that changes a result of a binding, or its traceability
+      record, conformance report, evaluator copy or README sticker. It goes in a requirement, with a
+      scenario, of a capability that a binding implements, also when a file of `docs/` or
+      `templates/binding/` states it ([STO-129]). A requirement of a capability that the contract
+      store implements states no binding duty ([STO-130]).
 
 skillsScope: project

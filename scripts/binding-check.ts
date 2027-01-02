@@ -26,6 +26,8 @@
  * With `--results <file>`, a JSON object with the arrays `failed` and `expected` of case identifiers, it also rewrites
  * `corpus`. It changes no other member of the record. The checker fails when the report is missing or differs from the
  * record, other than in line endings (STO-064). It writes no file when the report path leads out of the repository.
+ * It also checks each sticker in `README.md` at the root and fails when the sticker does not read the record or does not
+ * link to the report path (STO-131, SRF-018).
  *
  * SPEC_IDS_BASE names the git ref whose scenario identifiers must not vanish (default HEAD). Each failure starts with
  * the name of the rule that failed. The exit code is 1 on a failure, 2 on a usage error, and 0 otherwise.
@@ -52,6 +54,7 @@ import {
   reportText,
   type ReportRecord,
   type RequirementIndex,
+  stickerFailures,
 } from "./traceability.js";
 
 const USAGE = "usage: node check-binding.mjs --contract-store <dir> [--record <path>] [--write [--results <file>]]";
@@ -278,6 +281,29 @@ function checkReport(record: unknown, index: RequirementIndex, version: string, 
   return [];
 }
 
+/**
+ * The failures of the README sticker of `record` (STO-131, SRF-018). `recordPath` is the path of the record as the
+ * checker receives it, and `cwd` is the root of the binding repository. A missing README, a dangling symbolic link, or
+ * an entry that is not a regular file gives no failure. A README that exists but cannot be read gives one failure.
+ */
+function checkSticker(record: unknown, recordPath: string, cwd: string): string[] {
+  const file = path.join(cwd, "README.md");
+  let readme: string;
+  try {
+    const entry = fs.statSync(file, { throwIfNoEntry: false });
+    if (entry === undefined || !entry.isFile()) return [];
+    readme = fs.readFileSync(file, "utf8");
+  } catch (error) {
+    return [`[sticker] cannot read README.md: ${(error as Error).message}`];
+  }
+
+  // The sticker rules compare URL paths. Normalize the record path as D4 states: relative to the repository and
+  // slash-separated, with no `./` segment.
+  const root = path.resolve(cwd);
+  const relative = path.relative(root, path.resolve(root, recordPath)).split(path.sep).join("/");
+  return stickerFailures(readme, relative, reportPath(record));
+}
+
 /** `record` with `badge`, and with `corpus` when `results` is given, rewritten (STO-063). */
 function derive(record: Record<string, unknown>, cases: string[], version: string, results?: { failed: string[]; expected: string[] }) {
   const next: Record<string, unknown> = { ...record };
@@ -416,6 +442,7 @@ export function main(argv: string[], cwd: string): number {
         failures.push(...recordFailures, ...checkEvaluator(record, store, cwd));
         if (reportWriteOk && !recordFailures.some((failure) => SHAPE_FAILURE.test(failure))) {
           failures.push(...checkReport(record, index, version, cwd));
+          failures.push(...checkSticker(record, recordPath, cwd));
         }
       }
     }

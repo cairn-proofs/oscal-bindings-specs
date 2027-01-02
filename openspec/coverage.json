@@ -5610,6 +5610,36 @@
     },
     {
       "capability": "binding-surface",
+      "id": "SRF-018.03",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "SRF-018.03 a badge that links to the report of the binding passes"
+        }
+      ]
+    },
+    {
+      "capability": "binding-surface",
+      "id": "SRF-018.04",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "SRF-018.04 a badge that links to the contract store fails"
+        }
+      ]
+    },
+    {
+      "capability": "binding-surface",
+      "id": "SRF-018.05",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "SRF-018.05 a badge that reads another file fails"
+        }
+      ]
+    },
+    {
+      "capability": "binding-surface",
       "id": "SRF-019.01",
       "self-test": [
         {
@@ -5770,6 +5800,56 @@
         {
           "script": "scripts/templates.ts",
           "test": "SRF-024.02 a vendored module makes the binding not conform"
+        }
+      ]
+    },
+    {
+      "capability": "binding-surface",
+      "id": "SRF-025.01",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "SRF-025.01 a report at the default path passes"
+        }
+      ]
+    },
+    {
+      "capability": "binding-surface",
+      "id": "SRF-025.02",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "SRF-025.02 a report at the path of the record passes"
+        }
+      ]
+    },
+    {
+      "capability": "binding-surface",
+      "id": "SRF-025.03",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "SRF-025.03 a missing report fails"
+        }
+      ]
+    },
+    {
+      "capability": "binding-surface",
+      "id": "SRF-025.04",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "SRF-025.04 a report of an earlier record fails"
+        }
+      ]
+    },
+    {
+      "capability": "binding-surface",
+      "id": "SRF-025.05",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "SRF-025.05 a report with other line endings passes"
         }
       ]
     },
@@ -9839,6 +9919,151 @@
         {
           "script": "scripts/departures.ts",
           "test": "STO-128.05: a removed member without a new format version fails and names the member"
+        }
+      ]
+    },
+    {
+      "by-design": "A reviewer decides if a statement is a binding duty, and no store script can observe the decision.",
+      "capability": "contract-store",
+      "id": "STO-129.01"
+    },
+    {
+      "by-design": "A reviewer decides if a statement is a binding duty, and no store script can observe the decision.",
+      "capability": "contract-store",
+      "id": "STO-129.02"
+    },
+    {
+      "by-design": "A reviewer decides if a statement is a binding duty, and no store script can observe the decision.",
+      "capability": "contract-store",
+      "id": "STO-129.03"
+    },
+    {
+      "by-design": "A reviewer decides if a statement is a binding duty, and no store script can observe the decision.",
+      "capability": "contract-store",
+      "id": "STO-130.01"
+    },
+    {
+      "by-design": "A reviewer decides if a statement is a binding duty, and no store script can observe the decision.",
+      "capability": "contract-store",
+      "id": "STO-130.02"
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-131.01",
+      "self-test": [
+        {
+          "script": "scripts/templates.ts",
+          "test": "STO-131.01 a repository without a README passes"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-131.02",
+      "self-test": [
+        {
+          "script": "scripts/traceability.ts",
+          "test": "STO-131.02 a README with a Shields badge of another label has no sticker"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-131.03",
+      "self-test": [
+        {
+          "script": "scripts/traceability.ts",
+          "test": "STO-131.03 a sticker that links to the contract store fails and names README and the link"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-131.04",
+      "self-test": [
+        {
+          "script": "scripts/traceability.ts",
+          "test": "STO-131.04 the sticker of docs/sticker.md passes with its placeholders filled"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-131.05",
+      "self-test": [
+        {
+          "script": "scripts/traceability.ts",
+          "test": "STO-131.05 an encoded report path passes and an unencoded path fails"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-131.06",
+      "self-test": [
+        {
+          "script": "scripts/traceability.ts",
+          "test": "STO-131.06 a sticker that reads another file fails and names the url"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-131.07",
+      "self-test": [
+        {
+          "script": "scripts/traceability.ts",
+          "test": "STO-131.07 an image of the sticker without a link is not checked"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-131.08",
+      "self-test": [
+        {
+          "script": "scripts/traceability.ts",
+          "test": "STO-131.08 a sticker in a fenced code block is not checked"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-131.09",
+      "self-test": [
+        {
+          "script": "scripts/traceability.ts",
+          "test": "STO-131.09 a record at another path matches the image url"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-131.10",
+      "self-test": [
+        {
+          "script": "scripts/traceability.ts",
+          "test": "STO-131.10 another query or no query fails and names the query"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-131.11",
+      "self-test": [
+        {
+          "script": "scripts/traceability.ts",
+          "test": "STO-131.11 an HTML sticker that links to the contract store fails"
+        }
+      ]
+    },
+    {
+      "capability": "contract-store",
+      "id": "STO-131.12",
+      "self-test": [
+        {
+          "script": "scripts/traceability.ts",
+          "test": "STO-131.12 an HTML sticker with escaped ampersands and a report link passes"
         }
       ]
     },

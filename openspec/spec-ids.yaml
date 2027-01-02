@@ -46,7 +46,7 @@ prefixes:
     implemented-by: binding
   SRF:
     capability: binding-surface
-    next: 25
+    next: 26
     implemented-by: binding
   GEN:
     capability: generated-models
@@ -54,7 +54,7 @@ prefixes:
     implemented-by: binding
   STO:
     capability: contract-store
-    next: 129
+    next: 132
     implemented-by: contract-store
   YML:
     capability: yaml-documents

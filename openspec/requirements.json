@@ -924,6 +924,11 @@
       "conditional": true
     },
     {
+      "id": "SRF-025",
+      "capability": "binding-surface",
+      "title": "A binding keeps its conformance report at the report path of its record"
+    },
+    {
       "id": "VER-001",
       "capability": "schema-versioning",
       "title": "Bindings are namespaced by OSCAL major version"
