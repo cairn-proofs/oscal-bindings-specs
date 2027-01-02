@@ -15114,6 +15114,183 @@ function stickerUrl(value) {
   return { url: url.searchParams.get("url"), query: url.searchParams.get("query") };
 }
 var patternText = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+var WHITESPACE = /\s/;
+var isWhitespace = (char) => char !== void 0 && WHITESPACE.test(char);
+function nextMatching(text, matches) {
+  const next = Array.from({ length: text.length + 1 }, () => 0);
+  next[text.length] = text.length;
+  for (let i = text.length - 1; i >= 0; i--) next[i] = matches(text[i]) ? i : next[i + 1];
+  return next;
+}
+function markdownDestination(line, open, nextStop, nextQuote, nextNonSpace) {
+  if (line[open] !== "(") return void 0;
+  let cursor = nextNonSpace[open + 1];
+  let urlStart = cursor;
+  if (line[cursor] === "<") {
+    urlStart = nextStop[cursor + 1] === cursor + 1 ? cursor : cursor + 1;
+  }
+  const urlEnd = nextStop[urlStart];
+  if (urlEnd === urlStart) return void 0;
+  cursor = urlEnd;
+  if (line[cursor] === ">") cursor++;
+  const afterSpace = nextNonSpace[cursor];
+  if (afterSpace !== cursor && line[afterSpace] === '"') {
+    const closingQuote = nextQuote[afterSpace + 1];
+    if (closingQuote >= line.length) return void 0;
+    const end2 = nextNonSpace[closingQuote + 1];
+    return line[end2] === ")" ? { urlStart, urlEnd, end: end2 + 1 } : void 0;
+  }
+  const end = nextNonSpace[cursor];
+  return line[end] === ")" ? { urlStart, urlEnd, end: end + 1 } : void 0;
+}
+function markdownStickers(line) {
+  const nextClose = nextMatching(line, (char) => char === "]");
+  const nextStop = nextMatching(line, (char) => char === ")" || char === ">" || isWhitespace(char));
+  const nextQuote = nextMatching(line, (char) => char === '"');
+  const nextNonSpace = nextMatching(line, (char) => !isWhitespace(char));
+  const stickers = [];
+  let from = 0;
+  while (from < line.length) {
+    const start = line.indexOf("![", from);
+    if (start < 0) break;
+    const close = nextClose[start + 2];
+    if (close === line.length) break;
+    const image = markdownDestination(line, close + 1, nextStop, nextQuote, nextNonSpace);
+    if (image === void 0) {
+      from = close + 1;
+      continue;
+    }
+    if (line[start - 1] === "[" && line[image.end] === "]") {
+      const link = markdownDestination(line, image.end + 1, nextStop, nextQuote, nextNonSpace);
+      if (link !== void 0) {
+        stickers.push({
+          imageUrl: line.slice(image.urlStart, image.urlEnd),
+          target: line.slice(link.urlStart, link.urlEnd)
+        });
+      }
+    }
+    from = image.end;
+  }
+  return stickers;
+}
+function htmlStickers(line) {
+  const n = line.length;
+  const nextGreater = nextMatching(line, (char) => char === ">");
+  const nextNonSpace = nextMatching(line, (char) => !isWhitespace(char));
+  const nextTerminator = nextMatching(
+    line,
+    (char) => char === "\n" || char === "\r" || char === "\u2028" || char === "\u2029"
+  );
+  const closeEnd = Array.from({ length: n + 1 }, () => -1);
+  for (let greater = 0; greater < n; greater++) {
+    if (line[greater] !== ">") continue;
+    const after = nextNonSpace[greater + 1];
+    if (line.startsWith("</a>", after)) closeEnd[greater] = after + 4;
+  }
+  const nextGoodValue = (quote, closes) => {
+    const next = Array.from({ length: n + 1 }, () => n);
+    for (let i = n - 1; i >= 0; i--) {
+      next[i] = next[i + 1];
+      if (line[i] !== quote) continue;
+      const greater = nextGreater[i + 1];
+      if (greater < n && closes(greater)) next[i] = i;
+    }
+    return next;
+  };
+  const goodImageValue = {
+    '"': nextGoodValue('"', (greater) => closeEnd[greater] >= 0),
+    "'": nextGoodValue("'", (greater) => closeEnd[greater] >= 0)
+  };
+  const validSource = (start) => {
+    if (!line.startsWith("src", start)) return void 0;
+    let cursor = nextNonSpace[start + 3];
+    if (line[cursor] !== "=") return void 0;
+    cursor = nextNonSpace[cursor + 1];
+    const quote = line[cursor];
+    if (quote !== '"' && quote !== "'") return void 0;
+    const valueStart = cursor + 1;
+    const valueEnd = goodImageValue[quote][valueStart];
+    if (valueEnd >= n || valueEnd >= nextTerminator[valueStart]) return void 0;
+    const end = closeEnd[nextGreater[valueEnd + 1]];
+    return end < 0 ? void 0 : { valueStart, valueEnd, end };
+  };
+  const nextValidSource = Array.from({ length: n + 1 }, () => n);
+  for (let i = n - 1; i >= 0; i--) {
+    nextValidSource[i] = validSource(i) === void 0 ? nextValidSource[i + 1] : i;
+  }
+  const imageAfterGreater = Array.from(
+    { length: n + 1 },
+    () => void 0
+  );
+  for (let greater = 0; greater < n; greater++) {
+    if (line[greater] !== ">") continue;
+    const after = nextNonSpace[greater + 1];
+    if (!line.startsWith("<img", after) || !isWhitespace(line[after + 4])) continue;
+    const from2 = after + 5;
+    const source = nextValidSource[from2];
+    if (source >= n || source >= nextGreater[from2]) continue;
+    imageAfterGreater[greater] = validSource(source);
+  }
+  const goodAnchorValue = {
+    '"': nextGoodValue('"', (greater) => imageAfterGreater[greater] !== void 0),
+    "'": nextGoodValue("'", (greater) => imageAfterGreater[greater] !== void 0)
+  };
+  const validAnchor = (start) => {
+    if (!line.startsWith("href", start)) return void 0;
+    let cursor = nextNonSpace[start + 4];
+    if (line[cursor] !== "=") return void 0;
+    cursor = nextNonSpace[cursor + 1];
+    const quote = line[cursor];
+    if (quote !== '"' && quote !== "'") return void 0;
+    const targetStart = cursor + 1;
+    const targetEnd = goodAnchorValue[quote][targetStart];
+    if (targetEnd >= n || targetEnd >= nextTerminator[targetStart]) return void 0;
+    const image = imageAfterGreater[nextGreater[targetEnd + 1]];
+    return image === void 0 ? void 0 : { targetStart, targetEnd, image };
+  };
+  const nextValidAnchor = Array.from({ length: n + 1 }, () => n);
+  for (let i = n - 1; i >= 0; i--) {
+    nextValidAnchor[i] = validAnchor(i) === void 0 ? nextValidAnchor[i + 1] : i;
+  }
+  const stickers = [];
+  let from = 0;
+  while (from < n) {
+    const start = line.indexOf("<a", from);
+    if (start < 0) break;
+    if (!isWhitespace(line[start + 2])) {
+      from = start + 2;
+      continue;
+    }
+    const anchorFrom = start + 3;
+    const href = nextValidAnchor[anchorFrom];
+    if (href >= n || href >= nextGreater[anchorFrom]) {
+      from = start + 2;
+      continue;
+    }
+    const anchor = validAnchor(href);
+    if (anchor === void 0) {
+      from = start + 2;
+      continue;
+    }
+    stickers.push({
+      imageUrl: line.slice(anchor.image.valueStart, anchor.image.valueEnd),
+      target: line.slice(anchor.targetStart, anchor.targetEnd),
+      end: anchor.image.end
+    });
+    from = anchor.image.end;
+  }
+  return stickers;
+}
+function printable(value) {
+  const chars = [];
+  for (const char of value) {
+    const code = char.codePointAt(0);
+    chars.push(
+      code <= 31 || code >= 127 && code <= 159 ? `\\u${code.toString(16).toUpperCase().padStart(4, "0")}` : char
+    );
+  }
+  return chars.join("");
+}
 function stickerFailures(readme, recordPath, reportPath2) {
   const failures = [];
   const recordPattern = new RegExp(
@@ -15122,36 +15299,33 @@ function stickerFailures(readme, recordPath, reportPath2) {
   const reportPattern = new RegExp(
     `^https://github\\.com/[^/?#]+/[^/?#]+/blob/[^?#]+/${patternText(encodePath(reportPath2))}$`
   );
-  const markdownImage = /!\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/g;
-  const markdownLink = /^\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/;
-  const htmlSticker = /<a\s[^>]*?href\s*=\s*(["'])(.*?)\1[^>]*>\s*<img\s[^>]*?src\s*=\s*(["'])(.*?)\3[^>]*>\s*<\/a>/g;
   const checkCandidate = (line, imageUrl, target) => {
     const sticker = stickerUrl(imageUrl);
     if (sticker === void 0) return;
     if (sticker.query !== "$.badge") {
-      failures.push(`[sticker] README.md:${line}: the badge query is ${sticker.query ?? "no query"}, not $.badge (SRF-018)`);
+      failures.push(
+        `[sticker] README.md:${line}: the badge query is ${sticker.query === null ? "no query" : printable(sticker.query)}, not $.badge (SRF-018)`
+      );
     }
     if (sticker.url === null || !recordPattern.test(sticker.url)) {
       failures.push(
-        `[sticker] README.md:${line}: the badge reads ${sticker.url ?? "no url"}, not the record ${recordPath} (SRF-018)`
+        `[sticker] README.md:${line}: the badge reads ${sticker.url === null ? "no url" : printable(sticker.url)}, not the record ${printable(recordPath)} (SRF-018)`
       );
     }
     if (!reportPattern.test(target)) {
       failures.push(
-        `[sticker] README.md:${line}: the badge links to ${target}, not to the report path ${reportPath2} (SRF-018)`
+        `[sticker] README.md:${line}: the badge links to ${printable(target)}, not to the report path ${printable(reportPath2)} (SRF-018)`
       );
     }
   };
   const text = readme.replaceAll("\r\n", "\n");
   for (const [number, line] of proseLines(text)) {
     const prose = withoutCode(line);
-    for (const match of prose.matchAll(markdownImage)) {
-      if (prose[match.index - 1] !== "[") continue;
-      const link = markdownLink.exec(prose.slice(match.index + match[0].length));
-      if (link !== null) checkCandidate(number, match[1], link[1]);
+    for (const sticker of markdownStickers(prose)) {
+      checkCandidate(number, sticker.imageUrl, sticker.target);
     }
-    for (const match of prose.matchAll(htmlSticker)) {
-      checkCandidate(number, match[4].replace(/&amp;/g, "&"), match[2].replace(/&amp;/g, "&"));
+    for (const sticker of htmlStickers(prose)) {
+      checkCandidate(number, sticker.imageUrl.replace(/&amp;/g, "&"), sticker.target.replace(/&amp;/g, "&"));
     }
   }
   return failures;
@@ -15741,6 +15915,12 @@ function selfTest2() {
       `https://raw.githubusercontent.com/example/oscal-py/main/${encodePath(urlPath)}`
     )}${query === null ? "" : `&query=${encodeURIComponent(query)}`}&label=${encodeURIComponent(label)}`;
     const reportLink = (path5 = reportPath2) => `https://github.com/example/oscal-py/blob/main/${encodePath(path5)}`;
+    const cpuMs = (run) => {
+      const start = process.cpuUsage();
+      run();
+      const used = process.cpuUsage(start);
+      return (used.user + used.system) / 1e3;
+    };
     const markdownSticker = (urlPath = recordPath, query = "$.badge", link = reportLink(), label = "oscal-bindings-specs", imageTitle = "", linkTitle = "") => `[![oscal-bindings-specs](${imageUrl(urlPath, query, label)}${imageTitle === "" ? "" : ` "${imageTitle}"`})](${link}${linkTitle === "" ? "" : ` "${linkTitle}"`})`;
     const otherLabel = markdownSticker(recordPath, "$.badge", reportLink(), "another-label");
     check(
@@ -15828,6 +16008,101 @@ ${markdownSticker()}\r
       "STO-131: a sticker in inline code is not checked",
       stickerFailures(inline, recordPath, reportPath2).length === 0,
       inline
+    );
+    const pathCases = [
+      ["docs/claims#2026/conformance.md", "docs/claims%232026/conformance.md"],
+      ["docs/a)b/(c).md", "docs/a%29b/%28c%29.md"],
+      ["meta/a b/\xFC.json", "meta/a%20b/%C3%BC.json"]
+    ];
+    check(
+      "STO-131: encodePath escapes each path segment",
+      pathCases.every(([path5, encoded2]) => encodePath(path5) === encoded2),
+      pathCases.map(([path5]) => [path5, encodePath(path5)])
+    );
+    const parameters = `url=${encodeURIComponent(`https://raw.githubusercontent.com/example/oscal-py/main/${encodePath(recordPath)}`)}&query=%24.badge&label=oscal-bindings-specs`;
+    const otherDestinations = [
+      "https://[",
+      `http://img.shields.io/badge/dynamic/json?${parameters}`,
+      `https://example.com/badge/dynamic/json?${parameters}`,
+      `https://img.shields.io/badge/other?${parameters}`
+    ];
+    check(
+      "STO-131: only an HTTPS Shields dynamic JSON URL with the sticker label is a candidate",
+      otherDestinations.every(
+        (url) => stickerFailures(`[![x](${url})](${reportLink()})`, recordPath, reportPath2).length === 0
+      ),
+      otherDestinations
+    );
+    const angle = `[![x]( <${imageUrl()}> "badge" )]( <${reportLink()}> "report" )`;
+    check(
+      "STO-131: Markdown angle destinations and surrounding whitespace pass",
+      stickerFailures(angle, recordPath, reportPath2).length === 0,
+      angle
+    );
+    const two = `${markdownSticker()} ${markdownSticker(recordPath, "$.other", storeLink)}`;
+    const twoOut = stickerFailures(two, recordPath, reportPath2);
+    check(
+      "STO-131: two stickers on one line are each checked",
+      twoOut.length === 2 && twoOut[0].startsWith("[sticker] README.md:1: the badge query is $.other") && twoOut[1].startsWith(`[sticker] README.md:1: the badge links to ${storeLink}`),
+      twoOut
+    );
+    const htmlAttributes = `<a class="badge" href='${reportLink()}' data-x="1"><img alt="badge" src='${imageUrl().replace(/&/g, "&amp;")}' width="80"></a>`;
+    check(
+      "STO-131: HTML attributes before href and src and single quotes pass",
+      stickerFailures(htmlAttributes, recordPath, reportPath2).length === 0,
+      htmlAttributes
+    );
+    const markdownScan = (count) => {
+      const line = "![".repeat(count);
+      return cpuMs(() => {
+        stickerFailures(line, recordPath, reportPath2);
+      });
+    };
+    const markdownSmall = markdownScan(5e4);
+    const markdownLarge = markdownScan(1e5);
+    const markdownRatio = markdownLarge / Math.max(markdownSmall, 1);
+    check(
+      "STO-131: adversarial Markdown candidate lines keep linear scan cost",
+      markdownLarge < 2e3 && markdownRatio < 3,
+      { smallMs: markdownSmall, largeMs: markdownLarge, ratio: markdownRatio }
+    );
+    const htmlScan = (count) => {
+      const line = "<a ".repeat(count);
+      return cpuMs(() => {
+        stickerFailures(line, recordPath, reportPath2);
+      });
+    };
+    const htmlSmall = htmlScan(5e4);
+    const htmlLarge = htmlScan(1e5);
+    const htmlRatio = htmlLarge / Math.max(htmlSmall, 1);
+    check(
+      "STO-131: adversarial HTML candidate lines keep linear scan cost",
+      htmlLarge < 2e3 && htmlRatio < 3,
+      { smallMs: htmlSmall, largeMs: htmlLarge, ratio: htmlRatio }
+    );
+    const rawImageUrl = (url, query) => `https://img.shields.io/badge/dynamic/json?url=${encodeURIComponent(url)}&query=${encodeURIComponent(query)}&label=oscal-bindings-specs`;
+    const hasControl = (value) => [...value].some((char) => {
+      const code = char.codePointAt(0);
+      return code <= 31 || code >= 127 && code <= 159;
+    });
+    const control = "\n\x1B[31m\x85";
+    const escapedControl = "\\u000A\\u001B[31m\\u0085";
+    const hostileUrl = `https://raw.githubusercontent.com/example/oscal-py/main/openspec/traceability.json${control}`;
+    const hostileQuery = `$.other${control}`;
+    const hostileTarget = `${reportLink()}\x1B[31m\x85`;
+    const hostileMarkdown = `[![x](${rawImageUrl(hostileUrl, hostileQuery)})](${hostileTarget})`;
+    const markdownOut = stickerFailures(hostileMarkdown, recordPath, reportPath2);
+    const markdownEscaped = markdownOut.length === 3 && markdownOut[0].includes(`the badge query is $.other${escapedControl}, not $.badge`) && markdownOut[1].includes(`the badge reads https://raw.githubusercontent.com/example/oscal-py/main/openspec/traceability.json${escapedControl}, not the record`) && markdownOut[2].includes(`the badge links to ${reportLink()}\\u001B[31m\\u0085, not to the report path`) && markdownOut.every((failure) => !hasControl(failure));
+    const htmlTarget = `${reportLink()}\x1B[31m\x85`;
+    const hostileHtml = `<a href="${htmlTarget}"><img src="${imageUrl().replace(/&/g, "&amp;")}"></a>`;
+    const htmlOut = stickerFailures(hostileHtml, recordPath, reportPath2);
+    const htmlEscaped = htmlOut.length === 1 && htmlOut[0].includes(`the badge links to ${reportLink()}\\u001B[31m\\u0085, not to the report path`) && !hasControl(htmlOut[0]);
+    const pathOut = stickerFailures(markdownSticker(), `${recordPath}\x1B[31m`, `${reportPath2}\x85`);
+    const pathsEscaped = pathOut.length === 2 && pathOut[0].includes(`not the record ${recordPath}\\u001B[31m`) && pathOut[1].includes(`not to the report path ${reportPath2}\\u0085`) && pathOut.every((failure) => !hasControl(failure));
+    check(
+      "STO-131: control characters in sticker values are escaped",
+      markdownEscaped && htmlEscaped && pathsEscaped,
+      { markdownOut, htmlOut, pathOut }
     );
   }
   console.log(failed ? `

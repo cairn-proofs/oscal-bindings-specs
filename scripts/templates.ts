@@ -1047,6 +1047,128 @@ async function selfTest(): Promise<number> {
         `exit ${r.status}: ${r.stderr}`
       );
     });
+    await test("STO-131: a README that is not a regular file is not checked", () => {
+      const directory = fixture("sticker-readme-directory", (d) => fs.mkdirSync(path.join(d, "README.md")));
+      const dangling = fixture("sticker-readme-dangling", (d) =>
+        fs.symlinkSync("missing.md", path.join(d, "README.md")),
+      );
+      const a = run(directory);
+      const b = run(dangling);
+      return (
+        (a.status === 0 && b.status === 0 && !a.stderr.includes("[sticker]") && !b.stderr.includes("[sticker]")) ||
+        `directory ${a.status}: ${a.stderr}; dangling ${b.status}: ${b.stderr}`
+      );
+    });
+    await test("STO-131: an unreadable README gives one sticker failure", () => {
+      // Root can read a file with mode 0, so this branch needs a user that the mode can deny.
+      if (process.platform === "win32" || (process.getuid?.() ?? -1) === 0) return true;
+      const dir = fixture("sticker-readme-unreadable", (d) =>
+        fs.writeFileSync(path.join(d, "README.md"), `${readmeSticker()}\n`),
+      );
+      const file = path.join(dir, "README.md");
+      let r: ReturnType<typeof run>;
+      try {
+        fs.chmodSync(file, 0);
+        r = run(dir);
+      } finally {
+        fs.chmodSync(file, 0o600);
+      }
+      const lines = r.stderr.split("\n").filter((line) => line.startsWith("[sticker]"));
+      return (
+        (r.status === 1 && lines.length === 1 && lines[0].startsWith("[sticker] cannot read README.md:")) ||
+        `exit ${r.status}: ${r.stderr}`
+      );
+    });
+    await test("STO-131: a record shape failure suppresses sticker failures", () => {
+      const dir = fixture(
+        "sticker-shape-failure",
+        (d) => {
+          fs.writeFileSync(path.join(d, "openspec/traceability.json"), JSON.stringify({ format: 2 }));
+          fs.writeFileSync(
+            path.join(d, "README.md"),
+            `${readmeSticker("openspec/traceability.json", "$.badge", DEFAULT_REPORT, stickerStoreLink)}\n`,
+          );
+        },
+        { noReport: true },
+      );
+      const r = run(dir);
+      return (
+        (r.status === 1 && /\[record-(schema|format)\]/.test(r.stderr) && !r.stderr.includes("[sticker]")) ||
+        `exit ${r.status}: ${r.stderr}`
+      );
+    });
+    await test("STO-131: a report failure does not suppress sticker failures", () => {
+      const dir = fixture(
+        "sticker-report-failure",
+        (d) =>
+          fs.writeFileSync(
+            path.join(d, "README.md"),
+            `${readmeSticker("openspec/traceability.json", "$.badge", DEFAULT_REPORT, stickerStoreLink)}\n`,
+          ),
+        { noReport: true },
+      );
+      const r = run(dir);
+      const reportAt = r.stderr.indexOf("[report]");
+      const stickerAt = r.stderr.indexOf("[sticker]");
+      return (
+        (r.status === 1 &&
+          reportAt >= 0 &&
+          stickerAt > reportAt &&
+          r.stderr.includes(`the badge links to ${stickerStoreLink}`)) ||
+        `exit ${r.status}: ${r.stderr}`
+      );
+    });
+    await test("STO-131: a custom --record path reaches the sticker check", () => {
+      const dir = fixture(
+        "sticker-custom-record",
+        (d) => {
+          const record = readRecord(d);
+          record.report = "doc/conformance.md";
+          fs.mkdirSync(path.join(d, "meta"));
+          fs.writeFileSync(path.join(d, "meta/record.json"), `${JSON.stringify(record, null, 2)}\n`);
+          fs.writeFileSync(
+            path.join(d, "README.md"),
+            `${readmeSticker("meta/record.json", "$.badge", "doc/conformance.md")}\n`,
+          );
+        },
+        { noReport: true },
+      );
+      const w = write(dir, "--record", "meta/record.json");
+      const r = spawnSync(
+        "node",
+        [path.join(bin, "check-binding.mjs"), "--contract-store", root, "--record", "./meta/record.json"],
+        { cwd: dir, encoding: "utf8", env: fixtureEnv },
+      );
+      return (
+        (w.status === 0 && r.status === 0 && !w.stderr.includes("[sticker]") && !r.stderr.includes("[sticker]")) ||
+        `write ${w.status}: ${w.stderr}; check ${r.status}: ${r.stderr}`
+      );
+    });
+    await test("STO-131: control characters cannot forge bundle stderr lines", () => {
+      const query = "$.other\n\u001b[31m\u0085";
+      const image =
+        `https://img.shields.io/badge/dynamic/json?url=${encodeURIComponent(stickerRecordUrl("openspec/traceability.json"))}` +
+        `&query=${encodeURIComponent(query)}&label=oscal-bindings-specs`;
+      const readme = `[![oscal-bindings-specs](${image})](${stickerStoreLink})`;
+      const dir = fixture("sticker-control-stderr", (d) =>
+        fs.writeFileSync(path.join(d, "README.md"), `${readme}\n`),
+      );
+      const r = run(dir);
+      const lines = r.stderr.split("\n").filter((line) => line.startsWith("[sticker]"));
+      const hasControl = (value: string) =>
+        [...value].some((char) => {
+          const code = char.codePointAt(0)!;
+          return code <= 0x1f || (code >= 0x7f && code <= 0x9f);
+        });
+      return (
+        (r.status === 1 &&
+          lines.length === 2 &&
+          lines.every((line) => !hasControl(line)) &&
+          lines[0].includes("the badge query is $.other\\u000A\\u001B[31m\\u0085") &&
+          lines[1].includes(`the badge links to ${stickerStoreLink}`)) ||
+        `exit ${r.status}: ${JSON.stringify(r.stderr)}`
+      );
+    });
     await test("STO-108: a directory at the report path fails on write, names the path and changes no file", () => {
       const dir = fixture("report-directory-write", (d) => fs.mkdirSync(path.join(d, "docs/conformance.md"), { recursive: true }), { noReport: true });
       const before = snapshot(dir);
