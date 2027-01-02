@@ -28,7 +28,7 @@ import * as fc from "fast-check";
 
 import { buildIdIndex, buildReleases, gitLinkSource, liveIdentifiers, parseSpekIndex, plan, readRetired, type LinkSource } from "./site.js";
 import { readPrefixes, run as runAutolinks, type Gh } from "./autolinks.js";
-import type { Files } from "./spec-markdown.js";
+import type { Files } from "@cairn-proofs/spec-ids";
 import { normalizeId, normalizeVersion, resolve, type IdIndex } from "../site/lookup.js";
 
 const git = (dir: string, ...args: string[]) =>

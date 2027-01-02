@@ -40,9 +40,8 @@ import path from "node:path";
 
 import YAML from "yaml";
 
-import { checkSpecIds, readBase, storeSpecs } from "./check-spec-ids.js";
-import { LEDGER } from "./spec-ids.js";
-import { readRepository } from "./spec-markdown.js";
+import { LEDGER, readBase, readRepository } from "@cairn-proofs/spec-ids";
+import { checkSpecIds, storeSpecs } from "./check-spec-ids.js";
 import {
   type BadgeRecord,
   badgeText,

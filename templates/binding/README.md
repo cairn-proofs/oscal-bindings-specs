@@ -165,9 +165,10 @@ The Go evaluator is a Go module, and a Go binding does not copy it. To use it:
 
 The bundle holds these packages. It keeps their license comments.
 
-1. `ajv` 8.20.0: MIT
-2. `fast-deep-equal` 3.1.3: MIT
-3. `fast-uri` 3.1.9: BSD-3-Clause
-4. `github-slugger` 2.0.0: ISC
-5. `json-schema-traverse` 1.0.0: MIT
-6. `yaml` 2.9.1: ISC
+1. `@cairn-proofs/spec-ids` 0.3.1: MIT
+2. `ajv` 8.20.0: MIT
+3. `fast-deep-equal` 3.1.3: MIT
+4. `fast-uri` 3.1.9: BSD-3-Clause
+5. `github-slugger` 2.0.0: ISC
+6. `json-schema-traverse` 1.0.0: MIT
+7. `yaml` 2.9.1: ISC

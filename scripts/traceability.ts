@@ -28,9 +28,18 @@ import path from "node:path";
 import { Ajv } from "ajv";
 import GithubSlugger from "github-slugger";
 
-import { canonical, LEDGER, parseSpec } from "./spec-ids.js";
+import {
+  anchors,
+  canonical,
+  type Files,
+  LEDGER,
+  parseSpec,
+  proseLines,
+  readRepository,
+  SPEC_PATH,
+  withoutCode,
+} from "@cairn-proofs/spec-ids";
 import { storeSpecs } from "./check-spec-ids.js";
-import { anchors, type Files, proseLines, readRepository, SPEC_PATH, withoutCode } from "./spec-markdown.js";
 
 export const RECORD = "openspec/traceability.json";
 export const RECORD_SCHEMA = "openspec/traceability.schema.json";
