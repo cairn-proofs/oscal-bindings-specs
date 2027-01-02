@@ -15114,172 +15114,21 @@ function stickerUrl(value) {
   return { url: url.searchParams.get("url"), query: url.searchParams.get("query") };
 }
 var patternText = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-var WHITESPACE = /\s/;
-var isWhitespace = (char) => char !== void 0 && WHITESPACE.test(char);
-function nextMatching(text, matches) {
-  const next = Array.from({ length: text.length + 1 }, () => 0);
-  next[text.length] = text.length;
-  for (let i = text.length - 1; i >= 0; i--) next[i] = matches(text[i]) ? i : next[i + 1];
-  return next;
-}
-function markdownDestination(line, open, nextStop, nextQuote, nextNonSpace) {
-  if (line[open] !== "(") return void 0;
-  let cursor = nextNonSpace[open + 1];
-  let urlStart = cursor;
-  if (line[cursor] === "<") {
-    urlStart = nextStop[cursor + 1] === cursor + 1 ? cursor : cursor + 1;
-  }
-  const urlEnd = nextStop[urlStart];
-  if (urlEnd === urlStart) return void 0;
-  cursor = urlEnd;
-  if (line[cursor] === ">") cursor++;
-  const afterSpace = nextNonSpace[cursor];
-  if (afterSpace !== cursor && line[afterSpace] === '"') {
-    const closingQuote = nextQuote[afterSpace + 1];
-    if (closingQuote >= line.length) return void 0;
-    const end2 = nextNonSpace[closingQuote + 1];
-    return line[end2] === ")" ? { urlStart, urlEnd, end: end2 + 1 } : void 0;
-  }
-  const end = nextNonSpace[cursor];
-  return line[end] === ")" ? { urlStart, urlEnd, end: end + 1 } : void 0;
-}
-function markdownStickers(line) {
-  const nextClose = nextMatching(line, (char) => char === "]");
-  const nextStop = nextMatching(line, (char) => char === ")" || char === ">" || isWhitespace(char));
-  const nextQuote = nextMatching(line, (char) => char === '"');
-  const nextNonSpace = nextMatching(line, (char) => !isWhitespace(char));
-  const stickers = [];
-  let from = 0;
-  while (from < line.length) {
-    const start = line.indexOf("![", from);
-    if (start < 0) break;
-    const close = nextClose[start + 2];
-    if (close === line.length) break;
-    const image = markdownDestination(line, close + 1, nextStop, nextQuote, nextNonSpace);
-    if (image === void 0) {
-      from = close + 1;
-      continue;
+var MARKDOWN_DESTINATION = String.raw`\(\s*<?([^()>\s]+)>?(?:\s+"[^"]*")?\s*\)`;
+var MARKDOWN_STICKER = new RegExp(String.raw`\[!\[[^\[\]]*\]${MARKDOWN_DESTINATION}\]${MARKDOWN_DESTINATION}`, "g");
+var HTML_STICKER = /<a\s([^<>]*)>\s*<img\s([^<>]*)>\s*<\/a>/g;
+var HREF = /(?:^|\s)href\s*=\s*(["'])(.*?)\1/;
+var SRC = /(?:^|\s)src\s*=\s*(["'])(.*?)\1/;
+function stickerLinks(line) {
+  const links = Array.from(line.matchAll(MARKDOWN_STICKER), (m) => ({ imageUrl: m[1], target: m[2] }));
+  for (const [, anchor, image] of line.matchAll(HTML_STICKER)) {
+    const href = HREF.exec(anchor)?.[2];
+    const src = SRC.exec(image)?.[2];
+    if (href !== void 0 && src !== void 0) {
+      links.push({ imageUrl: src.replaceAll("&amp;", "&"), target: href.replaceAll("&amp;", "&") });
     }
-    if (line[start - 1] === "[" && line[image.end] === "]") {
-      const link = markdownDestination(line, image.end + 1, nextStop, nextQuote, nextNonSpace);
-      if (link !== void 0) {
-        stickers.push({
-          imageUrl: line.slice(image.urlStart, image.urlEnd),
-          target: line.slice(link.urlStart, link.urlEnd)
-        });
-      }
-    }
-    from = image.end;
   }
-  return stickers;
-}
-function htmlStickers(line) {
-  const n = line.length;
-  const nextGreater = nextMatching(line, (char) => char === ">");
-  const nextNonSpace = nextMatching(line, (char) => !isWhitespace(char));
-  const nextTerminator = nextMatching(
-    line,
-    (char) => char === "\n" || char === "\r" || char === "\u2028" || char === "\u2029"
-  );
-  const closeEnd = Array.from({ length: n + 1 }, () => -1);
-  for (let greater = 0; greater < n; greater++) {
-    if (line[greater] !== ">") continue;
-    const after = nextNonSpace[greater + 1];
-    if (line.startsWith("</a>", after)) closeEnd[greater] = after + 4;
-  }
-  const nextGoodValue = (quote, closes) => {
-    const next = Array.from({ length: n + 1 }, () => n);
-    for (let i = n - 1; i >= 0; i--) {
-      next[i] = next[i + 1];
-      if (line[i] !== quote) continue;
-      const greater = nextGreater[i + 1];
-      if (greater < n && closes(greater)) next[i] = i;
-    }
-    return next;
-  };
-  const goodImageValue = {
-    '"': nextGoodValue('"', (greater) => closeEnd[greater] >= 0),
-    "'": nextGoodValue("'", (greater) => closeEnd[greater] >= 0)
-  };
-  const validSource = (start) => {
-    if (!line.startsWith("src", start)) return void 0;
-    let cursor = nextNonSpace[start + 3];
-    if (line[cursor] !== "=") return void 0;
-    cursor = nextNonSpace[cursor + 1];
-    const quote = line[cursor];
-    if (quote !== '"' && quote !== "'") return void 0;
-    const valueStart = cursor + 1;
-    const valueEnd = goodImageValue[quote][valueStart];
-    if (valueEnd >= n || valueEnd >= nextTerminator[valueStart]) return void 0;
-    const end = closeEnd[nextGreater[valueEnd + 1]];
-    return end < 0 ? void 0 : { valueStart, valueEnd, end };
-  };
-  const nextValidSource = Array.from({ length: n + 1 }, () => n);
-  for (let i = n - 1; i >= 0; i--) {
-    nextValidSource[i] = validSource(i) === void 0 ? nextValidSource[i + 1] : i;
-  }
-  const imageAfterGreater = Array.from(
-    { length: n + 1 },
-    () => void 0
-  );
-  for (let greater = 0; greater < n; greater++) {
-    if (line[greater] !== ">") continue;
-    const after = nextNonSpace[greater + 1];
-    if (!line.startsWith("<img", after) || !isWhitespace(line[after + 4])) continue;
-    const from2 = after + 5;
-    const source = nextValidSource[from2];
-    if (source >= n || source >= nextGreater[from2]) continue;
-    imageAfterGreater[greater] = validSource(source);
-  }
-  const goodAnchorValue = {
-    '"': nextGoodValue('"', (greater) => imageAfterGreater[greater] !== void 0),
-    "'": nextGoodValue("'", (greater) => imageAfterGreater[greater] !== void 0)
-  };
-  const validAnchor = (start) => {
-    if (!line.startsWith("href", start)) return void 0;
-    let cursor = nextNonSpace[start + 4];
-    if (line[cursor] !== "=") return void 0;
-    cursor = nextNonSpace[cursor + 1];
-    const quote = line[cursor];
-    if (quote !== '"' && quote !== "'") return void 0;
-    const targetStart = cursor + 1;
-    const targetEnd = goodAnchorValue[quote][targetStart];
-    if (targetEnd >= n || targetEnd >= nextTerminator[targetStart]) return void 0;
-    const image = imageAfterGreater[nextGreater[targetEnd + 1]];
-    return image === void 0 ? void 0 : { targetStart, targetEnd, image };
-  };
-  const nextValidAnchor = Array.from({ length: n + 1 }, () => n);
-  for (let i = n - 1; i >= 0; i--) {
-    nextValidAnchor[i] = validAnchor(i) === void 0 ? nextValidAnchor[i + 1] : i;
-  }
-  const stickers = [];
-  let from = 0;
-  while (from < n) {
-    const start = line.indexOf("<a", from);
-    if (start < 0) break;
-    if (!isWhitespace(line[start + 2])) {
-      from = start + 2;
-      continue;
-    }
-    const anchorFrom = start + 3;
-    const href = nextValidAnchor[anchorFrom];
-    if (href >= n || href >= nextGreater[anchorFrom]) {
-      from = start + 2;
-      continue;
-    }
-    const anchor = validAnchor(href);
-    if (anchor === void 0) {
-      from = start + 2;
-      continue;
-    }
-    stickers.push({
-      imageUrl: line.slice(anchor.image.valueStart, anchor.image.valueEnd),
-      target: line.slice(anchor.targetStart, anchor.targetEnd),
-      end: anchor.image.end
-    });
-    from = anchor.image.end;
-  }
-  return stickers;
+  return links;
 }
 function printable(value) {
   const chars = [];
@@ -15320,13 +15169,7 @@ function stickerFailures(readme, recordPath, reportPath2) {
   };
   const text = readme.replaceAll("\r\n", "\n");
   for (const [number, line] of proseLines(text)) {
-    const prose = withoutCode(line);
-    for (const sticker of markdownStickers(prose)) {
-      checkCandidate(number, sticker.imageUrl, sticker.target);
-    }
-    for (const sticker of htmlStickers(prose)) {
-      checkCandidate(number, sticker.imageUrl.replace(/&amp;/g, "&"), sticker.target.replace(/&amp;/g, "&"));
-    }
+    for (const { imageUrl, target } of stickerLinks(withoutCode(line))) checkCandidate(number, imageUrl, target);
   }
   return failures;
 }

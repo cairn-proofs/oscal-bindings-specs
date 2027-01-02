@@ -131,230 +131,28 @@ function stickerUrl(value: string): StickerParameters | undefined {
 /** Escapes the regular-expression metacharacters of literal text for use in a `RegExp` constructor. */
 const patternText = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** A destination that a Markdown image or link parser found. `end` is the index after its closing `)`. */
-interface MarkdownDestination {
-  urlStart: number;
-  urlEnd: number;
-  end: number;
-}
-
-/** A sticker that the HTML scanner found, with its destinations and the index after its closing `</a>`. */
-interface HtmlSticker {
-  imageUrl: string;
-  target: string;
-  end: number;
-}
-
-const WHITESPACE = /\s/;
-const isWhitespace = (char: string | undefined) => char !== undefined && WHITESPACE.test(char);
-
-/** For each index of `text`, the first index at or after it whose character satisfies `matches`, or the length. */
-function nextMatching(text: string, matches: (char: string) => boolean): number[] {
-  const next = Array.from({ length: text.length + 1 }, () => 0);
-  next[text.length] = text.length;
-  for (let i = text.length - 1; i >= 0; i--) next[i] = matches(text[i]) ? i : next[i + 1];
-  return next;
-}
-
-/**
- * Parses the destination that starts at `open`, the `(` after a Markdown image or link text. The three `next` arrays
- * give the next destination character that ends the URL, the next quote, and the next non-whitespace character.
+/*
+ * The two sticker forms. No repetition can cross the delimiter that starts the next match, so a scan of one line takes
+ * linear time: a URL stops at `(`, a Markdown image text stops at `[`, and an HTML tag stops at `<`.
  */
-function markdownDestination(
-  line: string,
-  open: number,
-  nextStop: number[],
-  nextQuote: number[],
-  nextNonSpace: number[],
-): MarkdownDestination | undefined {
-  if (line[open] !== "(") return undefined;
-  let cursor = nextNonSpace[open + 1];
-  let urlStart = cursor;
-  if (line[cursor] === "<") {
-    // The optional `<` is greedy. If no URL character follows it, backtrack and let the URL start with `<`.
-    urlStart = nextStop[cursor + 1] === cursor + 1 ? cursor : cursor + 1;
-  }
-  const urlEnd = nextStop[urlStart];
-  if (urlEnd === urlStart) return undefined;
+const MARKDOWN_DESTINATION = String.raw`\(\s*<?([^()>\s]+)>?(?:\s+"[^"]*")?\s*\)`;
+const MARKDOWN_STICKER = new RegExp(String.raw`\[!\[[^\[\]]*\]${MARKDOWN_DESTINATION}\]${MARKDOWN_DESTINATION}`, "g");
+const HTML_STICKER = /<a\s([^<>]*)>\s*<img\s([^<>]*)>\s*<\/a>/g;
+const HREF = /(?:^|\s)href\s*=\s*(["'])(.*?)\1/;
+const SRC = /(?:^|\s)src\s*=\s*(["'])(.*?)\1/;
 
-  cursor = urlEnd;
-  if (line[cursor] === ">") cursor++;
-  const afterSpace = nextNonSpace[cursor];
-  if (afterSpace !== cursor && line[afterSpace] === '"') {
-    const closingQuote = nextQuote[afterSpace + 1];
-    if (closingQuote >= line.length) return undefined;
-    const end = nextNonSpace[closingQuote + 1];
-    return line[end] === ")" ? { urlStart, urlEnd, end: end + 1 } : undefined;
-  }
-  const end = nextNonSpace[cursor];
-  return line[end] === ")" ? { urlStart, urlEnd, end: end + 1 } : undefined;
-}
-
-/**
- * Finds the Markdown image links of `line` in the order of D4. The index tables keep the scan linear: a failed opening
- * `![` does not rescan the rest of the line, and a successful match advances past it.
- */
-function markdownStickers(line: string): Array<{ imageUrl: string; target: string }> {
-  const nextClose = nextMatching(line, (char) => char === "]");
-  const nextStop = nextMatching(line, (char) => char === ")" || char === ">" || isWhitespace(char));
-  const nextQuote = nextMatching(line, (char) => char === '"');
-  const nextNonSpace = nextMatching(line, (char) => !isWhitespace(char));
-  const stickers: Array<{ imageUrl: string; target: string }> = [];
-
-  let from = 0;
-  while (from < line.length) {
-    const start = line.indexOf("![", from);
-    if (start < 0) break;
-    const close = nextClose[start + 2];
-    if (close === line.length) break;
-    const image = markdownDestination(line, close + 1, nextStop, nextQuote, nextNonSpace);
-    if (image === undefined) {
-      // Every `![` before this `]` has the same destination and fails with it.
-      from = close + 1;
-      continue;
+/** The image URL and link target of each sticker candidate of `line`, Markdown forms first. */
+function stickerLinks(line: string): Array<{ imageUrl: string; target: string }> {
+  const links = Array.from(line.matchAll(MARKDOWN_STICKER), (m) => ({ imageUrl: m[1], target: m[2] }));
+  for (const [, anchor, image] of line.matchAll(HTML_STICKER)) {
+    const href = HREF.exec(anchor)?.[2];
+    const src = SRC.exec(image)?.[2];
+    // HTML writes the ampersands between query parameters as &amp;.
+    if (href !== undefined && src !== undefined) {
+      links.push({ imageUrl: src.replaceAll("&amp;", "&"), target: href.replaceAll("&amp;", "&") });
     }
-    if (line[start - 1] === "[" && line[image.end] === "]") {
-      const link = markdownDestination(line, image.end + 1, nextStop, nextQuote, nextNonSpace);
-      if (link !== undefined) {
-        stickers.push({
-          imageUrl: line.slice(image.urlStart, image.urlEnd),
-          target: line.slice(link.urlStart, link.urlEnd),
-        });
-      }
-    }
-    from = image.end;
   }
-  return stickers;
-}
-
-/**
- * Finds the HTML stickers of `line` in the order of D4. The index tables resolve the attribute values and tag endings
- * once for the line, so repeated `<a ` openings do not rescan the suffix.
- */
-function htmlStickers(line: string): HtmlSticker[] {
-  const n = line.length;
-  const nextGreater = nextMatching(line, (char) => char === ">");
-  const nextNonSpace = nextMatching(line, (char) => !isWhitespace(char));
-  const nextTerminator = nextMatching(
-    line,
-    (char) => char === "\n" || char === "\r" || char === "\u2028" || char === "\u2029",
-  );
-
-  // `closeEnd[g]` is the index after `</a>` when a `>` at `g` is followed by optional whitespace and that closing tag.
-  const closeEnd = Array.from({ length: n + 1 }, () => -1);
-  for (let greater = 0; greater < n; greater++) {
-    if (line[greater] !== ">") continue;
-    const after = nextNonSpace[greater + 1];
-    if (line.startsWith("</a>", after)) closeEnd[greater] = after + 4;
-  }
-
-  /** The next quote at or after each index whose first following `>` satisfies `closes`. */
-  const nextGoodValue = (quote: string, closes: (greater: number) => boolean): number[] => {
-    const next = Array.from({ length: n + 1 }, () => n);
-    for (let i = n - 1; i >= 0; i--) {
-      next[i] = next[i + 1];
-      if (line[i] !== quote) continue;
-      const greater = nextGreater[i + 1];
-      if (greater < n && closes(greater)) next[i] = i;
-    }
-    return next;
-  };
-
-  const goodImageValue: Record<string, number[]> = {
-    '"': nextGoodValue('"', (greater) => closeEnd[greater] >= 0),
-    "'": nextGoodValue("'", (greater) => closeEnd[greater] >= 0),
-  };
-
-  /** A `src` attribute that completes its image tag and the closing `</a>`. */
-  const validSource = (start: number): { valueStart: number; valueEnd: number; end: number } | undefined => {
-    if (!line.startsWith("src", start)) return undefined;
-    let cursor = nextNonSpace[start + 3];
-    if (line[cursor] !== "=") return undefined;
-    cursor = nextNonSpace[cursor + 1];
-    const quote = line[cursor];
-    if (quote !== '"' && quote !== "'") return undefined;
-    const valueStart = cursor + 1;
-    const valueEnd = goodImageValue[quote][valueStart];
-    if (valueEnd >= n || valueEnd >= nextTerminator[valueStart]) return undefined;
-    const end = closeEnd[nextGreater[valueEnd + 1]];
-    return end < 0 ? undefined : { valueStart, valueEnd, end };
-  };
-
-  const nextValidSource = Array.from({ length: n + 1 }, () => n);
-  for (let i = n - 1; i >= 0; i--) {
-    nextValidSource[i] = validSource(i) === undefined ? nextValidSource[i + 1] : i;
-  }
-
-  // `imageAfterGreater[g]` holds the `src` and end of an `<img>` that starts after the `>` at `g`.
-  const imageAfterGreater: Array<{ valueStart: number; valueEnd: number; end: number } | undefined> = Array.from(
-    { length: n + 1 },
-    () => undefined,
-  );
-  for (let greater = 0; greater < n; greater++) {
-    if (line[greater] !== ">") continue;
-    const after = nextNonSpace[greater + 1];
-    if (!line.startsWith("<img", after) || !isWhitespace(line[after + 4])) continue;
-    const from = after + 5;
-    const source = nextValidSource[from];
-    if (source >= n || source >= nextGreater[from]) continue;
-    imageAfterGreater[greater] = validSource(source);
-  }
-
-  const goodAnchorValue: Record<string, number[]> = {
-    '"': nextGoodValue('"', (greater) => imageAfterGreater[greater] !== undefined),
-    "'": nextGoodValue("'", (greater) => imageAfterGreater[greater] !== undefined),
-  };
-
-  /** An `href` attribute whose value ends at a `>` that starts a complete image and closing tag. */
-  const validAnchor = (
-    start: number,
-  ): { targetStart: number; targetEnd: number; image: { valueStart: number; valueEnd: number; end: number } } | undefined => {
-    if (!line.startsWith("href", start)) return undefined;
-    let cursor = nextNonSpace[start + 4];
-    if (line[cursor] !== "=") return undefined;
-    cursor = nextNonSpace[cursor + 1];
-    const quote = line[cursor];
-    if (quote !== '"' && quote !== "'") return undefined;
-    const targetStart = cursor + 1;
-    const targetEnd = goodAnchorValue[quote][targetStart];
-    if (targetEnd >= n || targetEnd >= nextTerminator[targetStart]) return undefined;
-    const image = imageAfterGreater[nextGreater[targetEnd + 1]];
-    return image === undefined ? undefined : { targetStart, targetEnd, image };
-  };
-
-  const nextValidAnchor = Array.from({ length: n + 1 }, () => n);
-  for (let i = n - 1; i >= 0; i--) {
-    nextValidAnchor[i] = validAnchor(i) === undefined ? nextValidAnchor[i + 1] : i;
-  }
-
-  const stickers: HtmlSticker[] = [];
-  let from = 0;
-  while (from < n) {
-    const start = line.indexOf("<a", from);
-    if (start < 0) break;
-    if (!isWhitespace(line[start + 2])) {
-      from = start + 2;
-      continue;
-    }
-    const anchorFrom = start + 3;
-    const href = nextValidAnchor[anchorFrom];
-    if (href >= n || href >= nextGreater[anchorFrom]) {
-      from = start + 2;
-      continue;
-    }
-    const anchor = validAnchor(href);
-    if (anchor === undefined) {
-      from = start + 2;
-      continue;
-    }
-    stickers.push({
-      imageUrl: line.slice(anchor.image.valueStart, anchor.image.valueEnd),
-      target: line.slice(anchor.targetStart, anchor.targetEnd),
-      end: anchor.image.end,
-    });
-    from = anchor.image.end;
-  }
-  return stickers;
+  return links;
 }
 
 /** Returns `value` with C0 and C1 control characters written as `\uXXXX`, so a README value cannot forge output lines. */
@@ -413,14 +211,7 @@ export function stickerFailures(readme: string, recordPath: string, reportPath: 
   // proseLines() splits on LF, so normalize CRLF first; a trailing CR would become part of a URL or a line tail.
   const text = readme.replaceAll("\r\n", "\n");
   for (const [number, line] of proseLines(text)) {
-    const prose = withoutCode(line);
-    for (const sticker of markdownStickers(prose)) {
-      checkCandidate(number, sticker.imageUrl, sticker.target);
-    }
-    for (const sticker of htmlStickers(prose)) {
-      // HTML escapes the ampersands between query parameters as &amp;. Decode both destinations before parsing.
-      checkCandidate(number, sticker.imageUrl.replace(/&amp;/g, "&"), sticker.target.replace(/&amp;/g, "&"));
-    }
+    for (const { imageUrl, target } of stickerLinks(withoutCode(line))) checkCandidate(number, imageUrl, target);
   }
   return failures;
 }
