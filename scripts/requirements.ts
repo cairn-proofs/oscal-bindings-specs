@@ -32,8 +32,8 @@ import path from "node:path";
 import { Ajv } from "ajv";
 import YAML from "yaml";
 
-import { type Files, readRepository, SPEC_PATH } from "./spec-markdown.js";
-import { ID, LEDGER, parseLedger, parseSpec, render } from "./spec-ids.js";
+import { type Files, ID, LEDGER, parseSpec, readRepository, render, SPEC_PATH } from "@cairn-proofs/spec-ids";
+import { parseStoreLedger } from "./spec-ids.js";
 
 export const INDEX = "openspec/requirements.json";
 export const RECORD_SCHEMA = "openspec/traceability.schema.json";
@@ -147,7 +147,7 @@ function readDepartures(text: string | undefined, failures: string[]): Map<strin
 export function buildIndex(files: Files): { output?: string; failures: string[] } {
   const failures: string[] = [];
   const entries: IndexEntry[] = [];
-  const ledger = parseLedger(files[LEDGER], failures, true);
+  const ledger = parseStoreLedger(files[LEDGER], failures);
   if (!ledger) return { failures };
   const implemented = new Map([...ledger.prefixes.values()].map((p) => [p.capability, p.implementedBy]));
   if (failures.length) return { failures };

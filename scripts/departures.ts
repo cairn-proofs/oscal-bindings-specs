@@ -49,8 +49,20 @@ import { realGit as realCoverageGit, type Git as CoverageGit } from "./coverage.
 import { loadModel } from "./metaschema.js";
 import { type Json, parsePointer } from "./names-lib.js";
 import { CONDITIONAL, DEPARTURE_LEDGER, buildIndex } from "./requirements.js";
-import { ID, LEDGER as SPEC_IDS, REQUIREMENT_ID, parseSpec, render } from "./spec-ids.js";
-import { type Files, REQUIREMENT, SCENARIO, SPEC_PATH, proseLines, readRepository } from "./spec-markdown.js";
+import {
+  type Files,
+  headingText,
+  ID,
+  LEDGER as SPEC_IDS,
+  parseSpec,
+  proseLines,
+  readRepository,
+  render,
+  REQUIREMENT_ID,
+  REQUIREMENT_MARKER,
+  SCENARIO_MARKER,
+  SPEC_PATH,
+} from "@cairn-proofs/spec-ids";
 import { parseVersion, precedence, type Version } from "./version-lib.js";
 
 /** The hand-edited ledger. */
@@ -589,11 +601,11 @@ export function sourcedRequirements(files: Files): Set<string> {
   for (const file of Object.keys(files).filter((f) => SPEC_PATH.test(f))) {
     let current: string | undefined;
     for (const [, line] of proseLines(files[file])) {
-      const req = REQUIREMENT.exec(line);
-      if (req) {
-        const m = REQUIREMENT_ID.exec(req[1]);
-        current = m ? render(`${m[1]}-${Number(m[2])}`) : undefined;
-      } else if (SCENARIO.test(line)) {
+      const req = headingText(line, REQUIREMENT_MARKER);
+      if (req !== undefined) {
+        const m = REQUIREMENT_ID.exec(req);
+        current = m ? render(`${m[1] ?? m[3]}-${Number(m[2] ?? m[4])}`) : undefined;
+      } else if (line.startsWith(SCENARIO_MARKER)) {
         current = undefined;
       } else if (current !== undefined && /^Source: \S/.test(line)) {
         sourced.add(current);

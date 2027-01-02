@@ -65,8 +65,7 @@ import {
   type Result,
   type VersionsFile,
 } from "../site/lookup.js";
-import { ID, LEDGER, parseSpec, render } from "./spec-ids.js";
-import { readRepository, SPEC_PATH, type Files } from "./spec-markdown.js";
+import { type Files, ID, LEDGER, parseSpec, readRepository, render, SPEC_PATH } from "@cairn-proofs/spec-ids";
 import { parseVersion, precedence } from "./version-lib.js";
 
 const SITE_SOURCES = "site";
@@ -176,9 +175,7 @@ export function checkBanner(html: string | undefined, banner: string, file: stri
 }
 
 /**
- * The retired identifiers of the ledger text, in the published form, with each reason and replacement. The ledger
- * is read here and not by `parseLedger`, because that function drops the reason, and the generated binding checker
- * bundles it.
+ * The retired identifiers of the ledger text, in the published form, with each reason and replacement.
  */
 export function readRetired(text: string | undefined): { retired: IdIndex["retired"]; failures: string[] } {
   const retired: IdIndex["retired"] = {};
@@ -562,7 +559,7 @@ async function selfTest(): Promise<number> {
   check("the real ledger reads without a failure", () => same(real.failures, []));
 
   console.log("\n## the rules of the lookup");
-  check("normalizeId: the published form equals render(canonical(value)) of scripts/spec-ids.ts", () => {
+  check("normalizeId: the published form equals render(canonical(value)) of the spec-ids library", () => {
     for (const raw of ["BMB-001", "bmb-1", "BMB-0001.002", "WID-12.3", "ELV-100", "CLI-007.10", "PRS-001.01"]) {
       const expected = published(raw.toUpperCase());
       if (normalizeId(raw) !== expected) return `${raw}: ${normalizeId(raw)} and ${expected}`;

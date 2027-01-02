@@ -28,8 +28,8 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
-import { LEDGER, parseLedger } from "./spec-ids.js";
-import { LINK, proseLines, withoutCode } from "./spec-markdown.js";
+import { LEDGER, LINK, proseLines, withoutCode } from "@cairn-proofs/spec-ids";
+import { parseStoreLedger } from "./spec-ids.js";
 
 /**
  * The paths the artifact holds. Tooling, the changes, and CI config stay out. scripts/verify-release.sh reads this
@@ -75,7 +75,7 @@ const SPEC_FILE = /^openspec\/specs\/(?:([^/]+)\/)?[^/]+/;
  */
 export function checkSpecContents(paths: string[], ledgerText: string | undefined): string[] {
   const failures: string[] = [];
-  const ledger = parseLedger(ledgerText, failures, true);
+  const ledger = parseStoreLedger(ledgerText, failures);
   if (!ledger) return failures;
   const wanted = new Set([...ledger.prefixes.values()].filter((p) => p.implementedBy === "binding").map((p) => p.capability));
   const listed = new Set<string>();

@@ -33,7 +33,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { parse } from "yaml";
 
-import { proseLines } from "./spec-markdown.js";
+import { proseLines } from "@cairn-proofs/spec-ids";
 
 const README = "README.md";
 const CONFIG = "openspec/config.yaml";

@@ -128,17 +128,17 @@ var require_visit = __commonJS({
     visit.BREAK = BREAK;
     visit.SKIP = SKIP;
     visit.REMOVE = REMOVE;
-    function visit_(key, node, visitor, path5) {
-      const ctrl = callVisitor(key, node, visitor, path5);
+    function visit_(key, node, visitor, path6) {
+      const ctrl = callVisitor(key, node, visitor, path6);
       if (identity.isNode(ctrl) || identity.isPair(ctrl)) {
-        replaceNode(key, path5, ctrl);
-        return visit_(key, ctrl, visitor, path5);
+        replaceNode(key, path6, ctrl);
+        return visit_(key, ctrl, visitor, path6);
       }
       if (typeof ctrl !== "symbol") {
         if (identity.isCollection(node)) {
-          path5 = Object.freeze(path5.concat(node));
+          path6 = Object.freeze(path6.concat(node));
           for (let i = 0; i < node.items.length; ++i) {
-            const ci = visit_(i, node.items[i], visitor, path5);
+            const ci = visit_(i, node.items[i], visitor, path6);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -149,13 +149,13 @@ var require_visit = __commonJS({
             }
           }
         } else if (identity.isPair(node)) {
-          path5 = Object.freeze(path5.concat(node));
-          const ck = visit_("key", node.key, visitor, path5);
+          path6 = Object.freeze(path6.concat(node));
+          const ck = visit_("key", node.key, visitor, path6);
           if (ck === BREAK)
             return BREAK;
           else if (ck === REMOVE)
             node.key = null;
-          const cv = visit_("value", node.value, visitor, path5);
+          const cv = visit_("value", node.value, visitor, path6);
           if (cv === BREAK)
             return BREAK;
           else if (cv === REMOVE)
@@ -176,17 +176,17 @@ var require_visit = __commonJS({
     visitAsync.BREAK = BREAK;
     visitAsync.SKIP = SKIP;
     visitAsync.REMOVE = REMOVE;
-    async function visitAsync_(key, node, visitor, path5) {
-      const ctrl = await callVisitor(key, node, visitor, path5);
+    async function visitAsync_(key, node, visitor, path6) {
+      const ctrl = await callVisitor(key, node, visitor, path6);
       if (identity.isNode(ctrl) || identity.isPair(ctrl)) {
-        replaceNode(key, path5, ctrl);
-        return visitAsync_(key, ctrl, visitor, path5);
+        replaceNode(key, path6, ctrl);
+        return visitAsync_(key, ctrl, visitor, path6);
       }
       if (typeof ctrl !== "symbol") {
         if (identity.isCollection(node)) {
-          path5 = Object.freeze(path5.concat(node));
+          path6 = Object.freeze(path6.concat(node));
           for (let i = 0; i < node.items.length; ++i) {
-            const ci = await visitAsync_(i, node.items[i], visitor, path5);
+            const ci = await visitAsync_(i, node.items[i], visitor, path6);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -197,13 +197,13 @@ var require_visit = __commonJS({
             }
           }
         } else if (identity.isPair(node)) {
-          path5 = Object.freeze(path5.concat(node));
-          const ck = await visitAsync_("key", node.key, visitor, path5);
+          path6 = Object.freeze(path6.concat(node));
+          const ck = await visitAsync_("key", node.key, visitor, path6);
           if (ck === BREAK)
             return BREAK;
           else if (ck === REMOVE)
             node.key = null;
-          const cv = await visitAsync_("value", node.value, visitor, path5);
+          const cv = await visitAsync_("value", node.value, visitor, path6);
           if (cv === BREAK)
             return BREAK;
           else if (cv === REMOVE)
@@ -230,23 +230,23 @@ var require_visit = __commonJS({
       }
       return visitor;
     }
-    function callVisitor(key, node, visitor, path5) {
+    function callVisitor(key, node, visitor, path6) {
       if (typeof visitor === "function")
-        return visitor(key, node, path5);
+        return visitor(key, node, path6);
       if (identity.isMap(node))
-        return visitor.Map?.(key, node, path5);
+        return visitor.Map?.(key, node, path6);
       if (identity.isSeq(node))
-        return visitor.Seq?.(key, node, path5);
+        return visitor.Seq?.(key, node, path6);
       if (identity.isPair(node))
-        return visitor.Pair?.(key, node, path5);
+        return visitor.Pair?.(key, node, path6);
       if (identity.isScalar(node))
-        return visitor.Scalar?.(key, node, path5);
+        return visitor.Scalar?.(key, node, path6);
       if (identity.isAlias(node))
-        return visitor.Alias?.(key, node, path5);
+        return visitor.Alias?.(key, node, path6);
       return void 0;
     }
-    function replaceNode(key, path5, node) {
-      const parent = path5[path5.length - 1];
+    function replaceNode(key, path6, node) {
+      const parent = path6[path6.length - 1];
       if (identity.isCollection(parent)) {
         parent.items[key] = node;
       } else if (identity.isPair(parent)) {
@@ -858,10 +858,10 @@ var require_Collection = __commonJS({
     var createNode = require_createNode();
     var identity = require_identity();
     var Node = require_Node();
-    function collectionFromPath(schema, path5, value) {
+    function collectionFromPath(schema, path6, value) {
       let v = value;
-      for (let i = path5.length - 1; i >= 0; --i) {
-        const k = path5[i];
+      for (let i = path6.length - 1; i >= 0; --i) {
+        const k = path6[i];
         if (typeof k === "number" && Number.isInteger(k) && k >= 0) {
           const a = [];
           a[k] = v;
@@ -880,7 +880,7 @@ var require_Collection = __commonJS({
         sourceObjects: /* @__PURE__ */ new Map()
       });
     }
-    var isEmptyPath = (path5) => path5 == null || typeof path5 === "object" && !!path5[Symbol.iterator]().next().done;
+    var isEmptyPath = (path6) => path6 == null || typeof path6 === "object" && !!path6[Symbol.iterator]().next().done;
     var Collection = class extends Node.NodeBase {
       constructor(type, schema) {
         super(type);
@@ -910,11 +910,11 @@ var require_Collection = __commonJS({
        * be a Pair instance or a `{ key, value }` object, which may not have a key
        * that already exists in the map.
        */
-      addIn(path5, value) {
-        if (isEmptyPath(path5))
+      addIn(path6, value) {
+        if (isEmptyPath(path6))
           this.add(value);
         else {
-          const [key, ...rest] = path5;
+          const [key, ...rest] = path6;
           const node = this.get(key, true);
           if (identity.isCollection(node))
             node.addIn(rest, value);
@@ -928,8 +928,8 @@ var require_Collection = __commonJS({
        * Removes a value from the collection.
        * @returns `true` if the item was found and removed.
        */
-      deleteIn(path5) {
-        const [key, ...rest] = path5;
+      deleteIn(path6) {
+        const [key, ...rest] = path6;
         if (rest.length === 0)
           return this.delete(key);
         const node = this.get(key, true);
@@ -943,8 +943,8 @@ var require_Collection = __commonJS({
        * scalar values from their surrounding node; to disable set `keepScalar` to
        * `true` (collections are always returned intact).
        */
-      getIn(path5, keepScalar) {
-        const [key, ...rest] = path5;
+      getIn(path6, keepScalar) {
+        const [key, ...rest] = path6;
         const node = this.get(key, true);
         if (rest.length === 0)
           return !keepScalar && identity.isScalar(node) ? node.value : node;
@@ -962,8 +962,8 @@ var require_Collection = __commonJS({
       /**
        * Checks if the collection includes a value with the key `key`.
        */
-      hasIn(path5) {
-        const [key, ...rest] = path5;
+      hasIn(path6) {
+        const [key, ...rest] = path6;
         if (rest.length === 0)
           return this.has(key);
         const node = this.get(key, true);
@@ -973,8 +973,8 @@ var require_Collection = __commonJS({
        * Sets a value in this collection. For `!!set`, `value` needs to be a
        * boolean to add/remove the item from the set.
        */
-      setIn(path5, value) {
-        const [key, ...rest] = path5;
+      setIn(path6, value) {
+        const [key, ...rest] = path6;
         if (rest.length === 0) {
           this.set(key, value);
         } else {
@@ -3489,9 +3489,9 @@ var require_Document = __commonJS({
           this.contents.add(value);
       }
       /** Adds a value to the document. */
-      addIn(path5, value) {
+      addIn(path6, value) {
         if (assertCollection(this.contents))
-          this.contents.addIn(path5, value);
+          this.contents.addIn(path6, value);
       }
       /**
        * Create a new `Alias` node, ensuring that the target `node` has the required anchor.
@@ -3566,14 +3566,14 @@ var require_Document = __commonJS({
        * Removes a value from the document.
        * @returns `true` if the item was found and removed.
        */
-      deleteIn(path5) {
-        if (Collection.isEmptyPath(path5)) {
+      deleteIn(path6) {
+        if (Collection.isEmptyPath(path6)) {
           if (this.contents == null)
             return false;
           this.contents = null;
           return true;
         }
-        return assertCollection(this.contents) ? this.contents.deleteIn(path5) : false;
+        return assertCollection(this.contents) ? this.contents.deleteIn(path6) : false;
       }
       /**
        * Returns item at `key`, or `undefined` if not found. By default unwraps
@@ -3588,10 +3588,10 @@ var require_Document = __commonJS({
        * scalar values from their surrounding node; to disable set `keepScalar` to
        * `true` (collections are always returned intact).
        */
-      getIn(path5, keepScalar) {
-        if (Collection.isEmptyPath(path5))
+      getIn(path6, keepScalar) {
+        if (Collection.isEmptyPath(path6))
           return !keepScalar && identity.isScalar(this.contents) ? this.contents.value : this.contents;
-        return identity.isCollection(this.contents) ? this.contents.getIn(path5, keepScalar) : void 0;
+        return identity.isCollection(this.contents) ? this.contents.getIn(path6, keepScalar) : void 0;
       }
       /**
        * Checks if the document includes a value with the key `key`.
@@ -3602,10 +3602,10 @@ var require_Document = __commonJS({
       /**
        * Checks if the document includes a value at `path`.
        */
-      hasIn(path5) {
-        if (Collection.isEmptyPath(path5))
+      hasIn(path6) {
+        if (Collection.isEmptyPath(path6))
           return this.contents !== void 0;
-        return identity.isCollection(this.contents) ? this.contents.hasIn(path5) : false;
+        return identity.isCollection(this.contents) ? this.contents.hasIn(path6) : false;
       }
       /**
        * Sets a value in this document. For `!!set`, `value` needs to be a
@@ -3622,13 +3622,13 @@ var require_Document = __commonJS({
        * Sets a value in this document. For `!!set`, `value` needs to be a
        * boolean to add/remove the item from the set.
        */
-      setIn(path5, value) {
-        if (Collection.isEmptyPath(path5)) {
+      setIn(path6, value) {
+        if (Collection.isEmptyPath(path6)) {
           this.contents = value;
         } else if (this.contents == null) {
-          this.contents = Collection.collectionFromPath(this.schema, Array.from(path5), value);
+          this.contents = Collection.collectionFromPath(this.schema, Array.from(path6), value);
         } else if (assertCollection(this.contents)) {
-          this.contents.setIn(path5, value);
+          this.contents.setIn(path6, value);
         }
       }
       /**
@@ -5589,9 +5589,9 @@ var require_cst_visit = __commonJS({
     visit.BREAK = BREAK;
     visit.SKIP = SKIP;
     visit.REMOVE = REMOVE;
-    visit.itemAtPath = (cst, path5) => {
+    visit.itemAtPath = (cst, path6) => {
       let item = cst;
-      for (const [field, index] of path5) {
+      for (const [field, index] of path6) {
         const tok = item?.[field];
         if (tok && "items" in tok) {
           item = tok.items[index];
@@ -5600,23 +5600,23 @@ var require_cst_visit = __commonJS({
       }
       return item;
     };
-    visit.parentCollection = (cst, path5) => {
-      const parent = visit.itemAtPath(cst, path5.slice(0, -1));
-      const field = path5[path5.length - 1][0];
+    visit.parentCollection = (cst, path6) => {
+      const parent = visit.itemAtPath(cst, path6.slice(0, -1));
+      const field = path6[path6.length - 1][0];
       const coll = parent?.[field];
       if (coll && "items" in coll)
         return coll;
       throw new Error("Parent collection not found");
     };
-    function _visit(path5, item, visitor) {
-      let ctrl = visitor(item, path5);
+    function _visit(path6, item, visitor) {
+      let ctrl = visitor(item, path6);
       if (typeof ctrl === "symbol")
         return ctrl;
       for (const field of ["key", "value"]) {
         const token = item[field];
         if (token && "items" in token) {
           for (let i = 0; i < token.items.length; ++i) {
-            const ci = _visit(Object.freeze(path5.concat([[field, i]])), token.items[i], visitor);
+            const ci = _visit(Object.freeze(path6.concat([[field, i]])), token.items[i], visitor);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -5627,10 +5627,10 @@ var require_cst_visit = __commonJS({
             }
           }
           if (typeof ctrl === "function" && field === "key")
-            ctrl = ctrl(item, path5);
+            ctrl = ctrl(item, path6);
         }
       }
-      return typeof ctrl === "function" ? ctrl(item, path5) : ctrl;
+      return typeof ctrl === "function" ? ctrl(item, path6) : ctrl;
     }
     exports.visit = visit;
   }
@@ -10610,8 +10610,8 @@ var require_utils = __commonJS({
       }
       return ind;
     }
-    function removeDotSegments(path5) {
-      let input = path5;
+    function removeDotSegments(path6) {
+      let input = path6;
       const output = [];
       let nextSlash = -1;
       let len = 0;
@@ -10685,11 +10685,11 @@ var require_utils = __commonJS({
       }
       return output.join("");
     }
-    function removeDotSegmentsRelative(path5) {
-      if (path5 === "" || path5[0] === "/") {
-        return removeDotSegments(path5);
+    function removeDotSegmentsRelative(path6) {
+      if (path6 === "" || path6[0] === "/") {
+        return removeDotSegments(path6);
       }
-      const segments = path5.split("/");
+      const segments = path6.split("/");
       const last = segments.length - 1;
       const output = [];
       let trailingDirectory = false;
@@ -11052,8 +11052,8 @@ var require_schemes = __commonJS({
       }
       if (wsComponent.resourceName) {
         const queryIndex = wsComponent.resourceName.indexOf("?");
-        const path5 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
-        wsComponent.path = path5 && path5 !== "/" ? path5 : void 0;
+        const path6 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
+        wsComponent.path = path6 && path6 !== "/" ? path6 : void 0;
         wsComponent.query = queryIndex === -1 ? void 0 : wsComponent.resourceName.slice(queryIndex + 1);
         wsComponent.resourceName = void 0;
       }
@@ -14287,19 +14287,29 @@ var require_ajv = __commonJS({
 });
 
 // scripts/binding-check.ts
-var import_yaml2 = __toESM(require_dist(), 1);
+var import_yaml3 = __toESM(require_dist(), 1);
 import fs4 from "node:fs";
-import path4 from "node:path";
+import path5 from "node:path";
 
-// scripts/check-spec-ids.ts
-import { execFileSync } from "node:child_process";
-import fs2 from "node:fs";
-import os from "node:os";
-import path2 from "node:path";
-
-// scripts/spec-markdown.ts
-import fs from "node:fs";
-import path from "node:path";
+// node_modules/@cairn-proofs/spec-ids/dist/ids.js
+var LEDGER = "openspec/spec-ids.yaml";
+var REQUIREMENT_ID = /^(?:\[([A-Z]{2,})-(\d+)\]|([A-Z]{2,})-(\d+)) \S/;
+var SCENARIO_ID = /^(?:\[([A-Z]{2,})-(\d+)\.(\d+)\]|([A-Z]{2,})-(\d+)\.(\d+)) \S/;
+var ID = /^([A-Z]{2,})-(\d+)(?:\.(\d+))?$/;
+var CITATION = /\[([A-Z]{2,}-\d+(?:\.\d+)?)\]/g;
+var PREFIX = /^[A-Z]{2,}$/;
+function canonical(id) {
+  const m = ID.exec(id);
+  if (!m)
+    return void 0;
+  return m[3] === void 0 ? `${m[1]}-${Number(m[2])}` : `${m[1]}-${Number(m[2])}.${Number(m[3])}`;
+}
+function render(key) {
+  const m = ID.exec(key);
+  const req = `${m[1]}-${m[2].padStart(3, "0")}`;
+  return m[3] === void 0 ? req : `${req}.${m[3].padStart(2, "0")}`;
+}
+var wellFormedNumber = (digits, width) => digits === String(Number(digits)).padStart(width, "0");
 
 // node_modules/github-slugger/regex.js
 var regex = /[\0-\x1F!-,\.\/:-@\[-\^`\{-\xA9\xAB-\xB4\xB6-\xB9\xBB-\xBF\xD7\xF7\u02C2-\u02C5\u02D2-\u02DF\u02E5-\u02EB\u02ED\u02EF-\u02FF\u0375\u0378\u0379\u037E\u0380-\u0385\u0387\u038B\u038D\u03A2\u03F6\u0482\u0530\u0557\u0558\u055A-\u055F\u0589-\u0590\u05BE\u05C0\u05C3\u05C6\u05C8-\u05CF\u05EB-\u05EE\u05F3-\u060F\u061B-\u061F\u066A-\u066D\u06D4\u06DD\u06DE\u06E9\u06FD\u06FE\u0700-\u070F\u074B\u074C\u07B2-\u07BF\u07F6-\u07F9\u07FB\u07FC\u07FE\u07FF\u082E-\u083F\u085C-\u085F\u086B-\u089F\u08B5\u08C8-\u08D2\u08E2\u0964\u0965\u0970\u0984\u098D\u098E\u0991\u0992\u09A9\u09B1\u09B3-\u09B5\u09BA\u09BB\u09C5\u09C6\u09C9\u09CA\u09CF-\u09D6\u09D8-\u09DB\u09DE\u09E4\u09E5\u09F2-\u09FB\u09FD\u09FF\u0A00\u0A04\u0A0B-\u0A0E\u0A11\u0A12\u0A29\u0A31\u0A34\u0A37\u0A3A\u0A3B\u0A3D\u0A43-\u0A46\u0A49\u0A4A\u0A4E-\u0A50\u0A52-\u0A58\u0A5D\u0A5F-\u0A65\u0A76-\u0A80\u0A84\u0A8E\u0A92\u0AA9\u0AB1\u0AB4\u0ABA\u0ABB\u0AC6\u0ACA\u0ACE\u0ACF\u0AD1-\u0ADF\u0AE4\u0AE5\u0AF0-\u0AF8\u0B00\u0B04\u0B0D\u0B0E\u0B11\u0B12\u0B29\u0B31\u0B34\u0B3A\u0B3B\u0B45\u0B46\u0B49\u0B4A\u0B4E-\u0B54\u0B58-\u0B5B\u0B5E\u0B64\u0B65\u0B70\u0B72-\u0B81\u0B84\u0B8B-\u0B8D\u0B91\u0B96-\u0B98\u0B9B\u0B9D\u0BA0-\u0BA2\u0BA5-\u0BA7\u0BAB-\u0BAD\u0BBA-\u0BBD\u0BC3-\u0BC5\u0BC9\u0BCE\u0BCF\u0BD1-\u0BD6\u0BD8-\u0BE5\u0BF0-\u0BFF\u0C0D\u0C11\u0C29\u0C3A-\u0C3C\u0C45\u0C49\u0C4E-\u0C54\u0C57\u0C5B-\u0C5F\u0C64\u0C65\u0C70-\u0C7F\u0C84\u0C8D\u0C91\u0CA9\u0CB4\u0CBA\u0CBB\u0CC5\u0CC9\u0CCE-\u0CD4\u0CD7-\u0CDD\u0CDF\u0CE4\u0CE5\u0CF0\u0CF3-\u0CFF\u0D0D\u0D11\u0D45\u0D49\u0D4F-\u0D53\u0D58-\u0D5E\u0D64\u0D65\u0D70-\u0D79\u0D80\u0D84\u0D97-\u0D99\u0DB2\u0DBC\u0DBE\u0DBF\u0DC7-\u0DC9\u0DCB-\u0DCE\u0DD5\u0DD7\u0DE0-\u0DE5\u0DF0\u0DF1\u0DF4-\u0E00\u0E3B-\u0E3F\u0E4F\u0E5A-\u0E80\u0E83\u0E85\u0E8B\u0EA4\u0EA6\u0EBE\u0EBF\u0EC5\u0EC7\u0ECE\u0ECF\u0EDA\u0EDB\u0EE0-\u0EFF\u0F01-\u0F17\u0F1A-\u0F1F\u0F2A-\u0F34\u0F36\u0F38\u0F3A-\u0F3D\u0F48\u0F6D-\u0F70\u0F85\u0F98\u0FBD-\u0FC5\u0FC7-\u0FFF\u104A-\u104F\u109E\u109F\u10C6\u10C8-\u10CC\u10CE\u10CF\u10FB\u1249\u124E\u124F\u1257\u1259\u125E\u125F\u1289\u128E\u128F\u12B1\u12B6\u12B7\u12BF\u12C1\u12C6\u12C7\u12D7\u1311\u1316\u1317\u135B\u135C\u1360-\u137F\u1390-\u139F\u13F6\u13F7\u13FE-\u1400\u166D\u166E\u1680\u169B-\u169F\u16EB-\u16ED\u16F9-\u16FF\u170D\u1715-\u171F\u1735-\u173F\u1754-\u175F\u176D\u1771\u1774-\u177F\u17D4-\u17D6\u17D8-\u17DB\u17DE\u17DF\u17EA-\u180A\u180E\u180F\u181A-\u181F\u1879-\u187F\u18AB-\u18AF\u18F6-\u18FF\u191F\u192C-\u192F\u193C-\u1945\u196E\u196F\u1975-\u197F\u19AC-\u19AF\u19CA-\u19CF\u19DA-\u19FF\u1A1C-\u1A1F\u1A5F\u1A7D\u1A7E\u1A8A-\u1A8F\u1A9A-\u1AA6\u1AA8-\u1AAF\u1AC1-\u1AFF\u1B4C-\u1B4F\u1B5A-\u1B6A\u1B74-\u1B7F\u1BF4-\u1BFF\u1C38-\u1C3F\u1C4A-\u1C4C\u1C7E\u1C7F\u1C89-\u1C8F\u1CBB\u1CBC\u1CC0-\u1CCF\u1CD3\u1CFB-\u1CFF\u1DFA\u1F16\u1F17\u1F1E\u1F1F\u1F46\u1F47\u1F4E\u1F4F\u1F58\u1F5A\u1F5C\u1F5E\u1F7E\u1F7F\u1FB5\u1FBD\u1FBF-\u1FC1\u1FC5\u1FCD-\u1FCF\u1FD4\u1FD5\u1FDC-\u1FDF\u1FED-\u1FF1\u1FF5\u1FFD-\u203E\u2041-\u2053\u2055-\u2070\u2072-\u207E\u2080-\u208F\u209D-\u20CF\u20F1-\u2101\u2103-\u2106\u2108\u2109\u2114\u2116-\u2118\u211E-\u2123\u2125\u2127\u2129\u212E\u213A\u213B\u2140-\u2144\u214A-\u214D\u214F-\u215F\u2189-\u24B5\u24EA-\u2BFF\u2C2F\u2C5F\u2CE5-\u2CEA\u2CF4-\u2CFF\u2D26\u2D28-\u2D2C\u2D2E\u2D2F\u2D68-\u2D6E\u2D70-\u2D7E\u2D97-\u2D9F\u2DA7\u2DAF\u2DB7\u2DBF\u2DC7\u2DCF\u2DD7\u2DDF\u2E00-\u2E2E\u2E30-\u3004\u3008-\u3020\u3030\u3036\u3037\u303D-\u3040\u3097\u3098\u309B\u309C\u30A0\u30FB\u3100-\u3104\u3130\u318F-\u319F\u31C0-\u31EF\u3200-\u33FF\u4DC0-\u4DFF\u9FFD-\u9FFF\uA48D-\uA4CF\uA4FE\uA4FF\uA60D-\uA60F\uA62C-\uA63F\uA673\uA67E\uA6F2-\uA716\uA720\uA721\uA789\uA78A\uA7C0\uA7C1\uA7CB-\uA7F4\uA828-\uA82B\uA82D-\uA83F\uA874-\uA87F\uA8C6-\uA8CF\uA8DA-\uA8DF\uA8F8-\uA8FA\uA8FC\uA92E\uA92F\uA954-\uA95F\uA97D-\uA97F\uA9C1-\uA9CE\uA9DA-\uA9DF\uA9FF\uAA37-\uAA3F\uAA4E\uAA4F\uAA5A-\uAA5F\uAA77-\uAA79\uAAC3-\uAADA\uAADE\uAADF\uAAF0\uAAF1\uAAF7-\uAB00\uAB07\uAB08\uAB0F\uAB10\uAB17-\uAB1F\uAB27\uAB2F\uAB5B\uAB6A-\uAB6F\uABEB\uABEE\uABEF\uABFA-\uABFF\uD7A4-\uD7AF\uD7C7-\uD7CA\uD7FC-\uD7FF\uE000-\uF8FF\uFA6E\uFA6F\uFADA-\uFAFF\uFB07-\uFB12\uFB18-\uFB1C\uFB29\uFB37\uFB3D\uFB3F\uFB42\uFB45\uFBB2-\uFBD2\uFD3E-\uFD4F\uFD90\uFD91\uFDC8-\uFDEF\uFDFC-\uFDFF\uFE10-\uFE1F\uFE30-\uFE32\uFE35-\uFE4C\uFE50-\uFE6F\uFE75\uFEFD-\uFF0F\uFF1A-\uFF20\uFF3B-\uFF3E\uFF40\uFF5B-\uFF65\uFFBF-\uFFC1\uFFC8\uFFC9\uFFD0\uFFD1\uFFD8\uFFD9\uFFDD-\uFFFF]|\uD800[\uDC0C\uDC27\uDC3B\uDC3E\uDC4E\uDC4F\uDC5E-\uDC7F\uDCFB-\uDD3F\uDD75-\uDDFC\uDDFE-\uDE7F\uDE9D-\uDE9F\uDED1-\uDEDF\uDEE1-\uDEFF\uDF20-\uDF2C\uDF4B-\uDF4F\uDF7B-\uDF7F\uDF9E\uDF9F\uDFC4-\uDFC7\uDFD0\uDFD6-\uDFFF]|\uD801[\uDC9E\uDC9F\uDCAA-\uDCAF\uDCD4-\uDCD7\uDCFC-\uDCFF\uDD28-\uDD2F\uDD64-\uDDFF\uDF37-\uDF3F\uDF56-\uDF5F\uDF68-\uDFFF]|\uD802[\uDC06\uDC07\uDC09\uDC36\uDC39-\uDC3B\uDC3D\uDC3E\uDC56-\uDC5F\uDC77-\uDC7F\uDC9F-\uDCDF\uDCF3\uDCF6-\uDCFF\uDD16-\uDD1F\uDD3A-\uDD7F\uDDB8-\uDDBD\uDDC0-\uDDFF\uDE04\uDE07-\uDE0B\uDE14\uDE18\uDE36\uDE37\uDE3B-\uDE3E\uDE40-\uDE5F\uDE7D-\uDE7F\uDE9D-\uDEBF\uDEC8\uDEE7-\uDEFF\uDF36-\uDF3F\uDF56-\uDF5F\uDF73-\uDF7F\uDF92-\uDFFF]|\uD803[\uDC49-\uDC7F\uDCB3-\uDCBF\uDCF3-\uDCFF\uDD28-\uDD2F\uDD3A-\uDE7F\uDEAA\uDEAD-\uDEAF\uDEB2-\uDEFF\uDF1D-\uDF26\uDF28-\uDF2F\uDF51-\uDFAF\uDFC5-\uDFDF\uDFF7-\uDFFF]|\uD804[\uDC47-\uDC65\uDC70-\uDC7E\uDCBB-\uDCCF\uDCE9-\uDCEF\uDCFA-\uDCFF\uDD35\uDD40-\uDD43\uDD48-\uDD4F\uDD74\uDD75\uDD77-\uDD7F\uDDC5-\uDDC8\uDDCD\uDDDB\uDDDD-\uDDFF\uDE12\uDE38-\uDE3D\uDE3F-\uDE7F\uDE87\uDE89\uDE8E\uDE9E\uDEA9-\uDEAF\uDEEB-\uDEEF\uDEFA-\uDEFF\uDF04\uDF0D\uDF0E\uDF11\uDF12\uDF29\uDF31\uDF34\uDF3A\uDF45\uDF46\uDF49\uDF4A\uDF4E\uDF4F\uDF51-\uDF56\uDF58-\uDF5C\uDF64\uDF65\uDF6D-\uDF6F\uDF75-\uDFFF]|\uD805[\uDC4B-\uDC4F\uDC5A-\uDC5D\uDC62-\uDC7F\uDCC6\uDCC8-\uDCCF\uDCDA-\uDD7F\uDDB6\uDDB7\uDDC1-\uDDD7\uDDDE-\uDDFF\uDE41-\uDE43\uDE45-\uDE4F\uDE5A-\uDE7F\uDEB9-\uDEBF\uDECA-\uDEFF\uDF1B\uDF1C\uDF2C-\uDF2F\uDF3A-\uDFFF]|\uD806[\uDC3B-\uDC9F\uDCEA-\uDCFE\uDD07\uDD08\uDD0A\uDD0B\uDD14\uDD17\uDD36\uDD39\uDD3A\uDD44-\uDD4F\uDD5A-\uDD9F\uDDA8\uDDA9\uDDD8\uDDD9\uDDE2\uDDE5-\uDDFF\uDE3F-\uDE46\uDE48-\uDE4F\uDE9A-\uDE9C\uDE9E-\uDEBF\uDEF9-\uDFFF]|\uD807[\uDC09\uDC37\uDC41-\uDC4F\uDC5A-\uDC71\uDC90\uDC91\uDCA8\uDCB7-\uDCFF\uDD07\uDD0A\uDD37-\uDD39\uDD3B\uDD3E\uDD48-\uDD4F\uDD5A-\uDD5F\uDD66\uDD69\uDD8F\uDD92\uDD99-\uDD9F\uDDAA-\uDEDF\uDEF7-\uDFAF\uDFB1-\uDFFF]|\uD808[\uDF9A-\uDFFF]|\uD809[\uDC6F-\uDC7F\uDD44-\uDFFF]|[\uD80A\uD80B\uD80E-\uD810\uD812-\uD819\uD824-\uD82B\uD82D\uD82E\uD830-\uD833\uD837\uD839\uD83D\uD83F\uD87B-\uD87D\uD87F\uD885-\uDB3F\uDB41-\uDBFF][\uDC00-\uDFFF]|\uD80D[\uDC2F-\uDFFF]|\uD811[\uDE47-\uDFFF]|\uD81A[\uDE39-\uDE3F\uDE5F\uDE6A-\uDECF\uDEEE\uDEEF\uDEF5-\uDEFF\uDF37-\uDF3F\uDF44-\uDF4F\uDF5A-\uDF62\uDF78-\uDF7C\uDF90-\uDFFF]|\uD81B[\uDC00-\uDE3F\uDE80-\uDEFF\uDF4B-\uDF4E\uDF88-\uDF8E\uDFA0-\uDFDF\uDFE2\uDFE5-\uDFEF\uDFF2-\uDFFF]|\uD821[\uDFF8-\uDFFF]|\uD823[\uDCD6-\uDCFF\uDD09-\uDFFF]|\uD82C[\uDD1F-\uDD4F\uDD53-\uDD63\uDD68-\uDD6F\uDEFC-\uDFFF]|\uD82F[\uDC6B-\uDC6F\uDC7D-\uDC7F\uDC89-\uDC8F\uDC9A-\uDC9C\uDC9F-\uDFFF]|\uD834[\uDC00-\uDD64\uDD6A-\uDD6C\uDD73-\uDD7A\uDD83\uDD84\uDD8C-\uDDA9\uDDAE-\uDE41\uDE45-\uDFFF]|\uD835[\uDC55\uDC9D\uDCA0\uDCA1\uDCA3\uDCA4\uDCA7\uDCA8\uDCAD\uDCBA\uDCBC\uDCC4\uDD06\uDD0B\uDD0C\uDD15\uDD1D\uDD3A\uDD3F\uDD45\uDD47-\uDD49\uDD51\uDEA6\uDEA7\uDEC1\uDEDB\uDEFB\uDF15\uDF35\uDF4F\uDF6F\uDF89\uDFA9\uDFC3\uDFCC\uDFCD]|\uD836[\uDC00-\uDDFF\uDE37-\uDE3A\uDE6D-\uDE74\uDE76-\uDE83\uDE85-\uDE9A\uDEA0\uDEB0-\uDFFF]|\uD838[\uDC07\uDC19\uDC1A\uDC22\uDC25\uDC2B-\uDCFF\uDD2D-\uDD2F\uDD3E\uDD3F\uDD4A-\uDD4D\uDD4F-\uDEBF\uDEFA-\uDFFF]|\uD83A[\uDCC5-\uDCCF\uDCD7-\uDCFF\uDD4C-\uDD4F\uDD5A-\uDFFF]|\uD83B[\uDC00-\uDDFF\uDE04\uDE20\uDE23\uDE25\uDE26\uDE28\uDE33\uDE38\uDE3A\uDE3C-\uDE41\uDE43-\uDE46\uDE48\uDE4A\uDE4C\uDE50\uDE53\uDE55\uDE56\uDE58\uDE5A\uDE5C\uDE5E\uDE60\uDE63\uDE65\uDE66\uDE6B\uDE73\uDE78\uDE7D\uDE7F\uDE8A\uDE9C-\uDEA0\uDEA4\uDEAA\uDEBC-\uDFFF]|\uD83C[\uDC00-\uDD2F\uDD4A-\uDD4F\uDD6A-\uDD6F\uDD8A-\uDFFF]|\uD83E[\uDC00-\uDFEF\uDFFA-\uDFFF]|\uD869[\uDEDE-\uDEFF]|\uD86D[\uDF35-\uDF3F]|\uD86E[\uDC1E\uDC1F]|\uD873[\uDEA2-\uDEAF]|\uD87A[\uDFE1-\uDFFF]|\uD87E[\uDE1E-\uDFFF]|\uD884[\uDF4B-\uDFFF]|\uDB40[\uDC00-\uDCFF\uDDF0-\uDFFF]/g;
@@ -14354,121 +14364,112 @@ function slug(value, maintainCase) {
   return value.replace(regex, "").replace(/ /g, "-");
 }
 
-// scripts/spec-markdown.ts
+// node_modules/@cairn-proofs/spec-ids/dist/markdown.js
 var SPEC_PATH = /^openspec\/specs\/([^/]+)\/spec\.md$/;
-var REQUIREMENT = /^### Requirement:\s*(.*)$/;
-var SCENARIO = /^#### Scenario:\s*(.*)$/;
-var LINK = /\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
+var REQUIREMENT_MARKER = "### Requirement:";
+var SCENARIO_MARKER = "#### Scenario:";
+var LINK = /\]\(([^()\s\]]+)(?:\s+"[^"]*")?\)/g;
+var FENCE = /^\s*(?:```|~~~)/;
+var CODE_SPAN = /`[^`]*`/g;
+var HEADING_START = /^#{1,6}\s+/;
+function headingText(line, marker) {
+  if (!line.startsWith(marker))
+    return void 0;
+  return line.slice(marker.length).trimStart();
+}
 function proseLines(text) {
   const out = [];
   let fenced = false;
   text.split("\n").forEach((line, index) => {
-    if (/^\s*(```|~~~)/.test(line)) fenced = !fenced;
-    else if (!fenced) out.push([index + 1, line]);
+    if (FENCE.test(line))
+      fenced = !fenced;
+    else if (!fenced)
+      out.push([index + 1, line]);
   });
   return out;
 }
-var withoutCode = (line) => line.replace(/`[^`]*`/g, "");
+var withoutCode = (line) => line.replace(CODE_SPAN, "");
 function anchors(text) {
   const slugger = new BananaSlug();
   const out = /* @__PURE__ */ new Set();
   for (const [, line] of proseLines(text)) {
-    const m = /^#{1,6}\s+(.*?)\s*#*\s*$/.exec(line);
-    if (m) out.add(slugger.slug(m[1].replace(/`/g, "")));
+    const start = HEADING_START.exec(line);
+    if (!start)
+      continue;
+    let heading = line.slice(start[0].length).trimEnd();
+    heading = heading.replace(/#+$/, "").trimEnd();
+    out.add(slugger.slug(heading.replace(/`/g, "")));
   }
   return out;
 }
-function readRegularFile(file) {
-  try {
-    if (!fs.statSync(file).isFile()) return void 0;
-    return fs.readFileSync(file, "utf8");
-  } catch (error) {
-    const code = error.code;
-    if (code === "ENOENT" || code === "ELOOP" || code === "ENOTDIR") return void 0;
-    throw error;
-  }
-}
-function readRepository(root, extra = []) {
-  const files = {};
-  const walk = (dir) => {
-    for (const entry of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) {
-      const rel = path.posix.join(dir, entry.name);
-      if (entry.isDirectory()) walk(rel);
-      else if (rel.endsWith(".md")) {
-        const text = readRegularFile(path.join(root, rel));
-        if (text !== void 0) files[rel] = text;
-      }
-    }
-  };
-  for (const dir of ["openspec", "docs"]) if (fs.existsSync(path.join(root, dir))) walk(dir);
-  for (const rel of extra) {
-    if (fs.existsSync(path.join(root, rel))) files[rel] = fs.readFileSync(path.join(root, rel), "utf8");
-  }
-  return files;
-}
 
-// scripts/spec-ids.ts
-var import_yaml = __toESM(require_dist(), 1);
-var LEDGER = "openspec/spec-ids.yaml";
-var REQUIREMENT_ID = /^([A-Z]{2,5})-(\d+) \S/;
-var SCENARIO_ID = /^([A-Z]{2,5})-(\d+)\.(\d+) \S/;
-var ID = /^([A-Z]{2,5})-(\d+)(?:\.(\d+))?$/;
-var CITATION = /\[([A-Z]{2,5}-\d+(?:\.\d+)?)\]/g;
-function canonical(id) {
-  const m = ID.exec(id);
-  if (!m) return void 0;
-  return m[3] === void 0 ? `${m[1]}-${Number(m[2])}` : `${m[1]}-${Number(m[2])}.${Number(m[3])}`;
+// node_modules/@cairn-proofs/spec-ids/dist/spec.js
+function requirementParts(m) {
+  return m[1] === void 0 ? { prefix: m[3], digits: m[4] } : { prefix: m[1], digits: m[2] };
 }
-function render(key) {
-  const m = ID.exec(key);
-  const req = `${m[1]}-${m[2].padStart(3, "0")}`;
-  return m[3] === void 0 ? req : `${req}.${m[3].padStart(2, "0")}`;
+function scenarioParts(m) {
+  return m[1] === void 0 ? { prefix: m[4], digits: m[5], sub: m[6] } : { prefix: m[1], digits: m[2], sub: m[3] };
 }
-var wellFormedNumber = (digits, width) => digits === String(Number(digits)).padStart(width, "0");
 function parseSpec(file, text) {
   const headings = [];
   const bad = [];
   let current;
-  for (const [, line] of proseLines(text)) {
-    const req = REQUIREMENT.exec(line);
-    if (req) {
-      const m2 = REQUIREMENT_ID.exec(req[1]);
-      const ok2 = m2 && wellFormedNumber(m2[2], 3);
+  for (const [line, prose] of proseLines(text)) {
+    const req = headingText(prose, REQUIREMENT_MARKER);
+    if (req !== void 0) {
+      const m2 = REQUIREMENT_ID.exec(req);
+      const parts2 = m2 ? requirementParts(m2) : void 0;
+      const ok2 = parts2 !== void 0 && wellFormedNumber(parts2.digits, 3);
       current = {
         file,
-        text: req[1],
+        line,
+        text: req,
         kind: "requirement",
-        id: ok2 ? `${m2[1]}-${Number(m2[2])}` : void 0,
-        prefix: ok2 ? m2[1] : void 0
+        id: ok2 ? `${parts2.prefix}-${Number(parts2.digits)}` : void 0,
+        prefix: ok2 ? parts2.prefix : void 0
       };
       headings.push(current);
-      if (!ok2) bad.push(`[requirement-id] ${file}: requirement heading "${req[1]}" has no well-formed identifier.`);
+      if (!ok2) {
+        bad.push(`[requirement-id] ${file}: requirement heading "${req}" has no well-formed identifier.`);
+      }
       continue;
     }
-    const sc = SCENARIO.exec(line);
-    if (!sc) continue;
-    const m = SCENARIO_ID.exec(sc[1]);
-    const ok = m && wellFormedNumber(m[2], 3) && wellFormedNumber(m[3], 2);
+    const sc = headingText(prose, SCENARIO_MARKER);
+    if (sc === void 0)
+      continue;
+    const m = SCENARIO_ID.exec(sc);
+    const parts = m ? scenarioParts(m) : void 0;
+    const ok = parts !== void 0 && wellFormedNumber(parts.digits, 3) && wellFormedNumber(parts.sub, 2);
     const heading = {
       file,
-      text: sc[1],
+      line,
+      text: sc,
       kind: "scenario",
-      id: ok ? `${m[1]}-${Number(m[2])}.${Number(m[3])}` : void 0,
-      prefix: ok ? m[1] : void 0
+      id: ok ? `${parts.prefix}-${Number(parts.digits)}.${Number(parts.sub)}` : void 0,
+      prefix: ok ? parts.prefix : void 0
     };
     headings.push(heading);
     if (!ok) {
-      bad.push(`[scenario-id] ${file}: scenario heading "${sc[1]}" has no well-formed identifier.`);
-    } else if (current?.id !== `${m[1]}-${Number(m[2])}`) {
-      bad.push(
-        `[scenario-parent] ${file}: scenario heading "${sc[1]}" is under ${current?.id ? render(current.id) : "no identified requirement"}.`
-      );
+      bad.push(`[scenario-id] ${file}: scenario heading "${sc}" has no well-formed identifier.`);
+    } else if (current?.id !== `${parts.prefix}-${Number(parts.digits)}`) {
+      bad.push(`[scenario-parent] ${file}: scenario heading "${sc}" is under ${current?.id ? render(current.id) : "no identified requirement"}.`);
     }
   }
   return { headings, bad };
 }
+function parseSpecs(files) {
+  const headings = [];
+  for (const file of Object.keys(files).filter((file2) => SPEC_PATH.test(file2)).sort()) {
+    headings.push(...parseSpec(file, files[file]).headings);
+  }
+  return headings;
+}
+
+// node_modules/@cairn-proofs/spec-ids/dist/ledger.js
+var import_yaml = __toESM(require_dist(), 1);
+var MAX_NEXT = 99999;
 var isRetired = (ledger, id) => !!ledger && (ledger.retired.has(id) || ledger.retired.has(id.split(".")[0]));
-function parseLedger(text, failures, contractStore = false) {
+function parseLedger(text, failures) {
   if (text === void 0) {
     failures.push(`[ledger] ${LEDGER} does not exist.`);
     return void 0;
@@ -14481,26 +14482,20 @@ function parseLedger(text, failures, contractStore = false) {
     return void 0;
   }
   const ledger = { prefixes: /* @__PURE__ */ new Map(), retired: /* @__PURE__ */ new Map() };
-  if (!data || typeof data.prefixes !== "object" || data.prefixes === null) {
+  const prefixes = data?.prefixes;
+  if (typeof prefixes !== "object" || prefixes === null || Object.getPrototypeOf(prefixes) !== Object.prototype) {
     failures.push(`[ledger] ${LEDGER} has no prefixes map.`);
     return ledger;
   }
-  for (const [prefix, entry] of Object.entries(data.prefixes)) {
-    if (!/^[A-Z]{2,5}$/.test(prefix) || typeof entry?.capability !== "string" || !Number.isInteger(entry?.next) || entry.next < 1) {
+  for (const [prefix, entry] of Object.entries(prefixes)) {
+    if (!PREFIX.test(prefix) || typeof entry?.capability !== "string" || !Number.isInteger(entry?.next) || entry.next < 1 || entry.next > MAX_NEXT) {
       failures.push(`[ledger] ${LEDGER}: prefix entry "${prefix}" needs a capability and a positive integer next.`);
-      continue;
-    }
-    const implementedBy = entry["implemented-by"];
-    if (contractStore && implementedBy !== "binding" && implementedBy !== "contract-store") {
-      failures.push(
-        `[ledger] ${LEDGER}: prefix entry "${prefix}" needs implemented-by with the value binding or contract-store.`
-      );
       continue;
     }
     ledger.prefixes.set(prefix, {
       capability: entry.capability,
       next: entry.next,
-      implementedBy: implementedBy === "binding" || implementedBy === "contract-store" ? implementedBy : void 0
+      fields: entry
     });
   }
   if (!Array.isArray(data.retired)) {
@@ -14518,27 +14513,34 @@ function parseLedger(text, failures, contractStore = false) {
       failures.push(`[ledger] ${LEDGER}: replaced_by of ${entry.id} is not a well-formed identifier.`);
       continue;
     }
-    ledger.retired.set(key, { replacedBy: target === void 0 ? void 0 : canonical(target) });
+    ledger.retired.set(key, {
+      replacedBy: target === void 0 ? void 0 : canonical(target),
+      reason: entry.reason,
+      fields: entry
+    });
   }
   return ledger;
 }
 
-// scripts/check-spec-ids.ts
-function storeSpecs(files, failures) {
-  const ledgerFailures = [];
-  const ledger = parseLedger(files[LEDGER], ledgerFailures, true);
-  failures.push(...ledgerFailures.map((f) => f.replace(/^\[ledger\] /, "[store] ")));
-  if (!ledger) return void 0;
-  const live = /* @__PURE__ */ new Set();
-  for (const [file, text] of Object.entries(files)) {
-    if (!SPEC_PATH.test(file)) continue;
-    for (const heading of parseSpec(file, text).headings) if (heading.id) live.add(heading.id);
+// node_modules/@cairn-proofs/spec-ids/dist/ledger-edit.js
+var import_yaml2 = __toESM(require_dist(), 1);
+
+// node_modules/@cairn-proofs/spec-ids/dist/rules.js
+import path from "node:path";
+var mainSpecs = (files) => Object.keys(files).filter((file) => SPEC_PATH.test(file)).sort();
+var sources = (files) => Object.keys(files).filter((file) => file.endsWith(".md") && (file.startsWith("openspec/specs/") || file.startsWith("docs/"))).sort();
+function* citations(files) {
+  for (const file of sources(files)) {
+    for (const [line, raw] of proseLines(files[file])) {
+      for (const [, cited] of withoutCode(raw).matchAll(CITATION)) {
+        yield { file, line, id: canonical(cited), cited };
+      }
+    }
   }
-  return { ledger, live };
 }
-function checkSpecIds(files, base, store) {
+function checkSpecIds(files, base) {
   const failures = [];
-  const specs = Object.keys(files).filter((file) => SPEC_PATH.test(file)).sort();
+  const specs = mainSpecs(files);
   const headings = [];
   for (const file of specs) {
     const parsed = parseSpec(file, files[file]);
@@ -14547,22 +14549,14 @@ function checkSpecIds(files, base, store) {
   }
   const identified = headings.filter((heading) => heading.id !== void 0);
   const live = /* @__PURE__ */ new Map();
-  for (const heading of identified) live.set(heading.id, [...live.get(heading.id) ?? [], heading]);
+  for (const heading of identified)
+    live.set(heading.id, [...live.get(heading.id) ?? [], heading]);
   for (const [id, owners] of live) {
     if (owners.length > 1) {
-      failures.push(
-        `[duplicate-id] ${render(id)} is on ${owners.length} headings: ${owners.map((h) => `${h.file} "${h.text}"`).join(", ")}.`
-      );
+      failures.push(`[duplicate-id] ${render(id)} is on ${owners.length} headings: ${owners.map((heading) => `${heading.file} "${heading.text}"`).join(", ")}.`);
     }
   }
-  const ledger = parseLedger(files[LEDGER], failures, store === void 0);
-  if (ledger && store) {
-    for (const prefix of ledger.prefixes.keys()) {
-      if (store.ledger.prefixes.has(prefix)) {
-        failures.push(`[contract-store-prefix] prefix ${prefix} of ${LEDGER} is a prefix of the contract store.`);
-      }
-    }
-  }
+  const ledger = parseLedger(files[LEDGER], failures);
   if (ledger) {
     const prefixOf = /* @__PURE__ */ new Map();
     for (const [prefix, { capability }] of ledger.prefixes) {
@@ -14580,19 +14574,15 @@ function checkSpecIds(files, base, store) {
         failures.push(`[prefix] capability ${capability} has no prefix in ${LEDGER}.`);
         continue;
       }
-      for (const heading of identified.filter((h) => h.file === file && !prefixes.includes(h.prefix))) {
-        failures.push(
-          `[prefix] ${file}: heading "${heading.text}" uses ${heading.prefix}, not the prefix ${prefixes[0]} of ${capability}.`
-        );
+      for (const heading of identified.filter((candidate) => candidate.file === file && !prefixes.includes(candidate.prefix))) {
+        failures.push(`[prefix] ${file}: heading "${heading.text}" uses ${heading.prefix}, not the prefix ${prefixes[0]} of ${capability}.`);
       }
     }
-    for (const heading of identified.filter((h) => h.kind === "requirement")) {
+    for (const heading of identified.filter((candidate) => candidate.kind === "requirement")) {
       const entry = ledger.prefixes.get(heading.prefix);
       const number = Number(heading.id.split("-")[1]);
       if (entry && number >= entry.next) {
-        failures.push(
-          `[next] ${heading.file}: heading "${heading.text}" is at or above next (${entry.next}) for ${heading.prefix}.`
-        );
+        failures.push(`[next] ${heading.file}: heading "${heading.text}" is at or above next (${entry.next}) for ${heading.prefix}.`);
       }
     }
     for (const [prefix, { next }] of ledger.prefixes) {
@@ -14606,17 +14596,25 @@ function checkSpecIds(files, base, store) {
     if (base instanceof Error) {
       failures.push(`[vanished-scenario] cannot read the main specs at the base ref: ${base.message}`);
     } else {
-      const before = /* @__PURE__ */ new Set();
+      const before = /* @__PURE__ */ new Map();
       for (const [file, text] of Object.entries(base)) {
-        if (!SPEC_PATH.test(file)) continue;
+        if (!SPEC_PATH.test(file))
+          continue;
         for (const heading of parseSpec(file, text).headings) {
-          if (heading.kind === "scenario" && heading.id) before.add(heading.id);
+          if (heading.id)
+            before.set(heading.id, heading);
         }
       }
-      for (const id of [...before].sort()) {
-        if (!live.has(id) && !isRetired(ledger, id)) {
-          failures.push(`[vanished-scenario] ${render(id)} is in the base specs and is neither live nor retired.`);
+      for (const id of [...before.keys()].sort()) {
+        if (live.has(id) || isRetired(ledger, id))
+          continue;
+        const heading = before.get(id);
+        if (heading.kind === "requirement") {
+          const entry = ledger.prefixes.get(heading.prefix);
+          if (entry && Number(id.split("-")[1]) < entry.next)
+            continue;
         }
+        failures.push(`[vanished-scenario] ${render(id)} is in the base specs and is neither live nor retired.`);
       }
     }
     for (const [id, { replacedBy }] of ledger.retired) {
@@ -14628,31 +14626,24 @@ function checkSpecIds(files, base, store) {
       }
     }
   }
-  const sources = Object.keys(files).filter((file) => file.endsWith(".md") && (file.startsWith("openspec/specs/") || file.startsWith("docs/"))).sort();
   const anchorCache = /* @__PURE__ */ new Map();
-  for (const file of sources) {
+  for (const file of sources(files)) {
     for (const [lineNo, raw] of proseLines(files[file])) {
       const line = withoutCode(raw);
       for (const [, cited] of line.matchAll(CITATION)) {
         const key = canonical(cited);
         const prefix = key.split("-")[0];
-        if (ledger?.prefixes.has(prefix)) {
-          if (!live.has(key) && !isRetired(ledger, key)) {
-            failures.push(`[citation] ${file}:${lineNo}: citation [${cited}] is neither live nor retired.`);
-          }
-        } else if (store?.ledger.prefixes.has(prefix)) {
-          if (store.ledger.prefixes.get(prefix).implementedBy !== "binding") {
-            failures.push(`[citation] ${file}:${lineNo}: citation [${cited}] names a requirement that the contract store implements.`);
-          } else if (!store.live.has(key) && !isRetired(store.ledger, key)) {
-            failures.push(`[citation] ${file}:${lineNo}: citation [${cited}] is neither live nor retired in the contract store.`);
-          }
+        if (ledger?.prefixes.has(prefix) && !live.has(key) && !isRetired(ledger, key)) {
+          failures.push(`[citation] ${file}:${lineNo}: citation [${cited}] is neither live nor retired.`);
         }
       }
       for (const [, target] of line.matchAll(LINK)) {
-        if (/^[a-z]+:/i.test(target) || target.startsWith("#") || !target.includes("#")) continue;
+        if (/^[a-z]+:/i.test(target) || target.startsWith("#") || !target.includes("#"))
+          continue;
         const [href, anchor] = target.split("#", 2);
-        const resolved = path2.posix.normalize(path2.posix.join(path2.posix.dirname(file), href));
-        if (!SPEC_PATH.test(resolved)) continue;
+        const resolved = path.posix.normalize(path.posix.join(path.posix.dirname(file), href));
+        if (!SPEC_PATH.test(resolved))
+          continue;
         if (!anchorCache.has(resolved)) {
           anchorCache.set(resolved, files[resolved] === void 0 ? /* @__PURE__ */ new Set() : anchors(files[resolved]));
         }
@@ -14664,43 +14655,147 @@ function checkSpecIds(files, base, store) {
   }
   for (const file of specs) {
     const position = /* @__PURE__ */ new Map();
-    for (const heading of identified.filter((h) => h.file === file && h.kind === "requirement")) {
-      if (!position.has(heading.id)) position.set(heading.id, position.size);
+    for (const heading of identified.filter((candidate) => candidate.file === file && candidate.kind === "requirement")) {
+      if (!position.has(heading.id))
+        position.set(heading.id, position.size);
     }
     let citing;
     for (const [lineNo, raw] of proseLines(files[file])) {
-      const req = REQUIREMENT.exec(raw);
-      if (req) {
-        const m = REQUIREMENT_ID.exec(req[1]);
-        citing = m ? `${m[1]}-${Number(m[2])}` : void 0;
+      const req = headingText(raw, REQUIREMENT_MARKER);
+      if (req !== void 0) {
+        const m = REQUIREMENT_ID.exec(req);
+        if (!m) {
+          citing = void 0;
+        } else {
+          const prefix = m[1] ?? m[3];
+          const digits = m[2] ?? m[4];
+          citing = `${prefix}-${Number(digits)}`;
+        }
         continue;
       }
-      if (citing === void 0 || !position.has(citing)) continue;
+      if (citing === void 0 || !position.has(citing))
+        continue;
       for (const [, cited] of withoutCode(raw).matchAll(CITATION)) {
         const requirement = canonical(cited).split(".")[0];
-        if (requirement === citing || !position.has(requirement)) continue;
+        if (requirement === citing || !position.has(requirement))
+          continue;
         if (position.get(requirement) > position.get(citing)) {
-          failures.push(
-            `[forward-citation] ${file}:${lineNo}: ${render(citing)} cites ${cited}, which is below it.`
-          );
+          failures.push(`[forward-citation] ${file}:${lineNo}: ${render(citing)} cites ${cited}, which is below it.`);
         }
       }
     }
   }
   return failures;
 }
+
+// node_modules/@cairn-proofs/spec-ids/dist/repo.js
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import path2 from "node:path";
+function readRegularFile(file) {
+  try {
+    if (!fs.statSync(file).isFile())
+      return void 0;
+    return fs.readFileSync(file, "utf8");
+  } catch (error) {
+    const { code } = error;
+    if (code === "ENOENT" || code === "ELOOP" || code === "ENOTDIR")
+      return void 0;
+    throw error;
+  }
+}
+function readRepository(root, extra = []) {
+  const files = {};
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(path2.join(root, dir), { withFileTypes: true })) {
+      const rel = path2.posix.join(dir, entry.name);
+      if (entry.isDirectory())
+        walk(rel);
+      else if (rel.endsWith(".md")) {
+        const text = readRegularFile(path2.join(root, rel));
+        if (text !== void 0)
+          files[rel] = text;
+      }
+    }
+  };
+  for (const dir of ["openspec", "docs"]) {
+    if (fs.existsSync(path2.join(root, dir)))
+      walk(dir);
+  }
+  for (const rel of extra) {
+    if (fs.existsSync(path2.join(root, rel)))
+      files[rel] = fs.readFileSync(path2.join(root, rel), "utf8");
+  }
+  return files;
+}
 function readBase(root, ref) {
   const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
   try {
-    if (ref === "HEAD" && git("rev-list", "-n", "1", "--all").trim() === "") return {};
+    if (ref === "HEAD" && git("rev-list", "-n", "1", "--all").trim() === "")
+      return {};
     const files = {};
     for (const file of git("ls-tree", "-r", "--name-only", ref, "--", "openspec/specs").split("\n")) {
-      if (SPEC_PATH.test(file)) files[file] = git("show", `${ref}:${file}`);
+      if (SPEC_PATH.test(file))
+        files[file] = git("show", `${ref}:./${file}`);
     }
     return files;
   } catch (error) {
     return new Error(`${ref}: ${error.message.split("\n")[0]}`);
   }
+}
+
+// scripts/check-spec-ids.ts
+import { execFileSync as execFileSync2 } from "node:child_process";
+import fs2 from "node:fs";
+import os from "node:os";
+import path3 from "node:path";
+
+// scripts/spec-ids.ts
+function parseStoreLedger(text, failures) {
+  const ledger = parseLedger(text, failures);
+  if (!ledger) return void 0;
+  const prefixes = /* @__PURE__ */ new Map();
+  for (const [prefix, entry] of ledger.prefixes) {
+    const implementedBy = entry.fields["implemented-by"];
+    if (implementedBy === "binding" || implementedBy === "contract-store") prefixes.set(prefix, { ...entry, implementedBy });
+    else failures.push(`[ledger] ${LEDGER}: prefix entry "${prefix}" needs implemented-by with the value binding or contract-store.`);
+  }
+  return { ...ledger, prefixes };
+}
+
+// scripts/check-spec-ids.ts
+function storeSpecs(files, failures) {
+  const ledgerFailures = [];
+  const ledger = parseStoreLedger(files[LEDGER], ledgerFailures);
+  failures.push(...ledgerFailures.map((f) => f.replace(/^\[ledger\] /, "[store] ")));
+  if (!ledger) return void 0;
+  return { ledger, live: new Set(parseSpecs(files).flatMap((heading) => heading.id ?? [])) };
+}
+function checkSpecIds2(files, base, store) {
+  const failures = checkSpecIds(files, base);
+  if (!store) {
+    const ledgerFailures = [];
+    parseStoreLedger(files[LEDGER], ledgerFailures);
+    failures.push(...ledgerFailures.filter((failure) => !failures.includes(failure)));
+    return failures;
+  }
+  const ledger = parseLedger(files[LEDGER], []);
+  for (const prefix of ledger?.prefixes.keys() ?? []) {
+    if (store.ledger.prefixes.has(prefix)) {
+      failures.push(`[contract-store-prefix] prefix ${prefix} of ${LEDGER} is a prefix of the contract store.`);
+    }
+  }
+  for (const { file, line, id, cited } of citations(files)) {
+    const prefix = id.split("-")[0];
+    const entry = store.ledger.prefixes.get(prefix);
+    if (!entry || ledger?.prefixes.has(prefix)) continue;
+    if (entry.implementedBy !== "binding") {
+      failures.push(`[citation] ${file}:${line}: citation [${cited}] names a requirement that the contract store implements.`);
+    } else if (!store.live.has(id) && !isRetired(store.ledger, id)) {
+      failures.push(`[citation] ${file}:${line}: citation [${cited}] is neither live nor retired in the contract store.`);
+    }
+  }
+  return failures;
 }
 function selfTest() {
   const spec = (cap, body) => `# ${cap} Specification
@@ -14756,69 +14851,18 @@ ${extra}retired: ${retired}
     const base = Object.fromEntries(Object.entries(files).filter(([file]) => SPEC_PATH.test(file)));
     return { files, base };
   };
-  const WID = "openspec/specs/widget-parsing/spec.md";
-  const replace = (files, file, from, to) => {
-    if (!files[file].includes(from)) throw new Error(`fixture has no "${from}"`);
-    files[file] = files[file].replace(from, to);
-  };
   let failed = 0;
   const scenario = (name, mutate, expect) => {
     const f = fixture();
     mutate(f);
-    const out = checkSpecIds(f.files, f.base);
+    const out = checkSpecIds2(f.files, f.base);
     const ok = expect === null ? out.length === 0 : out.some((line) => line.startsWith(`[${expect.rule}]`) && line.includes(expect.needle));
     if (!ok) failed++;
     console.log(`${ok ? "PASS" : "FAIL"}  ${name}${ok ? "" : `
       ${JSON.stringify(out)}`}`);
   };
-  console.log("## spec-ids");
+  console.log("## spec-ids of the contract store");
   scenario("baseline has zero failures", () => {
-  }, null);
-  scenario("requirement-id: Well-formed identifier", () => {
-  }, null);
-  scenario(
-    "requirement-id: No identifier",
-    (f) => replace(f.files, WID, "Requirement: WID-002 Widget key form", "Requirement: Widget key form"),
-    { rule: "requirement-id", needle: '"Widget key form"' }
-  );
-  scenario(
-    "requirement-id: Under-padded number",
-    (f) => replace(f.files, WID, "Requirement: WID-002 Widget", "Requirement: WID-2 Widget"),
-    { rule: "requirement-id", needle: '"WID-2 Widget key form"' }
-  );
-  scenario("scenario-id: Well-formed identifier", () => {
-  }, null);
-  scenario(
-    "scenario-id: Under-padded sub-number",
-    (f) => replace(f.files, WID, "Scenario: WID-002.01 Valid key", "Scenario: WID-002.1 Valid key"),
-    { rule: "scenario-id", needle: '"WID-002.1 Valid key"' }
-  );
-  scenario(
-    "scenario-id: Surplus leading zero",
-    (f) => replace(f.files, WID, "Scenario: WID-002.01 Valid key", "Scenario: WID-002.001 Valid key"),
-    { rule: "scenario-id", needle: '"WID-002.001 Valid key"' }
-  );
-  scenario(
-    "scenario-id: Wide sub-number",
-    (f) => replace(
-      f.files,
-      WID,
-      "#### Scenario: WID-002.02",
-      "#### Scenario: WID-002.100 Valid key\n\n- **WHEN** x\n- **THEN** y\n\n#### Scenario: WID-002.02"
-    ),
-    null
-  );
-  scenario(
-    "scenario-parent: Scenario under another requirement",
-    (f) => replace(
-      f.files,
-      WID,
-      "#### Scenario: WID-002.02",
-      "#### Scenario: WID-003.02 Misplaced\n\n- **WHEN** x\n- **THEN** y\n\n#### Scenario: WID-002.02"
-    ),
-    { rule: "scenario-parent", needle: '"WID-003.02 Misplaced" is under WID-002' }
-  );
-  scenario("ledger: Prefix entry", () => {
   }, null);
   scenario(
     "STO-061.01 a prefix entry without implemented-by fails and names the prefix",
@@ -14838,155 +14882,6 @@ ${extra}retired: ${retired}
     (f) => f.files[LEDGER] = f.files[LEDGER].replace("implemented-by: binding", "implemented-by: both"),
     { rule: "ledger", needle: 'prefix entry "WID" needs implemented-by' }
   );
-  scenario("ledger: Missing ledger", (f) => delete f.files[LEDGER], { rule: "ledger", needle: "does not exist" });
-  scenario(
-    "prefix: Wrong prefix",
-    (f) => replace(f.files, WID, "### Requirement: WID-006", "### Requirement: OUT-012 One widget key\n\nText.\n\n### Requirement: WID-006"),
-    { rule: "prefix", needle: '"OUT-012 One widget key" uses OUT' }
-  );
-  scenario(
-    "prefix: Capability without a prefix",
-    (f) => f.files["openspec/specs/new-capability/spec.md"] = spec("new-capability", ""),
-    { rule: "prefix", needle: "capability new-capability has no prefix" }
-  );
-  scenario(
-    "duplicate-id: Duplicate requirement identifier",
-    (f) => replace(f.files, WID, "Requirement: WID-005 One", "Requirement: WID-004 One"),
-    { rule: "duplicate-id", needle: "WID-004 is on 2 headings" }
-  );
-  scenario(
-    "next: Number at the high-water mark",
-    (f) => f.files[WID] += req("WID-007", "Too far", ["WID-007.01 Example"]),
-    { rule: "next", needle: '"WID-007 Too far"' }
-  );
-  scenario(
-    "missing-id: Requirement removed without a ledger entry",
-    (f) => replace(f.files, WID, req("WID-004", "Widget size", ["WID-004.01 Zero size"]), ""),
-    { rule: "missing-id", needle: "WID-004 is neither live nor retired" }
-  );
-  scenario(
-    "vanished-scenario: Scenario removed without a ledger entry",
-    (f) => replace(
-      f.base,
-      WID,
-      "#### Scenario: WID-002.02",
-      "#### Scenario: WID-002.03 Removed\n\n- **WHEN** x\n- **THEN** y\n\n#### Scenario: WID-002.02"
-    ),
-    { rule: "vanished-scenario", needle: "WID-002.03 is in the base specs" }
-  );
-  scenario(
-    "retired-reuse: Retired identifier on a heading",
-    (f) => f.files[LEDGER] = ledger("", "\n  - { id: WID-004, reason: test }"),
-    { rule: "retired-reuse", needle: "retired identifier WID-004" }
-  );
-  const relocate = (f, target) => {
-    replace(f.files, WID, req("WID-004", "Widget size", ["WID-004.01 Zero size"]), "");
-    f.files["openspec/specs/widget-rules/spec.md"] = spec(
-      "widget-rules",
-      req("RWD-001", "Analysis", ["RWD-001.01 Example"]) + req("RWD-002", "Key count", ["RWD-002.01 Example"])
-    );
-    f.files[LEDGER] = ledger(
-      "  RWD:\n    capability: widget-rules\n    next: 3\n    implemented-by: binding\n",
-      `
-  - { id: WID-004, reason: moved, replaced_by: ${target} }`
-    );
-  };
-  scenario("replaced-by: Relocated requirement", (f) => relocate(f, "RWD-002"), null);
-  scenario("replaced-by: Relocation to a missing identifier", (f) => relocate(f, "RWD-099"), {
-    rule: "replaced-by",
-    needle: "replaced_by RWD-099"
-  });
-  scenario("citation: Citation of a live requirement", () => {
-  }, null);
-  scenario(
-    "citation: Citation of an unknown identifier",
-    (f) => f.files["docs/other.md"] = "Follows [WID-099].\n",
-    { rule: "citation", needle: "docs/other.md:1: citation [WID-099]" }
-  );
-  scenario(
-    "citation: NIST control in brackets",
-    (f) => f.files["docs/other.md"] = "Follows [CM-8](#cm-8-system-component-inventory) and [AC-2].\n",
-    null
-  );
-  scenario("link: Link to a live heading", () => {
-  }, null);
-  scenario(
-    "link: Link to a missing heading",
-    (f) => f.files["docs/other.md"] = "[Gone](../openspec/specs/widget-parsing/spec.md#requirement-wid-099-gone)\n",
-    { rule: "link", needle: "#requirement-wid-099-gone" }
-  );
-  scenario("scope: Clean corpus", () => {
-  }, null);
-  scenario(
-    "scope: Failure message",
-    (f) => replace(f.files, WID, "Requirement: WID-002 Widget key form", "Requirement: Widget key form"),
-    { rule: "requirement-id", needle: '"Widget key form"' }
-  );
-  scenario(
-    "scope: Change specs are out of scope",
-    (f) => f.files["openspec/changes/x/specs/y/spec.md"] = spec("y", "### Requirement: No id\n\n"),
-    null
-  );
-  scenario(
-    "retired-scenarios: Requirement and its scenarios removed",
-    (f) => {
-      replace(f.files, WID, req("WID-004", "Widget size", ["WID-004.01 Zero size"]), "");
-      f.files[LEDGER] = ledger("", "\n  - { id: WID-004, reason: test }");
-      f.files["docs/other.md"] = "Follows [WID-004.01].\n";
-    },
-    null
-  );
-  scenario(
-    "retired-scenarios: Scenario removed from a live requirement",
-    (f) => replace(
-      f.base,
-      WID,
-      "#### Scenario: WID-002.02",
-      "#### Scenario: WID-002.03 Removed\n\n- **WHEN** x\n- **THEN** y\n\n#### Scenario: WID-002.02"
-    ),
-    { rule: "vanished-scenario", needle: "WID-002.03 is in the base specs" }
-  );
-  scenario(
-    "code spans and fences are not citations",
-    (f) => f.files["docs/other.md"] = "Write `[WID-099]` like this.\n\n```\n[WID-098]\n```\n",
-    null
-  );
-  const cite = (id, text) => (f) => {
-    const heading = new RegExp(`(### Requirement: ${id} [^\\n]*\\n\\n)Text\\.`);
-    if (!heading.test(f.files[WID])) throw new Error(`fixture has no requirement ${id}`);
-    f.files[WID] = f.files[WID].replace(heading, `$1${text}`);
-  };
-  scenario("forward-citation: Backward citation", cite("WID-003", "See [WID-001]."), null);
-  scenario("forward-citation: Forward citation in the text", cite("WID-001", "See [WID-004]."), {
-    rule: "forward-citation",
-    needle: "WID-001 cites WID-004, which is below it"
-  });
-  scenario(
-    "forward-citation: Forward citation in a scenario",
-    (f) => replace(f.files, WID, "#### Scenario: WID-001.01 Missing key\n\n- **WHEN** x", "#### Scenario: WID-001.01 Missing key\n\n- **WHEN** x per [WID-004]"),
-    { rule: "forward-citation", needle: "WID-001 cites WID-004, which is below it" }
-  );
-  scenario("forward-citation: Forward citation of a scenario", cite("WID-001", "See [WID-004.01]."), {
-    rule: "forward-citation",
-    needle: "WID-001 cites WID-004.01, which is below it"
-  });
-  scenario("forward-citation: Own scenario", cite("WID-002", "See [WID-002.01]."), null);
-  scenario(
-    "forward-citation: Another spec",
-    (f) => replace(f.files, "openspec/specs/widget-output/spec.md", "[WID-002]", "[WID-002] and [WID-006]"),
-    null
-  );
-  scenario("forward-citation: Code span", cite("WID-001", "See `[WID-004]`."), null);
-  scenario(
-    "forward-citation: Backward citation of a higher identifier",
-    (f) => {
-      const blocks = f.files[WID].split("### Requirement: ");
-      [blocks[1], blocks[2]] = [blocks[2], blocks[1]];
-      f.files[WID] = blocks.join("### Requirement: ");
-      cite("WID-001", "See [WID-002].")(f);
-    },
-    null
-  );
   console.log("\n## spec-ids of a binding");
   const store = storeSpecs(readRepository(process.cwd(), [LEDGER]), []);
   if (!store) throw new Error("cannot read the contract store specs of this repository");
@@ -15004,7 +14899,7 @@ ${extra}retired: []
   const bindingScenario = (name, mutate, expect) => {
     const files = bindingFixture();
     mutate(files);
-    const out = checkSpecIds(files, {}, store);
+    const out = checkSpecIds2(files, {}, store);
     const ok = expect === null ? out.length === 0 : out.some((line) => line.startsWith(`[${expect.rule}]`) && line.includes(expect.needle));
     if (!ok) failed++;
     console.log(`${ok ? "PASS" : "FAIL"}  ${name}${ok ? "" : `
@@ -15047,11 +14942,11 @@ ${extra}retired: []
     { rule: "citation", needle: "citation [MDL-004] names a requirement that the contract store implements" }
   );
   {
-    const dir = fs2.mkdtempSync(path2.join(os.tmpdir(), "spec-ids-"));
+    const dir = fs2.mkdtempSync(path3.join(os.tmpdir(), "spec-ids-"));
     try {
-      execFileSync("git", ["init", "-q", dir]);
+      execFileSync2("git", ["init", "-q", dir]);
       const base = readBase(dir, "HEAD");
-      const ok = !(base instanceof Error) && Object.keys(base).length === 0 && checkSpecIds(bindingFixture(), base, store).length === 0;
+      const ok = !(base instanceof Error) && Object.keys(base).length === 0 && checkSpecIds2(bindingFixture(), base, store).length === 0;
       if (!ok) failed++;
       console.log(`${ok ? "PASS" : "FAIL"}  vanished-scenario: a repository with no commit has no base specs${ok ? "" : `
       ${JSON.stringify(base)}`}`);
@@ -15063,13 +14958,13 @@ ${extra}retired: []
 ${failed} FAILED` : "\nall spec-ids scenarios pass");
   return failed ? 1 : 0;
 }
-if (process.argv[1] !== void 0 && path2.basename(process.argv[1]) === "check-spec-ids.ts") {
+if (process.argv[1] !== void 0 && path3.basename(process.argv[1]) === "check-spec-ids.ts") {
   if (process.argv.includes("--self-test")) {
     process.exit(selfTest());
   } else {
     const root = process.cwd();
     const ref = process.env.SPEC_IDS_BASE || "HEAD";
-    const failures = checkSpecIds(readRepository(root, [LEDGER]), readBase(root, ref));
+    const failures = checkSpecIds2(readRepository(root, [LEDGER]), readBase(root, ref));
     for (const failure of failures) console.error(failure);
     console.log(failures.length ? `
 ${failures.length} spec identifier failure(s)` : "spec identifiers: ok");
@@ -15080,7 +14975,7 @@ ${failures.length} spec identifier failure(s)` : "spec identifiers: ok");
 // scripts/traceability.ts
 var import_ajv = __toESM(require_ajv(), 1);
 import fs3 from "node:fs";
-import path3 from "node:path";
+import path4 from "node:path";
 var RECORD = "openspec/traceability.json";
 var RECORD_SCHEMA = "openspec/traceability.schema.json";
 var INDEX = "openspec/requirements.json";
@@ -15757,7 +15652,7 @@ function selfTest2() {
     const imageUrl = (urlPath = recordPath, query = "$.badge", label = "oscal-bindings-specs") => `https://img.shields.io/badge/dynamic/json?url=${encodeURIComponent(
       `https://raw.githubusercontent.com/example/oscal-py/main/${encodePath(urlPath)}`
     )}${query === null ? "" : `&query=${encodeURIComponent(query)}`}&label=${encodeURIComponent(label)}`;
-    const reportLink = (path5 = reportPath2) => `https://github.com/example/oscal-py/blob/main/${encodePath(path5)}`;
+    const reportLink = (path6 = reportPath2) => `https://github.com/example/oscal-py/blob/main/${encodePath(path6)}`;
     const cpuMs = (run) => {
       const start = process.cpuUsage();
       run();
@@ -15859,8 +15754,8 @@ ${markdownSticker()}\r
     ];
     check(
       "STO-131: encodePath escapes each path segment",
-      pathCases.every(([path5, encoded2]) => encodePath(path5) === encoded2),
-      pathCases.map(([path5]) => [path5, encodePath(path5)])
+      pathCases.every(([path6, encoded2]) => encodePath(path6) === encoded2),
+      pathCases.map(([path6]) => [path6, encodePath(path6)])
     );
     const parameters = `url=${encodeURIComponent(`https://raw.githubusercontent.com/example/oscal-py/main/${encodePath(recordPath)}`)}&query=%24.badge&label=oscal-bindings-specs`;
     const otherDestinations = [
@@ -15952,7 +15847,7 @@ ${markdownSticker()}\r
 ${failed} FAILED` : "\nall traceability record scenarios pass");
   return failed ? 1 : 0;
 }
-if (process.argv[1] !== void 0 && path3.basename(process.argv[1]) === "traceability.ts") {
+if (process.argv[1] !== void 0 && path4.basename(process.argv[1]) === "traceability.ts") {
   if (process.argv.includes("--self-test")) process.exit(selfTest2());
   console.error("usage: npx tsx scripts/traceability.ts --self-test");
   process.exit(2);
@@ -15962,11 +15857,11 @@ if (process.argv[1] !== void 0 && path3.basename(process.argv[1]) === "traceabil
 var USAGE = "usage: node check-binding.mjs --contract-store <dir> [--record <path>] [--write [--results <file>]]";
 var MEMBERS = ["format", "pin", "operations", "requirements", "corpus", "badge"];
 function storeVersion(store) {
-  return fs4.existsSync(path4.join(store, "VERSION")) ? fs4.readFileSync(path4.join(store, "VERSION"), "utf8").trim() : "";
+  return fs4.existsSync(path5.join(store, "VERSION")) ? fs4.readFileSync(path5.join(store, "VERSION"), "utf8").trim() : "";
 }
 function corpusCases(store, version) {
   const release = /\+oscal\.(.+)$/.exec(version)?.[1];
-  const file = release === void 0 ? void 0 : path4.join(store, "corpus", release, "cases.json");
+  const file = release === void 0 ? void 0 : path5.join(store, "corpus", release, "cases.json");
   if (file === void 0 || !fs4.existsSync(file)) return void 0;
   try {
     const ids = JSON.parse(fs4.readFileSync(file, "utf8")).cases.map((c) => c.id);
@@ -15977,7 +15872,7 @@ function corpusCases(store, version) {
 }
 function listFiles(dir, prefix = "") {
   const out = [];
-  for (const entry of fs4.readdirSync(path4.join(dir, prefix), { withFileTypes: true })) {
+  for (const entry of fs4.readdirSync(path5.join(dir, prefix), { withFileTypes: true })) {
     const rel = prefix === "" ? entry.name : `${prefix}/${entry.name}`;
     if (entry.isDirectory()) out.push(...listFiles(dir, rel));
     else out.push(rel);
@@ -15985,8 +15880,8 @@ function listFiles(dir, prefix = "") {
   return out.sort();
 }
 function below(root, dir) {
-  const rel = path4.relative(root, dir);
-  return rel !== "" && rel !== ".." && !rel.startsWith(`..${path4.sep}`) && !path4.isAbsolute(rel);
+  const rel = path5.relative(root, dir);
+  return rel !== "" && rel !== ".." && !rel.startsWith(`..${path5.sep}`) && !path5.isAbsolute(rel);
 }
 function parseGoMod(text) {
   const unquote = (field) => field.replace(/^(["`])(.*)\1$/, "$2");
@@ -16016,7 +15911,7 @@ function parseGoMod(text) {
   return mod;
 }
 function checkGoEvaluator(version, store, cwd) {
-  const pinnedMod = path4.join(store, "evaluator", "go", "go.mod");
+  const pinnedMod = path5.join(store, "evaluator", "go", "go.mod");
   if (!fs4.existsSync(pinnedMod)) return ["[evaluator] the pinned spec artifact has no evaluator/go/go.mod (SRF-023)"];
   const modulePath = /^module\s+(\S+)\s*$/m.exec(fs4.readFileSync(pinnedMod, "utf8"))?.[1]?.replace(/^(["`])(.*)\1$/, "$2");
   const numbers = /^(\d+)\.(\d+)\.(\d+)/.exec(storeVersion(store));
@@ -16025,7 +15920,7 @@ function checkGoEvaluator(version, store, cwd) {
   const wanted = `v${numbers[1]}.${numbers[2]}.${numbers[3]}`;
   const failures = [];
   if (version !== wanted) failures.push(`[evaluator] version ${version} is not ${wanted}, the module version of the pinned spec artifact (SRF-023)`);
-  const goMod = path4.join(cwd, "go.mod");
+  const goMod = path5.join(cwd, "go.mod");
   if (!fs4.existsSync(goMod)) failures.push(`[evaluator] go.mod does not exist at the root of the repository of the binding (SRF-023)`);
   else {
     const mod = parseGoMod(fs4.readFileSync(goMod, "utf8"));
@@ -16035,9 +15930,9 @@ function checkGoEvaluator(version, store, cwd) {
     }
     if (mod.replaces.includes(modulePath)) failures.push(`[evaluator] go.mod has a replace directive for ${modulePath} (SRF-023)`);
   }
-  if (fs4.existsSync(path4.join(cwd, "go.work"))) failures.push("[evaluator] go.work exists at the root of the repository of the binding (SRF-024)");
-  if (fs4.existsSync(path4.join(cwd, "vendor", modulePath))) failures.push(`[evaluator] vendor/${modulePath} exists at the root of the repository of the binding (SRF-024)`);
-  const goSum = path4.join(cwd, "go.sum");
+  if (fs4.existsSync(path5.join(cwd, "go.work"))) failures.push("[evaluator] go.work exists at the root of the repository of the binding (SRF-024)");
+  if (fs4.existsSync(path5.join(cwd, "vendor", modulePath))) failures.push(`[evaluator] vendor/${modulePath} exists at the root of the repository of the binding (SRF-024)`);
+  const goSum = path5.join(cwd, "go.sum");
   if (!fs4.existsSync(goSum)) failures.push(`[evaluator] go.sum does not exist at the root of the repository of the binding (SRF-023)`);
   else {
     const lines = fs4.readFileSync(goSum, "utf8").split("\n").map((line) => line.trim().split(/\s+/));
@@ -16052,20 +15947,20 @@ function checkEvaluator(record, store, cwd) {
   if (member === null || typeof member !== "object" || typeof member.language !== "string") return [];
   if (member.language === "go") return typeof member.version === "string" && member.path === void 0 ? checkGoEvaluator(member.version, store, cwd) : [];
   if (typeof member.path !== "string" || !["javascript", "python"].includes(member.language)) return [];
-  const root = path4.resolve(cwd);
-  const copy = path4.resolve(root, member.path);
+  const root = path5.resolve(cwd);
+  const copy = path5.resolve(root, member.path);
   const outside = [`[evaluator] ${member.path} is not a directory inside the repository of the binding (SRF-020)`];
   if (member.path === "" || !below(root, copy)) return outside;
   if (!fs4.existsSync(copy) || !fs4.statSync(copy).isDirectory()) return [`[evaluator] ${member.path} does not exist or is not a directory (SRF-020)`];
   if (!below(fs4.realpathSync(root), fs4.realpathSync(copy))) return outside;
-  const pinnedDir = path4.join(store, "evaluator", member.language);
+  const pinnedDir = path5.join(store, "evaluator", member.language);
   if (!fs4.existsSync(pinnedDir)) return [`[evaluator] the pinned spec artifact has no evaluator/${member.language}/ (SRF-020)`];
   const own2 = listFiles(copy);
   const pinned = listFiles(pinnedDir);
   const failures = [];
   for (const file of pinned) {
     if (!own2.includes(file)) failures.push(`[evaluator] ${member.path}/${file} is missing. The pinned evaluator/${member.language}/ has it (SRF-020)`);
-    else if (!fs4.readFileSync(path4.join(copy, file)).equals(fs4.readFileSync(path4.join(pinnedDir, file)))) {
+    else if (!fs4.readFileSync(path5.join(copy, file)).equals(fs4.readFileSync(path5.join(pinnedDir, file)))) {
       failures.push(`[evaluator] ${member.path}/${file} differs from evaluator/${member.language}/${file} of the pinned spec artifact (SRF-020)`);
     }
   }
@@ -16080,15 +15975,15 @@ function reportPath(record) {
   return typeof report === "string" ? report : DEFAULT_REPORT;
 }
 function resolveReport(name, cwd) {
-  const root = path4.resolve(cwd);
-  const file = path4.resolve(root, name);
+  const root = path5.resolve(cwd);
+  const file = path5.resolve(root, name);
   if (name === "" || !below(root, file)) return void 0;
   const realRoot = fs4.realpathSync(root);
   const inside = (real) => real === realRoot || below(realRoot, real);
-  const parts = path4.relative(root, file).split(path4.sep);
+  const parts = path5.relative(root, file).split(path5.sep);
   let existing = root;
   for (const [i, part] of parts.entries()) {
-    const next = path4.join(existing, part);
+    const next = path5.join(existing, part);
     if (fs4.lstatSync(next, { throwIfNoEntry: false }) === void 0) break;
     let real;
     try {
@@ -16117,7 +16012,7 @@ function checkReport(record, index, version, cwd) {
   return [];
 }
 function checkSticker(record, recordPath, cwd) {
-  const file = path4.join(cwd, "README.md");
+  const file = path5.join(cwd, "README.md");
   let readme;
   try {
     const entry = fs4.statSync(file, { throwIfNoEntry: false });
@@ -16126,8 +16021,8 @@ function checkSticker(record, recordPath, cwd) {
   } catch (error) {
     return [`[sticker] cannot read README.md: ${error.message}`];
   }
-  const root = path4.resolve(cwd);
-  const relative = path4.relative(root, path4.resolve(root, recordPath)).split(path4.sep).join("/");
+  const root = path5.resolve(cwd);
+  const relative = path5.relative(root, path5.resolve(root, recordPath)).split(path5.sep).join("/");
   return stickerFailures(readme, relative, reportPath(record));
 }
 function derive(record, cases, version, results) {
@@ -16140,7 +16035,7 @@ function derive(record, cases, version, results) {
 }
 function referenceIds(text) {
   try {
-    const references = import_yaml2.default.parse(text)?.references;
+    const references = import_yaml3.default.parse(text)?.references;
     if (!Array.isArray(references)) return [];
     const ids = [];
     for (const entry of references) {
@@ -16168,8 +16063,8 @@ function main(argv, cwd) {
     console.error(USAGE);
     return 2;
   }
-  const store = path4.resolve(cwd, storeDir);
-  const missing = [LEDGER, "openspec/specs", INDEX, RECORD_SCHEMA, "VERSION"].filter((p) => !fs4.existsSync(path4.join(store, p)));
+  const store = path5.resolve(cwd, storeDir);
+  const missing = [LEDGER, "openspec/specs", INDEX, RECORD_SCHEMA, "VERSION"].filter((p) => !fs4.existsSync(path5.join(store, p)));
   const version = storeVersion(store);
   const cases = missing.length === 0 ? corpusCases(store, version) : void 0;
   if (missing.length || cases === void 0) {
@@ -16179,7 +16074,7 @@ function main(argv, cwd) {
   let results;
   if (resultsPath !== void 0) {
     try {
-      const data = JSON.parse(fs4.readFileSync(path4.resolve(cwd, resultsPath), "utf8"));
+      const data = JSON.parse(fs4.readFileSync(path5.resolve(cwd, resultsPath), "utf8"));
       const strings = (v) => Array.isArray(v) && v.every((x) => typeof x === "string");
       if (!strings(data?.failed) || !strings(data?.expected)) throw new Error("it needs the arrays failed and expected of case identifiers");
       for (const member of ["failed", "expected"]) {
@@ -16204,9 +16099,9 @@ function main(argv, cwd) {
   const pinned = storeSpecs(storeFiles, failures);
   if (pinned) {
     const files = readRepository(cwd, [LEDGER]);
-    if (fs4.existsSync(path4.join(cwd, LEDGER))) failures.push(...checkSpecIds(files, readBase(cwd, process.env.SPEC_IDS_BASE || "HEAD"), pinned));
+    if (fs4.existsSync(path5.join(cwd, LEDGER))) failures.push(...checkSpecIds2(files, readBase(cwd, process.env.SPEC_IDS_BASE || "HEAD"), pinned));
     const recordPath = option("--record") ?? RECORD;
-    const recordFile = path4.resolve(cwd, recordPath);
+    const recordFile = path5.resolve(cwd, recordPath);
     if (!fs4.existsSync(recordFile)) {
       failures.push(`[record] ${recordPath} does not exist. A binding keeps one traceability record (SRF-003).`);
     } else {
@@ -16217,8 +16112,8 @@ function main(argv, cwd) {
         failures.push(`[record] ${recordPath} is not valid JSON: ${error.message}`);
       }
       if (record !== void 0) {
-        const schema = JSON.parse(fs4.readFileSync(path4.join(store, RECORD_SCHEMA), "utf8"));
-        const index = JSON.parse(fs4.readFileSync(path4.join(store, INDEX), "utf8"));
+        const schema = JSON.parse(fs4.readFileSync(path5.join(store, RECORD_SCHEMA), "utf8"));
+        const index = JSON.parse(fs4.readFileSync(path5.join(store, INDEX), "utf8"));
         const prefixes = new Set(pinned.ledger.prefixes.keys());
         let reportWriteOk = true;
         if (write && record !== null && typeof record === "object" && !Array.isArray(record)) {
@@ -16233,7 +16128,7 @@ function main(argv, cwd) {
             console.log(`wrote ${recordPath}`);
             const name = reportPath(record);
             try {
-              fs4.mkdirSync(path4.dirname(reportFile), { recursive: true });
+              fs4.mkdirSync(path5.dirname(reportFile), { recursive: true });
               fs4.writeFileSync(reportFile, reportText(record, index, version));
               console.log(`wrote ${name}`);
             } catch (error) {
@@ -16256,7 +16151,7 @@ function main(argv, cwd) {
 ${failures.length} binding check failure(s)` : "binding check: ok");
   return failures.length ? 1 : 0;
 }
-var script = process.argv[1] === void 0 ? "" : path4.basename(process.argv[1]);
+var script = process.argv[1] === void 0 ? "" : path5.basename(process.argv[1]);
 if (script === "binding-check.ts" || script === "check-binding.mjs") {
   process.exit(main(process.argv.slice(2), process.cwd()));
 }

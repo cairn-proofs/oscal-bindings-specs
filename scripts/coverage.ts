@@ -38,8 +38,7 @@ import path from "node:path";
 import YAML from "yaml";
 
 import { serialize, type Json } from "./names-lib.js";
-import { parseSpec, render } from "./spec-ids.js";
-import { type Files, readRepository, SPEC_PATH } from "./spec-markdown.js";
+import { type Files, parseSpec, readRepository, render, SPEC_PATH } from "@cairn-proofs/spec-ids";
 
 export const COVERAGE = "openspec/coverage.json";
 export const CHECKS = "openspec/scenario-checks.yaml";

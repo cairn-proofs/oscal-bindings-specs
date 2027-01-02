@@ -42,7 +42,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
-import { LEDGER, parseLedger } from "./spec-ids.js";
+import { LEDGER, parseLedger } from "@cairn-proofs/spec-ids";
 
 /** The repository of the contract store. */
 export const DEFAULT_REPO = "cairn-proofs/oscal-bindings-specs";

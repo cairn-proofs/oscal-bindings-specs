@@ -1,6 +1,6 @@
 presets:
   - repo: https://github.com/cairn-proofs/openspec
-    sha: 4922244ffe7a2e004c5f138502a41df49823506fdab5405fccfa182003ab2f2d
+    sha: 3d7e87548cc0c0686d14a925059de416e0396b1091163588d5928b1cd0a4fcf9
     use: [cairn-spec-driven]
 
 # The cairn-proofs "Openspec change" issue field. openspec-issue-link reads it.

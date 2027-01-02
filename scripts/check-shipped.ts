@@ -31,7 +31,8 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { CONTENTS } from "./build-archive.js";
-import { CITATION, LEDGER, parseLedger } from "./spec-ids.js";
+import { CITATION, LEDGER } from "@cairn-proofs/spec-ids";
+import { parseStoreLedger } from "./spec-ids.js";
 
 /**
  * Files that hold no text of the contract store: the NIST schema files and modules, and the OSCAL data of a corpus. A
@@ -46,7 +47,7 @@ const LINK_TARGET = /\]\(\s*<?([^)\s>]+)|^\s*\[[^\]]+\]:\s*<?(\S+?)>?(?:\s|$)/g;
 /** A failure for each citation, link or path in `files` that depends on a capability that the contract store implements. */
 export function checkShipped(files: Record<string, string>, ledgerText: string | undefined): string[] {
   const failures: string[] = [];
-  const ledger = parseLedger(ledgerText, failures, true);
+  const ledger = parseStoreLedger(ledgerText, failures);
   if (!ledger) return failures;
   const entries = [...ledger.prefixes].filter(([, e]) => e.implementedBy === "contract-store");
   const prefixes = new Set(entries.map(([prefix]) => prefix));

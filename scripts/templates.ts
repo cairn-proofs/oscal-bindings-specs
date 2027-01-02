@@ -37,8 +37,7 @@ import YAML from "yaml";
 
 import { type StoreSpecs, storeSpecs } from "./check-spec-ids.js";
 import { check as checkHeader, render as renderHeader } from "./headers.js";
-import { canonical, CITATION, isRetired, LEDGER, render } from "./spec-ids.js";
-import { proseLines, readRepository, withoutCode } from "./spec-markdown.js";
+import { canonical, CITATION, isRetired, LEDGER, proseLines, readRepository, render, withoutCode } from "@cairn-proofs/spec-ids";
 import { DEFAULT_REPORT, encodePath, reportText } from "./traceability.js";
 
 export const DIR = "templates/binding";
